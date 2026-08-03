@@ -43,6 +43,7 @@ src("core/state.js");
 if (typeof document !== "undefined") {
   src("ui/icons.js");
   src("ui/components.js");
+  src("ui/curriculum-dashboard.js");
   src("ui/lab-visuals.js");
   src("ui/lab.js");
   src("ui/router.js");

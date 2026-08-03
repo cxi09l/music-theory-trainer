@@ -11,6 +11,7 @@
   "use strict";
 
   const srs = () => global.MTT.srs;
+  const WEAKNESS_THRESHOLD = 0.34;
 
   function cardStats(card) {
     const s = srs();
@@ -58,6 +59,73 @@
     return map[objective.id] || map[objective.topicId];
   }
 
+  function objectiveProgress(srsMap, objective, topicId, now) {
+    const map = srsMap || {};
+    const card = map[objective.id];
+    if (!card || srs().evidence(card) <= 0) {
+      return { objective, attempted: false, secure: false, due: false, weak: false, weakness: 0 };
+    }
+    const weakness = srs().weakness(card);
+    return {
+      objective,
+      attempted: true,
+      secure: srs().isConfirmed(card),
+      due: card.dueAt != null && card.dueAt <= now,
+      weak: weakness >= WEAKNESS_THRESHOLD,
+      weakness,
+      topicId,
+    };
+  }
+
+  /**
+   * Objective-level progress for one curriculum topic. Legacy topic-level cards
+   * can make a topic due or weak, but cannot certify every objective in a broad
+   * topic because they do not identify which skill supplied the evidence.
+   */
+  function topicProgress(srsMap, topic, now = Date.now()) {
+    const map = srsMap || {};
+    const objectives = topic && topic.objectives && topic.objectives.length
+      ? topic.objectives
+      : [{ id: topic.id, title: topic.title }];
+    const states = objectives.map((objective) => objectiveProgress(map, objective, topic.id, now));
+    const exactAttempted = states.filter((state) => state.attempted);
+    const legacy = exactAttempted.length ? null : map[topic.id];
+    const legacyAttempted = !!(legacy && srs().evidence(legacy) > 0);
+    const legacyWeakness = legacyAttempted ? srs().weakness(legacy) : 0;
+    const dueStates = states.filter((state) => state.due);
+    const weakStates = states.filter((state) => state.weak).sort((a, b) => b.weakness - a.weakness);
+    const legacyDue = legacyAttempted && legacy.dueAt != null && legacy.dueAt <= now;
+    const legacyWeak = legacyAttempted && legacyWeakness >= WEAKNESS_THRESHOLD;
+    const secure = states.filter((state) => state.secure).length
+      + (objectives.length === 1 && legacyAttempted && srs().isConfirmed(legacy) ? 1 : 0);
+    const attempted = exactAttempted.length + (legacyAttempted ? 1 : 0);
+    const due = dueStates.length + (legacyDue ? 1 : 0);
+    const weak = weakStates.length + (legacyWeak ? 1 : 0);
+    let status = "new";
+    if (due) status = "due";
+    else if (weak) status = "needs-work";
+    else if (secure === objectives.length && objectives.length) status = "secure";
+    else if (attempted) status = "in-progress";
+
+    let label = "New";
+    if (status === "due") label = due === 1 ? "1 skill due" : `${due} skills due`;
+    else if (status === "needs-work") label = weak === 1 ? "1 skill needs work" : `${weak} skills need work`;
+    else if (status === "secure") label = `${secure} of ${objectives.length} skills secure`;
+    else if (status === "in-progress") label = `${attempted} of ${objectives.length} skills started`;
+
+    return {
+      total: objectives.length,
+      attempted,
+      secure,
+      due,
+      weak,
+      status,
+      label,
+      focus: (dueStates[0] || weakStates[0] || {}).objective || null,
+      legacy: legacyAttempted,
+    };
+  }
+
   /**
    * Learning objectives the learner is weakest at, highest need first.
    * @returns {Array<{ id, title, topicId, topicTitle, grade, weakness, accuracy, seen }>}
@@ -79,7 +147,7 @@
           seen: st.seen,
         };
       })
-      .filter((x) => x.weakness >= 0.34) // only genuinely shaky objectives
+      .filter((x) => x.weakness >= WEAKNESS_THRESHOLD) // only genuinely shaky objectives
       .sort((a, b) => b.weakness - a.weakness)
       .slice(0, limit);
   }
@@ -182,7 +250,20 @@
     return { level, label, detail, grades: gm };
   }
 
-  const api = { cardStats, objectiveUnits, topicStats, objectiveCard, weakAreas, overall, byGrade, gradeMastery, estimatedLevel };
+  const api = {
+    WEAKNESS_THRESHOLD,
+    cardStats,
+    objectiveUnits,
+    topicStats,
+    objectiveCard,
+    objectiveProgress,
+    topicProgress,
+    weakAreas,
+    overall,
+    byGrade,
+    gradeMastery,
+    estimatedLevel,
+  };
 
   global.MTT = global.MTT || {};
   global.MTT.analytics = api;

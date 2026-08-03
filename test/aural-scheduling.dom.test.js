@@ -61,28 +61,27 @@ beforeEach(() => {
   scaffold();
 });
 
-describe("aural SRS scheduling - due badge & sort", () => {
-  it("badges a due aural topic and floats it to the front of its grade", () => {
+describe("aural SRS scheduling - due dashboard signals", () => {
+  it("badges a due topic and surfaces it in the review list", () => {
     expect(g4Aural.length).toBeGreaterThanOrEqual(2);
     const inst = app.boot({ document, storage: fakeStore(seededState()), now: () => NOW, seed: "aural-due-dom" });
     inst.router.navigate("aural");
 
-    const badges = [...document.querySelectorAll("#main .aural-due-chip")];
+    const badges = [...document.querySelectorAll("#main .curriculum-progress.status-due")];
     expect(badges.length).toBe(1);
-    expect(badges[0].textContent.trim()).toMatch(/due for review/i);
+    expect(badges[0].textContent.trim()).toMatch(/skill due/i);
 
-    // Current grade (4) renders first, so the first grid is the grade-4 grid;
-    // the due topic should now lead it.
-    const firstGrid = document.querySelector("#main .grid");
-    const firstCard = firstGrid.querySelector(".card.topic");
-    expect(firstCard.querySelector(".aural-due-chip")).toBeTruthy();
+    const dueList = document.querySelector('[data-priority-list="due"]');
+    expect(dueList.querySelector(".curriculum-priority-item")).toBeTruthy();
+    expect(dueList.textContent).toContain(g4Aural[g4Aural.length - 1].title.replace(/^Aural:\s*/i, ""));
   });
 
   it("shows no due badge when nothing is due", () => {
     const clean = { stateVersion: 2, srs: {}, settings: { grade: 4, gradeChosen: true, sound: true, mode: "daily", theme: "system" } };
     const inst = app.boot({ document, storage: fakeStore(clean), now: () => NOW, seed: "aural-clean-dom" });
     inst.router.navigate("aural");
-    expect(document.querySelectorAll("#main .aural-due-chip").length).toBe(0);
+    expect(document.querySelectorAll("#main .curriculum-progress.status-due").length).toBe(0);
+    expect(document.querySelector('[data-priority-list="due"]').textContent).toMatch(/Nothing is due/);
   });
 });
 

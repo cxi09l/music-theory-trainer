@@ -658,6 +658,7 @@
     const grader = global.MTT && global.MTT.rhythmGrade;
     const beatMs = task.beatMs;
     const playMs = beatMs * task.totalBeats;
+    const gradeAccents = task.gradeAccents !== false;
 
     let taps = [];
     let accents = [];
@@ -684,7 +685,7 @@
     beatBtn.disabled = true;
     accentBtn.disabled = true;
     tapRow.appendChild(beatBtn);
-    tapRow.appendChild(accentBtn);
+    if (gradeAccents) tapRow.appendChild(accentBtn);
 
     function detachKeys() {
       if (keyHandler) { document.removeEventListener("keydown", keyHandler); keyHandler = null; }
@@ -713,14 +714,17 @@
       taps = []; accents = []; finished = false; capturing = true;
       countEl.textContent = "Taps: 0";
       resultEl.hidden = true;
-      beatBtn.disabled = false; accentBtn.disabled = false;
-      statusEl.textContent = "Tap every beat, and press ◆ / A on the first beat of each bar.";
+      beatBtn.disabled = false;
+      if (gradeAccents) accentBtn.disabled = false;
+      statusEl.textContent = gradeAccents
+        ? "Tap every beat, and press ◆ / A on the first beat of each bar."
+        : "Tap every beat and keep the gaps even.";
       t0 = nowMs();
       try { task.playFn(); } catch { /* ignore */ }
       keyHandler = function (e) {
         if (e.repeat) return;
         if (e.code === "Space" || e.key === " ") { e.preventDefault(); registerTap(false); }
-        else if (e.key === "a" || e.key === "A") { e.preventDefault(); registerTap(true); }
+        else if (gradeAccents && (e.key === "a" || e.key === "A")) { e.preventDefault(); registerTap(true); }
       };
       document.addEventListener("keydown", keyHandler);
       endTimer = global.setTimeout(finishAttempt, playMs + 500);
@@ -734,7 +738,12 @@
       startBtn.disabled = false;
       startBtn.textContent = "▶ Play again & tap";
       statusEl.textContent = "";
-      showResult(grader ? grader.gradeTaps({ taps: taps, accents: accents, targetBeatMs: beatMs, beatsPerBar: task.beatsPerBar }) : null);
+      showResult(grader ? grader.gradeTaps({
+        taps: taps,
+        accents: gradeAccents ? accents : null,
+        targetBeatMs: beatMs,
+        beatsPerBar: gradeAccents ? task.beatsPerBar : null,
+      }) : null);
     }
 
     function pct(x) { return Math.round((x || 0) * 100); }
