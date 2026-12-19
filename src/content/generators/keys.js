@@ -13,7 +13,7 @@ import buildTasks from "../build-tasks.js";
 
 const { pick, pickAdded, choices, tieredChoices, taggedChoices, staffBlock, a11y, keyName, cap, sigCount,
   sigOrder } = helpers;
-const { pickGradeKey } = buildTasks;
+const { pickGradeKey, pickGradeMinor } = buildTasks;
 const SCOPE = curriculum.WRITTEN_SCOPE;
 
 // The reverse of naming a key's signature: read the drawn signature.
@@ -127,7 +127,7 @@ const MELODIC_FORMS = {
 };
 // The raised 6th and 7th appear only going up, so both directions are asked.
 function melodicMinorQuestion(rng) {
-  const root = keyName(pick(rng, SCOPE[3].minorKeys));
+  const root = keyName(pickGradeMinor(rng, 3));
   const up = rng.bool();
   const notes = up ? M.scale(root, "melodicMinorAsc") : M.scale(root, "naturalMinor").slice().reverse();
   const dir = up ? "ascending" : "descending";
@@ -146,7 +146,7 @@ function melodicMinorQuestion(rng) {
   };
 }
 function minorFormQuestion(rng) {
-  const root = keyName(pick(rng, SCOPE[3].minorKeys));
+  const root = keyName(pickGradeMinor(rng, 3));
   const [type, label] = pick(rng, MINOR_FORMS);
   const note = type === "harmonicMinor"
     ? " The 7th is raised a semitone to create a leading note - a semitone below the tonic - so the V chord becomes major and the V→I cadence has the same strong pull as in major. The side-effect is an augmented 2nd between the 6th and raised 7th."

@@ -93,13 +93,15 @@ function timeClassifyQuestion(rng, grade = 3) {
 }
 // A dot adds half, so each plain pair holding 2 or 4 holds 3 or 6 when dotted.
 const DOTTED_PAIRS = VALUE_PAIRS.filter(([, , n]) => n <= 4).map(([b, s, n]) => [b, s, (n * 3) / 2]);
-// The only dotted rests Grade 2 names.
-const DOTTED_RESTS = ["crotchet", "quaver"];
+// Each pair as a dotted note, and as a dotted rest where Grade 2 names one.
+const DOTTED_ITEMS = DOTTED_PAIRS.flatMap(([base, small, n]) => [false, true]
+  .map((rest) => ({ base, small, n, rest, whole: `dotted ${base}${rest ? " rest" : ""}` }))
+  .filter(({ rest, whole }) => !rest || SCOPE[2].rests.includes(whole)));
+const G2_ADDED_VALUES = [...SCOPE[2].added.noteValues, ...SCOPE[2].added.rests];
+const G2_DOTTED_ADDED = DOTTED_ITEMS.filter(({ whole }) => G2_ADDED_VALUES.includes(whole));
 function dottedPairQuestion(rng) {
-  const [base, small, n] = pick(rng, DOTTED_PAIRS);
-  const rest = DOTTED_RESTS.includes(base) && rng.bool(0.6);
+  const { base, small, n, rest, whole } = pickAdded(rng, DOTTED_ITEMS, G2_DOTTED_ADDED);
   const plainValue = rest ? `${base} rest` : base;
-  const whole = `dotted ${plainValue}`;
   const glyph = N.glyphBeside(whole) + " ";
   const explanation = `A ${plainValue} lasts ${(n * 2) / 3} ${small}, and the dot adds half as much again (${n / 3} more), so a ${whole} lasts <b>${n} ${small}</b>.`
     + (rest ? " Rests take dots exactly as notes do." : "");
@@ -112,7 +114,7 @@ function dottedPairQuestion(rng) {
       choices: list,
       answer,
       explanation,
-      meta: { type: "dotted", ask: "name", base, plain, distractors: tagsOn(list, answer, [[base, "dot-ignored"]]) },
+      meta: { type: "dotted", ask: "name", base, plain, value: whole, distractors: tagsOn(list, answer, [[base, "dot-ignored"]]) },
     };
   }
   const { choices: list, distractors } = taggedChoices(rng, String(n),
@@ -123,7 +125,7 @@ function dottedPairQuestion(rng) {
     choices: list,
     answer: String(n),
     explanation,
-    meta: { type: "dotted", ask: "count", plain, distractors },
+    meta: { type: "dotted", ask: "count", plain, value: whole, distractors },
   };
 }
 // Lengths in demisemiquavers. A double dot adds half and then a quarter, so a

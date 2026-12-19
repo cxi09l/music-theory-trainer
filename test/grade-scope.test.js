@@ -68,15 +68,25 @@ const USES = {
 };
 
 
-// Drills weighted toward what their grade adds, and the fact they draw from.
+// Drills weighted toward what their grade adds, and the dimension they draw.
 const WEIGHTED = [
   ["keys.signature.major.g2", "keys"],
+  ["keys.signature.minor.g2", "keys"],
   ["keys.signature.major.g3", "keys"],
   ["keys.signature.minor.g3", "keys"],
   ["keys.signature.g4", "keys"],
   ["keys.identify.g5", "keys"],
+  ["keys.signature.construct.g3", "keys"],
+  ["keys.signature.construct.g4", "keys"],
+  ["keys.signature.construct.g5", "keys"],
   ["keys.scale-degree.names", "keys"],
+  ["keys.scale.construct.harmonic-minor.g2", "keys"],
+  ["keys.minor-scale.construct-leading-note", "keys"],
+  ["keys.minor-scale.melodic-descending", "keys"],
+  ["keys.minor-scale.forms", "keys"],
   ["intervals.number.g2", "keys"],
+  ["intervals.quality.identify.g3", "keys"],
+  ["intervals.quality.construct.g3", "keys"],
   ["harmony.primary-triads.function", "keys"],
   ["harmony.chord.function-inversion", "keys"],
   ["keys.degree-number.g2", "keys"],
@@ -87,6 +97,9 @@ const WEIGHTED = [
   ["harmony.tonic-triad.construct.g3", "keys"],
   ["harmony.primary-triads.construct", "keys"],
   ["harmony.chord.construct-inversion", "keys"],
+  ["notation.rewrite.octave.g3", "keys"],
+  ["notation.rewrite.clef.g4", "keys"],
+  ["notation.rewrite.clef.g5", "keys"],
   ["rhythm.beaming.g5", "timeSignatures"],
   ["rhythm.time-signature.simple.g2", "timeSignatures"],
   ["rhythm.metre.simple-compound", "timeSignatures"],
@@ -97,7 +110,47 @@ const WEIGHTED = [
   ["intervals.inversion", "intervals"],
   ["intervals.compound", "intervals"],
   ["intervals.construct.g5", "intervals"],
+  ["rhythm.note-values.g2", "values"],
 ];
+
+const ONLY_ADDED = "set only in what the grade adds, as its title says; the earlier grades' drills cover the rest";
+const RHYTHM_CARRIER = "the metre is the setting the grade's new value or tuplet is written in, not what is asked";
+const MELODY_CARRIER = "the melody keeps to crotchet-beat simple time so that its pitches are the only thing asked";
+const KEY_OF_INTERVAL = "the key follows from the interval drawn: an augmented 2nd, say, needs a harmonic minor key";
+const CADENCE = "cadences are set only in the scope's cadence keys, C, G, D and F major, none of them new at Grade 5";
+const EXTRACT = "an extract revises the whole grade, as the paper's music-in-context section does";
+// Drills that sample a dimension their grade adds to without leaning toward
+// the additions, by dimension, with the reason.
+const EXEMPT = {
+  "keys.relative.g2": { keys: "every pair joins a major key to a minor one, and Grade 2 adds every minor key" },
+  "rhythm.barlines.g2": { timeSignatures: ONLY_ADDED },
+  "rhythm.barlines.g3": { timeSignatures: ONLY_ADDED },
+  "rhythm.barlines.g4": { timeSignatures: ONLY_ADDED },
+  "rhythm.barlines.g5": { timeSignatures: ONLY_ADDED },
+  "rhythm.beaming.g3": { timeSignatures: ONLY_ADDED },
+  "rhythm.beaming.g4": {
+    timeSignatures: "6/16, 9/16 and 12/16 are the only metres Grade 4 adds whose beaming is settled, so it beams only those",
+  },
+  "rhythm.metre.irregular": { timeSignatures: ONLY_ADDED },
+  "rhythm.tuplet.construct.triplet": { timeSignatures: RHYTHM_CARRIER },
+  "rhythm.tuplet.construct.duplet": { timeSignatures: RHYTHM_CARRIER },
+  "rhythm.tuplet.construct.irregular": { timeSignatures: RHYTHM_CARRIER },
+  "rhythm.note-values.construct.g3": { timeSignatures: RHYTHM_CARRIER },
+  "rhythm.note-values.construct.g4": { timeSignatures: RHYTHM_CARRIER },
+  "notation.rewrite.octave.g3": { timeSignatures: MELODY_CARRIER },
+  "notation.rewrite.clef.g4": { timeSignatures: MELODY_CARRIER },
+  "notation.rewrite.clef.g5": { timeSignatures: MELODY_CARRIER },
+  "notation.transpose.melody": { timeSignatures: MELODY_CARRIER },
+  "intervals.quality.identify.g4": { keys: KEY_OF_INTERVAL },
+  "intervals.quality.construct.g4": { keys: KEY_OF_INTERVAL },
+  "terminology.ornaments.sign": { keys: "the key only sets the notes an ornament borrows, and the drill covers every Grade 5 key evenly" },
+  "harmony.cadence.identify": { keys: CADENCE },
+  "harmony.cadence.choose-chords": { keys: CADENCE },
+  "analysis.extract.g2": { keys: EXTRACT },
+  "analysis.extract.g3": { keys: EXTRACT },
+  "analysis.extract.g4": { keys: EXTRACT },
+  "analysis.extract.g5": { keys: EXTRACT },
+};
 
 describe("Grades 1-5 written questions keep to their grade's scope", () => {
   it.each(written.map((family) => [family.id, family]))("%s", (id, family) => {
@@ -119,20 +172,50 @@ describe("Grades 1-5 written questions keep to their grade's scope", () => {
   });
 });
 
-// The value a question is built on, as the scope table spells it.
+// The value a question is built on, as the scope table spells it, and the
+// values of that dimension a scope holds.
 const DRAW = {
   keys: (q) => { const k = keyOf(q); return k && `${k.key} ${k.mode}`; },
   timeSignatures: metreOf,
   intervals: (q) => q.meta && FACTS.intervals.meta(q.meta)[0],
+  values: (q) => q.meta && q.meta.value,
 };
+const IN_SCOPE = {
+  keys: FACTS.keys.allowed,
+  timeSignatures: FACTS.timeSignatures.allowed,
+  intervals: FACTS.intervals.allowed,
+  values: (scope) => [...scope.noteValues, ...scope.rests],
+};
+const drawsOf = (family, dimension) => sample(family).map(DRAW[dimension]).filter(Boolean);
+const isWeighted = (id, dimension) => WEIGHTED.some(([w, d]) => w === id && d === dimension);
 
 describe("drills mostly ask what their grade adds", () => {
-  it.each(WEIGHTED)("%s draws its %s mostly from the grade's additions", (id, fact) => {
+  it.each(WEIGHTED)("%s draws its %s mostly from the grade's additions", (id, dimension) => {
     const family = byId.get(id);
-    const added = new Set(FACTS[fact].allowed(WRITTEN_SCOPE[family.grade].added));
-    const draws = sample(family).map(DRAW[fact]).filter(Boolean);
+    const added = new Set(IN_SCOPE[dimension](WRITTEN_SCOPE[family.grade].added));
+    const draws = drawsOf(family, dimension);
     const share = draws.filter((value) => added.has(value)).length / draws.length;
     expect(share, `${id}: ${Math.round(share * 100)}% from Grade ${family.grade}'s additions`).toBeGreaterThanOrEqual(MIN_ADDED_SHARE);
+  });
+
+  // A grade that adds every value it draws on (Grade 1, or Grade 3's named
+  // intervals) has nothing earlier to revise.
+  it.each(written.map((family) => [family.id, family]))("%s is weighted or exempt wherever its grade adds", (id, family) => {
+    const scope = WRITTEN_SCOPE[family.grade];
+    Object.keys(DRAW).forEach((dimension) => {
+      if (!drawsOf(family, dimension).length) return;
+      if (IN_SCOPE[dimension](scope.added).length === IN_SCOPE[dimension](scope).length) return;
+      const exemption = EXEMPT[id] && EXEMPT[id][dimension];
+      expect(isWeighted(id, dimension) !== !!exemption, `${id} ${dimension}: weighted or exempt, not both or neither`).toBe(true);
+    });
+  });
+
+  it("names only real drills and dimensions", () => {
+    WEIGHTED.forEach(([id, dimension]) => { expect(byId.has(id), id).toBe(true); expect(DRAW, dimension).toHaveProperty(dimension); });
+    Object.entries(EXEMPT).forEach(([id, reasons]) => {
+      expect(byId.has(id), id).toBe(true);
+      Object.keys(reasons).forEach((dimension) => expect(DRAW, dimension).toHaveProperty(dimension));
+    });
   });
 });
 

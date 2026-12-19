@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+- More drills lean toward what their grade adds. Writing key signatures,
+  rewriting a melody in another clef, the Grade 3 minor-scale drills and the
+  Grade 2 dotted-value sums take at least half their keys or values from the
+  grade's new material. A test lists every Grade 1-5 drill that draws keys,
+  metres, intervals or note values, and records why the rest (bar lines and
+  beaming set only in a grade's new metres, tuplets and melodies in a fixed
+  metre, ornaments, extract sets) do not.
+- The question on which instrument could play a phrase at pitch also
+  considers the viola, cello, clarinet and horn, with their usual ranges.
+
 - The instrumental directions are taught at their grades. Grade 4 adds up
   bow and down bow, con and senza sordino, avec and sans sourdines and sul G;
   Grade 5 adds una corda, tre corde, con and senza pedale, m.s., m.d. and the

@@ -81,6 +81,11 @@ describe("Grade 4 percussion pitch", () => {
 });
 
 describe("instrument ranges", () => {
+  // The Grade 5 additions stay out of range questions: the harp, piano,
+  // marimba and celesta span almost any phrase, so none is ever a wrong
+  // choice; tuned percussion ranges vary with the model; the piccolo and
+  // celesta sound an octave from their part; and the cor anglais would have
+  // to join the passage set, which Grade 4 shares and so must keep to its list.
   it("cover only instruments a Grade 4 passage can be written for", () => {
     const passage = new Set(terminology.PASSAGE_INSTRUMENTS.map((i) => i.name));
     Object.keys(data.SOUNDING_RANGES).forEach((name) => expect(passage.has(name), name).toBe(true));
