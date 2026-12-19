@@ -4,11 +4,11 @@
 
 // Transposing instruments (Bb, A, F): written <-> sounding pitch.
 const TRANSPOSERS = [
-  { name: "B♭ clarinet", number: 2, quality: "major", semis: -2, blurb: "sounds a major 2nd lower than written" },
-  { name: "B♭ trumpet", number: 2, quality: "major", semis: -2, blurb: "sounds a major 2nd lower than written" },
-  { name: "clarinet in A", number: 3, quality: "minor", semis: -3, blurb: "sounds a minor 3rd lower than written" },
-  { name: "horn in F", number: 5, quality: "perfect", semis: -7, blurb: "sounds a perfect 5th lower than written" },
-  { name: "cor anglais", number: 5, quality: "perfect", semis: -7, blurb: "sounds a perfect 5th lower than written (in F)" },
+  { name: "B♭ clarinet", key: "Bb", number: 2, quality: "major", semis: -2, blurb: "sounds a major 2nd lower than written" },
+  { name: "B♭ trumpet", key: "Bb", number: 2, quality: "major", semis: -2, blurb: "sounds a major 2nd lower than written" },
+  { name: "clarinet in A", key: "A", number: 3, quality: "minor", semis: -3, blurb: "sounds a minor 3rd lower than written" },
+  { name: "horn in F", key: "F", number: 5, quality: "perfect", semis: -7, blurb: "sounds a perfect 5th lower than written" },
+  { name: "cor anglais", key: "F", number: 5, quality: "perfect", semis: -7, blurb: "sounds a perfect 5th lower than written (in F)" },
 ];
 
 // Instruments & voices: families and SATB ranges.

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { families, plain } from "./choice-checks.js";
-import { staffSpecsIn } from "./staff-specs.js";
+import { clefsOf, keyOf, metreOf, stavesOf } from "./scope-checks.js";
 
 const { content, rng, music } = globalThis.MTT;
 
@@ -9,7 +9,7 @@ function objectivesAt(grade) {
   return new Set(group.topics.flatMap((topic) => (topic.objectives || []).map((objective) => objective.id)));
 }
 
-const { LISTENING, WRITTEN_SCOPE } = globalThis.MTT.curriculum;
+const { LISTENING, WRITTEN_FACTS, WRITTEN_SCOPE } = globalThis.MTT.curriculum;
 const SAMPLES = 150;
 
 const normalise = (label) => plain(label).replace(/\s*\([^)]*\)/g, "").replace(/^modulates to the /, "");
@@ -120,35 +120,10 @@ describe("current practical listening curriculum", () => {
 });
 
 const STAGES = [1, 2, 3, 4, 5, 6, 7, 8];
-const FACTS = ["majorKeys", "minorKeys", "timeSignatures", "clefs"];
 const WRITTEN_SAMPLES = 200;
 
 const writtenFamilies = content.grades.flatMap((group) => families([group])
   .map((family) => ({ ...family, grade: group.grade })));
-
-// The key a question is set in: from its meta where it records one, else the
-// first "<key> <mode>" the prompt sets in bold or opens with ("In C major, ..."),
-// which is how keyed generators name their key. Questions that never show their
-// key (interval drills) record it in meta.
-const KEY_IN_PROMPT = /(?:<b>|^In )([A-G][♭♯b#]?) (?:(?:natural|harmonic|melodic) )?(major|minor)\b/;
-function keyOf(q) {
-  if (q.meta && q.meta.key && q.meta.mode) return { key: q.meta.key, mode: q.meta.mode };
-  const m = KEY_IN_PROMPT.exec(q.prompt);
-  return m && { key: m[1].replace("♭", "b").replace("♯", "#"), mode: m[2] };
-}
-
-const stavesOf = (q) => staffSpecsIn(q.prompt).flatMap((spec) => spec.staves || [spec]);
-
-function metreOf(q) {
-  return q.meta && (q.meta.type === "timesig" || q.meta.type === "metre") ? q.meta.sig : null;
-}
-
-function clefsOf(q) {
-  const clefs = stavesOf(q).map((staff) => staff.clef).filter(Boolean);
-  if (q.buildTask) clefs.push(q.buildTask.clef);
-  if (q.meta && q.meta.type === "clefRead") clefs.push(q.meta.clef);
-  return clefs;
-}
 
 function writtenSamples(family) {
   const r = rng.create(`written-scope-${family.id}`);
@@ -158,7 +133,7 @@ function writtenSamples(family) {
 describe("written scope table", () => {
   it("has every stage, each fact cumulative and free of repeats", () => {
     expect(Object.keys(WRITTEN_SCOPE).map(Number)).toEqual(STAGES);
-    STAGES.forEach((stage) => FACTS.forEach((fact) => {
+    STAGES.forEach((stage) => WRITTEN_FACTS.forEach((fact) => {
       const list = WRITTEN_SCOPE[stage][fact];
       const before = stage > 1 ? WRITTEN_SCOPE[stage - 1][fact] : [];
       expect(new Set(list).size, `${fact} at ${stage}`).toBe(list.length);
@@ -174,12 +149,21 @@ describe("written scope table", () => {
     });
   });
 
+  it("names only intervals the theory model spells the same way", () => {
+    const root = music.parseSpelled("C", 4);
+    WRITTEN_SCOPE[5].intervals.forEach((name) => {
+      const { number, quality } = music.parseIntervalName(name);
+      const top = music.transpose(root, number, quality);
+      expect(music.interval(root, top).name).toBe(name);
+    });
+  });
+
   it("is frozen", () => {
     expect(Object.isFrozen(WRITTEN_SCOPE)).toBe(true);
     STAGES.forEach((stage) => {
       expect(Object.isFrozen(WRITTEN_SCOPE[stage])).toBe(true);
       expect(Object.isFrozen(WRITTEN_SCOPE[stage].added)).toBe(true);
-      FACTS.forEach((fact) => expect(Object.isFrozen(WRITTEN_SCOPE[stage][fact])).toBe(true));
+      WRITTEN_FACTS.forEach((fact) => expect(Object.isFrozen(WRITTEN_SCOPE[stage][fact])).toBe(true));
     });
   });
 });
@@ -222,8 +206,8 @@ const WHOLE_SCOPE_DRILLS = [
   ["intervals.number.g2", "minorKeys"],
   ["harmony.tonic-triad.construct.g2", "majorKeys"],
   ["harmony.tonic-triad.construct.g2", "minorKeys"],
-  ["keys.degree-number.g2", "majorKeys", "added"],
-  ["keys.degree-number.g2", "minorKeys", "added"],
+  ["keys.degree-number.g2", "majorKeys"],
+  ["keys.degree-number.g2", "minorKeys"],
   ["harmony.tonic-triad.identify.g2", "majorKeys"],
   ["harmony.tonic-triad.identify.g2", "minorKeys"],
   ["rhythm.time-signature.simple.g2", "timeSignatures"],
@@ -234,12 +218,12 @@ const WHOLE_SCOPE_DRILLS = [
   ["keys.minor-scale.forms", "minorKeys"],
   ["intervals.quality.identify.g3", "majorKeys"],
   ["intervals.quality.identify.g3", "minorKeys"],
-  ["keys.degree-number.g3", "majorKeys", "added"],
-  ["keys.degree-number.g3", "minorKeys", "added"],
-  ["harmony.tonic-triad.identify.g3", "majorKeys", "added"],
-  ["harmony.tonic-triad.identify.g3", "minorKeys", "added"],
-  ["harmony.tonic-triad.construct.g3", "majorKeys", "added"],
-  ["harmony.tonic-triad.construct.g3", "minorKeys", "added"],
+  ["keys.degree-number.g3", "majorKeys"],
+  ["keys.degree-number.g3", "minorKeys"],
+  ["harmony.tonic-triad.identify.g3", "majorKeys"],
+  ["harmony.tonic-triad.identify.g3", "minorKeys"],
+  ["harmony.tonic-triad.construct.g3", "majorKeys"],
+  ["harmony.tonic-triad.construct.g3", "minorKeys"],
   ["rhythm.metre.simple-compound", "timeSignatures"],
   ["keys.signature.g4", "majorKeys"],
   ["keys.signature.g4", "minorKeys"],

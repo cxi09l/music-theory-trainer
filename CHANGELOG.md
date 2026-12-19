@@ -2,6 +2,22 @@
 
 ## Unreleased
 
+- Grades 1-5 written questions keep to each grade's specified content. The
+  scope table now records each grade's note values, rests, tuplets, interval
+  numbers and named intervals, chords, inversions, cadences and transposing
+  instruments as well as its keys, metres and clefs, and the drills draw
+  their answers and wrong choices from it: Grade 3 offers only the intervals
+  found above a key note, Grade 1 only the key signatures it sets, and no
+  grade meets a value, key or interval from a later one. Drills lean toward
+  what their grade adds, so at least half of a Grade 5 interval drill is
+  compound or chromatic intervals from any key note, and half of a key drill
+  uses the grade's new keys. Rhythm sums stay at the paper's scale (a breve
+  in crotchets, a double-dotted crotchet in semiquavers), Grade 3 interval
+  writing starts from the key note, and Grade 5 drops the septuplet, which it
+  does not set. Extract sets ask about and offer only the note values, rests
+  and intervals their grade sets, and Grade 5 beaming covers the grade's
+  settled metres as well as 5/8 and 7/8.
+
 - Extract question sets now follow the music-in-context section grade by
   grade: five parts at Grades 1-3 and ten at Grades 4 and 5, one per mark.
   Parts mix four forms, in the proportions the sample papers use: a

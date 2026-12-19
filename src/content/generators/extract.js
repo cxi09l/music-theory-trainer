@@ -38,7 +38,7 @@ const { pick, tieredChoices, staffBlock, a11y, keyName, cap, aOrAn, keyPitches, 
 const { pickScopeKey } = buildTasks;
 const { composeBar, flatten } = rhythmBuild;
 const { termMeaningQuestion, termsUpTo, signsUpTo, writtenForm, withSign, passageKindQuestion, PASSAGE_INSTRUMENTS } = terminology;
-const { INTERVAL_NAME_POOL, G4_INTERVAL_POOL, intervalNumberChoices } = intervals;
+const { intervalNumberChoices, intervalChoices: nameChoices } = intervals;
 const { SIGNS } = signsData;
 const { ORNAMENTS } = ornamentsData;
 const { SOUNDING_RANGES } = instrumentsData;
@@ -77,11 +77,7 @@ const EXTRACT_KINDS = {
 const REACH = 5;
 const ORDINAL_POSITION = ["first", "second", "third"];
 const NUMBER_WORD = { 2: "two", 3: "three", 4: "four", 5: "five", 6: "six", 7: "seven", 9: "nine", 12: "twelve" };
-const VALUE_NAMES = ["w", "h", "q", "8", "16"].map((d) => RM.VALUE_NAME[d]);
-const G5_INTERVAL_POOL = G4_INTERVAL_POOL.concat(G4_INTERVAL_POOL.map((name) => {
-  const [quality, num] = name.split(" ");
-  return `${quality} ${M.ordinal((num === "octave" ? 8 : parseInt(num, 10)) + 7)}`;
-}));
+const G5_INTERVAL_POOL = SCOPE[5].intervals;
 const MAX_ATTEMPTS = 40;
 
 // --- The extract ------------------------------------------------------------
@@ -565,9 +561,7 @@ function intervalChoices(rng, iv, grade) {
     const { choices: list, answer } = intervalNumberChoices(rng, iv.number, iv.semitones);
     return { ask: "Give the number of the interval", answer, choices: list };
   }
-  const pool = { 3: INTERVAL_NAME_POOL, 4: G4_INTERVAL_POOL }[grade] || G5_INTERVAL_POOL;
-  const sameNumber = pool.filter((x) => x.endsWith(" " + M.ordinal(iv.number)));
-  return { ask: "Name the interval (number and type)", answer: iv.name, choices: tieredChoices(rng, iv.name, [sameNumber, pool]) };
+  return { ask: "Name the interval (number and type)", answer: iv.name, choices: nameChoices(rng, iv.name, SCOPE[grade].intervals) };
 }
 
 function lowHigh(a, b) {
@@ -696,16 +690,19 @@ function sameRhythmFact(rng, ext) {
 
 const CROTCHET_SHARE = { 0.25: "a quarter of a crotchet", 0.5: "half a crotchet", 0.75: "three quarters of a crotchet", 1: "one crotchet" };
 
-// The last note, or a rest that is the only one in its bar.
+// The last note, or a rest that is the only one in its bar. Values and
+// rests the grade does not set are neither asked nor offered.
 function valueFact(rng, ext) {
   const ev = ext.events;
-  const rests = ev.map((e, i) => i).filter((i) => ev[i].rest && ev.filter((x, j) => x.rest && ext.barOf[j] === ext.barOf[i]).length === 1);
+  const { noteValues, rests: restNames } = SCOPE[ext.grade];
+  const rests = ev.map((e, i) => i).filter((i) => ev[i].rest && restNames.includes(RM.valueName(ev[i]))
+    && ev.filter((x, j) => x.rest && ext.barOf[j] === ext.barOf[i]).length === 1);
   const i = rests.length && rng.bool() ? pick(rng, rests) : ev.length - 1;
   const e = ev[i];
   const answer = RM.valueName(e);
-  const suffix = e.rest ? " rest" : "";
-  const pool = VALUE_NAMES.flatMap((v) => [v, `dotted ${v}`]).map((v) => v + suffix);
-  const near = [RM.valueName(Object.assign({}, e, { dots: e.dots ? 0 : 1 }))];
+  if (!(e.rest ? restNames : noteValues).includes(answer)) return null;
+  const pool = e.rest ? restNames : noteValues;
+  const near = [RM.valueName(Object.assign({}, e, { dots: e.dots ? 0 : 1 }))].filter((v) => pool.includes(v));
   const where = e.rest ? `the rest in bar ${ext.barOf[i]}` : `the last note of the ${ext.line}`;
   const beats = RM.valueTicks(e.duration, e.dots) / RM.TICKS_PER_CROTCHET;
   return {
@@ -815,7 +812,7 @@ function valuesFact(rng, ext) {
 // be read either way, so a name is asked only when both readings agree.
 function intervalCountFact(rng, ext) {
   if (ext.grade < 4) return null;
-  const pool = ext.grade === 4 ? G4_INTERVAL_POOL : G5_INTERVAL_POOL;
+  const pool = SCOPE[ext.grade].intervals;
   const name = (a, b) => M.interval(...lowHigh(a, b)).name;
   const ev = ext.events;
   const notes = soundingIn(ext);
