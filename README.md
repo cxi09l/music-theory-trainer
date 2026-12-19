@@ -120,6 +120,7 @@ index.html ── <script src="src/theme-boot.js">          theme before first p
 ├── src/ui/components.js              reusable, accessible DOM primitives
 ├── src/ui/keyboard.js                on-screen piano keyboard
 ├── src/ui/curriculum-dashboard.js    shared Learn and Aural navigator
+├── src/ui/grade-suggestion.js        "move to Grade N?" prompt (quiz end, Progress)
 ├── src/ui/lab-visuals.js             responsive diagrams for music-lab results
 ├── src/ui/lab.js                     shared four-stage lab + optional note
 ├── src/ui/router.js                  view routing + focus/announce on change

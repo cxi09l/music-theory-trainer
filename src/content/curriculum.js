@@ -64,13 +64,6 @@ const { triadFunctionQuestion, tonicTriadQuestion, chordIdQuestion, g5CadenceQue
   secondarySeventhQuestion, chromaticChordQuestion, augmentedSixthQuestion,
   secondaryDominantQuestion } = harmonyGenerators;
 
-// Topic key pools that are narrower than their grade's scope, or ordered
-// differently from it. Generators draw by index, so the order is behaviour.
-const G2_SIGNATURE_MAJORS = ["G", "D", "A", "F", "Bb", "Eb"];
-const G2_INTERVAL_ROOTS = ["C", "G", "D", "A", "F", "Bb"];
-const G2_TRIAD_BUILD_KEYS = ["C", "G", "D", "F", "Bb"];
-const G2_TRIAD_NAME_KEYS = ["C", "G", "D", "F", "Bb", "A", "Eb"];
-
 // A grade that introduces no signs gets no signs drill of its own: it would
 // only repeat the previous grade's.
 function termsAndSigns(grade) {
@@ -151,7 +144,7 @@ const grades = [
         why: "A major key a 5th higher keeps all but one note of the old key, and the one that changes is raised to become its new leading note. So each step round the circle of fifths adds exactly one sharp (or, going the other way, one flat). A relative minor shares its major's signature because it uses the same seven notes, starting from the major's 6th.",
         what: "<p>Major keys out to A, B♭ and E♭, plus the minor keys <b>A, E and D minor</b> - the relative minors of C, G and F major. The minor's signature comes from its <i>relative major</i>.</p>",
         questions: QM([
-          Q("keys.signature.major.g2", "Recognise Grade 2 major key signatures", "keys", "recognise", 2, (rng) => keySigSubset(rng, G2_SIGNATURE_MAJORS)),
+          Q("keys.signature.major.g2", "Recognise Grade 2 major key signatures", "keys", "recognise", 2, (rng) => keySigSubset(rng, SCOPE[2].majorKeys)),
           Q("keys.signature.minor.g2", "Recognise Grade 2 minor key signatures", "keys", "recognise", 2, (rng) => keySigSubset(rng, SCOPE[2].minorKeys, "minor")),
           Q("keys.relative.g2", "Pair relative major and minor keys", "keys", "recognise", 2, (rng) => relativeKeyQuestion(rng, SCOPE[2].minorKeys.map(M.relativeMajorOf))),
           Q("keys.degree-number.g2", "Number the degrees of Grade 2 scales", "keys", "recognise", 2, (rng) => degreeNumberQuestion(rng, SCOPE[2].added.majorKeys, SCOPE[2].added.minorKeys)),
@@ -171,7 +164,7 @@ const grades = [
         why: "Counting letter names gives an interval a number that ignores sharps and flats: C-E and C♯-E♭ are both 3rds, though they span different numbers of semitones. The number tells you how the notes sit on the staff; the exact size, the quality, is a separate fact you add later.",
         history: "Interval names are ordinal numbers inherited from Latin (<i>tertia</i>, 'third'; <i>quinta</i>, 'fifth'). Ordinals count positions starting from the first, so both end notes are counted and a note against itself is a unison, 'one', never zero. The older Greek names counted the same way: the 5th was <i>diapente</i>, 'through five'.",
         what: "<p>Count the lower note as 1 and step up the letters to the higher note. C up to G is C-D-E-F-G = a 5th. The same count works regardless of any sharps or flats.</p>",
-        questions: Q("intervals.number.g2", "Count Grade 2 intervals by number", "intervals", "calculate", 2, (rng) => intervalNumberQuestion(rng, G2_INTERVAL_ROOTS)),
+        questions: Q("intervals.number.g2", "Count Grade 2 intervals by number", "intervals", "calculate", 2, (rng) => intervalNumberQuestion(rng, SCOPE[2].majorKeys, SCOPE[2].minorKeys)),
       },
       {
         id: "g2-rhythm", title: "Note values & rests",
@@ -185,8 +178,8 @@ const grades = [
         history: "<i>Major</i> and <i>minor</i> are Latin for 'greater' and 'lesser': the major 3rd is the larger of the two 3rds.",
         what: "<p>The tonic triad is still root + 3rd + 5th on the key note. In a <b>minor</b> key the 3rd is a semitone lower than in major (A-C-E, not A-C♯-E), which is the whole difference in colour. The 5th is unchanged.</p>",
         questions: QM([
-          Q("harmony.tonic-triad.construct.g2", "Construct Grade 2 tonic triads", "harmony", "construct", 2, (rng) => buildTonicTriadQuestion(rng, G2_TRIAD_BUILD_KEYS)),
-          Q("harmony.tonic-triad.identify.g2", "Identify major and minor tonic triads", "harmony", "recognise", 2, (rng) => tonicTriadQuestion(rng, G2_TRIAD_NAME_KEYS, SCOPE[2].minorKeys)),
+          Q("harmony.tonic-triad.construct.g2", "Construct Grade 2 tonic triads", "harmony", "construct", 2, (rng) => buildTonicTriadQuestion(rng, SCOPE[2].majorKeys, SCOPE[2].minorKeys)),
+          Q("harmony.tonic-triad.identify.g2", "Identify major and minor tonic triads", "harmony", "recognise", 2, (rng) => tonicTriadQuestion(rng, SCOPE[2].majorKeys, SCOPE[2].minorKeys)),
         ], (rng) => rng.bool(0.3) ? 0 : 1),
       },
       {
@@ -312,7 +305,7 @@ const grades = [
       {
         id: "g4-triads", title: "Tonic, subdominant & dominant triads",
         why: "I, IV and V between them contain all seven notes of the scale - which is why so much music is built from just these three chords.",
-        what: "<p>A <b>triad</b> stacks two 3rds: a root, a 3rd and a 5th, all in <b>root position</b>. The three primary triads are built on the <b>tonic (I)</b>, <b>subdominant (IV)</b> and <b>dominant (V)</b>. Inversions of these chords are a Grade 5 topic.</p>",
+        what: "<p>A <b>triad</b> stacks two 3rds: a root, a 3rd and a 5th, all in <b>root position</b>. The three primary triads are built on the <b>tonic (I)</b>, <b>subdominant (IV)</b> and <b>dominant (V)</b>. In a minor key they come from the harmonic minor: <b>i</b> and <b>iv</b> are minor, but <b>V</b> is major because of the raised 7th (E-G♯-B in A minor). Inversions of these chords are a Grade 5 topic.</p>",
         questions: Q("harmony.primary-triads.function", "Identify primary-triad functions", "harmony", "recognise", 4, triadFunctionQuestion),
       },
       {
@@ -362,7 +355,7 @@ const grades = [
         id: "g5-chords", title: "Chords & cadences",
         why: "A Roman numeral names a chord by the scale degree of its root, so the label shows the chord's job in the key (I is home, V the dominant) whatever the key. An inversion changes which note is in the bass, and with it how settled the chord sounds, without changing its name. A cadence is the chord pair at a phrase end: V-I sounds closed partly because the leading note in V rises a semitone to the tonic while the bass moves from dominant to tonic.",
         history: "Roman numerals for chord roots appear in Vogler's writing in 1778 and were popularised by Gottfried Weber in 1817-21, who used capitals for major chords and small letters for minor ones. <i>Cadence</i> comes from Latin <i>cadere</i>, 'to fall'.",
-        what: "<p>Identify the triads on <b>I, ii, IV and V</b> in root position and first/second inversion. Recognise three cadences in C, G, D and F major: <b>perfect</b> (V-I), <b>plagal</b> (IV-I) and <b>imperfect</b> (ending on V). The <b>interrupted</b> cadence (V-vi) and building the <b>dominant seventh</b> (V7) appear now and then as extras, marked <i>Beyond Grade 5</i>; they do not count toward your Grade 5 level.</p><p class=\"muted\" style=\"font-size:.9em\"><b>Why these names?</b> 'Perfect' (V-I) is the most conclusive landing, ending on the 'perfect' stability of the tonic; it is strongest with both chords in root position, as written here, and an inverted chord weakens it without changing its name. 'Plagal' (IV-I) comes from Greek <i>plagios</i> (oblique); it was the 'Amen' cadence of church music, approaching home from the subdominant below rather than the dominant above - quieter and less forceful. 'Interrupted' (V-vi) tricks the ear: the dominant sets up an expected resolution to I, then goes somewhere else instead.</p>",
+        what: "<p>Identify the triads on <b>I, ii, IV and V</b> in root position and first/second inversion. In a minor key, using the harmonic minor, they are <b>i, ii°, iv and V</b>. Recognise three cadences in C, G, D and F major: <b>perfect</b> (V-I), <b>plagal</b> (IV-I) and <b>imperfect</b> (ending on V). The <b>interrupted</b> cadence (V-vi) and building the <b>dominant seventh</b> (V7) appear now and then as extras, marked <i>Beyond Grade 5</i>; they do not count toward your Grade 5 level.</p><p class=\"muted\" style=\"font-size:.9em\"><b>Why these names?</b> 'Perfect' (V-I) is the most conclusive landing, ending on the 'perfect' stability of the tonic; it is strongest with both chords in root position, as written here, and an inverted chord weakens it without changing its name. 'Plagal' (IV-I) comes from Greek <i>plagios</i> (oblique); it was the 'Amen' cadence of church music, approaching home from the subdominant below rather than the dominant above - quieter and less forceful. 'Interrupted' (V-vi) tricks the ear: the dominant sets up an expected resolution to I, then goes somewhere else instead.</p>",
         questions: QM([
           Q("harmony.dominant-seventh.construct", "Construct dominant seventh chords (beyond Grade 5)", "harmony", "construct", 5, (rng) => beyondGrade5(buildDominantSeventhQuestion(rng, SCOPE[5].majorKeys))),
           Q("harmony.chord.function-inversion", "Identify chord function and inversion", "harmony", "calculate", 5, chordIdQuestion),
@@ -438,7 +431,7 @@ const grades = [
       {
         id: "g6-chords", title: "Dominant & supertonic 7ths",
         why: "The dominant 7th holds two notes that each lie a semitone from a note of the tonic chord. In C major it is G-B-D-F: B, the leading note, rises to C, and F, the 7th, falls to E. Those two semitone steps, a tritone apart and moving inward, are why V7 resolves so firmly onto I.",
-        what: "<p><b>V7</b> adds a minor 7th above the dominant triad (e.g. G-B-D-F in C major). The tritone between the 3rd and 7th of the chord (B-F) resolves inward: B rises to C (the tonic), F falls to E (the 3rd). It has four positions - root position plus three inversions (V7, V7b, V7c, V7d). The <b>supertonic 7th (ii7)</b> commonly precedes V; at Grade 6 it appears in root position (figure 7) and first inversion (figure 6/5).</p>",
+        what: "<p><b>V7</b> adds a minor 7th above the dominant triad (e.g. G-B-D-F in C major). The tritone between the 3rd and 7th of the chord (B-F) resolves inward: B rises to C (the tonic), F falls to E (the 3rd). It has four positions - root position plus three inversions (V7, V7b, V7c, V7d). The <b>supertonic 7th (ii7)</b> commonly precedes V; at Grade 6 it appears in root position (figure 7) and first inversion (figure 6/5). In a minor key its triad is diminished, so the chord is half-diminished, <b>iiø7</b> (B-D-F-A in A minor).</p>",
         questions: QM([
           Q("harmony.dominant-seventh.identify", "Identify dominant seventh chords", "harmony", "recognise", 6, dominant7thNotationQuestion),
           Q("harmony.supertonic-seventh.identify", "Identify supertonic seventh chords", "harmony", "recognise", 6, supertonic7thQuestion),

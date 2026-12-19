@@ -128,10 +128,11 @@ const writtenFamilies = content.grades.flatMap((group) => families([group])
 
 // The key a question is set in: from its meta where it records one, else the
 // first "<key> <mode>" the prompt sets in bold or opens with ("In C major, ..."),
-// which is how keyed generators name their key.
+// which is how keyed generators name their key. Questions that never show their
+// key (interval drills) record it in meta.
 const KEY_IN_PROMPT = /(?:<b>|^In )([A-G][♭♯b#]?) (?:(?:natural|harmonic|melodic) )?(major|minor)\b/;
 function keyOf(q) {
-  if (q.meta && (q.meta.type === "keysig" || q.meta.type === "keyRead")) return { key: q.meta.key, mode: q.meta.mode };
+  if (q.meta && q.meta.key && q.meta.mode) return { key: q.meta.key, mode: q.meta.mode };
   const m = KEY_IN_PROMPT.exec(q.prompt);
   return m && { key: m[1].replace("♭", "b").replace("♯", "#"), mode: m[2] };
 }
@@ -211,10 +212,16 @@ const WHOLE_SCOPE_DRILLS = [
   ["keys.degree-number.g1", "majorKeys"],
   ["harmony.tonic-triad.construct.g1", "majorKeys"],
   ["harmony.tonic-triad.identify.g1", "majorKeys"],
+  ["intervals.number.g1", "majorKeys"],
   ["rhythm.time-signature.simple.g1", "timeSignatures"],
   ["notation.note.read", "clefs"],
   ["notation.note.construct", "clefs"],
+  ["keys.signature.major.g2", "majorKeys"],
   ["keys.signature.minor.g2", "minorKeys"],
+  ["intervals.number.g2", "majorKeys"],
+  ["intervals.number.g2", "minorKeys"],
+  ["harmony.tonic-triad.construct.g2", "majorKeys"],
+  ["harmony.tonic-triad.construct.g2", "minorKeys"],
   ["keys.degree-number.g2", "majorKeys", "added"],
   ["keys.degree-number.g2", "minorKeys", "added"],
   ["harmony.tonic-triad.identify.g2", "majorKeys"],
@@ -223,6 +230,10 @@ const WHOLE_SCOPE_DRILLS = [
   ["keys.signature.major.g3", "majorKeys"],
   ["keys.signature.minor.g3", "minorKeys"],
   ["keys.minor-scale.construct-leading-note", "minorKeys"],
+  ["keys.minor-scale.melodic-descending", "minorKeys"],
+  ["keys.minor-scale.forms", "minorKeys"],
+  ["intervals.quality.identify.g3", "majorKeys"],
+  ["intervals.quality.identify.g3", "minorKeys"],
   ["keys.degree-number.g3", "majorKeys", "added"],
   ["keys.degree-number.g3", "minorKeys", "added"],
   ["harmony.tonic-triad.identify.g3", "majorKeys", "added"],
@@ -232,13 +243,36 @@ const WHOLE_SCOPE_DRILLS = [
   ["rhythm.metre.simple-compound", "timeSignatures"],
   ["keys.signature.g4", "majorKeys"],
   ["keys.signature.g4", "minorKeys"],
+  ["keys.scale-degree.names", "majorKeys"],
+  ["keys.scale-degree.names", "minorKeys"],
+  ["harmony.primary-triads.function", "majorKeys"],
+  ["harmony.primary-triads.function", "minorKeys"],
   ["rhythm.metre.simple-compound.g4", "timeSignatures"],
   ["notation.clef.alto", "clefs", "added"],
   ["keys.identify.g5", "majorKeys"],
   ["keys.identify.g5", "minorKeys"],
   ["harmony.dominant-seventh.construct", "majorKeys"],
+  ["harmony.chord.function-inversion", "majorKeys"],
+  ["harmony.chord.function-inversion", "minorKeys"],
+  ["terminology.ornaments.sign", "majorKeys"],
+  ["terminology.ornaments.sign", "minorKeys"],
   ["rhythm.metre.irregular", "timeSignatures", "added"],
   ["notation.clefs.four", "clefs"],
+  ["harmony.dominant-seventh.positions", "majorKeys"],
+  ["harmony.dominant-seventh.positions", "minorKeys"],
+  ["harmony.dominant-seventh.identify", "majorKeys"],
+  ["harmony.dominant-seventh.identify", "minorKeys"],
+  ["harmony.supertonic-seventh.identify", "majorKeys"],
+  ["harmony.supertonic-seventh.identify", "minorKeys"],
+  ["harmony.non-chord-notes", "majorKeys"],
+  ["harmony.figured-bass.g7", "majorKeys"],
+  ["harmony.figured-bass.g7", "minorKeys"],
+  ["harmony.chromatic-chords.g7", "majorKeys"],
+  ["harmony.chromatic-chords.g7", "minorKeys"],
+  ["harmony.secondary-sevenths", "majorKeys"],
+  ["harmony.augmented-sixths", "majorKeys"],
+  ["harmony.augmented-sixths", "minorKeys"],
+  ["harmony.secondary-dominants", "majorKeys"],
 ];
 
 function drawn(q, fact) {

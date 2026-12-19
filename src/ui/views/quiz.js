@@ -23,6 +23,7 @@ import audio from "../../audio.js";
 import audioPiano from "../../audio-piano.js";
 import srs from "../../core/srs.js";
 import labs from "../../labs.js";
+import gradeSuggestion from "../grade-suggestion.js";
 import labApi from "../lab.js";
 import modes from "../quiz/answer-modes.js";
 import takes from "../quiz/takes.js";
@@ -522,6 +523,11 @@ function render(main, ctx, arg) {
         card.appendChild(C.el(`<p class="muted" style="font-size:.86rem;margin:12px 0 0">Those came back into the rotation - they'll resurface sooner in your next session.</p>`));
       }
       view.appendChild(card);
+    }
+
+    if (!single) {
+      const suggestion = gradeSuggestion.card(ctx, { respectDismissal: true });
+      if (suggestion) view.appendChild(suggestion);
     }
 
     const row = C.el(`<div style="display:flex;gap:10px;flex-wrap:wrap"></div>`);

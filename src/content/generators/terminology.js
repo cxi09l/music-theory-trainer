@@ -13,9 +13,11 @@ import ornamentsData from "../data/ornaments.js";
 import termsData from "../data/terms.js";
 import signsData from "../data/signs.js";
 import instrumentsData from "../data/instruments.js";
+import buildTasks from "../build-tasks.js";
 
-const { pick, choices, tieredChoices, staffBlock, a11y, keyName, aOrAn, cap, noteList, stepInKey,
-  phrase, tieSpec } = helpers;
+const { pick, choices, tieredChoices, staffBlock, a11y, aOrAn, cap, noteList, stepInKey, phrase,
+  tieSpec } = helpers;
+const { pickScopeKey } = buildTasks;
 const { ORNAMENTS, ORNAMENT_HISTORY } = ornamentsData;
 const { TERMS, LANG_NAME } = termsData;
 const { SIGNS } = signsData;
@@ -66,14 +68,12 @@ function ornamentQuestion(rng) {
 // realisation and name its sign, or read a sign and say which notes it plays.
 // Restricted to the multi-note ornaments, whose realisations are distinctive.
 const REALISED_ORNAMENTS = ORNAMENTS.filter((o) => o.shape.length >= 3);
-const G5_ORNAMENT_KEYS = ["C", "G", "D", "A", "E", "F", "Bb", "Eb", "Ab"];
 function ornamentSignQuestion(rng) {
   const o = pick(rng, REALISED_ORNAMENTS);
-  const key = pick(rng, G5_ORNAMENT_KEYS);
-  const sig = M.keySignature(key, "major");
+  const { key, mode, label: k } = pickScopeKey(rng, 5);
+  const sig = M.keySignature(key, mode);
   const main = stepInKey(M.spelled("E", 0, 4), rng.int(0, 7), sig);
   const played = realise(o, main, sig);
-  const k = `${keyName(key)} major`;
   if (rng.bool()) {
     const written = played.map((n, i) => Object.assign({}, n, { duration: i === played.length - 1 ? "q" : "16" }));
     const spec = { clef: "treble", keySignature: sig, notes: written, beams: [[0, played.length - 2]] };

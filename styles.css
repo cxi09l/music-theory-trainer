@@ -507,6 +507,9 @@ main { max-width: var(--maxw); margin: 0 auto; padding: clamp(18px, 3.5vw, 40px)
 
 .build-panel { margin-top: 12px; }
 .build-actions { margin-top: 12px; display: flex; gap: 10px; flex-wrap: wrap; }
+.grade-suggestion > p { margin: 4px 0 14px; }
+.grade-suggestion > p:only-child { margin: 0; }
+.grade-suggestion-actions { display: flex; gap: 10px; flex-wrap: wrap; }
 
 /* Inline piano keyboard. */
 .kb-wrap { margin: 10px 0 4px; overflow-x: auto; }

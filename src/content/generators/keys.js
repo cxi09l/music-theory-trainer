@@ -13,7 +13,7 @@ import buildTasks from "../build-tasks.js";
 
 const { pick, choices, tieredChoices, taggedChoices, staffBlock, a11y, keyName, cap, sigCount,
   sigOrder } = helpers;
-const { pickKeyAndMode } = buildTasks;
+const { pickKeyAndMode, pickScopeKey } = buildTasks;
 const SCOPE = curriculum.WRITTEN_SCOPE;
 
 // The reverse of naming a key's signature: read the drawn signature.
@@ -69,11 +69,10 @@ function keySigSubset(rng, keys, mode) {
 
 // Minor keys use the harmonic form, whose degrees the specification numbers.
 function degreeNumberQuestion(rng, majors, minors = []) {
-  const { key, mode } = pickKeyAndMode(rng, majors, minors);
+  const { key, mode, label: keyLabel } = pickKeyAndMode(rng, majors, minors);
   const sc = M.scale(key, mode === "minor" ? "harmonicMinor" : "major");
   const degree = rng.int(2, 7);
   const note = sc[degree - 1];
-  const keyLabel = `${keyName(key)} ${mode}`;
   const spec = { clef: "treble", keySignature: M.keySignature(key, mode), notes: [note] };
   const correct = String(degree);
   return {
@@ -105,7 +104,6 @@ function relativeKeyQuestion(rng, majors) {
   };
 }
 
-const MINOR_SCALE_ROOTS = ["A", "D", "E", "G", "C", "B"];
 const MINOR_FORMS = [["naturalMinor", "natural minor"], ["harmonicMinor", "harmonic minor"], ["melodicMinorAsc", "melodic (ascending) minor"]];
 const MELODIC_FORMS = {
   natural: "Neither raised (as in natural minor)",
@@ -114,7 +112,7 @@ const MELODIC_FORMS = {
 };
 // The raised 6th and 7th appear only going up, so both directions are asked.
 function melodicMinorQuestion(rng) {
-  const root = pick(rng, MINOR_SCALE_ROOTS);
+  const root = keyName(pick(rng, SCOPE[3].minorKeys));
   const up = rng.bool();
   const notes = up ? M.scale(root, "melodicMinorAsc") : M.scale(root, "naturalMinor").slice().reverse();
   const dir = up ? "ascending" : "descending";
@@ -133,7 +131,7 @@ function melodicMinorQuestion(rng) {
   };
 }
 function minorFormQuestion(rng) {
-  const root = pick(rng, MINOR_SCALE_ROOTS);
+  const root = keyName(pick(rng, SCOPE[3].minorKeys));
   const [type, label] = pick(rng, MINOR_FORMS);
   const note = type === "harmonicMinor"
     ? " The 7th is raised a semitone to create a leading note - a semitone below the tonic - so the V chord becomes major and the V→I cadence has the same strong pull as in major. The side-effect is an augmented 2nd between the 6th and raised 7th."
@@ -151,11 +149,11 @@ function minorFormQuestion(rng) {
   };
 }
 
-const DEGREE_NAME_KEYS = ["C", "G", "D", "A", "E", "F", "Bb", "Eb", "B"];
+// Minor keys use the harmonic form, whose raised 7th is the leading note.
 function degreeNameQuestion(rng) {
-  const key = pick(rng, DEGREE_NAME_KEYS);
+  const { key, mode, label: k } = pickScopeKey(rng, 4);
   const degree = rng.int(1, 7);
-  const sc = M.scale(key, "major");
+  const sc = M.scale(key, mode === "minor" ? "harmonicMinor" : "major");
   const noteName = M.spelledName(sc[degree - 1]);
   const correct = M.degreeName(degree);
   const blurbs = {
@@ -167,13 +165,13 @@ function degreeNameQuestion(rng) {
     submediant: "midpoint between the tonic and the subdominant below it, just as the mediant is the midpoint between the tonic and the dominant above it (Latin <i>sub</i> = below)",
     "leading note": "a semitone below the tonic, leaning up into it - the 'leader' toward home. This name only applies in major and harmonic/melodic (ascending) minor, where the 7th is raised; in natural minor the 7th sits a whole tone below the tonic and is called the <i>subtonic</i> instead.",
   };
-  const spec = { clef: "treble", keySignature: M.keySignature(key, "major"), notes: [sc[degree - 1]] };
+  const spec = { clef: "treble", keySignature: M.keySignature(key, mode), notes: [sc[degree - 1]] };
   return {
-    prompt: `In ${key} major, what is the technical name of this note (degree ${degree}, <b>${noteName}</b>)?` + staffBlock(spec),
-    a11yText: a11y(`In ${key} major, the technical name of degree ${degree}, ${noteName}.`, spec),
+    prompt: `In ${k}, what is the technical name of this note (degree ${degree}, <b>${noteName}</b>)?` + staffBlock(spec),
+    a11yText: a11y(`In ${k}, the technical name of degree ${degree}, ${noteName}.`, spec),
     choices: choices(rng, correct, M.DEGREE_NAMES),
     answer: correct,
-    explanation: `Degree ${degree} of ${key} major is <b>${noteName}</b>, the <b>${correct}</b> - ${blurbs[correct]}.`,
+    explanation: `Degree ${degree} of ${k} is <b>${noteName}</b>, the <b>${correct}</b> - ${blurbs[correct]}.`,
     audio: () => audio.note(sc[degree - 1]),
   };
 }

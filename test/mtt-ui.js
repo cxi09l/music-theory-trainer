@@ -7,6 +7,7 @@ import icons from "../src/ui/icons.js";
 import components from "../src/ui/components.js";
 import keyboard from "../src/ui/keyboard.js";
 import curriculumDashboard from "../src/ui/curriculum-dashboard.js";
+import gradeSuggestion from "../src/ui/grade-suggestion.js";
 import labVisuals from "../src/ui/lab-visuals.js";
 import lab from "../src/ui/lab.js";
 import router from "../src/ui/router.js";
@@ -36,7 +37,7 @@ import app from "../src/ui/app.js";
 export default {
   app,
   ui: {
-    icons, components, keyboard, curriculumDashboard, labVisuals, lab, router,
+    icons, components, keyboard, curriculumDashboard, gradeSuggestion, labVisuals, lab, router,
     answerModes, pianoCapture, takes, performedMode, explainers,
     views: {
       data: dataView, home: homeView, learn: learnView, quiz: quizView, placement: placementView,

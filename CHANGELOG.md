@@ -6,6 +6,21 @@
   hosted site, or serve a downloaded copy with a local web server (`npm start`
   in the project folder). Browsers won't run the app's code from a file, so a
   page opened that way shows a short note saying this instead of the app.
+- The app now suggests a change of working grade from your practice. Once
+  you're solid through your grade, the end of a daily session offers the next
+  one; if you're struggling at your grade and the one below isn't secure, it
+  offers a step down. Nothing changes until you accept, and a declined
+  suggestion stays quiet until your results point somewhere new. Progress
+  shows the same suggestion and a "Re-check my level" link to the placement
+  check.
+- Written-theory drills now use every key their grade allows. Grade 2 adds
+  E♭ major and the minor keys to interval numbers and tonic-triad building, and
+  C major to key signatures. Grade 3 minor-scale drills cover all minor keys to
+  four sharps or flats, and Grade 3 intervals all keys to four. Technical names
+  and primary triads (Grade 4), chord inversions and ornaments (Grade 5) now
+  include minor keys. From Grade 6 the harmony drills range over every major
+  and minor key, including those with seven sharps or flats, and the
+  supertonic 7th in a minor key is labelled half-diminished (iiø7).
 - A wrong answer now names the slip that probably caused it, for many more
   question types: note values and dots, which number of a time signature is
   which, simple and compound time, relative and parallel minor keys, reading a
