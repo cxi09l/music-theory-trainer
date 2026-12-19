@@ -76,7 +76,8 @@ const listFiles = (dir) => readdirSync(path.join(root, dir), { recursive: true }
 describe("service worker precache", () => {
   it("covers every app file the page or a lazy loader can request", async () => {
     const cached = new Set(precachedPaths(await installedWorker()));
-    const linked = [...read("index.html").matchAll(/(?:src|href)="([^"#][^"]*)"/g)].map((m) => m[1]);
+    const linked = [...read("index.html").matchAll(/(?:src|href)="([^"#][^"]*)"/g)].map((m) => m[1])
+      .filter((url) => !/^https?:\/\//.test(url));
     const shipped = listFiles("src").filter((f) => f.endsWith(".js"));
     for (const file of [...linked, ...shipped, ...listFiles("icons")]) expect(cached, file).toContain(file);
   });

@@ -8,7 +8,7 @@
 "use strict";
 
 const CACHE_PREFIX = "motif-shell-";
-const CACHE = CACHE_PREFIX + "v1";
+const CACHE = CACHE_PREFIX + "v2";
 
 const SHELL = [
   "index.html",
