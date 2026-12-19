@@ -52,23 +52,45 @@ function chooseStage(rng, grade, allowed) {
   return rng.pickWeighted(offered, (s) => weights[STAGES.indexOf(s)] || 0.0001);
 }
 
-// A sub-rng seeded from `rng`, so two phrases built from it match bar for
-// bar except where their specs differ.
-function twinSeed(rng) {
-  return "twin-" + rng.int(0, 1e9);
-}
-
 function phrase(rng, spec) {
   const p = phraseEngine.generatePhrase(rng, Object.assign({
     keys: MAJOR_KEYS, minorKeys: MINOR_KEYS, mode: "either",
     metre: rng.pick(["2/4", "3/4", "4/4", "6/8"]), bars: 4, cadence: "perfect",
   }, spec));
-  return { score: p, facts: p, source: { kind: "generated" } };
+  return Object.assign(generated(p), { facts: p });
+}
+
+function generated(score) {
+  return { score, source: { kind: "generated" } };
+}
+
+// Scores played end to end, each starting at the bar after the last ends.
+function joinScores(scores) {
+  const events = [];
+  let offset = 0;
+  scores.forEach(function (s) {
+    s.events.forEach((e) => events.push(Object.assign({}, e, { at: e.at + offset })));
+    offset += s.bars * s.beatsPerBar * s.beatUnit;
+  });
+  return { beatsPerBar: scores[0].beatsPerBar, beatUnit: scores[0].beatUnit, events };
+}
+
+// The stimulus fields of a question's meta.
+function meta(stage, stim, cls) {
+  const source = stim ? stim.source : { kind: "generated" };
+  return { stimulus: { class: cls || "contextual", stage, source: source.kind,
+    excerptId: source.kind === "excerpt" ? source.excerpt.id : undefined } };
+}
+
+// An excerpt played at its composer's tempo (build.py gives a conventional
+// one for its tempo word when no metronome mark is printed).
+function excerptTempo(ex) {
+  return { bpm: ex.tempo.bpm };
 }
 
 // Two phrases from one seed, identical in everything but the overrides.
 function twins(rng, base, overridesA, overridesB) {
-  const seed = twinSeed(rng);
+  const seed = "twin-" + rng.int(0, 1e9);
   const a = phrase(R.create(seed), Object.assign({}, base, overridesA));
   const b = phrase(R.create(seed), Object.assign({}, base, overridesB));
   return [a, b];
@@ -112,7 +134,7 @@ function playableSequence(parts, gapSec) {
   parts.forEach(function (part) {
     const rendered = performance.render(part.stimulus.score, part.perf);
     rendered.forEach((e) => all.push(Object.assign({}, e, { at: e.at + offset })));
-    offset += performance.duration(rendered) + gap;
+    offset += performance.end(rendered) + gap;
   });
   return function () { audio().events(all, 1); };
 }
@@ -126,7 +148,7 @@ function credit(stimulus) {
   return `<p class="muted excerpt-credit">${ex.composer} (${ex.lifespan}): ${ex.work}</p>`;
 }
 
-const api = { STAGES, PARALLEL_TONICS, MAJOR_KEYS, MINOR_KEYS, stageWeights, chooseStage, phrase, twins,
+const api = { PARALLEL_TONICS, MAJOR_KEYS, MINOR_KEYS, chooseStage, phrase, generated, joinScores, meta, excerptTempo, twins,
   excerptStimulus, withTransfer, pickByAnswer, excerpts, playable, playableSequence, credit };
 
 export default api;

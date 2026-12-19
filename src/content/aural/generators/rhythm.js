@@ -29,11 +29,7 @@ const METRE_EVIDENCE = {
   "6/8": "two main beats, each divided into three quavers: a lilting ONE-and-a TWO-and-a",
 };
 
-function meta(stage, stim, cls) {
-  const source = stim ? stim.source : { kind: "generated" };
-  return { stimulus: { class: cls || "contextual", stage, source: source.kind,
-    excerptId: source.kind === "excerpt" ? source.excerpt.id : undefined } };
-}
+const { meta } = S;
 
 // A phrase or excerpt in one of `metres`, for a question about its metre.
 function metreStimulus(rng, grade, metres) {
@@ -41,7 +37,7 @@ function metreStimulus(rng, grade, metres) {
   const stage = S.chooseStage(rng, grade, S.withTransfer(["generalise"], excerpts));
   if (stage === "transfer") {
     const ex = S.pickByAnswer(rng, excerpts, (e) => e.facts.metre);
-    return { stage, stim: S.excerptStimulus(ex), metre: ex.facts.metre, bpm: (ex.tempo && ex.tempo.bpm) || 96 };
+    return { stage, stim: S.excerptStimulus(ex), metre: ex.facts.metre, bpm: ex.tempo.bpm };
   }
   const metre = pick(rng, metres);
   return { stage, stim: S.phrase(rng, { metre, bars: 4 }), metre, bpm: metre === "6/8" ? rng.int(56, 72) : rng.int(88, 112) };
@@ -156,7 +152,7 @@ function clapBackQuestion(rng, grade, allowCompound) {
     beatsPerBar = compound ? 3 : Number(signature.split("/")[0]);
     bars = ex.facts.clap.bars;
     notes = ex.facts.clap.notes;
-    bpm = (ex.tempo && ex.tempo.bpm) || 100;
+    bpm = ex.tempo.bpm;
   } else {
     compound = allowCompound && rng.int(0, 3) === 3;
     beatsPerBar = compound ? 3 : pick(rng, [2, 3, 4]);

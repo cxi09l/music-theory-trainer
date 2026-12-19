@@ -431,7 +431,6 @@ def score_excerpt(piece, first, last, uses, stop=None):
         "beatsPerBar": beats,
         "beatUnit": unit,
         "tempo": rules.tempo_of(marks["tempoText"], marks["bpm"]),
-        "keySharps": value_at(piece.ks, start),
         "marks": {k: marks[k] for k in ("dynamics", "hairpins", "texts", "before")},
         "n": cut,
         "facts": facts,

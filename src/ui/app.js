@@ -183,12 +183,12 @@ function boot(opts) {
     }).catch(() => ctx.persistStatus);
   }
 
-  excerpts.load();
   theme.applyTheme();
   header.syncHeader();
   router.fromHash(); // open the page named in the URL hash (or home)
 
   saveWarning.renderSaveWarning();
+  excerpts.load();
 
   // After first paint: request durable storage, reconcile local copies, then
   // sync with the GitHub Gist if the user is connected.

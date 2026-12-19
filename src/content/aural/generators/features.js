@@ -31,11 +31,7 @@ function tempoWord(bpm) {
   return "fast";
 }
 
-function meta(stage, stim, cls) {
-  const source = stim ? stim.source : { kind: "generated" };
-  return { stimulus: { class: cls || "contextual", stage, source: source.kind,
-    excerptId: source.kind === "excerpt" ? source.excerpt.id : undefined } };
-}
+const { meta } = S;
 
 // Performance settings unrelated to the question, drawn from the rng so
 // they vary freely and never track the answer.
@@ -48,11 +44,6 @@ function freeLevel(rng) { return pick(rng, ["mp", "mf"]); }
 function creditLine(stim) {
   const c = S.credit(stim);
   return c ? ` ${c}` : "";
-}
-
-// The excerpt's own tempo, or a moderate one.
-function excerptTempo(ex) {
-  return { bpm: (ex.tempo && ex.tempo.bpm) || 96 };
 }
 
 // --- Dynamics ----------------------------------------------------------------
@@ -98,7 +89,7 @@ function levelQuestion(rng, grade) {
   const ans = isLoud ? LOUD : QUIET;
   return {
     prompt: `Listen: is this music <strong>loud</strong> or <strong>quiet</strong>?`,
-    audio: S.playable(stim, { dynamics: { level }, tempo: stage === "transfer" ? excerptTempo(stim.score) : freeTempo(rng), articulation: freeArticulation(rng) }),
+    audio: S.playable(stim, { dynamics: { level }, tempo: stage === "transfer" ? S.excerptTempo(stim.score) : freeTempo(rng), articulation: freeArticulation(rng) }),
     choices: choices(rng, ans, [LOUD, QUIET], 2),
     answer: ans,
     explanation: (isLoud
@@ -135,7 +126,7 @@ function changeQuestion(rng, grade) {
     prompt: `Listen: does this music get <strong>louder</strong> or <strong>quieter</strong>?`,
     audio: S.playable(stim, {
       dynamics: { level: levels[change][0], change, to: levels[change][1], from },
-      tempo: stage === "transfer" ? excerptTempo(stim.score) : freeTempo(rng),
+      tempo: stage === "transfer" ? S.excerptTempo(stim.score) : freeTempo(rng),
       articulation: freeArticulation(rng),
     }),
     choices: choices(rng, ans, [CRESC, DIM], 2),
@@ -193,7 +184,7 @@ function articulationQuestion(grade) {
     const ans = legato ? LEGATO : STACCATO;
     return {
       prompt: `Listen: are these notes played <strong>smoothly</strong> or <strong>detached</strong>?`,
-      audio: S.playable(stim, { articulation, tempo: stage === "transfer" ? excerptTempo(stim.score) : freeTempo(rng), dynamics: { level } }),
+      audio: S.playable(stim, { articulation, tempo: stage === "transfer" ? S.excerptTempo(stim.score) : freeTempo(rng), dynamics: { level } }),
       choices: choices(rng, ans, [LEGATO, STACCATO], 2),
       answer: ans,
       explanation: (legato
@@ -220,7 +211,7 @@ function tempoQuestion(grade) {
       stim = S.excerptStimulus(ex);
       change = ex.facts.tempoChange.change;
       from = ex.facts.tempoChange.from || 0;
-      bpm = excerptTempo(ex).bpm;
+      bpm = S.excerptTempo(ex).bpm;
     } else {
       stim = S.phrase(rng, { bars: 8 });
       change = pick(rng, ["accel", "rit", "steady"]);
@@ -293,7 +284,7 @@ function tonalityQuestion(grade) {
     const ans = facts.mode === "minor" ? "Minor" : "Major";
     return {
       prompt: `Listen to this passage. Is it in a <strong>major</strong> or a <strong>minor</strong> key?`,
-      audio: S.playable(stim, stage === "transfer" ? Object.assign({}, perf, { tempo: excerptTempo(stim.score) }) : perf),
+      audio: S.playable(stim, stage === "transfer" ? Object.assign({}, perf, { tempo: S.excerptTempo(stim.score) }) : perf),
       choices: choices(rng, ans, ["Major", "Minor"], 2),
       answer: ans,
       explanation: `That was <b>${ans.toLowerCase()}</b>. ${tonalityEvidence(facts)}${creditLine(stim)}`,
@@ -328,7 +319,7 @@ function characterQuestion(grade) {
       const ch = CHARACTERS.find((c) => c.name === ex.facts.character.word);
       return {
         prompt: `Listen to this passage. Which word best describes its <strong>character</strong>?`,
-        audio: S.playable(stim, { tempo: excerptTempo(ex), articulation: ex.facts.articulation || ch.articulation, dynamics: { level: (ex.facts.dynamics && ex.facts.dynamics.level) || ch.level } }),
+        audio: S.playable(stim, { tempo: S.excerptTempo(ex), articulation: ex.facts.articulation || ch.articulation, dynamics: { level: (ex.facts.dynamics && ex.facts.dynamics.level) || ch.level } }),
         choices: choices(rng, ch.name, CHARACTERS.map((c) => c.name), 4),
         answer: ch.name,
         explanation: `<b>${ch.name}</b>. The composer's own heading is <em>${ex.facts.character.marking}</em>: <em>${ex.facts.character.keyword}</em> means ${ex.facts.character.meaning}. Listen for how tempo, articulation and accompaniment carry that character.${creditLine(stim)}`,
@@ -393,7 +384,7 @@ function styleQuestion(grade) {
       const period = ex.facts.period;
       return {
         prompt: `Listen to this passage. Which <strong>period</strong> does it come from?`,
-        audio: S.playable(stim, { tempo: excerptTempo(ex), articulation: ex.facts.articulation || "legato", dynamics: { level: (ex.facts.dynamics && ex.facts.dynamics.level) || "mf" } }),
+        audio: S.playable(stim, { tempo: S.excerptTempo(ex), articulation: ex.facts.articulation || "legato", dynamics: { level: (ex.facts.dynamics && ex.facts.dynamics.level) || "mf" } }),
         choices: rng.shuffle(PERIODS.slice()),
         answer: period.name,
         explanation: `<b>${period.name}</b>. Music of this period typically has ${period.evidence}.${creditLine(stim)}`,
@@ -446,7 +437,7 @@ function textureQuestion(grade) {
       type = ex.facts.texture;
     } else {
       type = pick(rng, Object.keys(TEXTURES));
-      if (type === "twoLines") stim = { score: twoLineScore(rng), source: { kind: "generated" } };
+      if (type === "twoLines") stim = S.generated(twoLineScore(rng));
       else {
         const p = S.phrase(rng, { accompaniment: pick(rng, ["block", "waltz", "alberti"]), metre: pick(rng, ["3/4", "4/4"]) });
         if (type === "single") p.score = Object.assign({}, p.score, { events: p.score.events.filter((e) => e.voice === "melody") });
@@ -456,7 +447,7 @@ function textureQuestion(grade) {
     const ans = TEXTURES[type];
     return {
       prompt: `Listen to the <strong>texture</strong>: is it a single line, a melody with accompaniment, or two independent moving lines?`,
-      audio: S.playable(stim, { tempo: stage === "transfer" ? excerptTempo(stim.score) : freeTempo(rng), articulation: "legato", dynamics: { level: "mf" } }),
+      audio: S.playable(stim, { tempo: stage === "transfer" ? S.excerptTempo(stim.score) : freeTempo(rng), articulation: "legato", dynamics: { level: "mf" } }),
       choices: choices(rng, ans, Object.values(TEXTURES), 3),
       answer: ans,
       explanation: {
@@ -485,17 +476,6 @@ function contrastKey(key, mode) {
 }
 
 // Sections laid end to end into one score.
-function joinSections(sections) {
-  const events = [];
-  let offset = 0;
-  sections.forEach(function (s) {
-    const barLen = s.beatsPerBar * s.beatUnit;
-    s.events.forEach((e) => events.push(Object.assign({}, e, { at: e.at + offset })));
-    offset += s.bars * barLen;
-  });
-  return { beatsPerBar: sections[0].beatsPerBar, beatUnit: sections[0].beatUnit, events };
-}
-
 // Real excerpts long enough to show a whole form would be too long to
 // replay, so structure questions always use generated sections.
 function structureQuestion() {
@@ -505,7 +485,7 @@ function structureQuestion() {
     const a = S.phrase(rng, { metre, mode: "major", bars: 4, cadence: "perfect" }).score;
     const other = contrastKey(a.key, a.mode);
     const b = S.phrase(rng, { metre, key: other.key, mode: other.mode, bars: 4, cadence: "imperfect", accompaniment: a.metre === "3/4" ? "block" : "alberti" }).score;
-    const stim = { score: joinSections(form.seq.map((s) => (s === "A" ? a : b))), source: { kind: "generated" } };
+    const stim = S.generated(S.joinScores(form.seq.map((s) => (s === "A" ? a : b))));
     return {
       prompt: `Listen to this passage, made of short sections. What is its <strong>structure</strong>?`,
       audio: S.playable(stim, { tempo: freeTempo(rng), articulation: "legato", dynamics: { level: "mf" } }),
@@ -537,7 +517,7 @@ function allDescriptions() {
 
 function describeFeaturesQuestion(grade) {
   return function (rng) {
-    const excerpts = S.excerpts.matching("tonality", (ex) => ARTIC_WORD[ex.facts.articulation] != null && ex.tempo && ex.tempo.bpm);
+    const excerpts = S.excerpts.matching("tonality", (ex) => ARTIC_WORD[ex.facts.articulation] != null);
     const allowed = S.withTransfer(["generalise"], excerpts);
     const stage = S.chooseStage(rng, grade, allowed);
     let stim, v, bpm;
@@ -569,7 +549,6 @@ function g0FeatureQuestion(rng) {
 }
 
 const api = { dynamicsQuestion, articulationQuestion, tempoQuestion, tonalityQuestion, styleQuestion,
-  textureQuestion, characterQuestion, structureQuestion, describeFeaturesQuestion, g0FeatureQuestion,
-  CHARACTERS, TEXTURES, FORMS, PERIODS, tempoWord };
+  textureQuestion, characterQuestion, structureQuestion, describeFeaturesQuestion, g0FeatureQuestion };
 
 export default api;

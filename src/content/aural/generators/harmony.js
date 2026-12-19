@@ -17,11 +17,7 @@ const { auralAudio: audio, auralChoices: choices } = auralHelpers;
 const { CADENCES } = chordsData;
 const S = stimulus;
 
-function meta(stage, stim) {
-  const source = stim ? stim.source : { kind: "generated" };
-  return { stimulus: { class: "contextual", stage, source: source.kind,
-    excerptId: source.kind === "excerpt" ? source.excerpt.id : undefined } };
-}
+const { meta } = S;
 
 // The key chord, a pause, then the passage: the order in which a cadence
 // question is presented, so the key is set before the phrase begins.
@@ -36,12 +32,14 @@ const PHRASE_PERF = { tempo: { bpm: 88 }, articulation: "legato", dynamics: { le
 const CADENCE_DEGREES = { perfect: [5, 1], imperfect: [null, 5], interrupted: [5, 6], plagal: [4, 1] };
 const POSITION_INVERSION = { a: 0, b: 1, c: 2 };
 
-// A four-bar plan whose last two chords are `last`, each a Roman numeral with
-// an optional position letter ("V7", "Ib").
-function planEnding(rng, romans, positions) {
-  const chords = romans.map((r, i) => ({
-    degree: M.romanDegree(r), seventh: /7$/.test(r), inversion: POSITION_INVERSION[(positions && positions[i]) || "a"],
-  }));
+// A phrase-engine chord from a Roman numeral ("V7") and a position letter.
+function chordFromRoman(roman, position) {
+  return { degree: M.romanDegree(roman), seventh: /7$/.test(roman), inversion: POSITION_INVERSION[position || "a"] };
+}
+
+// A four-bar plan ending with the chords named by `romans`.
+function planEnding(rng, romans) {
+  const chords = romans.map((r) => chordFromRoman(r));
   const fillers = [1, 4, 6, 2].filter((d) => d !== chords[0].degree);
   const lead = [{ degree: 1 }];
   while (lead.length + chords.length < 4) lead.push({ degree: pick(rng, fillers) });
@@ -165,7 +163,7 @@ function auralCadenceQuestion(rng, count, grade) {
   const c = pool.find((x) => x.type === type);
   return {
     prompt: `Listen: the key chord of <b>${key} ${mode}</b> sounds first, then a phrase. Which <strong>cadence</strong> ends it?`,
-    audio: withKeyChord(keyChord(key, mode, M.romanNumeral(key, mode, 1)), stim, stage === "transfer" ? { tempo: { bpm: (stim.score.tempo && stim.score.tempo.bpm) || 80 } } : PHRASE_PERF),
+    audio: withKeyChord(keyChord(key, mode, M.romanNumeral(key, mode, 1)), stim, stage === "transfer" ? { tempo: S.excerptTempo(stim.score) } : PHRASE_PERF),
     choices: choices(rng, c.label, pool.map((x) => x.label), count),
     answer: c.label,
     explanation: c.explanation + S.credit(stim),
@@ -216,15 +214,6 @@ function g7ChordCadenceQuestion(rng) {
 const fifthAbove = (n) => M.transpose(n, 5, "perfect");
 const asciiKey = (n) => M.spelledName(n, { unicode: false });
 
-// Joins two phrases into one score, the second starting where the first ends.
-function joinPhrases(a, b) {
-  const barLen = a.beatsPerBar * a.beatUnit;
-  return {
-    beatsPerBar: a.beatsPerBar, beatUnit: a.beatUnit,
-    events: a.events.concat(b.events.map((e) => Object.assign({}, e, { at: e.at + a.bars * barLen }))),
-  };
-}
-
 // The home phrase, then a phrase in `to` that opens on `pivot` (a chord of
 // both keys, as a chord in the new key) and ends with a perfect cadence.
 function modulatingPassage(rng, home, to, pivot) {
@@ -234,7 +223,7 @@ function modulatingPassage(rng, home, to, pivot) {
   const plan = [pivot, { degree: middle }, { degree: 5 }, { degree: 1 }];
   const b = S.phrase(rng, { key: to.key, mode: to.mode, metre, plan, cadence: "perfect", accompaniment: "block",
     startNear: a.melody.notes[a.melody.notes.length - 1] }).score;
-  return { score: joinPhrases(a, b), source: { kind: "generated" }, facts: { from: home, to } };
+  return S.generated(S.joinScores([a, b]));
 }
 
 function modulationsForKey(key) {
@@ -265,7 +254,7 @@ function modulationStimulus(rng, grade, mode, homeKeys, movesFor) {
     const moves = movesFor(mod.from.key);
     const stim = S.excerptStimulus(ex);
     return { stage, stim, key: mod.from.key, moves, move: moves.find((x) => x.relation === mod.relation),
-      perf: { tempo: { bpm: (ex.tempo && ex.tempo.bpm) || 80 } } };
+      perf: { tempo: S.excerptTempo(ex) } };
   }
   const key = pick(rng, homeKeys);
   const moves = movesFor(key);
@@ -370,7 +359,7 @@ function g8ChordProgressionQuestion(rng) {
   const ans = positionedProgressionLabel(chosen.seq, positions);
   const distractors = G8_CADENTIAL_PROGRESSIONS.filter((p) => p !== chosen)
     .map((p) => positionedProgressionLabel(p.seq, positionsFor(rng, p.seq)));
-  const plan = [{ degree: 1 }].concat(chosen.seq.map((r, i) => ({ degree: M.romanDegree(r), seventh: /7$/.test(r), inversion: POSITION_INVERSION[positions[i]] })));
+  const plan = [{ degree: 1 }].concat(chosen.seq.map((r, i) => chordFromRoman(r, positions[i])));
   const stim = S.phrase(rng, { key, mode: "major", plan, cadence: cadenceOf(chosen.seq), metre: pick(rng, ["3/4", "4/4"]), accompaniment: "block" });
   return {
     prompt: `Listen: the key chord of <b>${key} major</b> sounds first, then a phrase. Name the <strong>last three chords</strong> in order, including each chord's position (root position, or first/second inversion).`,

@@ -21,9 +21,9 @@
  *   }
  * Only `keys` (or `key`) is required. A plan gives the chord of every bar and
  * replaces the stock progression for the cadence; its chords may add a 7th
- * or stand in first (1), second (2) or third (3) inversion. The accompaniment defaults to the usual pattern
- * for the metre (waltz in 3/4, a quaver lilt in 6/8, bass-chord in 2/4 and
- * 4/4).
+ * or stand in first (1), second (2) or third (3) inversion. The
+ * accompaniment defaults to the usual pattern for the metre (waltz in 3/4, a
+ * quaver lilt in 6/8, bass-chord in 2/4 and 4/4).
  *
  * Minor keys take V and its leading note from the harmonic minor, and a tune
  * that climbs from the 6th to the raised 7th raises the 6th too (the melodic
@@ -32,6 +32,7 @@
  * Default export: the module's API object.
  */
 import M from "../../music.js";
+import melodyEngine from "./melody-engine.js";
 
 const MAJOR = M.scaleOffsets("major");
 const NATURAL_MINOR = M.scaleOffsets("naturalMinor");
@@ -65,22 +66,16 @@ const PLANS = {
 
 const MELODY_LOW = 62, MELODY_HIGH = 79;
 
-// Semitones above the tonic of scale degree `deg` (0-based, any octave).
-function degreeOffset(deg, mode, raised) {
-  const steps = mode === "minor" ? NATURAL_MINOR : MAJOR;
-  const idx = ((deg % 7) + 7) % 7;
-  const oct = Math.floor(deg / 7);
-  let semis = steps[idx];
-  if (mode === "minor" && raised && raised.has(idx)) semis += 1;
-  return oct * 12 + semis;
-}
-
 // Pitch classes of the triad on a 1-based scale degree. V in a minor key is
 // major (its 3rd is the raised 7th).
 function chordPitchClasses(tonicPc, mode, degree, seventh) {
   const root = degree - 1;
-  const raised = mode === "minor" && degree === 5 ? new Set([6]) : null;
-  return (seventh ? [0, 2, 4, 6] : [0, 2, 4]).map((k) => (tonicPc + degreeOffset(root + k, mode, raised)) % 12);
+  const raiseSeventh = mode === "minor" && degree === 5;
+  return (seventh ? [0, 2, 4, 6] : [0, 2, 4]).map((k) => {
+    const deg = root + k;
+    const raised = raiseSeventh && ((deg % 7) + 7) % 7 === 6 ? 1 : 0;
+    return (tonicPc + melodyEngine.degreeSemitone(deg, mode) + raised) % 12;
+  });
 }
 
 const asChord = (c) => (typeof c === "number" ? { degree: c, seventh: false, inversion: 0 } : Object.assign({ seventh: false, inversion: 0 }, c));
@@ -112,10 +107,6 @@ function keyNotes(tonicPc, mode, lo, hi, minorRaised) {
 function plannedChords(rng, cadence, bars, mode) {
   const plan = bars === 4 ? rng.pick(PLANS[cadence]) : rng.pick(PLANS.imperfect).concat(rng.pick(PLANS[cadence]));
   return mode === "minor" ? plan.map((d) => (d === 2 ? 4 : d)) : plan.slice();
-}
-
-function romanFor(key, mode, degree) {
-  return mode === "minor" && degree === 5 ? "V" : M.romanNumeral(key, mode, degree);
 }
 
 // A motif opens the phrase and returns at its midpoint, the bars between
@@ -155,9 +146,8 @@ function composeMelody(rng, tonicPc, mode, chords, rhythms, metre, cadence, star
       const isLast = b === bars - 1 && i === rhythm.length - 1;
       const endsHalf = bars === 8 && b === 3 && i === rhythm.length - 1;
       let cands;
-      if (isLast) cands = finalNotes(pool, tonicPc, mode, cadence, pcs);
-      else if (endsHalf) cands = pool.filter((n) => pcs.indexOf(pcOf(n.midi)) !== -1);
-      else if (onBeat) cands = pool.filter((n) => pcs.indexOf(pcOf(n.midi)) !== -1);
+      if (isLast) cands = finalNotes(pool, tonicPc, cadence, pcs);
+      else if (endsHalf || onBeat) cands = pool.filter((n) => pcs.indexOf(pcOf(n.midi)) !== -1);
       else cands = pool;
       const chosen = nearest(rng, cands, prev, onBeat ? 5 : 2);
       notes.push(chosen.midi);
@@ -173,7 +163,7 @@ function composeMelody(rng, tonicPc, mode, chords, rhythms, metre, cadence, star
 // The tune's last note: the tonic after V-I or IV-I; a note of the V chord
 // at an imperfect cadence; the tonic over vi at an interrupted cadence, where
 // the tune resolves but the harmony does not.
-function finalNotes(pool, tonicPc, mode, cadence, pcs) {
+function finalNotes(pool, tonicPc, cadence, pcs) {
   if (cadence === "imperfect") return pool.filter((n) => pcs.indexOf(pcOf(n.midi)) !== -1);
   return pool.filter((n) => pcOf(n.midi) === tonicPc);
 }
@@ -348,12 +338,12 @@ function generatePhrase(rng, spec) {
   return {
     key, mode, metre, beatsPerBar, beatUnit, bars, cadence,
     tonicPc,
-    chords: chords.map((c, b) => Object.assign({ bar: b, roman: romanFor(key, mode, c.degree), pcs: voicings[b].pcs, bass: voicings[b].bass }, c)),
+    chords: chords.map((c, b) => Object.assign({ bar: b, roman: M.romanNumeral(key, mode, c.degree), pcs: voicings[b].pcs, bass: voicings[b].bass }, c)),
     melody: { notes: tune.notes, durations: tune.durations, chordPcs: tune.chordPcs },
     events,
   };
 }
 
-const api = { generatePhrase, melodicFaults, absoluteDegree, chordPitchClasses, METRES, RHYTHMS, PLANS };
+const api = { generatePhrase, melodicFaults, METRES, PLANS };
 
 export default api;

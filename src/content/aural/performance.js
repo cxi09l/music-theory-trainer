@@ -28,8 +28,10 @@ const ARTICULATION_SOUND = { legato: 1.0, detached: 0.6, staccato: 0.3 };
 const VOICE_WEIGHT = { melody: 1.0, inner: 0.55, bass: 0.7 };
 const LEVEL = { pp: 0.18, p: 0.3, mp: 0.45, mf: 0.6, f: 0.8, ff: 1.0 };
 
-function scoreLength(score) {
-  return score.events.reduce((end, e) => Math.max(end, e.at + e.beats), 0);
+// When the last of `events` stops sounding: in beats for a score's events,
+// in seconds for rendered ones.
+function end(events) {
+  return events.reduce((last, e) => Math.max(last, e.at + e.beats), 0);
 }
 
 // Loudness weight of a note starting `at` beats in: the downbeat strongest,
@@ -53,7 +55,7 @@ function metricWeight(at, score) {
 // linearly from its starting value to its final value across the changing
 // stretch, so an accelerando or ritardando is gradual.
 function timeWarp(score, tempo) {
-  const total = scoreLength(score);
+  const total = end(score.events);
   const beatSec = 60 / ((tempo && tempo.bpm) || 96) / (score.beatUnit || 1);
   const change = (tempo && tempo.change) || "steady";
   if (change === "steady") return (b) => b * beatSec;
@@ -78,7 +80,7 @@ function levelOf(v, fallback) {
 
 // Loudness at beat position `b`.
 function dynamicCurve(score, dynamics) {
-  const total = scoreLength(score) || 1;
+  const total = end(score.events) || 1;
   const d = dynamics || {};
   const level = levelOf(d.level, LEVEL.mf);
   const change = d.change || "steady";
@@ -113,11 +115,6 @@ function render(score, performance) {
   });
 }
 
-// Total seconds a rendered performance lasts.
-function duration(rendered) {
-  return rendered.reduce((end, e) => Math.max(end, e.at + e.beats), 0);
-}
-
-const api = { render, duration, scoreLength, metricWeight, LEVEL, ARTICULATION_SOUND };
+const api = { render, end };
 
 export default api;

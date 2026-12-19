@@ -16,7 +16,7 @@
  *
  * Each excerpt carries:
  *   id, composer, lifespan, work
- *   metre, beatsPerBar, beatUnit, tempo: { marking, bpm }, keySharps
+ *   metre, beatsPerBar, beatUnit, tempo: { marking, bpm }
  *   n:          its notes, four integers each: onset (as the gap in ticks
  *               since the previous note's onset), length in ticks, MIDI
  *               number and voice (0 melody, 1 inner, 2 bass); TPQ ticks to
@@ -62,20 +62,15 @@ function matching(use, test) {
 }
 
 // The excerpt's notes as events for content/aural/performance.js, with
-// times in quarter notes. Decoded on use and kept, so the data stays compact
-// until an excerpt is chosen.
-const decoded = new WeakMap();
+// times in quarter notes.
 function events(ex) {
-  if (!decoded.has(ex)) {
-    const out = [];
-    let at = 0;
-    for (let i = 0; i < ex.n.length; i += 4) {
-      at += ex.n[i];
-      out.push({ at: at / TPQ, beats: ex.n[i + 1] / TPQ, notes: [ex.n[i + 2]], voice: VOICES[ex.n[i + 3]] });
-    }
-    decoded.set(ex, out);
+  const out = [];
+  let at = 0;
+  for (let i = 0; i < ex.n.length; i += 4) {
+    at += ex.n[i];
+    out.push({ at: at / TPQ, beats: ex.n[i + 1] / TPQ, notes: [ex.n[i + 2]], voice: VOICES[ex.n[i + 3]] });
   }
-  return decoded.get(ex);
+  return out;
 }
 
 // The excerpt as a score for content/aural/performance.js.
@@ -83,6 +78,6 @@ function score(ex) {
   return { beatsPerBar: ex.beatsPerBar, beatUnit: ex.beatUnit, tempo: ex.tempo, events: events(ex) };
 }
 
-const api = { TPQ, VOICES, load, settled, version, matching, events, score };
+const api = { TPQ, load, settled, version, matching, events, score };
 
 export default api;
