@@ -99,12 +99,8 @@
   }
 
   function forTopic(content, topicId) {
-    const grades = (content && content.grades || []).concat(content && content.auralGrades || []);
-    for (const grade of grades) {
-      const topic = (grade.topics || []).find((candidate) => candidate.id === topicId);
-      if (topic) return (topic.objectives || []).slice();
-    }
-    return [];
+    const topic = global.MTT.topics.find(content, topicId);
+    return topic ? (topic.objectives || []).slice() : [];
   }
 
   const api = { STRANDS, TASK_KINDS, validQuestionMeta, validDefinition, define, tag, wrap, mix, attach, forTopic };

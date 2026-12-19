@@ -60,6 +60,7 @@ index.html ── loads, in order:
 ├── src/core/rng.js                   seeded PRNG (deterministic randomness)         MTT.rng
 ├── src/music.js                      theory model: notes, intervals, scales,        MTT.music
 │                                     key sigs, triads, transposition, inversion
+├── src/core/topics.js                topic list + lookup across both curricula      MTT.topics
 ├── src/core/objectives.js            learning-objective metadata for questions      MTT.objectives
 ├── src/core/validate.js              Topic + Question schema contracts              MTT.validate
 ├── src/core/diagnose.js              diagnostic feedback (likely-confusion hints)   MTT.diagnose
@@ -80,16 +81,20 @@ index.html ── loads, in order:
 ├── src/core/persist.js               durable: persist()+IndexedDB+linked file       MTT.persist
 ├── src/core/gist.js                  optional private GitHub Gist sync              MTT.gist
 ├── src/labs.js                       deterministic music-lab models + evidence      MTT.labs
-├── src/content/                      the curriculum (Grades 1-8), split by kind     MTT.content
+├── src/content/                      written and aural curricula, split by kind     MTT.content
 │   ├── helpers.js         Q/QM objective wiring; rng-threaded choice, staff, a11y helpers
 │   ├── data/*.js          pure data tables (clef ranges, metres, terms, signs, instruments, chords)
 │   ├── build-tasks.js     constructed-answer (interactive staff) task authoring
 │   ├── generators/*.js    question generators, one file per strand
-│   ├── curriculum.js      the topic tree (prose + Q wiring), explainer index + links
+│   ├── curriculum.js      the written topic tree (prose + Q wiring), explainer index + links
 │   ├── reference.js       Reference tab look-up tables
+│   ├── aural/             the aural curriculum (Initial Grade to Grade 8)
+│   │   ├── melody-engine.js  seeded, spec-constrained melody generator   MTT.auralGen
+│   │   ├── data.js        melody specs, sung-pitch tolerance, clap-back rhythms
+│   │   ├── helpers.js     playback routing, mic-task targets, click tracks, choices
+│   │   ├── generators/*.js  question generators, one file per aural strand
+│   │   └── curriculum.js  the aural topic tree
 │   └── index.js           assembles and publishes MTT.content
-├── src/aural-generators.js           seeded melodic stimulus engine
-├── src/aural-content.js              aural trainer topics, Grades 1-8
 ├── src/core/session.js               session assembly (filter, order, validate)     MTT.session
 ├── src/core/placement.js             adaptive onboarding placement diagnostic       MTT.placement
 ├── src/core/state.js                 central state store (DOM-free)                 MTT.state
@@ -115,7 +120,10 @@ rendering only in `notation.js`, the audio engine only in `audio.js`, and the cu
 only in `src/content/`. The quiz engine is content-agnostic - growing `src/content/` grows
 the app with no changes elsewhere. The content files share pieces with each other through
 one internal namespace, `MTT.contentParts` (buckets `helpers`, `data`, `generators`,
-`curriculum`, `reference`); only `content/index.js` publishes `MTT.content`.
+`curriculum`, `reference`); only `content/index.js` publishes `MTT.content`. It carries
+the written and aural topic trees as `grades` and `auralGrades`; code that lists topics or
+finds one by id uses `MTT.topics` (`list`, `find`, `locate`), which walks both and gives
+each topic its grade and session domain.
 
 The practice loop (`ui/views/quiz.js`) is likewise
 agnostic about how a question is answered: it asks the answer-mode registry

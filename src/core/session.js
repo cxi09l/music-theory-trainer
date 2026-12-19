@@ -20,8 +20,8 @@
 
   const SESSION_LEN = 10;
 
-  // Session domain buckets (issue #22). Untagged content.grades topics default
-  // to Theory; auralGrades topics are always Aural (that's what the array is).
+  // Session domain buckets (issue #22). Untagged written topics default to
+  // Theory and aural topics are always Aural (see core/topics.js).
   // Physics/History are hand-tagged on the handful of existing topics whose
   // content is genuinely acoustics or historical-fact flavour, not invented.
   const DOMAINS = ["Theory", "Aural", "Physics", "History"];
@@ -34,6 +34,7 @@
 
   const srs = () => global.MTT.srs;
   const validate = () => global.MTT.validate;
+  const topics = () => global.MTT.topics;
 
   // Overridable sink for structured warnings about invalid generated questions.
   let warn = function (info) {
@@ -43,23 +44,19 @@
   };
   function setWarn(fn) { warn = fn; }
 
+  // Written-theory topics. Aural topics join a session only where build()
+  // and domainTopics() mix them in deliberately; code that wants every topic
+  // across both curricula uses MTT.topics.list instead.
   function allTopics(content) {
-    return content.grades.flatMap((g) =>
-      g.topics.map((t) => Object.assign({}, t, { grade: g.grade, role: g.role, domain: t.domain || "Theory" })));
+    return topics().list(content, { curriculum: "written" });
   }
 
   function quizableTopics(content) {
-    return allTopics(content).filter((t) => typeof t.questions === "function");
+    return topics().list(content, { curriculum: "written", quizable: true });
   }
 
-  // Aural topics live outside content.grades (content.auralGrades), so they
-  // need their own accessor - analytics/progress code that wants a combined
-  // view of "everything with SRS data" should concatenate this with
-  // quizableTopics(content).
   function auralTopics(content) {
-    return (content.auralGrades || []).flatMap((ag) =>
-      ag.topics.filter((t) => typeof t.questions === "function")
-        .map((t) => Object.assign({}, t, { grade: ag.grade, domain: t.domain || "Aural" })));
+    return topics().list(content, { curriculum: "aural", quizable: true });
   }
 
   // Topics eligible for a given grade: that grade and everything below it.

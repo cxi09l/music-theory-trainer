@@ -2,8 +2,8 @@
  *
  * Pure, dependency-free functions shared by lessons, quizzes, explainers and the
  * playground: note <-> MIDI conversion, key signatures, scale + interval + triad
- * construction, transposition, interval inversion and the standard technical
- * degree names. Everything downstream builds on these rather than re-deriving
+ * + 7th-chord construction, transposition, interval inversion, Roman numerals
+ * and the standard technical degree names. Everything downstream builds on these rather than re-deriving
  * pitch maths.
  *
  * A "spelled note" is { letter, accidental, octave } where accidental is a signed
@@ -379,20 +379,32 @@
     return [r, transpose(r, 3, TH[quality]), transpose(r, 5, FI[quality])];
   }
 
-  // Diatonic triad on a scale degree of a key, as ascending spelled notes.
-  function triad(tonic, mode, degree, inversion = 0) {
-    const sc = scale(tonic, mode === "minor" ? "harmonicMinor" : "major");
+  // Diatonic chord of `size` notes stacked in 3rds on a scale degree, in close
+  // position from the scale that starts on the tonic in `octave`. Minor keys
+  // use the harmonic minor, so V is major.
+  function diatonicChord(tonic, mode, degree, size, inversion, octave) {
+    const sc = scale(tonic, mode === "minor" ? "harmonicMinor" : "major", octave);
     const idx = degree - 1;
     const at = (k) => {
       const n = sc[k % 7];
       return spelled(n.letter, n.accidental, n.octave + Math.floor(k / 7));
     };
-    const notes = [at(idx), at(idx + 2), at(idx + 4)];
+    const notes = Array.from({ length: size }, (_, i) => at(idx + 2 * i));
     for (let i = 0; i < inversion; i++) {
       const low = notes.shift();
       notes.push(spelled(low.letter, low.accidental, low.octave + 1));
     }
     return notes;
+  }
+
+  // Diatonic triad on a scale degree of a key, as ascending spelled notes.
+  function triad(tonic, mode, degree, inversion = 0, octave = 4) {
+    return diatonicChord(tonic, mode, degree, 3, inversion, octave);
+  }
+
+  // Diatonic 7th chord on a scale degree of a key, as ascending spelled notes.
+  function seventh(tonic, mode, degree, inversion = 0, octave = 4) {
+    return diatonicChord(tonic, mode, degree, 4, inversion, octave);
   }
 
   // Lowest first; enharmonic notes are ordered by letter, so B#3 comes before C4.
@@ -418,6 +430,26 @@
     return DEGREE_NAMES[(degree - 1) % 7];
   }
 
+  const ROMAN_NUMERALS = ["I", "II", "III", "IV", "V", "VI", "VII"];
+
+  // Roman numeral of the diatonic triad on a degree: upper case for a major
+  // triad, lower case for minor, with ° for diminished and + for augmented.
+  function romanNumeral(tonic, mode, degree) {
+    const quality = triadQuality(triad(tonic, mode, degree));
+    const numeral = ROMAN_NUMERALS[(degree - 1) % 7];
+    if (quality === "major") return numeral;
+    if (quality === "augmented") return numeral + "+";
+    return numeral.toLowerCase() + (quality === "diminished" ? "°" : "");
+  }
+
+  // Scale degree (1-7) of a Roman-numeral chord symbol in either case, such as
+  // "V7", "ii" or "vii°"; anything after the numeral is ignored.
+  function romanDegree(symbol) {
+    const m = /^(VII|VI|IV|V|III|II|I)/i.exec(String(symbol));
+    if (!m) throw new Error("Bad Roman numeral: " + symbol);
+    return ROMAN_NUMERALS.indexOf(m[1].toUpperCase()) + 1;
+  }
+
   const api = {
     LETTERS, LETTER_SEMITONES, ACCIDENTAL, DEGREE_NAMES, SCALE_STEPS,
     MAJOR_SIGNATURES, SHARP_ORDER, FLAT_ORDER, BEAT_UNIT,
@@ -426,7 +458,8 @@
     diatonic, fromDiatonic, letterInClef,
     keySignature, sigCount, keyUsesFlats, keyAccidental, relativeMajorOf, relativeMinorOf,
     scale, interval, intervalQuality, intervalSemitones, invertInterval, semitoneCount,
-    simpleNumber, ordinal, aOrAn, transpose, chordTriad, triad, triadQuality, byPitch, degreeName,
+    simpleNumber, ordinal, aOrAn, transpose, chordTriad, triad, seventh, triadQuality, byPitch, degreeName,
+    ROMAN_NUMERALS, romanNumeral, romanDegree,
   };
 
   global.MTT = global.MTT || {};

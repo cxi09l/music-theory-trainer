@@ -234,6 +234,22 @@ describe("music - triads & enharmonics", () => {
     expect(midis(M.triad("C", "major", 1, 2))).toEqual([67, 72, 76]);
   });
 
+  it("builds diatonic 7th chords and places chords from a tonic octave", () => {
+    const midis = (notes) => notes.map(M.spelledToMidi);
+    expect(midis(M.seventh("C", "major", 5))).toEqual([67, 71, 74, 77]);
+    expect(M.seventh("A", "minor", 5).map((n) => M.spelledName(n))).toEqual(["E", "G♯", "B", "D"]);
+    expect(midis(M.seventh("C", "major", 5, 1))).toEqual([71, 74, 77, 79]);
+    expect(midis(M.triad("A", "minor", 1, 0, 3))).toEqual([57, 60, 64]);
+  });
+
+  it("names and reads Roman numerals by triad quality", () => {
+    expect([1, 2, 3, 4, 5, 6, 7].map((d) => M.romanNumeral("C", "major", d)))
+      .toEqual(["I", "ii", "iii", "IV", "V", "vi", "vii°"]);
+    expect([1, 3, 5, 6].map((d) => M.romanNumeral("A", "minor", d))).toEqual(["i", "III+", "V", "VI"]);
+    expect(["I", "ii", "V7", "vi", "vii°", "IV"].map(M.romanDegree)).toEqual([1, 2, 5, 6, 7, 4]);
+    expect(() => M.romanDegree("X")).toThrow();
+  });
+
   it("sameSound recognises enharmonic equivalents", () => {
     expect(M.sameSound(M.spelled("F", 2, 4), M.spelled("G", 0, 4))).toBe(true);
     expect(M.sameSound(M.spelled("G", 1, 4), M.spelled("A", -1, 4))).toBe(true);

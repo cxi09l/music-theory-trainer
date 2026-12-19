@@ -7,8 +7,9 @@
  * paint. Until they finish loading, isReady() is false and callers fall back
  * to the oscillator synth in MTT.audio.
  *
- * Exposed as MTT.audioPiano. aural-content.js prefers this when isReady()
- * returns true, falling back to the oscillator synth in MTT.audio.
+ * Exposed as MTT.audioPiano. Aural content (content/aural/helpers.js) prefers
+ * this when isReady() returns true, falling back to the oscillator synth in
+ * MTT.audio.
  *
  * Public surface: global `MTT.audioPiano`.
  */
