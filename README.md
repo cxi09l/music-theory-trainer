@@ -78,6 +78,7 @@ index.html ── loads, in order:
 ├── src/ui/lab.js          shared four-stage lab + optional note          MTT.ui.lab
 ├── src/ui/router.js       view routing + focus/announce on change       MTT.ui.router
 ├── src/ui/views/*.js      home, learn, quiz, explainer, playground      MTT.ui.views.*
+├── src/ui/explainers/*.js one page per explainer id + registry          MTT.ui.explainers
 ├── src/ui/app.js          orchestrator: wires store + router + header   MTT.app
 └── src/main.js            browser entry (auto-boot on DOMContentLoaded)
 ```
