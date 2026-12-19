@@ -150,7 +150,7 @@
       stage.appendChild(editor.el);
 
       const row = C.el(`<div class="explainer-controls"></div>`);
-      row.appendChild(playBtn("Play in turn", () => A.sequence(sortNotes(editor.getNotes()))));
+      row.appendChild(playBtn("Play in turn", () => A.sequence(M.byPitch(editor.getNotes()))));
       row.appendChild(playBtn("Play together", () => A.chord(editor.getNotes())));
       stage.appendChild(row);
       stage.appendChild(caption);
@@ -164,18 +164,14 @@
       onBuildChange(editor.getNotes());
     }
 
-    function sortNotes(notes) {
-      return notes.slice().sort((a, b) => M.spelledToMidi(a) - M.spelledToMidi(b));
-    }
-
     // Live description of the built notes: the interval when there are two, the
     // triad quality when three stack in 3rds, otherwise the notes with the
     // interval between each adjacent pair.
     function describeBuild(notes, caption) {
-      const sorted = sortNotes(notes);
+      const sorted = M.byPitch(notes);
       const names = sorted.map((n) => M.spelledName(n)).join(" - ");
       let detail = "";
-      if (sorted.length === 2 && M.spelledToMidi(sorted[0]) !== M.spelledToMidi(sorted[1])) {
+      if (sorted.length === 2) {
         detail = M.interval(sorted[0], sorted[1]).name;
       } else if (sorted.length === 3) {
         const q = M.triadQuality(sorted);

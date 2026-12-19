@@ -16,7 +16,7 @@
     const A = ctx.audio;
     const SE = global.MTT.staffEditor;
     const TREBLE_RANGE = { minMidi: M.noteToMidi("A3"), maxMidi: M.noteToMidi("C6") };
-    const byPitch = (notes) => notes.slice().sort((a, b) => M.spelledToMidi(a) - M.spelledToMidi(b));
+    const byPitch = M.byPitch;
 
     const playBtn = (label, fn) => C.playButton(label, () => { try { fn(); } catch { /* ignore */ } });
     const controls = () => C.el(`<div class="explainer-controls"></div>`);
@@ -305,7 +305,7 @@
         if (quality === "unknown") {
           caption.innerHTML = `<b>${names}</b> - not a recognisable triad yet. Stack the three notes evenly in 3rds.`;
         } else {
-          caption.innerHTML = `<b>${names}</b> - a <b>${quality}</b> triad (root ${M.spelledName(notes[0])}).`;
+          caption.innerHTML = `<b>${names}</b> - ${M.aOrAn(quality)} <b>${quality}</b> triad (root ${M.spelledName(notes[0])}).`;
         }
       }
       card.appendChild(editor.el);
@@ -671,13 +671,7 @@
         onChange: describeInterval,
       });
       function describeInterval() {
-        const [a, b] = ivEditor.getNotes();
-        if (M.spelledToMidi(a) === M.spelledToMidi(b)) {
-          ivCaption.innerHTML = `<b>${M.spelledName(a)}</b> and <b>${M.spelledName(b)}</b> - a <b>unison</b> (0 semitones).`;
-          return;
-        }
-        const lo = M.spelledToMidi(a) < M.spelledToMidi(b) ? a : b;
-        const hi = lo === a ? b : a;
+        const [lo, hi] = byPitch(ivEditor.getNotes());
         const iv = M.interval(lo, hi);
         const count = iv.quality ? ` (${M.semitoneCount(iv.semitones)})` : "";
         ivCaption.innerHTML = `<b>${M.spelledName(lo)}</b> up to <b>${M.spelledName(hi)}</b>: <b>${iv.name}</b>${count}.`;

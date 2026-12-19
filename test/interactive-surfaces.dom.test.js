@@ -56,6 +56,20 @@ describe("DOM - interactive editors in explainers", () => {
     expect(main.textContent).toMatch(/build it on the staff/i);
   });
 
+  it("the interval builder names C up to D double-flat a diminished 2nd, not a unison", () => {
+    instance.router.navigate("explore", "keyboard");
+    const main = document.getElementById("main");
+    const top = () => [...main.querySelectorAll(".staff-editor")].pop().querySelectorAll(".note-slot")[1];
+    const caption = () => [...main.querySelectorAll(".iv-display")].pop().textContent;
+    expect(caption()).toMatch(/^C up to E:/);
+    const key = (k, shiftKey = false) => top().dispatchEvent(new KeyboardEvent("keydown", { key: k, shiftKey, bubbles: true }));
+    key("ArrowDown");
+    key("ArrowDown", true);
+    key("ArrowDown", true);
+    expect(caption()).toMatch(/diminished 2nd \(0 semitones\)/);
+    expect(caption()).not.toMatch(/unison/);
+  });
+
   it("the three-minors explainer lets you raise the 7th", () => {
     instance.router.navigate("explore", "three-minors");
     const main = document.getElementById("main");
