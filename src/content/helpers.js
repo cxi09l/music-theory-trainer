@@ -15,8 +15,12 @@ function Q(id, title, strand, taskKind, difficulty, generator) {
   return O.wrap(O.define(id, title, strand, taskKind, difficulty), generator);
 }
 
+// `select` picks a generator's index from the rng, or is an array of
+// relative weights, one per generator.
 function QM(generators, select) {
-  return O.mix(generators, select);
+  if (!Array.isArray(select)) return O.mix(generators, select);
+  const indices = generators.map((_, i) => i);
+  return O.mix(generators, (rng) => rng.pickWeighted(indices, (i) => select[i]));
 }
 
 // --- Authoring helpers (all rng-threaded) ------------------------------

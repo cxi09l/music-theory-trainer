@@ -15,7 +15,7 @@ describe("key signature positions", () => {
       ks.setStave(stave);
       ks.format();
       const lines = ks.accList ? ks.accList.map((a) => a.line) : ks.getAccidentals?.();
-      const top = M.diatonic({ treble: M.spelled("F", 0, 5), bass: M.spelled("A", 0, 3), alto: M.spelled("G", 0, 4), tenor: M.spelled("E", 0, 4) }[clef]);
+      const top = N.topLine(clef);
       const mine = N.keySignatureNotes(M.keySignature(key, "major"), clef).map((n) => (top - M.diatonic(n)) / 2);
       expect(mine).toEqual(lines);
     });

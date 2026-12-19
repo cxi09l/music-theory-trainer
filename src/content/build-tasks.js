@@ -27,84 +27,48 @@ const EDITOR_RANGE = {
 // A start note `steps` away from `target`, flipped to stay inside `range`.
 function seedNote(target, steps, range) {
   let s = diatonicShift(target, steps);
-  if (range && (M.spelledToMidi(s) < range.minMidi || M.spelledToMidi(s) > range.maxMidi)) {
+  if (range && !inRange(s, range)) {
     s = diatonicShift(target, -steps);
   }
   return s;
 }
 
+function inRange(n, range) {
+  const midi = M.spelledToMidi(n);
+  return midi >= range.minMidi && midi <= range.maxMidi;
+}
+
+// The question around a build task. Everything in `spec` but the question's
+// own fields goes to the task, and so on to the staff editor. A task with a
+// `check` spec is graded by src/staff-check.js when submitted; one without
+// is graded against `target`, live as notes move unless liveValidate is false.
 function buildQ(spec) {
-  const clef = spec.clef || "treble";
-  const range = EDITOR_RANGE[clef] || EDITOR_RANGE.treble;
+  const { prompt, a11yText, explanation, audio: sound, meta, ...task } = spec;
+  const clef = task.clef || "treble";
   return {
-    prompt: spec.prompt,
-    a11yText: spec.a11yText,
+    prompt,
+    a11yText,
     choices: ["Correct", "Not yet"],
     answer: "Correct",
-    explanation: spec.explanation,
-    audio: spec.audio,
-    meta: spec.meta,
-    buildTask: {
-      clef,
-      columns: spec.columns,
-      editableCols: spec.editableCols,
-      range,
-      spelling: spec.spelling || "exact",
-      ignoreOctave: !!spec.ignoreOctave,
-      ordered: !!spec.ordered,
-      allowAccidentals: spec.allowAccidentals !== false,
-      liveValidate: spec.liveValidate !== false,
-      target: spec.target,
-      answerText: spec.answerText || spec.target.map((n) => M.spelledName(n) + n.octave).join(" "),
-      label: spec.a11yText || spec.prompt,
-      keySignature: spec.keySignature || null,
-      rhythm: spec.rhythm,
-      timeSignature: spec.timeSignature,
-      beams: spec.beams,
-      barlines: spec.barlines,
-      endBar: spec.endBar,
-      tools: spec.tools,
-      check: spec.check,
-      piano: spec.piano,
-    },
+    explanation,
+    audio: sound,
+    meta,
+    buildTask: Object.assign({
+      spelling: "exact",
+      allowAccidentals: true,
+      liveValidate: !task.check,
+      keySignature: null,
+      answerText: task.target && task.target.map(M.spelledNoteName).join(" "),
+      label: a11yText || prompt,
+    }, task, { clef, range: EDITOR_RANGE[clef] || EDITOR_RANGE.treble }),
   };
 }
 
 // A rhythm build task: the learner edits a melody's rhythm (values, bar
 // lines, beams or tuplets) and src/rhythm-model.js grades the result by
-// `spec.check`. Live checking is off, since it would give the answer away.
+// `spec.check`.
 function rhythmBuildQ(spec) {
-  const clef = spec.clef || "treble";
-  return {
-    prompt: spec.prompt,
-    a11yText: spec.a11yText,
-    choices: ["Correct", "Not yet"],
-    answer: "Correct",
-    explanation: spec.explanation,
-    audio: spec.audio,
-    meta: spec.meta,
-    buildTask: {
-      clef,
-      columns: spec.columns,
-      editableCols: spec.editableCols,
-      range: EDITOR_RANGE[clef] || EDITOR_RANGE.treble,
-      allowAccidentals: false,
-      liveValidate: false,
-      rhythm: spec.rhythm,
-      timeSignature: spec.timeSignature,
-      barlines: spec.barlines || [],
-      beams: spec.beams || [],
-      tuplets: spec.tuplets || [],
-      tools: spec.tools,
-      durations: spec.durations,
-      tuplet: spec.tuplet,
-      endBar: "final",
-      check: spec.check,
-      piano: false,
-      answerText: spec.answerText,
-      label: spec.a11yText || spec.prompt,
-    },
-  };
+  return buildQ(Object.assign({ allowAccidentals: false, piano: false, endBar: "final", barlines: [], beams: [], tuplets: [] }, spec));
 }
 
 // "Build the note X on the <clef> staff." Exact letter, any octave.
@@ -226,7 +190,7 @@ function buildDominantSeventhQuestion(rng, keys) {
   });
 }
 
-const api = { EDITOR_RANGE, buildQ, rhythmBuildQ, buildNoteQuestion, pickKeyAndMode, pickScopeKey, buildTonicTriadQuestion,
+const api = { EDITOR_RANGE, inRange, buildQ, rhythmBuildQ, buildNoteQuestion, pickKeyAndMode, pickScopeKey, buildTonicTriadQuestion,
   buildIntervalAboveQuestion, buildIntervalQ, buildHarmonicSeventhQuestion,
   buildDominantSeventhQuestion };
 

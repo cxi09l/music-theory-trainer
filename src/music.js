@@ -140,6 +140,24 @@ function prettyAccidentals(text) {
 // reader voices "b" as a letter and "♭" as "music flat sign".
 const ANY_NOTE = /(^|[^A-Za-z0-9#&])([A-G])(bb?|##?|♯♯?|♭♭?|𝄪|𝄫)(?![A-Za-z])(\d?)/gu;
 const ACCIDENTAL_WORD = { "2": "double sharp", "1": "sharp", "-1": "flat", "-2": "double flat" };
+
+// "F♯4": a spelled note with its octave.
+function spelledNoteName(n) { return spelledName(n) + n.octave; }
+
+function sameSpelling(a, b) { return a.letter === b.letter && a.accidental === b.accidental && a.octave === b.octave; }
+
+// Every spelling of a sounding pitch (double flat to double sharp), lowest
+// letter first: 66 -> E𝄪, F♯, G♭.
+function spellingsOf(midi) {
+  const out = [];
+  LETTERS.forEach((letter) => {
+    for (let acc = -2; acc <= 2; acc++) {
+      const rest = midi - acc - LETTER_SEMITONES[letter];
+      if (rest % 12 === 0) out.push({ letter, accidental: acc, octave: rest / 12 - 1 });
+    }
+  });
+  return out.sort((a, b) => diatonic(a) - diatonic(b));
+}
 function spokenAccidentals(text) {
   return String(text).replace(ANY_NOTE, (_, before, letter, acc, octave) =>
     before + [letter, ACCIDENTAL_WORD[parseSpelled(letter + acc).accidental], octave].filter(Boolean).join(" "));
@@ -452,7 +470,7 @@ const api = {
   LETTERS, LETTER_SEMITONES, ACCIDENTAL, DEGREE_NAMES, SCALE_STEPS,
   MAJOR_SIGNATURES, SHARP_ORDER, FLAT_ORDER, BEAT_UNIT,
   noteToMidi, midiToFreq, noteToFreq, midiToName, midiToSpelled, pitchClass, spelledPitchClass, scaleOffsets,
-  spelled, spelledToMidi, spelledName, prettyAccidentals, spokenAccidentals, parseSpelled, sameSound,
+  spelled, spelledToMidi, spelledName, spelledNoteName, sameSpelling, spellingsOf, ACCIDENTAL_WORD, prettyAccidentals, spokenAccidentals, parseSpelled, sameSound,
   diatonic, fromDiatonic, letterInClef,
   keySignature, sigCount, keyUsesFlats, keyAccidental, relativeMajorOf, relativeMinorOf,
   scale, interval, intervalQuality, intervalSemitones, invertInterval, semitoneCount,
