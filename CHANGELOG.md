@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+- Grade 5 written theory matches the published scope. Cadence questions use C,
+  G, D and F major and the perfect, plagal and imperfect cadences; the
+  interrupted cadence appears as a separate extra marked "Beyond Grade 5" that
+  does not count toward the level estimate. New questions cover irregular
+  divisions (quintuplets, sextuplets and septuplets, some drawn in a bar), the
+  clef each instrument reads and how each produces its sound, and recognising a
+  melody rewritten in another clef at the same pitch or an octave or two away.
+  Staff text alternatives name the tuplet ("quintuplet") instead of always
+  saying "triplet".
 - The estimated-level badge is measured against the whole written-theory
   curriculum (now loaded at runtime from `src/core/curriculum-manifest.js`), so
   objectives the app cannot yet practise count as not demonstrated. It stops at

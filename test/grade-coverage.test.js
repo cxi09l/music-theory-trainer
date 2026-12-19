@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 const { content, curriculum, objectives, rng } = globalThis.MTT;
-const { MANIFEST, TASK_FORMS, OPEN_ENDED_ALLOWLIST } = curriculum;
+const { MANIFEST, TASK_FORMS, OPEN_ENDED_ALLOWLIST, ENRICHMENT_FAMILIES } = curriculum;
 const VALID_STATUSES = new Set(["implemented", "partial", "planned", "open"]);
 const REVIEW_DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -73,7 +73,7 @@ describe("curriculum manifest - schema and provenance", () => {
 });
 
 describe("curriculum manifest - implementation coverage", () => {
-  it("maps every written-theory question family exactly once at the correct stage", () => {
+  it("maps every written-theory question family but enrichment exactly once at the correct stage", () => {
     const actual = curriculumFamilies();
     const actualById = new Map();
     for (const item of actual) {
@@ -102,7 +102,7 @@ describe("curriculum manifest - implementation coverage", () => {
       }
     }
 
-    expect([...actualById.keys()].filter((id) => !mappedIds.has(id))).toEqual([]);
+    expect([...actualById.keys()].filter((id) => !mappedIds.has(id))).toEqual([...ENRICHMENT_FAMILIES]);
   });
 
   it("keeps status aligned with implemented and missing task forms", () => {

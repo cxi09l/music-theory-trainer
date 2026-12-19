@@ -95,6 +95,23 @@ describe("notation - describe", () => {
   });
 });
 
+describe("notation - irregular tuplets", () => {
+  const quintuplet = {
+    clef: "treble", timeSignature: "2/4", tuplets: [[0, 4, 4]], beams: [[0, 4]],
+    notes: [..."CDEFG"].map((l) => timed(l, 0, 4, { duration: "16" })).concat([{ gap: true, duration: "q" }]),
+  };
+
+  it("names the tuplet in the text alternative", () => {
+    expect(N.describe(quintuplet)).toContain("C4 semiquaver (quintuplet)");
+  });
+
+  it("draws a quintuplet in the time of four semiquavers", () => {
+    const { count } = draw(quintuplet);
+    expect(count(".vf-tuplet")).toBe(1);
+    expect(count(".vf-stavenote")).toBe(5);
+  });
+});
+
 describe("notation - drawing", () => {
   it("puts the two notes of a second on opposite sides of the stem", () => {
     const { layout } = draw({ clef: "treble", notes: [[sp("B", 0, 3), sp("D", 0, 4), sp("F", 0, 4), sp("G", 0, 4)]] });
