@@ -34,7 +34,7 @@
 
   const mean = (xs) => (xs.length ? xs.reduce((a, x) => a + x, 0) / xs.length : 0);
 
-  function objectiveUnits(topics) {
+  function uniqueObjectives(topics) {
     const seen = new Set();
     const out = [];
     (topics || []).forEach((topic) => {
@@ -132,7 +132,7 @@
    */
   function weakAreas(srsMap, topics, limit = 3) {
     const map = srsMap || {};
-    return objectiveUnits(topics)
+    return uniqueObjectives(topics)
       .filter((objective) => srs().evidence(objectiveCard(map, objective)) > 0)
       .map((objective) => {
         const st = cardStats(objectiveCard(map, objective));
@@ -168,7 +168,7 @@
   function byGrade(srsMap, topics) {
     const map = srsMap || {};
     const out = {};
-    objectiveUnits(topics).forEach((objective) => {
+    uniqueObjectives(topics).forEach((objective) => {
       const c = objectiveCard(map, objective);
       if (!c || !c.seen) return;
       const g = (out[objective.grade] = out[objective.grade] || {
@@ -190,7 +190,7 @@
     const S = srs();
     const map = srsMap || {};
     const byG = {};
-    objectiveUnits(topics).forEach((objective) => {
+    uniqueObjectives(topics).forEach((objective) => {
       (byG[objective.grade] = byG[objective.grade] || []).push(objective);
     });
     const out = {};
@@ -223,7 +223,7 @@
   function manifestGrades(srsMap, topics, manifest) {
     const S = srs();
     const map = srsMap || {};
-    const units = new Map(objectiveUnits(topics).map((unit) => [unit.id, unit]));
+    const units = new Map(uniqueObjectives(topics).map((unit) => [unit.id, unit]));
     const cardFor = (id) => objectiveCard(map, units.get(id) || { id });
     const out = {};
     const secureCards = {};
@@ -293,7 +293,7 @@
   const api = {
     WEAKNESS_THRESHOLD,
     cardStats,
-    objectiveUnits,
+    uniqueObjectives,
     objectiveCard,
     objectiveProgress,
     topicProgress,

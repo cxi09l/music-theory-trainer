@@ -8,9 +8,9 @@
     "notation", "rhythm", "keys", "intervals", "harmony", "terminology",
     "aural-rhythm", "aural-pitch", "aural-harmony", "aural-features",
   ];
-  const TASK_KINDS = [
+  const TASK_KINDS = Object.freeze([
     "recognise", "construct", "calculate", "transcribe", "analyse", "perform", "describe",
-  ];
+  ]);
 
   function validQuestionMeta(spec) {
     return !!spec

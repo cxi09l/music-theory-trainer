@@ -18,7 +18,7 @@ function shakyCard() {
 // Build an SRS map that masters every objective up to and including `upto`.
 function masterUpTo(upto) {
   const map = {};
-  analytics.objectiveUnits(topics).forEach((objective) => {
+  analytics.uniqueObjectives(topics).forEach((objective) => {
     if (objective.grade <= upto) map[objective.id] = masteredCard();
   });
   return map;
@@ -50,7 +50,7 @@ describe("analytics - estimated level", () => {
   it("does not promote past a grade that isn't really mastered", () => {
     // Master grade 1, but only shakily touch grade 2.
     const map = masterUpTo(1);
-    analytics.objectiveUnits(topics).filter((objective) => objective.grade === 2)
+    analytics.uniqueObjectives(topics).filter((objective) => objective.grade === 2)
       .forEach((objective) => { map[objective.id] = shakyCard(); });
     const est = analytics.estimatedLevel(map, topics);
     expect(est.level).toBe(1);

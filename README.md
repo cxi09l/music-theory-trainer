@@ -1,4 +1,4 @@
-# Why & What - a music theory trainer
+# Motif - a music theory trainer
 
 > ⚠️ **Disclaimer.** This is a personal toy project I built to help my own revision,
 > shared as-is with **absolutely no warranty**. It is not affiliated with or endorsed by
@@ -57,23 +57,31 @@ and the `sw.js` precache in step: a new module goes into all three.
 ```
 index.html ── loads, in order:
 │
-├── src/core/rng.js        seeded PRNG (deterministic randomness)        MTT.rng
-├── src/music.js           theory model: notes, intervals, scales,       MTT.music
-│                          key sigs, triads, transposition, inversion
-├── src/core/topics.js     topic list + lookup across both curricula     MTT.topics
-├── src/core/validate.js   Topic + Question schema contracts             MTT.validate
-├── src/core/diagnose.js   diagnostic feedback (likely-confusion hints)  MTT.diagnose
-├── src/notation.js        staff placeholders + text description;        MTT.notation
-│                          draws them with VexFlow (lazy-loaded from src/vendor)
-├── src/audio.js           Web Audio synth (autoplay-safe lifecycle)     MTT.audio
-├── src/core/srs.js        Leitner spaced repetition + response signals  MTT.srs
-├── src/core/curriculum-manifest.js  written and listening objectives by stage  MTT.curriculum
-├── src/core/analytics.js  local-only weak-area analytics                MTT.analytics
-├── src/core/storage.js    versioned persistence + migration + backup    MTT.storage
-├── src/core/persist.js    durable: persist()+IndexedDB+linked file      MTT.persist
-├── src/core/gist.js       optional private GitHub Gist sync             MTT.gist
-├── src/labs.js            deterministic music-lab models + evidence     MTT.labs
-├── src/content/           written and aural curricula, split by kind    MTT.content
+├── src/core/rng.js                   seeded PRNG (deterministic randomness)         MTT.rng
+├── src/music.js                      theory model: notes, intervals, scales,        MTT.music
+│                                     key sigs, triads, transposition, inversion
+├── src/core/topics.js                topic list + lookup across both curricula      MTT.topics
+├── src/core/objectives.js            learning-objective metadata for questions      MTT.objectives
+├── src/core/validate.js              Topic + Question schema contracts              MTT.validate
+├── src/core/diagnose.js              diagnostic feedback (likely-confusion hints)   MTT.diagnose
+├── src/notation.js                   staff placeholders + text description;         MTT.notation
+│                                     draws them with VexFlow (lazy-loaded)
+├── src/staff-editor.js               interactive, keyboard-first music staff        MTT.staffEditor
+├── src/audio.js                      Web Audio synth (autoplay-safe lifecycle)      MTT.audio
+├── src/audio-piano.js                sampled piano audio (lazy-loaded)              MTT.audioPiano
+├── src/audio-input.js                microphone pitch and onset detection           MTT.audioInput
+├── src/midi-input.js                 MIDI keyboard input via Web MIDI               MTT.midiInput
+├── src/rhythm-grade.js               pure timing analysis for pulse and clap tasks  MTT.rhythmGrade
+├── src/sing-grade.js                 pure analysis of a sung phrase                 MTT.singGrade
+├── src/core/srs.js                   Leitner spaced repetition + response signals   MTT.srs
+├── src/core/curriculum-manifest.js   written and listening objectives by stage      MTT.curriculum
+├── src/core/analytics.js             local-only weak-area analytics                 MTT.analytics
+├── src/core/storage.js               versioned persistence + migration + backup     MTT.storage
+├── src/core/quiz-resume.js           snapshot for resuming an interrupted quiz      MTT.quizResume
+├── src/core/persist.js               durable: persist()+IndexedDB+linked file       MTT.persist
+├── src/core/gist.js                  optional private GitHub Gist sync              MTT.gist
+├── src/labs.js                       deterministic music-lab models + evidence      MTT.labs
+├── src/content/                      written and aural curricula, split by kind     MTT.content
 │   ├── helpers.js         Q/QM objective wiring; rng-threaded choice, staff, a11y helpers
 │   ├── data/*.js          pure data tables (clef ranges, metres, terms, signs, instruments, chords)
 │   ├── build-tasks.js     constructed-answer (interactive staff) task authoring
@@ -87,21 +95,24 @@ index.html ── loads, in order:
 │   │   ├── generators/*.js  question generators, one file per aural strand
 │   │   └── curriculum.js  the aural topic tree
 │   └── index.js           assembles and publishes MTT.content
-├── src/core/session.js    session assembly (filter, order, validate)    MTT.session
-├── src/core/placement.js  adaptive onboarding placement diagnostic      MTT.placement
-├── src/core/state.js      central state store (DOM-free)                MTT.state
-├── src/ui/components.js   reusable, accessible DOM primitives           MTT.ui.components
-├── src/ui/lab-visuals.js  responsive diagrams for music-lab results     MTT.ui.labVisuals
-├── src/ui/lab.js          shared four-stage lab + optional note          MTT.ui.lab
-├── src/ui/router.js       view routing + focus/announce on change       MTT.ui.router
-├── src/ui/quiz/*.js       answer modes, one per file: choice, build,    MTT.ui.answerModes
-│                          sung phrase, multi-echo, pulse tap, clap;
-│                          plus shared piano capture and mic takes
-├── src/ui/views/*.js      home, learn, quiz, explainer, playground      MTT.ui.views.*
-├── src/ui/explainers/*.js one page per explainer id + registry          MTT.ui.explainers
-├── src/ui/app/*.js        header, MIDI, theme, sync, save-warning       MTT.ui.controllers.*
-├── src/ui/app.js          orchestrator: wires store + router + header   MTT.app
-└── src/main.js            browser entry (auto-boot on DOMContentLoaded)
+├── src/core/session.js               session assembly (filter, order, validate)     MTT.session
+├── src/core/placement.js             adaptive onboarding placement diagnostic       MTT.placement
+├── src/core/state.js                 central state store (DOM-free)                 MTT.state
+├── src/ui/icons.js                   category glyphs for topic tiles                MTT.ui.icons
+├── src/ui/components.js              reusable, accessible DOM primitives            MTT.ui.components
+├── src/ui/keyboard.js                on-screen piano keyboard                       MTT.ui.keyboard
+├── src/ui/curriculum-dashboard.js    shared Learn and Aural navigator               MTT.ui.curriculumDashboard
+├── src/ui/lab-visuals.js             responsive diagrams for music-lab results      MTT.ui.labVisuals
+├── src/ui/lab.js                     shared four-stage lab + optional note          MTT.ui.lab
+├── src/ui/router.js                  view routing + focus/announce on change        MTT.ui.router
+├── src/ui/views/*.js                 home, learn, quiz, explainer, playground       MTT.ui.views.*
+├── src/ui/quiz/*.js                  answer modes, one per file: choice, build,     MTT.ui.answerModes
+│                                     sung phrase, multi-echo, pulse tap, clap;
+│                                     plus shared piano capture and mic takes
+├── src/ui/explainers/*.js            one page per explainer id + registry           MTT.ui.explainers
+├── src/ui/app/*.js                   header, MIDI, theme, sync, save-warning        MTT.ui.controllers.*
+├── src/ui/app.js                     orchestrator: wires store + router + header    MTT.app
+└── src/main.js                       browser entry (auto-boot on DOMContentLoaded)
 ```
 
 **Responsibilities are kept separate:** theory maths lives only in `music.js`, notation
@@ -181,7 +192,8 @@ migration pipeline to the current shape, so a returning learner never loses prog
 | Version | Shape | Migration |
 | --- | --- | --- |
 | v1 (legacy, no `stateVersion`) | `{ boxes: {id:int}, lastSeen: {id:ts}, streak, settings:{sound,grade} }` | → v2 |
-| **v2 (current)** | `{ stateVersion:2, savedAt, srs: {id: Card}, streak, bestStreak, daysPracticed, totalAnswered, settings:{sound,grade,mode,reducedMotion,theme} }` | the Leitner box and `lastSeen` become an SRS `Card`; box (the real progress) and scheduling are preserved. New settings default in via `normalize()`, so older v2 data needs no separate migration |
+| v2 | `{ stateVersion:2, srs: {topicId: Card}, streak, bestStreak, daysPracticed, totalAnswered, settings }` | the Leitner box and `lastSeen` become an SRS `Card`; box (the real progress) and scheduling are preserved → v3 |
+| **v3 (current)** | `{ stateVersion:3, savedAt, srs: {objectiveId: Card}, legacyTopicSrs, labNotes, misses, misconceptionLog, streak, bestStreak, daysPracticed, lastDay, totalAnswered, answersToday, settings:{sound,grade,mode,reducedMotion,theme,gradeChosen,sessionLength,midi} }` | per-topic cards move to `legacyTopicSrs` and seed one card per objective (a topic with several objectives shares its evidence between them). New settings default in when state is loaded, so older v3 data needs no separate migration |
 
 Resilience: corrupt or unreadable stored data falls back to clean defaults; imported
 backups are parsed, validated (clear error messages on a bad file) and migrated; partial
@@ -214,7 +226,7 @@ or hand-edited state is merged onto defaults so no key is ever missing.
   evidence, high enough mastery, all lower grades solid too), computed locally from your
   practice (`analytics.estimatedLevel`). Objectives the app has no questions for count
   as not yet demonstrated, so the badge stops at the highest grade the app can assess
-  (currently Grade 5) and shows higher grades as building blocks ("Grade 6 building
+  and shows higher grades as building blocks ("Grade 6 building
   blocks: 3 of 4"). It's an estimate, not an assessment.
 - **Lower-grade interleaving** - a higher-grade session always mixes in a diagnostic slice
   of lower-grade questions, so the app can see what you *do* know even when the
@@ -227,8 +239,9 @@ or hand-edited state is merged onto defaults so no key is ever missing.
   entrainment. Every lab distinguishes calculated results, perceptual inference
   and musical convention. One optional note per lab is saved automatically and
   never counts toward spaced-repetition mastery.
-- **Interactive explainers** cover the monochord, harmonic series, circle of
-  fifths, temperament, minor forms and modes. Lessons and answer feedback link
+- **Interactive explainers** cover the monochord, harmonic series, consonance, cents,
+  timbre, circle of fifths, temperament, minor forms, modes, keyboard semitones,
+  triads, clefs, note values and metre. Lessons and answer feedback link
   directly to a relevant lab or explainer.
 - **First-run onboarding** (a one-step grade picker) and a per-topic **finish-screen
   breakdown** so a session opens and closes with structure.

@@ -180,7 +180,7 @@
       if (!area) return;
       const now = ctx.now();
       const srsMap = store.srsMap();
-      const due = ctx.analytics.objectiveUnits(ctx.session.auralTopics(ctx.content)).filter((objective) => {
+      const due = ctx.analytics.uniqueObjectives(ctx.session.auralTopics(ctx.content)).filter((objective) => {
         const c = srsMap[objective.id];
         return c && global.MTT.srs.evidence(c) > 0 && c.dueAt != null && c.dueAt <= now;
       }).length;
