@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- Echo and memory singing grade rhythm as well as pitch. A take is split into
+  notes with onset times, and pitch, intervals, rhythm and the final note are
+  scored separately. Rhythm is judged relative to the singer's own tempo, so a
+  phrase sung uniformly slower or faster still passes, but the right notes in the
+  wrong rhythm no longer earn full credit. The result shows a separate rhythm row
+  and a one-line diagnosis such as "Pitch shape matched; note 2 was held too
+  long.", and a failed take says whether nothing was heard, no steady pitch was
+  heard, or only part of the phrase was caught. Sight-singing stays pitch-only.
 - The onboarding placement check is adaptive. It screens two named objectives
   per grade from different strands, stops at a clear ceiling, then spends up to
   three boundary questions (including a staff-built answer) on any grade left

@@ -26,6 +26,7 @@ src("staff-editor.js");
 src("audio.js");
 src("audio-input.js");
 src("rhythm-grade.js");
+src("sing-grade.js");
 src("core/srs.js");
 src("core/analytics.js");
 src("core/storage.js");

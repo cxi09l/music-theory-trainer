@@ -511,6 +511,7 @@
       phrases.push((function (notes, durations, uf) {
         return {
           targets: makeSequenceTargets(notes, uf),
+          durations: durations,
           durationBeats: durations.reduce(function (sum, duration) { return sum + duration; }, 0),
           audioFn: function () { audio().sequenceRhythm(notes, durations, beatSec); },
           autoPlayAndRespondMs: echoRespondMs(durations, beatSec),
@@ -684,6 +685,7 @@
         type: "sequence",
         useFlats: useFlats,
         targets: makeSequenceTargets(m.notes, useFlats),
+        durations: m.durations,
         autoPlayAndRespondMs: autoPlayAndRespondMs,
         toleranceSemitones: 1.0,
         revealStaffHtml: sequenceStaff(m.notes),
@@ -1165,6 +1167,7 @@
         type: "sequence",
         useFlats: useFlats,
         targets: makeSequenceTargets(target, useFlats),
+        durations: m.durations,
         autoPlayAndRespondMs: echoRespondMs(m.durations, MULTI_BEAT),
         toleranceSemitones: gradeLabel === "Grade 7" ? 0.5 : 1.0,
         revealStaffHtml: sequenceStaff(target),
@@ -1187,6 +1190,7 @@
         type: "sequence",
         useFlats: useFlats,
         targets: makeSequenceTargets(bottom, useFlats),
+        durations: m.durations,
         autoPlayAndRespondMs: echoRespondMs(m.durations, MULTI_BEAT),
         toleranceSemitones: 0.5,
         revealStaffHtml: sequenceStaff(bottom),

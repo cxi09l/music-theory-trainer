@@ -424,6 +424,7 @@ main { max-width: var(--maxw); margin: 0 auto; padding: clamp(18px, 3.5vw, 40px)
 .seq-score.ok   { color: var(--good); }
 .seq-score.part { color: var(--accent); }
 .seq-score.bad  { color: var(--bad); }
+.seq-feedback { margin: 4px 0 0; font-size: .88rem; }
 
 /* Tap-the-pulse and clap-back panels. */
 .pulse-tap-row .btn { flex: 1 1 140px; padding: 16px 12px; font-size: 1.05rem; }
