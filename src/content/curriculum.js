@@ -43,7 +43,7 @@ import harmonyGenerators from "./generators/harmony.js";
 const { Q, QM } = helpers;
 const { buildNoteQuestion, buildTonicTriadQuestion, buildIntervalAboveQuestion,
   buildHarmonicSeventhQuestion, buildDominantSeventhQuestion } = buildTasks;
-const { barlinesQuestion, beamingQuestion, completeBarQuestion, tupletBuildQuestion } = rhythmBuild;
+const { barlinesQuestion, beamingQuestion, completeBarQuestion, tupletBuildQuestion, fillGapQuestion } = rhythmBuild;
 const { keySignatureBuildQuestion, rewriteMelodyQuestion, transposeMelodyQuestion, scaleBuildQuestion,
   triadBuildQuestion, enharmonicBuildQuestion, ledgerBuildQuestion, accidentalBuildQuestion, chromaticBuildQuestion } = pitchBuild;
 const SCOPE = curriculum.WRITTEN_SCOPE;
@@ -268,11 +268,12 @@ const grades = [
         what: "<p>A <b>demisemiquaver</b> is half a semiquaver: two of them fill one semiquaver, 32 fill a semibreve. The halving just continues. <b>Octave transposition</b> rewrites a melody an octave higher or lower; because an octave is the 'same note' higher, every letter name and interval is kept - only the octave number changes, which is how a part hops between treble and bass clef without ledger-line pile-ups. Notes three or four <b>ledger lines</b> away are read the same way as nearer ones, counting on two letters per line from the staff.</p>",
         questions: QM([
           Q("rhythm.note-values.demisemiquaver", "Relate demisemiquaver values", "rhythm", "calculate", 3, (rng) => noteValueQuestion(rng, VALUE_PAIRS_DEMI)),
+          Q("rhythm.note-values.construct.g3", "Write demisemiquavers and dotted semiquavers into a bar", "rhythm", "construct", 3, (rng) => fillGapQuestion(rng, 3)),
           Q("notation.transpose.octave", "Transpose notation by an octave", "notation", "calculate", 3, octaveTransposeQuestion),
           Q("notation.rewrite.octave.g3", "Rewrite a melody an octave away in the other clef", "notation", "transcribe", 3, (rng) => rewriteMelodyQuestion(rng, 3)),
           Q("notation.ledger-lines.read.g3", "Read notes three or four ledger lines from the staff", "notation", "recognise", 3, (rng) => ledgerReadQuestion(rng, 3)),
           Q("notation.ledger-lines.construct.g3", "Write notes three or four ledger lines from the staff", "notation", "construct", 3, (rng) => ledgerBuildQuestion(rng, 3)),
-        ], [22, 22, 22, 19, 15]),
+        ], [18, 18, 18, 16, 15, 15]),
       },
       {
         id: "g3-terms", title: "Terms & signs",
@@ -344,7 +345,8 @@ const grades = [
           Q("rhythm.barlines.g4", "Add bar lines in stage-four metres", "rhythm", "construct", 4, (rng) => barlinesQuestion(rng, 4, SCOPE[4].added.timeSignatures)),
           Q("rhythm.beaming.g4", "Beam notes in dotted-quaver beats", "rhythm", "construct", 4, (rng) => beamingQuestion(rng, 4, ["6/16", "9/16", "12/16"])),
           Q("rhythm.tuplet.construct.duplet", "Mark duplets", "rhythm", "construct", 4, (rng) => tupletBuildQuestion(rng, "duplet")),
-        ], (rng) => rng.int(0, 6)),
+          Q("rhythm.note-values.construct.g4", "Write breves and double-dotted notes into a bar", "rhythm", "construct", 4, (rng) => fillGapQuestion(rng, 4)),
+        ], (rng) => rng.int(0, 7)),
       },
       {
         id: "g4-triads", title: "Tonic, subdominant & dominant triads",

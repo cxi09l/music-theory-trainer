@@ -13,9 +13,9 @@
  *                         selected beat (the "insert" tool)
  *   - R                   respell the selected note (F♯ -> G♭ -> E𝄪 ...)
  * Rhythm tools, each on only when listed in `tools`:
- *   - duration  2-7 set the value, as notation software numbers them:
- *               7 semibreve, 6 minim, 5 crotchet, 4 quaver, 3 semiquaver,
- *               2 demisemiquaver
+ *   - duration  2-8 set the value, as notation software numbers them:
+ *               8 breve, 7 semibreve, 6 minim, 5 crotchet, 4 quaver,
+ *               3 semiquaver, 2 demisemiquaver
  *   - dot       . cycles the dots (up to `maxDots`)
  *   - rest      0 turns a note into a rest and back, keeping its pitch
  *   - tie       T ties the note to the next, which takes its pitch
@@ -76,8 +76,8 @@ const VALIDITY_LABEL = { ok: "fits the answer", error: "not in the answer" };
 const MARK_DX = 16; // clears a notehead and its stem
 const MARK_DY = 4; // centres the glyph on the line or space
 const MARK_ABOVE = 14; // a column or gap mark, above the top line
-const DURATION_KEYS = { 7: "w", 6: "h", 5: "q", 4: "8", 3: "16", 2: "32" };
-const DURATION_GLYPH = { w: "semibreve", h: "minim", q: "crotchet", 8: "quaver", 16: "semiquaver", 32: "demisemiquaver" };
+const DURATION_KEYS = { 8: "breve", 7: "w", 6: "h", 5: "q", 4: "8", 3: "16", 2: "32" };
+const DURATION_GLYPH = { breve: "breve", w: "semibreve", h: "minim", q: "crotchet", 8: "quaver", 16: "semiquaver", 32: "demisemiquaver" };
 const RHYTHM_TOOLS = ["duration", "dot", "rest", "tie", "insert", "barline", "beam", "tuplet"];
 const TOOLS = RHYTHM_TOOLS.concat("keysig");
 const MAX_SIGNS = 7;

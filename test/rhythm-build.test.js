@@ -1,5 +1,6 @@
 import { describe, it, expect } from "vitest";
 import RM from "../src/rhythm-model.js";
+import SC from "../src/staff-check.js";
 import RB from "../src/content/generators/rhythm-build.js";
 
 import { families } from "./choice-checks.js";
@@ -8,7 +9,7 @@ import { staffSpecsIn } from "./staff-specs.js";
 const { rng, validate, content, curriculum } = globalThis.MTT;
 const SAMPLES = 80;
 
-const RHYTHM_BUILD = families(content.grades).filter((f) => /^rhythm\.(barlines|beaming|bar-completion\.construct|tuplet\.construct)\./.test(f.id));
+const RHYTHM_BUILD = families(content.grades).filter((f) => /^rhythm\.(barlines|beaming|bar-completion\.construct|tuplet\.construct|note-values\.construct)\./.test(f.id));
 
 function startModel(bt) {
   return {
@@ -29,11 +30,12 @@ function answerModel(q) {
 }
 
 describe("rhythm build drills", () => {
-  it("covers bar lines, beaming, bar completion and tuplets at every grade they belong to", () => {
+  it("covers bar lines, beaming, bar completion, note values and tuplets at every grade they belong to", () => {
     expect(RHYTHM_BUILD.map((f) => f.id).sort()).toEqual([
       "rhythm.bar-completion.construct.g1",
       "rhythm.barlines.g1", "rhythm.barlines.g2", "rhythm.barlines.g3", "rhythm.barlines.g4", "rhythm.barlines.g5",
       "rhythm.beaming.g1", "rhythm.beaming.g3", "rhythm.beaming.g4", "rhythm.beaming.g5",
+      "rhythm.note-values.construct.g3", "rhythm.note-values.construct.g4",
       "rhythm.tuplet.construct.duplet", "rhythm.tuplet.construct.irregular", "rhythm.tuplet.construct.triplet",
     ]);
   });
@@ -46,17 +48,18 @@ describe("rhythm build drills", () => {
       const bt = q.buildTask;
       expect(bt.liveValidate).toBe(false);
       expect(bt.columns.length).toBe(bt.rhythm.length);
-      expect(RM.check(bt.check, startModel(bt)).correct, "starts solved").toBe(false);
+      expect(SC.check(bt.check, startModel(bt)).correct, "starts solved").toBe(false);
 
       const answer = answerModel(q);
       expect(RM.checkBarTotals(Object.assign({}, answer, { barlines: RM.expectedBarlines(answer) })).correct, "bars add up").toBe(true);
-      if (bt.check.check === "bar-total") {
-        expect(RM.check(bt.check, answer).correct).toBe(true);
+      if (["bar-total", "gap"].includes(bt.check.check)) {
+        expect(SC.check(bt.check, answer).correct).toBe(true);
         const value = (e) => [e.duration, e.dots, e.rest];
-        expect(answer.events.slice(0, bt.columns.length - 1).map(value)).toEqual(startModel(bt).events.slice(0, -1).map(value));
+        const fixed = (events) => events.filter((_, i) => i < bt.columns.length && !bt.editableCols.includes(i)).map(value);
+        expect(fixed(answer.events)).toEqual(fixed(startModel(bt).events));
       } else {
         const solved = Object.assign(startModel(bt), { barlines: answer.barlines, beams: answer.beams, tuplets: answer.tuplets });
-        expect(RM.check(bt.check, solved).correct, JSON.stringify(solved)).toBe(true);
+        expect(SC.check(bt.check, solved).correct, JSON.stringify(solved)).toBe(true);
       }
     }
   });
@@ -93,5 +96,47 @@ describe("rhythm build drills", () => {
         expect(total, sig).toBe(RM.metre(sig).bar);
       }
     });
+  });
+});
+
+describe("fill the gap with one note", () => {
+  const ask = (grade, n = 200) => {
+    const id = "rhythm.note-values.construct.g" + grade;
+    const fam = RHYTHM_BUILD.find((f) => f.id === id);
+    const r = rng.create("gap" + grade);
+    return Array.from({ length: n }, () => fam.topic.questions.forObjective(id, r));
+  };
+  const VALUES = { 3: ["w", "h", "q", "8", "16", "32"], 4: ["breve", "w", "h", "q", "8", "16", "32"] };
+
+  it.each([3, 4])("Grade %i: one value, and only one, fills the bar", (grade) => {
+    const seen = new Set();
+    ask(grade).forEach((q) => {
+      const bt = q.buildTask;
+      expect(bt.editableCols).toHaveLength(1);
+      expect(bt.tools).toEqual(["duration", "dot"]);
+      const answer = answerModel(q).events[bt.editableCols[0]];
+      const start = bt.rhythm[bt.editableCols[0]];
+      expect([start.duration, start.dots]).not.toEqual([answer.duration, answer.dots]);
+      const ticks = RM.valueTicks(answer.duration, answer.dots);
+      const fits = VALUES[grade].flatMap((d) => Array.from({ length: bt.maxDots + 1 }, (_, dots) => [d, dots]))
+        .filter(([d, dots]) => RM.valueTicks(d, dots) === ticks);
+      expect(fits).toEqual([[answer.duration, answer.dots]]);
+      seen.add(RM.valueName(answer));
+      const marked = SC.check(bt.check, startModel(bt)).marks.columns;
+      expect(Object.keys(marked)).toEqual([String(bt.editableCols[0])]);
+    });
+    const expected = grade === 3
+      ? ["demisemiquaver", "dotted semiquaver"]
+      : ["double-dotted quaver", "double-dotted crotchet", "double-dotted minim", "double-dotted semibreve", "breve"];
+    expect([...seen].sort()).toEqual(expected.sort());
+  });
+});
+
+
+describe("gap features", () => {
+  const UNIT = { crotchet: 1, minim: 2 };
+  it.each(Object.entries(RB.GAP_FEATURES).flatMap(([grade, list]) => list.map((f) => [grade, f])))("Grade %s %j fills the beats it spans", (_, f) => {
+    const ticks = f.notes.reduce((t, [d, dots]) => t + RM.valueTicks(d, dots || 0), 0);
+    expect(ticks).toBe(f.beats * UNIT[f.unit] * RM.TICKS_PER_CROTCHET);
   });
 });

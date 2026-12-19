@@ -347,6 +347,20 @@ describe("staffEditor - rhythm tools", () => {
     expect(slots(ed)[0].getAttribute("aria-label")).toBe("C4, minim");
   });
 
+  it("writes a breve with 8 and a second dot when two are allowed", () => {
+    const ed = rhythmEditor({ tools: ["duration", "dot"], durations: ["breve", "w", "h", "q", "8"], maxDots: 2, timeSignature: "4/2" });
+    press(ed, 0, "8");
+    expect(ed.getModel().events[0].duration).toBe("breve");
+    expect(slots(ed)[0].getAttribute("aria-label")).toBe("C4, breve");
+    press(ed, 1, "6");
+    press(ed, 1, ".");
+    press(ed, 1, ".");
+    expect(ed.getModel().events[1]).toMatchObject({ duration: "h", dots: 2 });
+    expect(slots(ed)[1].getAttribute("aria-label")).toBe("D4, double-dotted minim");
+    press(ed, 1, ".");
+    expect(ed.getModel().events[1].dots).toBe(0);
+  });
+
   it("ignores a duration key the task does not offer", () => {
     const ed = rhythmEditor({ tools: ["duration"], durations: ["q", "8"] });
     press(ed, 0, "6");
