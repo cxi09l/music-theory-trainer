@@ -95,6 +95,18 @@
     return n.letter + acc;
   }
 
+  // ASCII-spelled note or key names inside prose ("Bb major", "C#4"). The
+  // lookbehind skips hex colours and entities; the lookahead skips words.
+  const ASCII_NOTE = /(?<![A-Za-z0-9#&])[A-G](?:bb?|##?)(?![A-Za-z])/g;
+
+  // HTML tags and their attributes are left untouched.
+  function prettyAccidentals(text) {
+    const glyphs = (name) => spelledName(parseSpelled(name));
+    return String(text).split(/(<[^>]*>)/)
+      .map((part, i) => (i % 2 ? part : part.replace(ASCII_NOTE, glyphs)))
+      .join("");
+  }
+
   function parseSpelled(name, octave = 4) {
     const m = /^([A-Ga-g])(#{1,2}|b{1,2}|x|♯{1,2}|♭{1,2}|𝄪|𝄫)?$/.exec(String(name).trim());
     if (!m) throw new Error("Bad note name: " + name);
@@ -308,7 +320,7 @@
     LETTERS, LETTER_SEMITONES, ACCIDENTAL, DEGREE_NAMES, SCALE_STEPS,
     MAJOR_SIGNATURES, SHARP_ORDER, FLAT_ORDER,
     noteToMidi, midiToFreq, noteToFreq,
-    spelled, spelledToMidi, spelledName, parseSpelled, sameSound,
+    spelled, spelledToMidi, spelledName, prettyAccidentals, parseSpelled, sameSound,
     keySignature, relativeMajorOf, relativeMinorOf,
     scale, interval, intervalQuality, intervalSemitones, invertInterval,
     simpleNumber, ordinal, transpose, chordTriad, triad, triadQuality, degreeName,

@@ -2,6 +2,8 @@
 (function (global) {
   "use strict";
 
+  const M = global.MTT.music;
+
   const STRANDS = [
     "notation", "rhythm", "keys", "intervals", "harmony", "terminology",
     "aural-rhythm", "aural-pitch", "aural-harmony", "aural-features",
@@ -40,10 +42,22 @@
     return question;
   }
 
+  // Every learner-facing string spells accidentals the same way, so no choice
+  // stands out by formatting alone.
+  function present(question) {
+    if (!question || typeof question !== "object") return question;
+    const pretty = M.prettyAccidentals;
+    ["prompt", "answer", "explanation"].forEach((field) => {
+      if (typeof question[field] === "string") question[field] = pretty(question[field]);
+    });
+    if (Array.isArray(question.choices)) question.choices = question.choices.map(pretty);
+    return question;
+  }
+
   function wrap(spec, generator) {
     if (!validDefinition(spec)) throw new Error("Invalid learning objective: " + JSON.stringify(spec));
     if (typeof generator !== "function") throw new Error("Objective generator must be a function");
-    const wrapped = function (rng) { return tag(generator(rng), spec); };
+    const wrapped = function (rng) { return tag(present(generator(rng)), spec); };
     wrapped.objectives = [spec];
     wrapped.forObjective = function (objectiveId, rng) {
       return objectiveId === spec.id ? wrapped(rng) : null;

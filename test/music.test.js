@@ -25,6 +25,14 @@ describe("music - note <-> MIDI", () => {
     expect(M.parseSpelled("Bb").accidental).toBe(-1);
     expect(M.parseSpelled("C#").accidental).toBe(1);
   });
+
+  it("prettyAccidentals rewrites ASCII note names in prose but not words, tags or colours", () => {
+    expect(M.prettyAccidentals("Bb major, C# minor, Ebb, F##4")).toBe("B♭ major, C♯ minor, E𝄫, F𝄪4");
+    expect(M.prettyAccidentals("<b>Ab</b> to Db")).toBe("<b>A♭</b> to D♭");
+    expect(M.prettyAccidentals('<span style="color:#Ebb">Absolute Cbefore</span>'))
+      .toBe('<span style="color:#Ebb">Absolute Cbefore</span>');
+    expect(M.prettyAccidentals("B♭ and A")).toBe("B♭ and A");
+  });
 });
 
 describe("music - intervals", () => {

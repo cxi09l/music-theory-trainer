@@ -118,7 +118,7 @@
         allowAccidentals: spec.allowAccidentals !== false,
         liveValidate: spec.liveValidate !== false,
         target: spec.target,
-        answerText: spec.target.map((n) => M.spelledName(n, { unicode: false }) + n.octave).join(" "),
+        answerText: spec.target.map((n) => M.spelledName(n) + n.octave).join(" "),
         label: spec.a11yText || spec.prompt,
       },
     };
