@@ -1,9 +1,9 @@
 /* audio-piano.js - sampled piano audio for the aural trainer.
  *
- * Wraps the WebAudioFont player + JCLive piano soundfont to provide the same
- * surface as MTT.audio (note, sequence, sequencePair, sequenceAt). The two
- * vendor scripts (~1MB combined) are not part of index.html's static load
- * chain - they are lazy-injected on first use so they never block first
+ * Wraps the WebAudioFont player + FluidR3 GM piano soundfont to provide the
+ * same surface as MTT.audio (note, sequence, sequencePair, sequenceAt). The
+ * two vendor scripts (~1.4MB combined) are not part of index.html's static
+ * load chain - they are lazy-injected on first use so they never block first
  * paint. Until they finish loading, isReady() is false and callers fall back
  * to the oscillator synth in MTT.audio.
  *
@@ -17,8 +17,9 @@
 
   const VENDOR_SCRIPTS = [
     "src/vendor/webaudiofont-player.js",
-    "src/vendor/piano-jclive.js",
+    "src/vendor/piano-fluidr3.js",
   ];
+  const PRESET_GLOBAL = "_tone_0000_FluidR3_GM_sf2_file";
 
   let _ctx = null;
   let _masterGain = null;
@@ -28,7 +29,7 @@
 
   function isReady() {
     return typeof global.WebAudioFontPlayer === "function" &&
-           typeof global._tone_0000_JCLive_sf2_file !== "undefined";
+           typeof global[PRESET_GLOBAL] !== "undefined";
   }
 
   // Inject the vendor <script> tags on first use instead of loading them
@@ -60,7 +61,7 @@
         _masterGain.gain.value = 0.8;
         _masterGain.connect(_ctx.destination);
         _player = new global.WebAudioFontPlayer();
-        _instrument = global._tone_0000_JCLive_sf2_file;
+        _instrument = global[PRESET_GLOBAL];
         _player.adjustPreset(_ctx, _instrument);
       }
       if (_ctx.state === "suspended" && _ctx.resume) _ctx.resume();
