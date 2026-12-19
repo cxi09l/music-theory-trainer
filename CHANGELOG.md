@@ -2,6 +2,22 @@
 
 ## Unreleased
 
+- Aural tests now play music instead of bare scales and chords wherever the
+  exam itself plays music. Questions on pulse, metre, dynamics,
+  articulation, tempo, tonality, character, texture, structure, style,
+  cadences and modulation use short phrases with a tune, chords and a
+  cadence, played with natural accents and shaping. Clap-back rhythms come
+  from a tune too. At later stages, and more often at higher grades,
+  questions play real excerpts of public-domain music: songs and string
+  quartets from the OpenScore editions, and keyboard pieces by Bach, Handel
+  and Scarlatti from the Mutopia Project. Each excerpt's answer (its metre,
+  dynamics, cadence, key and so on) is read from the score or a published
+  harmonic analysis and checked against its notes, and the explanation
+  names the composer and work. Questions on each feature move through four
+  stages: an exaggerated example, a comparison with a labelled reference, a
+  fresh phrase, and real music. Interval, chord and sight-singing questions
+  stay as composed exercises, as in the exam.
+
 - Mock papers for Grades 1-5, opened from Home. A paper takes two questions
   from each section of the grade (rhythm, pitch, keys, intervals, chords,
   terms and signs), mixing staff-writing and choice questions, and ends with

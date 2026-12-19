@@ -1,4 +1,5 @@
 import { describe, it, expect } from "vitest";
+import excerpts from "../src/content/aural/excerpts.js";
 
 const { content, rng } = globalThis.MTT;
 
@@ -74,36 +75,52 @@ describe("aural stimulus quality (issue #6) - character / structure / describe-f
   });
 });
 
-describe("aural style question (issue #7) - reframed to describe, never claims a period", () => {
-  // The question, its choices and its answer must not label the passage with a
-  // historical period: a few notes cannot identify one, and the old version
-  // taught that false association. Era names may appear only in the caveated
-  // explanation, never in what the learner is asked to decide.
+describe("aural style question - a period is named only for real music", () => {
+  // A composed passage cannot honestly be given a period: those questions ask
+  // for a description of the device heard. Only an excerpt of real music, whose
+  // composer's period is a fact, is asked about its period.
   const PERIOD_WORDS = /baroque|classical|romantic|20th|twentieth|\bperiod\b/i;
+  const topic = () => topicById("g5-aural-style");
+  const isExcerpt = (q) => q.meta.stimulus.source === "excerpt";
 
-  it("no period label leaks into the prompt, choices or answer", () => {
-    const topic = topicById("g5-aural-style");
+  it("keeps period labels out of composed-passage questions", () => {
     const r = rng.create("style-honesty");
+    let composed = 0;
     for (let i = 0; i < 200; i++) {
-      const q = topic.questions(r);
+      const q = topic().questions(r);
+      if (isExcerpt(q)) continue;
+      composed += 1;
       expect(q.prompt).not.toMatch(PERIOD_WORDS);
       expect(q.answer).not.toMatch(PERIOD_WORDS);
       for (const c of q.choices) expect(c).not.toMatch(PERIOD_WORDS);
-      // The task is to describe what is heard.
       expect(q.prompt.toLowerCase()).toContain("description");
-      // The chosen description is genuinely one of the audible options.
       expect(q.choices).toContain(q.answer);
     }
+    expect(composed).toBeGreaterThan(20);
+  });
+
+  it("asks the period of a real excerpt, answered by its composer's period", () => {
+    const r = rng.create("style-period");
+    let real = 0;
+    for (let i = 0; i < 200; i++) {
+      const q = topic().questions(r);
+      if (!isExcerpt(q)) continue;
+      real += 1;
+      const ex = excerpts.matching("period").find((e) => e.id === q.meta.stimulus.excerptId);
+      expect(q.answer).toBe(ex.facts.period.name);
+      expect(q.choices).toContain(q.answer);
+      expect(q.prompt).not.toContain(ex.composer);
+    }
+    expect(real).toBeGreaterThan(20);
   });
 
   it("plays a real, audibly distinct device for each description", () => {
-    const topic = topicById("g5-aural-style");
     const r = rng.create("style-devices");
     const answers = new Set();
-    for (let i = 0; i < 100; i++) {
-      const q = topic.questions(r);
+    for (let i = 0; i < 200; i++) {
+      const q = topic().questions(r);
       expect(typeof q.audio).toBe("function");
-      answers.add(q.answer);
+      if (!isExcerpt(q)) answers.add(q.answer);
     }
     expect(answers.size).toBe(4);
   });

@@ -64,7 +64,7 @@ const DIM = "Getting quieter (diminuendo)";
 
 function levelQuestion(rng, grade) {
   const excerpts = S.excerpts.matching("dynamics", (ex) => ["p", "f"].indexOf(ex.facts.dynamics.level) !== -1 && !ex.facts.dynamics.change);
-  const allowed = ["discriminate", "generalise"].concat(grade <= 1 ? ["introduce"] : [], excerpts.length ? ["transfer"] : []);
+  const allowed = S.withTransfer(["discriminate", "generalise"].concat(grade <= 1 ? ["introduce"] : []), excerpts);
   const stage = S.chooseStage(rng, grade, allowed);
   if (stage === "discriminate") {
     const [a, b] = S.twins(rng, {}, {}, {});
@@ -87,7 +87,7 @@ function levelQuestion(rng, grade) {
   const loud = rng.bool();
   let stim, level;
   if (stage === "transfer") {
-    const ex = pick(rng, excerpts);
+    const ex = S.pickByAnswer(rng, excerpts, (e) => e.facts.dynamics.level);
     stim = S.excerptStimulus(ex);
     level = ex.facts.dynamics.level;
   } else {
@@ -111,11 +111,11 @@ function levelQuestion(rng, grade) {
 
 function changeQuestion(rng, grade) {
   const excerpts = S.excerpts.matching("dynamics", (ex) => ex.facts.dynamics.change === "cresc" || ex.facts.dynamics.change === "dim");
-  const allowed = ["generalise"].concat(grade <= 1 ? ["introduce"] : [], excerpts.length ? ["transfer"] : []);
+  const allowed = S.withTransfer(["generalise"].concat(grade <= 1 ? ["introduce"] : []), excerpts);
   const stage = S.chooseStage(rng, grade, allowed);
   let stim, change, from;
   if (stage === "transfer") {
-    const ex = pick(rng, excerpts);
+    const ex = S.pickByAnswer(rng, excerpts, (e) => e.facts.dynamics.change);
     stim = S.excerptStimulus(ex);
     change = ex.facts.dynamics.change;
     from = ex.facts.dynamics.from || 0;
@@ -127,6 +127,10 @@ function changeQuestion(rng, grade) {
   const grow = change === "cresc";
   const ans = grow ? CRESC : DIM;
   const levels = stage === "introduce" ? { cresc: ["pp", "ff"], dim: ["ff", "pp"] } : { cresc: ["p", "f"], dim: ["f", "p"] };
+  if (stage === "transfer") {
+    const start = stim.facts.dynamics.level;
+    levels[change] = [start, change === "cresc" ? (start === "f" ? "ff" : "f") : (start === "p" ? "pp" : "p")];
+  }
   return {
     prompt: `Listen: does this music get <strong>louder</strong> or <strong>quieter</strong>?`,
     audio: S.playable(stim, {
@@ -155,7 +159,7 @@ const STACCATO = "Detached (staccato)";
 function articulationQuestion(grade) {
   return function (rng) {
     const excerpts = S.excerpts.matching("articulation", (ex) => ex.facts.articulation === "legato" || ex.facts.articulation === "staccato");
-    const allowed = ["discriminate", "generalise"].concat(grade <= 1 ? ["introduce"] : [], excerpts.length ? ["transfer"] : []);
+    const allowed = S.withTransfer(["discriminate", "generalise"].concat(grade <= 1 ? ["introduce"] : []), excerpts);
     const stage = S.chooseStage(rng, grade, allowed);
     const level = freeLevel(rng);
     if (stage === "discriminate") {
@@ -178,7 +182,7 @@ function articulationQuestion(grade) {
     }
     let stim, articulation;
     if (stage === "transfer") {
-      const ex = pick(rng, excerpts);
+      const ex = S.pickByAnswer(rng, excerpts, (e) => e.facts.articulation);
       stim = S.excerptStimulus(ex);
       articulation = ex.facts.articulation;
     } else {
@@ -208,11 +212,11 @@ const TEMPO_LABEL = { accel: "Getting faster", rit: "Getting slower", steady: "S
 function tempoQuestion(grade) {
   return function (rng) {
     const excerpts = S.excerpts.matching("tempoChange");
-    const allowed = ["generalise"].concat(excerpts.length ? ["transfer"] : []);
+    const allowed = S.withTransfer(["generalise"], excerpts);
     const stage = S.chooseStage(rng, grade, allowed);
     let stim, change, from, bpm;
     if (stage === "transfer") {
-      const ex = pick(rng, excerpts);
+      const ex = S.pickByAnswer(rng, excerpts, (e) => e.facts.tempoChange.change);
       stim = S.excerptStimulus(ex);
       change = ex.facts.tempoChange.change;
       from = ex.facts.tempoChange.from || 0;
@@ -256,8 +260,8 @@ function tonalityEvidence(facts) {
 
 function tonalityQuestion(grade) {
   return function (rng) {
-    const excerpts = S.excerpts.matching("tonality");
-    const allowed = ["discriminate", "generalise"].concat(grade <= 3 ? ["introduce"] : [], excerpts.length ? ["transfer"] : []);
+    const excerpts = S.excerpts.matching("tonality", (ex) => ex.facts.cadence && ex.facts.cadence.type === "perfect");
+    const allowed = S.withTransfer(["discriminate", "generalise"].concat(grade <= 3 ? ["introduce"] : []), excerpts);
     const stage = S.chooseStage(rng, grade, allowed);
     const perf = { tempo: freeTempo(rng), articulation: freeArticulation(rng), dynamics: { level: freeLevel(rng) } };
     if (stage === "discriminate") {
@@ -280,12 +284,12 @@ function tonalityQuestion(grade) {
     }
     let stim;
     if (stage === "transfer") {
-      stim = S.excerptStimulus(pick(rng, excerpts));
+      stim = S.excerptStimulus(S.pickByAnswer(rng, excerpts, (e) => e.facts.tonality));
     } else {
       const mode = rng.bool() ? "major" : "minor";
       stim = S.phrase(rng, { key: pick(rng, S.PARALLEL_TONICS), mode, bars: stage === "introduce" ? 4 : 8, cadence: "perfect" });
     }
-    const facts = stage === "transfer" ? { key: stim.score.key, mode: stim.facts.tonality, cadence: stim.facts.cadence } : stim.facts;
+    const facts = stage === "transfer" ? { key: stim.facts.cadence.key, mode: stim.facts.tonality, cadence: stim.facts.cadence } : stim.facts;
     const ans = facts.mode === "minor" ? "Minor" : "Major";
     return {
       prompt: `Listen to this passage. Is it in a <strong>major</strong> or a <strong>minor</strong> key?`,
@@ -316,10 +320,10 @@ const CHARACTERS = [
 function characterQuestion(grade) {
   return function (rng) {
     const excerpts = S.excerpts.matching("character", (ex) => CHARACTERS.some((c) => c.name === ex.facts.character.word));
-    const allowed = ["generalise"].concat(excerpts.length ? ["transfer"] : []);
+    const allowed = S.withTransfer(["generalise"], excerpts);
     const stage = S.chooseStage(rng, grade, allowed);
     if (stage === "transfer") {
-      const ex = pick(rng, excerpts);
+      const ex = S.pickByAnswer(rng, excerpts, (e) => e.facts.character.word);
       const stim = S.excerptStimulus(ex);
       const ch = CHARACTERS.find((c) => c.name === ex.facts.character.word);
       return {
@@ -327,7 +331,7 @@ function characterQuestion(grade) {
         audio: S.playable(stim, { tempo: excerptTempo(ex), articulation: ex.facts.articulation || ch.articulation, dynamics: { level: (ex.facts.dynamics && ex.facts.dynamics.level) || ch.level } }),
         choices: choices(rng, ch.name, CHARACTERS.map((c) => c.name), 4),
         answer: ch.name,
-        explanation: `<b>${ch.name}</b>. The composer's own heading is <em>${ex.facts.character.marking}</em>, and you can hear why: ${ex.facts.character.evidence}.${creditLine(stim)}`,
+        explanation: `<b>${ch.name}</b>. The composer's own heading is <em>${ex.facts.character.marking}</em>: <em>${ex.facts.character.keyword}</em> means ${ex.facts.character.meaning}. Listen for how tempo, articulation and accompaniment carry that character.${creditLine(stim)}`,
         meta: meta(stage, stim),
       };
     }
@@ -384,7 +388,7 @@ function styleQuestion(grade) {
     const excerpts = S.excerpts.matching("period", (ex) => PERIODS.indexOf(ex.facts.period.name) !== -1);
     const stage = excerpts.length && rng.bool(0.7) ? "transfer" : "introduce";
     if (stage === "transfer") {
-      const ex = pick(rng, excerpts);
+      const ex = S.pickByAnswer(rng, excerpts, (e) => e.facts.period.name);
       const stim = S.excerptStimulus(ex);
       const period = ex.facts.period;
       return {
@@ -392,7 +396,7 @@ function styleQuestion(grade) {
         audio: S.playable(stim, { tempo: excerptTempo(ex), articulation: ex.facts.articulation || "legato", dynamics: { level: (ex.facts.dynamics && ex.facts.dynamics.level) || "mf" } }),
         choices: rng.shuffle(PERIODS.slice()),
         answer: period.name,
-        explanation: `<b>${period.name}</b>. Listen for ${period.evidence}.${creditLine(stim)}`,
+        explanation: `<b>${period.name}</b>. Music of this period typically has ${period.evidence}.${creditLine(stim)}`,
         meta: meta(stage, stim),
       };
     }
@@ -433,11 +437,11 @@ function twoLineScore(rng) {
 function textureQuestion(grade) {
   return function (rng) {
     const excerpts = S.excerpts.matching("texture", (ex) => TEXTURES[ex.facts.texture] != null);
-    const allowed = ["generalise"].concat(excerpts.length ? ["transfer"] : []);
+    const allowed = S.withTransfer(["generalise"], excerpts);
     const stage = S.chooseStage(rng, grade, allowed);
     let stim, type;
     if (stage === "transfer") {
-      const ex = pick(rng, excerpts);
+      const ex = S.pickByAnswer(rng, excerpts, (e) => e.facts.texture);
       stim = S.excerptStimulus(ex);
       type = ex.facts.texture;
     } else {
@@ -492,31 +496,23 @@ function joinSections(sections) {
   return { beatsPerBar: sections[0].beatsPerBar, beatUnit: sections[0].beatUnit, events };
 }
 
-function structureQuestion(grade) {
+// Real excerpts long enough to show a whole form would be too long to
+// replay, so structure questions always use generated sections.
+function structureQuestion() {
   return function (rng) {
-    const excerpts = S.excerpts.matching("structure", (ex) => FORMS.some((f) => f.name === ex.facts.structure.form));
-    const allowed = ["generalise"].concat(excerpts.length ? ["transfer"] : []);
-    const stage = S.chooseStage(rng, grade, allowed);
-    let stim, form;
-    if (stage === "transfer") {
-      const ex = pick(rng, excerpts);
-      stim = S.excerptStimulus(ex);
-      form = FORMS.find((f) => f.name === ex.facts.structure.form);
-    } else {
-      form = pick(rng, FORMS);
-      const metre = pick(rng, ["2/4", "3/4", "4/4"]);
-      const a = S.phrase(rng, { metre, mode: "major", bars: 4, cadence: "perfect" }).score;
-      const other = contrastKey(a.key, a.mode);
-      const b = S.phrase(rng, { metre, key: other.key, mode: other.mode, bars: 4, cadence: "imperfect", accompaniment: a.metre === "3/4" ? "block" : "alberti" }).score;
-      stim = { score: joinSections(form.seq.map((s) => (s === "A" ? a : b))), source: { kind: "generated" } };
-    }
+    const form = pick(rng, FORMS);
+    const metre = pick(rng, ["2/4", "3/4", "4/4"]);
+    const a = S.phrase(rng, { metre, mode: "major", bars: 4, cadence: "perfect" }).score;
+    const other = contrastKey(a.key, a.mode);
+    const b = S.phrase(rng, { metre, key: other.key, mode: other.mode, bars: 4, cadence: "imperfect", accompaniment: a.metre === "3/4" ? "block" : "alberti" }).score;
+    const stim = { score: joinSections(form.seq.map((s) => (s === "A" ? a : b))), source: { kind: "generated" } };
     return {
       prompt: `Listen to this passage, made of short sections. What is its <strong>structure</strong>?`,
-      audio: S.playable(stim, { tempo: stage === "transfer" ? excerptTempo(stim.score) : freeTempo(rng), articulation: "legato", dynamics: { level: "mf" } }),
+      audio: S.playable(stim, { tempo: freeTempo(rng), articulation: "legato", dynamics: { level: "mf" } }),
       choices: choices(rng, form.name, FORMS.map((f) => f.name), 3),
       answer: form.name,
-      explanation: `That was <b>${form.name}</b>: ${form.gloss}. Label each section as you hear it and ask whether the opening comes back: here it ${form.returned ? "did" : "did not"}.${creditLine(stim)}`,
-      meta: meta(stage, stim),
+      explanation: `That was <b>${form.name}</b>: ${form.gloss}. Label each section as you hear it and ask whether the opening comes back: here it ${form.returned ? "did" : "did not"}.`,
+      meta: meta("generalise", stim),
     };
   };
 }
@@ -542,11 +538,11 @@ function allDescriptions() {
 function describeFeaturesQuestion(grade) {
   return function (rng) {
     const excerpts = S.excerpts.matching("tonality", (ex) => ARTIC_WORD[ex.facts.articulation] != null && ex.tempo && ex.tempo.bpm);
-    const allowed = ["generalise"].concat(excerpts.length ? ["transfer"] : []);
+    const allowed = S.withTransfer(["generalise"], excerpts);
     const stage = S.chooseStage(rng, grade, allowed);
     let stim, v, bpm;
     if (stage === "transfer") {
-      const ex = pick(rng, excerpts);
+      const ex = S.pickByAnswer(rng, excerpts, (e) => [e.facts.tonality, tempoWord(e.tempo.bpm), e.facts.articulation].join(" "));
       stim = S.excerptStimulus(ex);
       bpm = ex.tempo.bpm;
       v = { mode: ex.facts.tonality, tempo: tempoWord(bpm), articulation: ex.facts.articulation };

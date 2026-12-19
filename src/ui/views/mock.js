@@ -158,7 +158,7 @@ function render(main, ctx, arg) {
   function start(grade, seed, limitMin) {
     const p = mock.paper(ctx.content, grade, seed);
     if (!p) { landing(); return; }
-    sit({ seed: p.seed, grade, limitMin: mock.TIME_LIMITS.includes(limitMin) ? limitMin : 0, startedAt: ctx.now(), total: p.items.length, idx: 0, responses: [] }, p);
+    sit({ seed: p.seed, corpus: ctx.excerpts.version(), grade, limitMin: mock.TIME_LIMITS.includes(limitMin) ? limitMin : 0, startedAt: ctx.now(), total: p.items.length, idx: 0, responses: [] }, p);
   }
 
   function sit(sitting, built) {
@@ -431,7 +431,7 @@ function resumePanel(ctx, saved, onResume) {
 /** The saved sitting, or null when there is none worth carrying on. */
 function savedSitting(ctx) {
   const saved = ctx.mockResume.load(ctx.resumeStore, ctx.now());
-  return isValidSitting(saved) ? saved : null;
+  return isValidSitting(saved) && saved.corpus === ctx.excerpts.version() ? saved : null;
 }
 
 const api = { render, resumePanel, savedSitting };

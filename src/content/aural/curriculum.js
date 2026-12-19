@@ -308,11 +308,11 @@ const tree = [
       },
       {
         id: "g5-aural-style",
-        title: "Aural: style & texture (describe what you hear)",
-        why: "A period cannot honestly be identified from a few notes, but the features behind a style judgement can be heard: an ornamented sequence, an Alberti bass, a chromatic melody with rubato, a whole-tone scale. Describing those is the evidence for any claim about period.",
+        title: "Aural: style and period",
+        why: "A style judgement rests on features you can hear: an ornamented sequence, an Alberti bass, a chromatic melody with rubato, a whole-tone scale. Those devices are the evidence for any claim about period, and a passage invented to show one cannot honestly be given a period, so only real music is.",
         history: "The Alberti bass, a broken-chord accompaniment pattern, is named after the Italian composer Domenico Alberti, who used it often in his keyboard sonatas.",
-        exam: "Test C asks about style and period. This drill trains the underlying skill of describing the audible texture and devices instead.",
-        what: "<p>Each option plays a genuine textbook device and you choose the <b>description</b> that matches what you hear, rather than guessing a period from an invented snippet. Learn the sound of these devices — the ornamentation and sequences common in <b>Baroque</b> writing, the Alberti-bass accompaniment of the <b>Classical</b> era, the chromatic rubato of the <b>Romantic</b> period, the whole-tone colour of the early <b>twentieth century</b> — then listen to full recordings of real repertoire to hear how the eras actually sound.</p>",
+        exam: "Test C asks about style and period. Composed passages train the devices behind the judgement; excerpts of real music practise naming the period.",
+        what: "<p>At first each passage is composed to show one device, and you choose the <b>description</b> that matches what you hear. Learn the sound of these devices: the ornamentation and sequences common in <b>Baroque</b> writing, the Alberti-bass accompaniment of the <b>Classical</b> era, the chromatic rubato of the <b>Romantic</b> period, the whole-tone colour of the early <b>twentieth century</b>. Later questions play short excerpts of real music and ask which period it comes from; the explanation names the composer and piece.</p>",
         questions: Q("aural-features.style-devices.g5", "Describe style-related musical devices", "aural-features", "describe", 5, styleQuestion(5)),
         tags: ["aural"],
       },
@@ -397,7 +397,7 @@ const tree = [
         why: "Music has no words to tell you where you are, so it uses repetition and contrast: when the opening comes back you know a section has returned. Recognising returns is how you hear form.",
         exam: "From Grade 6 the features question can ask about structure: how a piece is built from repeated and contrasting phrases.",
         what: "<p>Label each phrase as you hear it: call the first one A, and a clearly different one B. Then track the order. <b>AB</b> (binary) is two different phrases with no return; <b>ABA</b> (ternary) brings the opening back after a contrasting middle; <b>AABA</b> (song form) states the opening twice, then a contrasting bridge, then the opening once more. The key question is always: did the opening come back?</p>",
-        questions: Q("aural-features.structure.g6", "Identify musical structure", "aural-features", "recognise", 6, structureQuestion(6)),
+        questions: Q("aural-features.structure.g6", "Identify musical structure", "aural-features", "recognise", 6, structureQuestion()),
         tags: ["aural"],
       },
       {
@@ -480,7 +480,7 @@ const tree = [
         what: "<p>By this grade you should recognise all these features quickly enough to spend your remaining attention on the harder cadence, chord, and modulation tasks above.</p>",
         questions: QM([
           Q("aural-features.texture.g7", "Identify musical texture", "aural-features", "recognise", 7, textureQuestion(7)),
-          Q("aural-features.structure.g7", "Identify musical structure", "aural-features", "recognise", 7, structureQuestion(7)),
+          Q("aural-features.structure.g7", "Identify musical structure", "aural-features", "recognise", 7, structureQuestion()),
           Q("aural-features.character.g7", "Describe musical character", "aural-features", "describe", 7, characterQuestion(7)),
           Q("aural-features.tonality.g7", "Identify tonality", "aural-features", "recognise", 7, tonalityQuestion(7)),
           Q("aural-features.dynamics.g7", "Identify dynamics", "aural-features", "recognise", 7, dynamicsQuestion(7)),

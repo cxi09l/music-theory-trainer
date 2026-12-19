@@ -9,6 +9,9 @@ import content from "../src/content/index.js";
 import validate from "../src/core/validate.js";
 import T from "../src/core/topics.js";
 import rng from "../src/core/rng.js";
+import excerpts from "../src/content/aural/excerpts.js";
+
+await excerpts.load();
 
 let failures = 0;
 function fail(msg) { failures++; console.error("FAIL:", msg); }

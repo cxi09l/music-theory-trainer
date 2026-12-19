@@ -141,13 +141,13 @@ function cadencesIn(key, mode) {
 function auralCadenceQuestion(rng, count, grade) {
   const types = AURAL_CADENCES.slice(0, count).map((c) => c.type);
   const excerpts = S.excerpts.matching("cadence", (ex) => types.indexOf(ex.facts.cadence.type) !== -1);
-  const stage = S.chooseStage(rng, grade, ["generalise"].concat(excerpts.length ? ["transfer"] : []));
+  const stage = S.chooseStage(rng, grade, S.withTransfer(["generalise"], excerpts));
   let stim, key, mode, type;
   if (stage === "transfer") {
-    const ex = pick(rng, excerpts);
+    const ex = S.pickByAnswer(rng, excerpts, (e) => e.facts.cadence.type);
     stim = S.excerptStimulus(ex);
-    key = ex.facts.cadence.key || ex.key;
-    mode = ex.facts.cadence.mode || ex.mode;
+    key = ex.facts.cadence.key;
+    mode = ex.facts.cadence.mode;
     type = ex.facts.cadence.type;
   } else {
     const minor = rng.bool();
@@ -242,27 +242,49 @@ function modulationsForKey(key) {
   const alter = (n, delta) => M.spelled(n.letter, n.accidental + delta, n.octave);
   const home = M.parseSpelled(key, 4);
   return [
-    { label: "Modulates to the dominant", accidentalNote: M.spelledName(alter(sc[3], 1)),
+    { label: "Modulates to the dominant", relation: "dominant", accidentalNote: M.spelledName(alter(sc[3], 1)),
       to: { key: asciiKey(fifthAbove(home)), mode: "major" }, pivot: { degree: 4 } },
-    { label: "Modulates to the subdominant", accidentalNote: M.spelledName(alter(sc[6], -1)),
+    { label: "Modulates to the subdominant", relation: "subdominant", accidentalNote: M.spelledName(alter(sc[6], -1)),
       to: { key: asciiKey(M.transpose(home, 4, "perfect")), mode: "major" }, pivot: { degree: 5, seventh: true } },
-    { label: "Modulates to the relative minor", accidentalNote: `${M.spelledName(alter(sc[4], 1))} (leading note of ${M.relativeMinorOf(key)} minor)`,
+    { label: "Modulates to the relative minor", relation: "relative minor", accidentalNote: `${M.spelledName(alter(sc[4], 1))} (leading note of ${M.relativeMinorOf(key)} minor)`,
       to: { key: M.relativeMinorOf(key), mode: "minor" }, pivot: { degree: 1 } },
   ];
 }
 
-function modulationQuestion(rng) {
-  const key = pick(rng, MAJOR_KEYS);
-  const pool = modulationsForKey(key);
-  const m = pick(rng, pool);
-  const stim = modulatingPassage(rng, { key, mode: "major" }, m.to, m.pivot);
+// The passage for a modulation question: from the transfer stage, a real
+// excerpt whose modulation a human analysis labels and that starts in
+// `mode`; otherwise a generated passage from one of `homeKeys`. `movesFor`
+// lists the possible moves from a key, each with its `relation` and its
+// `to` key and `pivot` for a generated passage.
+function modulationStimulus(rng, grade, mode, homeKeys, movesFor) {
+  const excerpts = S.excerpts.matching("modulation", (ex) => ex.facts.modulation.from.mode === mode);
+  const stage = S.chooseStage(rng, grade, S.withTransfer(["generalise"], excerpts));
+  if (stage === "transfer") {
+    const ex = S.pickByAnswer(rng, excerpts, (e) => e.facts.modulation.relation);
+    const mod = ex.facts.modulation;
+    const moves = movesFor(mod.from.key);
+    const stim = S.excerptStimulus(ex);
+    return { stage, stim, key: mod.from.key, moves, move: moves.find((x) => x.relation === mod.relation),
+      perf: { tempo: { bpm: (ex.tempo && ex.tempo.bpm) || 80 } } };
+  }
+  const key = pick(rng, homeKeys);
+  const moves = movesFor(key);
+  const move = pick(rng, moves);
+  return { stage, stim: modulatingPassage(rng, { key, mode }, move.to, move.pivot), key, moves, move, perf: PHRASE_PERF };
+}
+
+const keyLabel = (key) => M.spelledName(M.parseSpelled(key, 4));
+
+function modulationQuestion(rng, grade) {
+  const { stage, stim, key, moves, move, perf } = modulationStimulus(rng, grade, "major", MAJOR_KEYS, modulationsForKey);
+  const where = stage === "transfer" ? "after it changes key" : "in the second phrase";
   return {
-    prompt: `Listen: this passage starts in <b>${key} major</b>, then <strong>modulates</strong> (changes key). Where does it move to?`,
-    audio: S.playable(stim, PHRASE_PERF),
-    choices: choices(rng, m.label, pool.map((x) => x.label), 3),
-    answer: m.label,
-    explanation: `${m.label}: listen for <b>${m.accidentalNote}</b> in the second phrase, the note that tells you the new key has arrived, confirmed by the perfect cadence that ends there. The dominant, the subdominant and the relative minor are the three most common moves from a major key.`,
-    meta: meta("generalise", stim),
+    prompt: `Listen: this passage starts in <b>${keyLabel(key)} major</b>, then <strong>modulates</strong> (changes key). Where does it move to?`,
+    audio: S.playable(stim, perf),
+    choices: choices(rng, move.label, moves.map((x) => x.label), 3),
+    answer: move.label,
+    explanation: `${move.label}: listen for <b>${move.accidentalNote}</b> ${where}, the note that tells you the new key has arrived, confirmed by the perfect cadence that ends there. The dominant, the subdominant and the relative minor are the three most common moves from a major key.${S.credit(stim)}`,
+    meta: meta(stage, stim),
   };
 }
 
@@ -294,32 +316,33 @@ function minorStart(key) {
     subdominantSignal: signal(M.transpose(tonic, 3, "major")),
   };
 }
-function minorModulationQuestion(rng) {
-  const key = pick(rng, MINOR_START_KEYS);
+function minorMoves(key) {
   const k = minorStart(key);
-  const moves = [
-    { label: "Modulates to the relative major", to: { key: k.relativeKey, mode: "major" }, pivot: { degree: 6 },
-      explanation: `Modulates to the <b>relative major</b> (${k.relative}), the minor's brighter partner a minor 3rd above. It shares the key signature, so no new accidental appears: the music turns from dark to bright as the second phrase settles on its major tonic.` },
-    { label: "Modulates to the dominant", to: { key: k.dominantKey, mode: "minor" }, pivot: { degree: 4 },
+  return [
+    { label: "Modulates to the relative major", relation: "relative major", to: { key: k.relativeKey, mode: "major" }, pivot: { degree: 6 },
+      explanation: `Modulates to the <b>relative major</b> (${k.relative}), the minor's brighter partner a minor 3rd above. It shares the key signature, so no new accidental appears: the music turns from dark to bright as it settles on its major tonic.` },
+    { label: "Modulates to the dominant", relation: "dominant", to: { key: k.dominantKey, mode: "minor" }, pivot: { degree: 4 },
       explanation: `Modulates to the <b>dominant</b> (${k.dominant}). Listen for <b>${k.dominantSignal}</b>, the leading note of the new key and a sharpened 4th of ${k.minor}.` },
-    { label: "Modulates to the subdominant", to: { key: k.subdominantKey, mode: "minor" }, pivot: { degree: 5, seventh: true },
-      explanation: `Modulates to the <b>subdominant</b> (${k.subdominant}). The home tonic chord turns major with an added 7th: its <b>${k.subdominantSignal}</b> becomes the leading note of the new key, and the chord resolves like a dominant 7th onto ${k.subdominant}.` },
+    { label: "Modulates to the subdominant", relation: "subdominant", to: { key: k.subdominantKey, mode: "minor" }, pivot: { degree: 5, seventh: true },
+      explanation: `Modulates to the <b>subdominant</b> (${k.subdominant}). Listen for <b>${k.subdominantSignal}</b>, the leading note of the new key: it raises the 3rd of the home tonic chord, which then leads onto ${k.subdominant} like a dominant 7th.` },
   ];
-  const m = pick(rng, moves);
-  const stim = modulatingPassage(rng, { key, mode: "minor" }, m.to, m.pivot);
+}
+
+function minorModulationQuestion(rng, grade) {
+  const { stage, stim, key, moves, move, perf } = modulationStimulus(rng, grade, "minor", MINOR_START_KEYS, minorMoves);
   return {
-    prompt: `Listen: this passage starts in <b>${k.minor}</b>, then <strong>modulates</strong>. Where does it move to?`,
-    audio: S.playable(stim, PHRASE_PERF),
+    prompt: `Listen: this passage starts in <b>${minorStart(key).minor}</b>, then <strong>modulates</strong>. Where does it move to?`,
+    audio: S.playable(stim, perf),
     choices: rng.shuffle(moves.map((x) => x.label)),
-    answer: m.label,
-    explanation: m.explanation,
-    meta: meta("generalise", stim),
+    answer: move.label,
+    explanation: move.explanation + S.credit(stim),
+    meta: meta(stage, stim),
   };
 }
 
 function g6CadenceQuestion(rng) { return auralCadenceQuestion(rng, 2, 6); }
 function g7CadenceQuestion(rng) { return auralCadenceQuestion(rng, 3, 7); }
-function g7ModulationQuestion(rng) { return modulationQuestion(rng); }
+function g7ModulationQuestion(rng) { return modulationQuestion(rng, 7); }
 
 function g8CadenceQuestion(rng) { return auralCadenceQuestion(rng, 4, 8); }
 
@@ -360,7 +383,7 @@ function g8ChordProgressionQuestion(rng) {
 }
 // exam-board 8C presents two passages, one starting major and one starting minor,
 // so Grade 8 mixes the major-start and minor-start modulation stimuli.
-function g8ModulationQuestion(rng) { return rng.bool() ? minorModulationQuestion(rng) : modulationQuestion(rng); }
+function g8ModulationQuestion(rng) { return rng.bool() ? minorModulationQuestion(rng, 8) : modulationQuestion(rng, 8); }
 
 const api = { g7ChordCadenceQuestion, g6CadenceQuestion, g7CadenceQuestion,
   g7ModulationQuestion, g8CadenceQuestion, g8ChordProgressionQuestion, g8ModulationQuestion };

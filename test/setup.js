@@ -9,10 +9,12 @@
  */
 import { createRequire } from "node:module";
 import core from "./mtt-core.js";
+import excerpts from "../src/content/aural/excerpts.js";
 
 const require = createRequire(import.meta.url);
 
 globalThis.MTT = { ...core };
+await excerpts.load();
 
 // UI modules are loaded only when a DOM is present (jsdom test files).
 if (typeof document !== "undefined") {

@@ -74,8 +74,29 @@ function twins(rng, base, overridesA, overridesB) {
   return [a, b];
 }
 
+// The stages a question may use: `stages`, plus transfer when there are
+// enough matching excerpts that one is not heard every few questions.
+const MIN_TRANSFER_POOL = 6;
+function withTransfer(stages, pool) {
+  return pool.length >= MIN_TRANSFER_POOL ? stages.concat(["transfer"]) : stages;
+}
+
+// An excerpt chosen so that each answer is equally likely, however unevenly
+// the corpus covers them (real music has far more perfect cadences than
+// interrupted ones, say). An answer with fewer than MIN_PER_ANSWER excerpts
+// is left out while any answer has enough, so one excerpt is not replayed
+// every few questions.
+const MIN_PER_ANSWER = 3;
+function pickByAnswer(rng, pool, answerOf) {
+  const counts = new Map();
+  for (const ex of pool) counts.set(answerOf(ex), (counts.get(answerOf(ex)) || 0) + 1);
+  const deep = [...counts.keys()].filter((a) => counts.get(a) >= MIN_PER_ANSWER);
+  const answer = rng.pick((deep.length ? deep : [...counts.keys()]).sort());
+  return rng.pick(pool.filter((ex) => answerOf(ex) === answer));
+}
+
 function excerptStimulus(ex) {
-  return { score: ex, facts: ex.facts, source: { kind: "excerpt", excerpt: ex } };
+  return { score: excerpts.score(ex), facts: ex.facts, source: { kind: "excerpt", excerpt: ex } };
 }
 
 function playable(stimulus, perf) {
@@ -96,14 +117,16 @@ function playableSequence(parts, gapSec) {
   return function () { audio().events(all, 1); };
 }
 
-// Learner-facing credit for an excerpt: composer, work and date.
+// Learner-facing credit for an excerpt: composer, dates and work. Shown in
+// explanations only, never a prompt, where a composer's name could give away
+// a style or period answer.
 function credit(stimulus) {
   if (!stimulus || stimulus.source.kind !== "excerpt") return "";
   const ex = stimulus.source.excerpt;
-  return `<p class="muted excerpt-credit">${ex.composer}: ${ex.work} (${ex.date})</p>`;
+  return `<p class="muted excerpt-credit">${ex.composer} (${ex.lifespan}): ${ex.work}</p>`;
 }
 
 const api = { STAGES, PARALLEL_TONICS, MAJOR_KEYS, MINOR_KEYS, stageWeights, chooseStage, phrase, twins,
-  excerptStimulus, excerpts, playable, playableSequence, credit };
+  excerptStimulus, withTransfer, pickByAnswer, excerpts, playable, playableSequence, credit };
 
 export default api;

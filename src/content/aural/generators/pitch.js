@@ -362,10 +362,21 @@ function g0EchoSingQuestion(rng) {
   });
 }
 
-const api = { g1SpotChangeQuestion, g1EchoMelodyQuestion, g2ChangeTypeQuestion,
+// In the exam these phrases are composed to a specification for the test,
+// so a generated phrase is the faithful stimulus: the phrase itself is what
+// the learner echoes, sings or compares.
+const COMPOSED = { stimulus: { class: "atomic", stage: "generalise", source: "generated" } };
+const composed = (generator) => (rng) => {
+  const q = generator(rng);
+  q.meta = Object.assign({}, q.meta, COMPOSED);
+  return q;
+};
+
+const generators = { g1SpotChangeQuestion, g1EchoMelodyQuestion, g2ChangeTypeQuestion,
   g3ChangeTypeQuestion, g2EchoMelodyQuestion, g3EchoMelodyQuestion, g4MemorySingQuestion,
   g5MemorySingQuestion, g4SightSingQuestion, g5SightSingQuestion, g6EchoTwoPartQuestion,
   g6SightSingQuestion, g7EchoTwoPartQuestion, g7SightSingQuestion, g8EchoThreePartQuestion,
   g8SightSingQuestion, g0EchoSingQuestion };
+const api = Object.fromEntries(Object.entries(generators).map(([name, g]) => [name, composed(g)]));
 
 export default api;

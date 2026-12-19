@@ -38,9 +38,9 @@ function meta(stage, stim, cls) {
 // A phrase or excerpt in one of `metres`, for a question about its metre.
 function metreStimulus(rng, grade, metres) {
   const excerpts = S.excerpts.matching("metre", (ex) => metres.indexOf(ex.facts.metre) !== -1);
-  const stage = S.chooseStage(rng, grade, ["generalise"].concat(excerpts.length ? ["transfer"] : []));
+  const stage = S.chooseStage(rng, grade, S.withTransfer(["generalise"], excerpts));
   if (stage === "transfer") {
-    const ex = pick(rng, excerpts);
+    const ex = S.pickByAnswer(rng, excerpts, (e) => e.facts.metre);
     return { stage, stim: S.excerptStimulus(ex), metre: ex.facts.metre, bpm: (ex.tempo && ex.tempo.bpm) || 96 };
   }
   const metre = pick(rng, metres);
@@ -137,15 +137,16 @@ function rhythmVariants(bar) {
 
 // From Grade 4 the clap-back tune may be an unaccompanied two-bar extract
 // from a real piece, as long as its rhythm uses only the note values the
-// answer notation can show.
+// answer notation can show and varies enough to give two wrong answers.
 function clapExcerpts(compoundAllowed) {
   return S.excerpts.matching("clap", (ex) => (compoundAllowed || ex.facts.clap.metre !== "6/8")
-    && ex.facts.clap.durations.every((d) => BEAT_NAMES[d] != null));
+    && ex.facts.clap.bars.flat().every((d) => BEAT_NAMES[d] != null)
+    && ex.facts.clap.bars.reduce((n, bar) => n + rhythmVariants(bar).length, 0) >= 2);
 }
 
 function clapBackQuestion(rng, grade, allowCompound) {
   const excerpts = grade >= 4 ? clapExcerpts(allowCompound) : [];
-  const stage = S.chooseStage(rng, grade, ["generalise"].concat(excerpts.length ? ["transfer"] : []));
+  const stage = S.chooseStage(rng, grade, S.withTransfer(["generalise"], excerpts));
   let signature, beatsPerBar, bars, notes, compound, stim = null, bpm = 120;
   if (stage === "transfer") {
     const ex = pick(rng, excerpts);

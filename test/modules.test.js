@@ -16,7 +16,8 @@ const shipped = fs.readdirSync(path.join(root, "src"), { recursive: true })
   .filter((f) => f.endsWith(".js") && !f.startsWith("src/vendor/"));
 
 const IMPORT = /^\s*import\s+(?:[\w$]+\s+from\s+)?"([^"]+)";?\s*$/gm;
-const specifiers = (file) => [...read(file).matchAll(IMPORT)].map((m) => m[1]);
+const DYNAMIC_IMPORT = /\bimport\("(\.{1,2}\/[^"]+)"\)/g;
+const specifiers = (file) => [...read(file).matchAll(IMPORT), ...read(file).matchAll(DYNAMIC_IMPORT)].map((m) => m[1]);
 const resolve = (from, spec) => path.posix.normalize(path.posix.join(path.posix.dirname(from), spec));
 
 function importGraph() {
