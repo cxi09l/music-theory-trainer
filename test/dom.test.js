@@ -100,12 +100,12 @@ describe("DOM - boot & navigation", () => {
 
   it("shows objective-level aural progress from SRS data", () => {
     const auralSeeded = {
-      stateVersion: 2,
+      stateVersion: 3,
       totalAnswered: 4,
       settings: { grade: 4, gradeChosen: true, sound: true, mode: "daily", theme: "system" },
       srs: {
         // 3 correct answers from 4 attempts => 75% accuracy chip for this topic.
-        "g4-aural-time": { box: 3, seen: 4, correct: 3, streak: 1, lapses: 1, avgMs: 1200, lastSeen: 0, dueAt: 0 },
+        "aural-rhythm.clap-metre.perform.g4": { box: 3, seen: 4, correct: 3, streak: 1, lapses: 1, avgMs: 1200, lastSeen: 0, dueAt: 0 },
       },
     };
     scaffold();
@@ -999,7 +999,7 @@ describe("DOM - clap-back falls back to match-the-notation without a mic", () =>
   it("shows the fallback message and grades a picked notation pattern", () => {
     // jsdom exposes no navigator.mediaDevices, so audioInput.isAvailable() is false.
     const topic = auralTopicById("g4-aural-time");
-    const fixed = topic.questions(globalThis.MTT.rng.create("clap-fixed"));
+    const fixed = topic.questions.forObjective("aural-rhythm.clap-metre.perform.g4", globalThis.MTT.rng.create("clap-fixed"));
     const fixedTopic = Object.assign({}, topic, { questions: () => fixed });
     instance.router.navigate("quiz", { single: fixedTopic });
 

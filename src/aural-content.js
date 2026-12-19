@@ -258,22 +258,29 @@
   // crotchet, 2 = minim). Used anywhere a phrase needs real mixed note
   // values instead of an isochronous pulse.
 
+  const BEAT_NAMES = { 0.5: "quaver", 1: "crotchet", 1.5: "dotted crotchet", 2: "minim" };
+
   function beatGlyph(beats) {
     const helpers = global.MTT.content && global.MTT.content.helpers;
     const glyph = helpers && helpers.noteValueGlyph;
     if (!glyph) return String(beats);
-    if (beats === 0.5) return glyph("quaver");
     if (beats === 1.5) return glyph("crotchet") + `<span aria-hidden="true" style="margin-left:-7px;font-weight:bold">.</span>`;
-    if (beats === 2) return glyph("minim");
-    return glyph("crotchet");
+    return glyph(BEAT_NAMES[beats] || "crotchet");
   }
 
+  // The glyphs are aria-hidden SVGs, so the spoken names keep notation choices
+  // that share a time signature distinguishable to screen readers.
   function patternGlyphs(pattern) {
-    return pattern.map(beatGlyph).join(" ");
+    const spoken = pattern.map((beats) => BEAT_NAMES[beats]).join(", ");
+    return pattern.map(beatGlyph).join(" ") + `<span class="sr-only">${spoken}</span>`;
   }
 
-  // One-bar rhythm patterns (beats sum to the time signature) for the "clap
-  // the rhythm" test at Grade 4+, played on a single repeated pitch since a
+  function patternLabel(signature, pattern) {
+    return `<b>${signature}</b>: ${patternGlyphs(pattern)}`;
+  }
+
+  // One-bar rhythm patterns (beats sum to the time signature) for the Grade 4+
+  // clap-back and metre tasks, played on a single repeated pitch since a
   // clapped rhythm carries no pitch information.
   const CLAP_RHYTHM_PATTERNS = {
     2: [[1, 1], [0.5, 0.5, 1], [1, 0.5, 0.5], [1.5, 0.5]],
@@ -286,18 +293,6 @@
     [1.5, 0.5, 0.5, 0.5],
     [0.5, 1, 1.5],
   ];
-
-  function patternLabel(beatsPerBar, pattern) {
-    return `<b>${beatsPerBar}/4</b>: ${patternGlyphs(pattern)}`;
-  }
-
-  // A rhythm is isochronous if every note is the same length; two isochronous
-  // patterns in different metres can be acoustically identical (the classic
-  // "2/4 over two bars vs 4/4" trap), so they must not be offered against each
-  // other as answers.
-  function isIsochronous(pattern) {
-    return pattern.every((d) => d === pattern[0]);
-  }
 
   // Per-note loudness for a clapped rhythm so the bar-lines are audible: the
   // first note of each bar is accented, and four-time gets a lighter secondary
@@ -379,7 +374,7 @@
     return {
       prompt: `Listen to this rhythmic pattern — notice which beat sounds <strong>stronger</strong>. How many beats are in each bar?`,
       audio: function () { audio().sequence(notes, 0.5, 0.12, velocities); },
-      choices: choices(rng, label, ["2", "3", "4"], 2),
+      choices: choices(rng, label, ["2", "3"], 2),
       answer: label,
       explanation: `That was in <b>${beats}/4</b> time — ${beats} beats per bar. The first beat of each bar has a stronger accent. Tap along and count: "ONE two, ONE two" for 2, or "ONE two three" for 3.`,
     };
@@ -719,39 +714,27 @@
     };
   }
 
-  // Test 4C part 2: clap back the rhythm, then say whether it's in 2, 3, or 4
-  // time. With a microphone the clapped rhythm is graded directly (energy-envelope
-  // onset detection vs the target inter-onset intervals). Without one, the same
-  // one-bar rhythm (mixed note values, repeated over two bars on a single pitch,
-  // since a clapped rhythm carries no pitch of its own) is offered as a
-  // match-the-notation question folding "which rhythm" and "which metre" into one.
-  function g4RhythmTimeSigQuestion(rng) {
+  // Test 4C part 2 (Grades 4-6): after clapping the rhythm back, say whether
+  // the passage is in two, three or four time. Clapping is drilled by
+  // clapBackQuestion; this asks the metre of a clapped-rhythm stimulus. Two-time
+  // runs for more bars so it never sounds like a single bar of four-time with a
+  // weak third beat.
+  const METRE_STIMULUS_MIN_BEATS = 8;
+  function rhythmMetreQuestion(rng) {
     const beatsPerBar = pick(rng, [2, 3, 4]);
-    const patterns = CLAP_RHYTHM_PATTERNS[beatsPerBar];
-    const pattern = pick(rng, patterns);
-    const notes = [];
-    const durations = [];
-    for (let bar = 0; bar < 2; bar++) {
-      pattern.forEach((beats) => { notes.push(MIDI.E4); durations.push(beats); });
-    }
+    const pattern = pick(rng, CLAP_RHYTHM_PATTERNS[beatsPerBar]);
+    const bars = Math.ceil(METRE_STIMULUS_MIN_BEATS / beatsPerBar);
+    const durations = [].concat(...Array(bars).fill(pattern));
+    const notes = durations.map(() => MIDI.E4);
     const velocities = rhythmAccents(durations, beatsPerBar);
-    const ans = patternLabel(beatsPerBar, pattern);
-    const sameMeterDistractors = patterns.filter((p) => p !== pattern).map((p) => patternLabel(beatsPerBar, p));
-    // A cross-meter distractor is only fair if it can't sound the same as the
-    // target: never pit two isochronous patterns (in different metres) against
-    // each other, since the metric accents are then the only cue and both labels
-    // "match" the pulse equally.
-    const otherMeter = pick(rng, [2, 3, 4].filter((b) => b !== beatsPerBar));
-    let otherPool = CLAP_RHYTHM_PATTERNS[otherMeter];
-    if (isIsochronous(pattern)) otherPool = otherPool.filter((p) => !isIsochronous(p));
-    const otherDistractor = patternLabel(otherMeter, pick(rng, otherPool));
+    const label = String(beatsPerBar);
+    const fourTimeHint = beatsPerBar === 4 ? " Four-time also has a lighter accent on beat 3." : "";
     return {
-      prompt: `Listen to this rhythm, clapped on a single note (the first beat of each bar is accented), then <strong>clap it back</strong>. No mic? Pick the pattern that matches what you heard, and how many beats are in each bar.`,
+      prompt: `Listen to this rhythm, clapped on a single note. Is it in <strong>two, three or four time</strong>?`,
       audio: function () { audio().sequenceRhythm(notes, durations, 0.5, velocities); },
-      micTask: buildClapMicTask(durations, 0.5, beatsPerBar),
-      choices: choices(rng, ans, [...sameMeterDistractors, otherDistractor], 3),
-      answer: ans,
-      explanation: `That was <b>${beatsPerBar}/4</b>: ${patternGlyphs(pattern)}, repeated over two bars. Count the beats between the accented downbeats to fix the metre, then the pattern of long and short notes within the bar gives the rhythm.`,
+      choices: choices(rng, label, ["2", "3", "4"], 3),
+      answer: label,
+      explanation: `That was in <b>${beatsPerBar}/4</b>: ${patternGlyphs(pattern)} in each bar. Ignore the long and short notes and count the beats from one accented downbeat to the next.${fourTimeHint}`,
     };
   }
 
@@ -1045,6 +1028,10 @@
   // into a genuine cadence in the destination key (not just a scale run that
   // happens to contain the accidental), so the signal note is heard as a
   // chord tone resolving home, the way it would in real modulating music.
+  const majorTriad = (root) => [root, root + 4, root + 7];
+  const minorTriad = (root) => [root, root + 3, root + 7];
+  const dominantSeventh = (root) => [root, root + 4, root + 7, root + 10];
+
   function modulationsForKey(key) {
     const shift = CHORD_KEYS[key];
     const t = (notes) => notes.map((m) => m + shift);
@@ -1057,8 +1044,6 @@
     const relativeMinorName = M.relativeMinorOf(key);
     const home = MIDI.C4 + shift;
     const establish = t([MIDI.C4, MIDI.E4, MIDI.G4, MIDI.C5]);
-    const majorTriad = (root) => [root, root + 4, root + 7];
-    const minorTriad = (root) => [root, root + 3, root + 7];
     const dominantRoot = home + 7;
     const subdominantRoot = home + 5;
     const relativeMinorRoot = home - 3;
@@ -1072,7 +1057,7 @@
       { label: "Modulates to the subdominant", accidentalNote: subdominantNote, play: function () {
         const a = audio();
         a.sequence(establish, 0.42, 0.4);
-        later(function () { a.chord([home, home + 4, home + 7, home + 10], 0.9); }, 1900);
+        later(function () { a.chord(dominantSeventh(home), 0.9); }, 1900);
         later(function () { a.chord(majorTriad(subdominantRoot), 1.1); }, 2850);
       } },
       { label: "Modulates to the relative minor", accidentalNote: `${relativeMinorNote} (leading note of ${relativeMinorName} minor)`, play: function () {
@@ -1097,42 +1082,45 @@
     };
   }
 
-  // exam-board 8C: a passage that *starts in a minor key* and modulates. The two most
-  // common destinations from minor are the relative major (no new accidental -
-  // the music simply brightens) and the dominant (announced by the sharpened
-  // leading note of the new key). Minor keys are chosen so the relative major is
-  // one of the app's keys. Notes are given in MIDI so the cadences are exact.
-  const MINOR_START_MODS = [
-    { minor: "A minor", establish: [57, 60, 64, 69],
-      toRelative: { chords: [[67, 71, 74], [60, 64, 67]] },          // G -> C
-      toDominant: { chords: [[59, 63, 66], [64, 68, 71]], signal: "D♯" } }, // B -> E, D♯ leads to E
-    { minor: "D minor", establish: [62, 65, 69, 74],
-      toRelative: { chords: [[60, 64, 67], [65, 69, 72]] },          // C -> F
-      toDominant: { chords: [[64, 68, 71], [69, 73, 76]], signal: "G♯" } }, // E -> A
-    { minor: "E minor", establish: [64, 67, 71, 76],
-      toRelative: { chords: [[62, 66, 69], [67, 71, 74]] },          // D -> G
-      toDominant: { chords: [[66, 70, 73], [71, 75, 78]], signal: "A♯" } }, // F♯ -> B
+  // exam-board 8C: a passage that *starts in a minor key* and modulates to the
+  // relative major, the dominant (minor) or the subdominant (minor). Each move
+  // is a perfect cadence in the new key, so the cadence's leading note is the
+  // tell: none for the relative major (it shares the key signature), the raised
+  // 4th of the home key for the dominant, and the raised 3rd of the home tonic
+  // (which turns into a dominant 7th) for the subdominant. Signals are spelled
+  // per key because MIDI alone cannot tell E♯ from F.
+  const MINOR_START_KEYS = [
+    { minor: "A minor", tonic: 57, relative: "C major", dominant: "E minor", subdominant: "D minor", dominantSignal: "D♯", subdominantSignal: "C♯" },
+    { minor: "E minor", tonic: 64, relative: "G major", dominant: "B minor", subdominant: "A minor", dominantSignal: "A♯", subdominantSignal: "G♯" },
+    { minor: "B minor", tonic: 59, relative: "D major", dominant: "F♯ minor", subdominant: "E minor", dominantSignal: "E♯", subdominantSignal: "D♯" },
+    { minor: "D minor", tonic: 62, relative: "F major", dominant: "A minor", subdominant: "G minor", dominantSignal: "G♯", subdominantSignal: "F♯" },
+    { minor: "G minor", tonic: 55, relative: "B♭ major", dominant: "D minor", subdominant: "C minor", dominantSignal: "C♯", subdominantSignal: "B♮" },
   ];
   function minorModulationQuestion(rng) {
-    const k = pick(rng, MINOR_START_MODS);
-    const toRelative = rng.bool();
-    const target = toRelative ? k.toRelative : k.toDominant;
-    const ans = toRelative ? "Modulates to the relative major" : "Modulates to the dominant";
+    const k = pick(rng, MINOR_START_KEYS);
+    const t = k.tonic;
+    const moves = [
+      { label: "Modulates to the relative major", chords: [majorTriad(t + 10), majorTriad(t + 3)],
+        explanation: `Modulates to the <b>relative major</b> (${k.relative}), the minor's brighter partner a minor 3rd above. It shares the key signature, so no new accidental appears: the music just turns from dark to bright as it settles onto the major chord.` },
+      { label: "Modulates to the dominant", chords: [majorTriad(t + 2), minorTriad(t + 7)],
+        explanation: `Modulates to the <b>dominant</b> (${k.dominant}). Listen for <b>${k.dominantSignal}</b>, the leading note of the new key and a sharpened 4th of ${k.minor}.` },
+      { label: "Modulates to the subdominant", chords: [dominantSeventh(t), minorTriad(t + 5)],
+        explanation: `Modulates to the <b>subdominant</b> (${k.subdominant}). The home tonic chord turns major with an added 7th: its <b>${k.subdominantSignal}</b> becomes the leading note of the new key, and the chord resolves like a dominant 7th onto ${k.subdominant}.` },
+    ];
+    const m = pick(rng, moves);
+    const establish = [t, t + 3, t + 7, t + 12];
     const play = function () {
       const a = audio();
-      a.sequence(k.establish, 0.32, 0.3);
-      later(function () { a.chord(target.chords[0], 0.9); }, 1500);
-      later(function () { a.chord(target.chords[1], 1.2); }, 2450);
+      a.sequence(establish, 0.32, 0.3);
+      later(function () { a.chord(m.chords[0], 0.9); }, 1500);
+      later(function () { a.chord(m.chords[1], 1.2); }, 2450);
     };
-    const explanation = toRelative
-      ? `Modulates to the <b>relative major</b> — the minor's brighter partner a minor 3rd above, sharing the same key signature (so no new accidental appears; the music just turns from dark to bright as it settles onto the major chord).`
-      : `Modulates to the <b>dominant</b> — listen for <b>${target.signal}</b>, the sharpened leading note of the new key. From a minor key, the relative major and the dominant are the two commonest destinations.`;
     return {
       prompt: `Listen — this passage starts in <b>${k.minor}</b>, then <strong>modulates</strong>. Where does it move to?`,
       audio: play,
-      choices: choices(rng, ans, ["Modulates to the relative major", "Modulates to the dominant", "Modulates to the subdominant"], 3),
-      answer: ans,
-      explanation: explanation,
+      choices: rng.shuffle(moves.map((x) => x.label)),
+      answer: m.label,
+      explanation: m.explanation,
     };
   }
 
@@ -1291,8 +1279,8 @@
     };
   }
 
-  function g7RhythmTimeSigQuestion(rng) {
-    const isCompound = rng.int(0, 3) === 3;
+  function clapBackQuestion(rng, allowCompound) {
+    const isCompound = allowCompound && rng.int(0, 3) === 3;
     const beatsPerBar = isCompound ? 3 : pick(rng, [2, 3, 4]);
     const patterns = isCompound ? CLAP_RHYTHM_PATTERNS_68 : CLAP_RHYTHM_PATTERNS[beatsPerBar];
     const pattern = pick(rng, patterns);
@@ -1300,9 +1288,9 @@
     const notes = durations.map(function () { return MIDI.E4; });
     const velocities = isCompound ? compoundRhythmAccents(durations) : rhythmAccents(durations, beatsPerBar);
     const signature = isCompound ? "6/8" : `${beatsPerBar}/4`;
-    const label = `<b>${signature}</b>: ${patternGlyphs(pattern)}`;
+    const label = patternLabel(signature, pattern);
     const distractors = patterns.filter(function (candidate) { return candidate !== pattern; })
-      .map(function (candidate) { return `<b>${signature}</b>: ${patternGlyphs(candidate)}`; });
+      .map(function (candidate) { return patternLabel(signature, candidate); });
     return {
       prompt: `Listen to this two-bar rhythm in <strong>${signature}</strong>, then clap it back. No mic? Pick the notation you heard instead.`,
       audio: function () { audio().sequenceRhythm(notes, durations, 0.5, velocities); },
@@ -1313,6 +1301,14 @@
     };
   }
 
+  function g4ClapBackQuestion(rng) { return clapBackQuestion(rng, false); }
+  function simpleMetreQuestions(grade) {
+    return QM([
+      Q(`aural-rhythm.clap-metre.perform.g${grade}`, "Clap back a rhythm in simple metre", "aural-rhythm", "perform", grade, g4ClapBackQuestion),
+      Q(`aural-rhythm.metre.identify.g${grade}`, "Identify two, three and four time", "aural-rhythm", "recognise", grade, rhythmMetreQuestion),
+    ], (rng) => rng.bool() ? 0 : 1);
+  }
+  function g7ClapBackQuestion(rng) { return clapBackQuestion(rng, true); }
   function g7CadenceQuestion(rng) { return auralCadenceQuestion(rng, 3); }
   function g7ModulationQuestion(rng) { return modulationQuestion(rng); }
   function g7EchoTwoPartQuestion(rng) { return twoPartEchoQuestion(rng, "bottom", "Grade 7"); }
@@ -1789,9 +1785,9 @@
         {
           id: "g4-aural-time",
           title: "Aural: time signature & rhythm",
-          why: "Grade 4 Test C (part 2) asks you to clap back the rhythm, not just the pulse, and then identify the time. This drill grades your clap when a microphone is available and offers a notation match otherwise.",
-          what: "<p>The <b>pulse</b> is the steady beat underlying the music. The <b>rhythm</b> is the actual pattern of long and short notes as written — a mix of note values, not just an even beat. Compare the played rhythm against each notated option before choosing.</p>",
-          questions: Q("aural-rhythm.clap-metre.perform.g4", "Clap back rhythm and identify metre", "aural-rhythm", "perform", 4, g4RhythmTimeSigQuestion),
+          why: "Grade 4 Test C (part 2) asks you to clap back the rhythm, not just the pulse, and then identify the time. This drill grades your clap when a microphone is available, offers a notation match otherwise, and asks the metre as a separate question.",
+          what: "<p>The <b>pulse</b> is the steady beat underlying the music. The <b>rhythm</b> is the actual pattern of long and short notes as written — a mix of note values, not just an even beat. Clap the rhythm, then count the beats between accented downbeats to name the metre.</p>",
+          questions: simpleMetreQuestions(4),
           tags: ["aural"],
         },
         {
@@ -1841,7 +1837,7 @@
           title: "Aural: time signature & rhythm",
           why: "Grade 5 repeats the Grade 4 clap-the-rhythm and time-signature task — by now it should be reliable, freeing attention for the new style/period question below.",
           what: "<p>Same task as Grade 4: identify whether an extract is in 2, 3, or 4 time by ear. Aim for near-instant recognition so it doesn't cost you thinking time elsewhere in the test.</p>",
-          questions: Q("aural-rhythm.clap-metre.perform.g5", "Clap back rhythm and identify metre", "aural-rhythm", "perform", 5, g4RhythmTimeSigQuestion),
+          questions: simpleMetreQuestions(5),
           tags: ["aural"],
         },
         {
@@ -1892,7 +1888,7 @@
           title: "Aural: time signature & rhythm",
           why: "Grade 6 repeats the clap-the-rhythm and time-signature task from Grades 4-5 — still 2, 3, or 4 time, with compound time (6/8) still a grade away.",
           what: "<p>Same task as before: identify 2, 3, or 4 time by ear. This should now be close to instant.</p>",
-          questions: Q("aural-rhythm.clap-metre.perform.g6", "Clap back rhythm and identify metre", "aural-rhythm", "perform", 6, g4RhythmTimeSigQuestion),
+          questions: simpleMetreQuestions(6),
           tags: ["aural"],
         },
         {
@@ -1954,7 +1950,7 @@
           why: "Grade 7 finally adds compound time (6/8) to the time-signature options — the first appearance of 6/8 in the aural test.",
           what: "<p>6/8 has two main beats, each divided into three quavers — a lilting, swinging feel, quite different from the even subdivision of 2/4 or 4/4. Count two slow beats, not six fast ones.</p>",
           questions: QM([
-            Q("aural-rhythm.clap-metre.perform.g7", "Clap back rhythm in simple or compound metre", "aural-rhythm", "perform", 7, g7RhythmTimeSigQuestion),
+            Q("aural-rhythm.clap-metre.perform.g7", "Clap back rhythm in simple or compound metre", "aural-rhythm", "perform", 7, g7ClapBackQuestion),
             Q("aural-rhythm.metre-six-eight.g7", "Distinguish simple metre and 6/8", "aural-rhythm", "recognise", 7, g7TimeSigQuestion),
           ], (rng) => rng.bool() ? 0 : 1),
           tags: ["aural"],
@@ -2048,8 +2044,8 @@
         {
           id: "g8-aural-modulation",
           title: "Aural: spot the modulation",
-          why: "Grade 8 presents two passages: one starting in a major key and one starting in a minor key. From minor, the relative major and the dominant are the commonest destinations.",
-          what: "<p>For a major-key start, find the accidental that doesn't belong and let it name the new key. For a minor-key start, listen for the brightening onto the relative major, or the sharpened leading note that signals a move to the dominant.</p>",
+          why: "Grade 8 presents two passages: one starting in a major key and one starting in a minor key. From minor, expect the relative major, the dominant or the subdominant.",
+          what: "<p>For a major-key start, find the accidental that doesn't belong and let it name the new key. For a minor-key start, listen for the brightening onto the relative major, the sharpened 4th that leads to the dominant, or the tonic chord turning major to lead into the subdominant.</p>",
           questions: Q("aural-harmony.modulation.g8", "Identify major- and minor-key modulations", "aural-harmony", "recognise", 8, g8ModulationQuestion),
           tags: ["aural"],
         },

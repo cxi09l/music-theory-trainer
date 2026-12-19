@@ -71,19 +71,75 @@ describe("tap-the-pulse appears in Grade 1A", () => {
   });
 });
 
-describe("Grade 4 clap-back gains onset grading with notation fallback", () => {
-  const g4 = content.auralGrades
-    .find((ag) => ag.grade === 4).topics.find((t) => t.id === "g4-aural-time");
+describe("Grades 1-2 metre offers exactly two time and three time", () => {
+  for (const grade of [1, 2]) {
+    it(`Grade ${grade}`, () => {
+      const topic = content.auralGrades
+        .find((ag) => ag.grade === grade).topics.find((t) => t.id === `g${grade}-aural-time`);
+      for (let seed = 0; seed < 50; seed++) {
+        const q = topic.questions.forObjective(`aural-rhythm.metre.identify.g${grade}`, rng.create(`g${grade}-metre-${seed}`));
+        expect([...q.choices].sort()).toEqual(["2", "3"]);
+        expect(q.choices).toContain(q.answer);
+      }
+    });
+  }
+});
 
-  it("every question carries both a clap micTask and notation choices", () => {
-    const r = rng.create("g4-clap");
-    for (let i = 0; i < 60; i++) {
-      const q = g4.questions(r);
-      expect(q.micTask.type).toBe("clap");
-      expect(q.micTask.targetIOIs.length).toBeGreaterThan(0);
-      expect(q.choices).toContain(q.answer);
-      expect(typeof q.audio).toBe("function");
+describe("Grades 4-6 drill clap-back and the metre as separate tasks", () => {
+  for (const grade of [4, 5, 6]) {
+    const topic = content.auralGrades
+      .find((ag) => ag.grade === grade).topics.find((t) => t.id === `g${grade}-aural-time`);
+
+    it(`Grade ${grade} clap-back carries a clap micTask and notation fallback in one simple metre`, () => {
+      for (let seed = 0; seed < 40; seed++) {
+        const q = topic.questions.forObjective(`aural-rhythm.clap-metre.perform.g${grade}`, rng.create(`g${grade}-clap-${seed}`));
+        expect(q.micTask.type).toBe("clap");
+        expect(q.micTask.targetIOIs.length).toBeGreaterThan(0);
+        expect(["2/4", "3/4", "4/4"]).toContain(q.micTask.metre);
+        expect(q.choices).toContain(q.answer);
+        q.choices.forEach((c) => expect(c.startsWith(`<b>${q.micTask.metre}</b>`)).toBe(true));
+      }
+    });
+
+    it(`Grade ${grade} metre question always offers two, three and four time`, () => {
+      const answers = new Set();
+      for (let seed = 0; seed < 60; seed++) {
+        const q = topic.questions.forObjective(`aural-rhythm.metre.identify.g${grade}`, rng.create(`g${grade}-metre-${seed}`));
+        expect([...q.choices].sort()).toEqual(["2", "3", "4"]);
+        expect(typeof q.audio).toBe("function");
+        answers.add(q.answer);
+      }
+      expect([...answers].sort()).toEqual(["2", "3", "4"]);
+    });
+  }
+});
+
+describe("Grade 8 minor-start modulation", () => {
+  const topic = content.auralGrades
+    .find((ag) => ag.grade === 8).topics.find((t) => t.id === "g8-aural-modulation");
+  const PC = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
+  const ALTER = { "♯": 1, "♭": -1 };
+  const pitchClass = (name) => (PC[name[0]] + (ALTER[name[1]] || 0) + 12) % 12;
+  const MOVES = ["Modulates to the dominant", "Modulates to the relative major", "Modulates to the subdominant"];
+  const TONIC = { A: 9, E: 4, B: 11, D: 2, G: 7 };
+
+  it("reaches every destination the specification allows, with a correctly spelled signal", () => {
+    const answers = new Set();
+    const starts = new Set();
+    for (let seed = 0; seed < 300; seed++) {
+      const q = topic.questions(rng.create(`g8-mod-${seed}`));
+      const start = q.prompt.match(/<b>([A-G]) minor<\/b>/);
+      if (!start) continue;
+      starts.add(start[1]);
+      answers.add(q.answer);
+      expect([...q.choices].sort()).toEqual(MOVES);
+      const tonic = TONIC[start[1]];
+      const signal = q.explanation.match(/<b>([A-G][♯♭♮]?)<\/b>/);
+      if (q.answer === "Modulates to the dominant") expect(pitchClass(signal[1])).toBe((tonic + 6) % 12);
+      if (q.answer === "Modulates to the subdominant") expect(pitchClass(signal[1])).toBe((tonic + 4) % 12);
     }
+    expect([...answers].sort()).toEqual(MOVES);
+    expect(starts.size).toBeGreaterThan(3);
   });
 });
 
