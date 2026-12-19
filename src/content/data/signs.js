@@ -110,8 +110,7 @@ const SIGN_GRADES = {
   4: ["upBow", "downBow"],
   5: ["pedal", "arpeggio"],
 };
-const gradeOf = new Map(Object.entries(SIGN_GRADES).flatMap(([g, ids]) => ids.map((id) => [id, +g])));
-SIGNS.forEach((s) => { s.lvl = gradeOf.get(s.id) ?? Infinity; });
+helpers.stampGrades(SIGNS, SIGN_GRADES, (s) => s.id);
 
 const api = { SIGNS, SIGN_GRADES };
 

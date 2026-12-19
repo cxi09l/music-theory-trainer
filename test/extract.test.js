@@ -2,18 +2,16 @@ import { describe, it, expect } from "vitest";
 import RM from "../src/rhythm-model.js";
 import extractGen from "../src/content/generators/extract.js";
 import terminology from "../src/content/generators/terminology.js";
-import intervals from "../src/content/generators/intervals.js";
 import instruments from "../src/content/data/instruments.js";
 import { families } from "./choice-checks.js";
 import { staffSpecsIn } from "./staff-specs.js";
 
 const { rng, validate, content, music: M, curriculum } = globalThis.MTT;
-const { SECTION, G5_INTERVAL_POOL } = extractGen;
+const { SECTION } = extractGen;
 const { termsUpTo, signsUpTo, writtenForm } = terminology;
 const SCOPE = curriculum.WRITTEN_SCOPE;
 const SETS = 200;
 const POSITION = { first: 0, second: 1, third: 2 };
-const INTERVAL_POOL = { 3: intervals.INTERVAL_NAME_POOL, 4: intervals.G4_INTERVAL_POOL, 5: G5_INTERVAL_POOL };
 
 function sets(grade) {
   const id = `analysis.extract.g${grade}`;
@@ -249,7 +247,7 @@ describe.each([1, 2, 3, 4, 5])("Grade %i extract sets", (grade) => {
         }
         for (const [name] of text.matchAll(INTERVAL)) {
           expect(grade, name).toBeGreaterThanOrEqual(3);
-          expect(INTERVAL_POOL[grade], name).toContain(name);
+          expect(scope.intervals, name).toContain(name);
         }
         if (grade < 4) M.DEGREE_NAMES.forEach((d) => expect(text, d).not.toMatch(new RegExp(`\\b${d}\\b`)));
         const meanings = { tempo: terms, dynamic: terms, articulation: signs, hairpin: signs }[p.kind];

@@ -167,7 +167,7 @@ function clefWalk(rng, clef, start, reach, length = 4) {
 // Notes of a key by diatonic step, spelled from its major or harmonic minor
 // scale, and the scale degree (1-7) of any step.
 function keyPitches(key, mode) {
-  const scale = M.scale(key, mode === "minor" ? "harmonicMinor" : "major", 3);
+  const scale = M.keyScale(key, mode, 3);
   const spelling = Object.fromEntries(scale.slice(0, 7).map((n) => [n.letter, n.accidental]));
   const tonic = M.diatonic(scale[0]);
   return {
@@ -175,6 +175,9 @@ function keyPitches(key, mode) {
     degree: (d) => (((d - tonic) % 7) + 7) % 7 + 1,
   };
 }
+
+// The scale degrees (1-7) of the triad on `root`, root first.
+const triadDegrees = (root) => [0, 2, 4].map((step) => ((root - 1 + step) % 7) + 1);
 
 // A melody's next-note function: steps and small leaps in the key, starting
 // on a note of the tonic triad near `centre`, turning back before it strays
@@ -190,8 +193,15 @@ function keyWalk(rng, pitches, centre, reach) {
   };
 }
 
+// Sets each item's `lvl` to the grade `table` ({ grade: [keys] }) lists it
+// under: Infinity when no grade does.
+function stampGrades(items, table, keyOf) {
+  const gradeOf = new Map(Object.entries(table).flatMap(([g, names]) => names.map((name) => [name, +g])));
+  items.forEach((item) => { item.lvl = gradeOf.get(keyOf(item)) ?? Infinity; });
+}
+
 const api = { Q, QM, pick, pickAdded, choices, tieredChoices, taggedChoices, tagsOn, poolPitch, staffBlock,
   kbBlock, a11y, keyName, aOrAn, andList: M.andList, clefWalk, cap, sigCount, sigOrder, noteList, stack, placeFrom,
-  TREBLE_CHORD_FLOOR, resolving, diatonicShift, stepInKey, phrase, tieSpec, keyPitches, keyWalk };
+  TREBLE_CHORD_FLOOR, resolving, diatonicShift, stepInKey, phrase, tieSpec, keyPitches, keyWalk, triadDegrees, stampGrades };
 
 export default api;

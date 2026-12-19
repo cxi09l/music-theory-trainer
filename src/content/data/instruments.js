@@ -1,15 +1,31 @@
 /* content/data/instruments.js - transposing instruments, instrument families
  * and clefs, and the voice types.
  */
+import M from "../../music.js";
+import helpers from "../helpers.js";
 
-// Transposing instruments (Bb, A, F): written <-> sounding pitch.
+const { keyName, aOrAn } = helpers;
+const lowerBy = (t) => `${aOrAn(t.quality)} ${t.quality} ${M.ordinal(t.number)}`;
+const transposer = (name, of, key, number, quality, aside = "") =>
+  ({ name, of, key, number, quality, blurb: `sounds ${lowerBy({ number, quality })} lower than written${aside}` });
+
+// Transposing instruments (Bb, A, F): written <-> sounding pitch. `of` names
+// the INSTRUMENTS entry each is a form of.
 const TRANSPOSERS = [
-  { name: "B♭ clarinet", key: "Bb", number: 2, quality: "major", semis: -2, blurb: "sounds a major 2nd lower than written" },
-  { name: "B♭ trumpet", key: "Bb", number: 2, quality: "major", semis: -2, blurb: "sounds a major 2nd lower than written" },
-  { name: "clarinet in A", key: "A", number: 3, quality: "minor", semis: -3, blurb: "sounds a minor 3rd lower than written" },
-  { name: "horn in F", key: "F", number: 5, quality: "perfect", semis: -7, blurb: "sounds a perfect 5th lower than written" },
-  { name: "cor anglais", key: "F", number: 5, quality: "perfect", semis: -7, blurb: "sounds a perfect 5th lower than written (in F)" },
+  transposer("B♭ clarinet", "clarinet", "Bb", 2, "major"),
+  transposer("B♭ trumpet", "trumpet", "Bb", 2, "major"),
+  transposer("clarinet in A", "clarinet", "A", 3, "minor"),
+  transposer("horn in F", "horn", "F", 5, "perfect"),
+  transposer("cor anglais", "cor anglais", "F", 5, "perfect", " (in F)"),
 ];
+
+// How an instrument's sound differs from its written notes, from its
+// TRANSPOSERS forms; `usually` for one also built in keys not listed.
+function transposes(name, usually = false) {
+  const [first, ...more] = TRANSPOSERS.filter((t) => t.of === name);
+  return `it is ${usually ? "usually " : ""}in ${keyName(first.key)}, sounding ${lowerBy(first)} lower than written`
+    + more.map((t) => `, or in ${keyName(t.key)}, ${lowerBy(t)} lower`).join("");
+}
 
 // Instruments: family, the clef each normally reads (`upper` for its higher
 // passages, `staves` for a part on two staves) and how it makes its sound
@@ -20,12 +36,12 @@ const TRANSPOSERS = [
 const INSTRUMENTS = [
   { name: "oboe", family: "woodwind", clef: "treble", sound: "a double reed" },
   { name: "clarinet", family: "woodwind", clef: "treble", sound: "a single reed",
-    transposes: "it is usually in B♭, sounding a major 2nd lower than written, or in A, a minor 3rd lower" },
+    transposes: transposes("clarinet", true) },
   { name: "bassoon", family: "woodwind", clef: "bass", upper: "tenor", sound: "a double reed" },
   { name: "flute", family: "woodwind", clef: "treble", sound: "air blown across an edge" },
-  { name: "trumpet", family: "brass", clef: "treble", transposes: "it is usually in B♭, sounding a major 2nd lower than written" },
+  { name: "trumpet", family: "brass", clef: "treble", transposes: transposes("trumpet", true) },
   { name: "trombone", family: "brass", clef: "bass", upper: "tenor" },
-  { name: "horn", family: "brass", clef: "treble", transposes: "it is in F, sounding a perfect 5th lower than written" },
+  { name: "horn", family: "brass", clef: "treble", transposes: transposes("horn") },
   { name: "tuba", family: "brass", clef: "bass" },
   { name: "violin", family: "strings", clef: "treble" },
   { name: "viola", family: "strings", clef: "alto" },
@@ -44,7 +60,7 @@ const INSTRUMENTS = [
   { name: "piccolo", family: "woodwind", clef: "treble", sound: "air blown across an edge", octave: true,
     note: "A half-size flute and the highest woodwind of all. Its part is written an octave below the sound, to save ledger lines." },
   { name: "cor anglais", family: "woodwind", clef: "treble", sound: "a double reed",
-    transposes: "it is in F, sounding a perfect 5th lower than written",
+    transposes: transposes("cor anglais"),
     note: "A larger, lower oboe with a bulb-shaped bell. Despite its name it is neither English nor a horn." },
   { name: "piano", family: "keyboard", staves: ["treble", "bass"], sound: "felt hammers striking strings",
     note: "Each key throws a felt hammer at its strings. The full name, <i>pianoforte</i> ('soft-loud'), celebrates what earlier keyboards lacked: volume controlled by touch." },
@@ -76,8 +92,7 @@ const INSTRUMENT_GRADES = {
   5: ["harp", "piccolo", "cor anglais", "piano", "triangle", "tambourine", "castanets", "tam-tam", "xylophone",
     "marimba", "glockenspiel", "vibraphone", "celesta", "tubular bells"],
 };
-const gradeOf = new Map(Object.entries(INSTRUMENT_GRADES).flatMap(([g, names]) => names.map((n) => [n, +g])));
-INSTRUMENTS.forEach((i) => { i.lvl = gradeOf.get(i.name) ?? Infinity; });
+helpers.stampGrades(INSTRUMENTS, INSTRUMENT_GRADES, (i) => i.name);
 // Sounding ranges in ordinary orchestral writing, [lowest, highest] as
 // [note, octave]. Each top is the conservative usual limit rather than the
 // furthest a virtuoso reaches; the B♭ trumpet's is its written F♯3-C6 a
