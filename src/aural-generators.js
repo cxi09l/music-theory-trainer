@@ -176,18 +176,17 @@
   }
 
   // Produce a one-note variant of a generated melody for the spot-the-change
-  // task. The change sits near the beginning or the end (but not always the very
-  // first/last note), and is either a diatonic-step pitch change (up or down) or,
-  // when allowRhythm is set, a lengthen/shorten of one note's duration.
+  // task. The change sits in the first or last two notes, and is either a
+  // diatonic-step pitch change (up or down) or, when allowRhythm is set, a
+  // lengthen/shorten of one note's duration. Short phrases narrow both windows
+  // so they never share a note: a changed middle note of three would fit both
+  // "beginning" and "end".
   function generateChange(rng, melody, opts) {
     opts = opts || {};
     const n = melody.notes.length;
     const position = rng.bool() ? "beginning" : "end";
-    // "near the beginning" = one of the first two notes; "near the end" = one of
-    // the last two - but never trivially always index 0 or n-1.
-    const idx = position === "beginning"
-      ? clamp(rng.int(0, 1), 0, n - 1)
-      : clamp(n - 1 - rng.int(0, 1), 0, n - 1);
+    const span = Math.max(1, Math.min(2, Math.floor(n / 2)));
+    const idx = position === "beginning" ? rng.int(0, span - 1) : n - 1 - rng.int(0, span - 1);
 
     const isRhythm = !!opts.allowRhythm && rng.bool();
     if (isRhythm) {

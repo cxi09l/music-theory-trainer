@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 
-const { content, validate, rng, music, notation } = globalThis.MTT;
+const { content, validate, rng, music, notation, singGrade } = globalThis.MTT;
 
 const allTopics = content.auralGrades.flatMap((ag) =>
   ag.topics.map((t) => ({ grade: ag.grade, gradeTitle: ag.title, topic: t })));
@@ -16,6 +16,27 @@ describe("aural content - every generator passes the Question schema", () => {
       }
     });
   }
+});
+
+describe("aural content - sung pitch tolerance", () => {
+  function tolerances(task) {
+    const sung = task?.phrases || (["sequence", "single"].includes(task?.type) ? [task] : []);
+    return sung.map((t) => t.toleranceSemitones ?? singGrade.DEFAULT_TOLERANCE);
+  }
+
+  it("never credits a note nearer a neighbouring semitone, and is tighter at Grades 7-8", () => {
+    let seen = 0;
+    for (const { grade, topic } of allTopics) {
+      const r = rng.create("tolerance-" + topic.id);
+      for (let i = 0; i < 40; i++) {
+        for (const tol of tolerances(topic.questions(r).micTask)) {
+          seen++;
+          expect(tol, topic.id).toBeLessThanOrEqual(grade >= 7 ? 0.4 : 0.5);
+        }
+      }
+    }
+    expect(seen).toBeGreaterThan(0);
+  });
 });
 
 describe("Initial Grade registration", () => {

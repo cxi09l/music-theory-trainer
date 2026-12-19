@@ -28,6 +28,8 @@
 
   function SG() { return global.MTT.singGrade; }
 
+  function exactMidi(midi, cents) { return midi + (cents || 0) / 100; }
+
   const NO_TAKE_TEXT = {
     silent: "No singing detected. Check the microphone and sing a little louder.",
     unclear: "Heard sound but no steady pitch. Sing each note on a clear \"la\", closer to the mic.",
@@ -158,8 +160,8 @@
             return;
           }
 
-          const diff = Math.abs(midi - task.targetMidi);
-          const tol = task.toleranceSemitones != null ? task.toleranceSemitones : 1.0;
+          const diff = Math.abs(exactMidi(midi, cents) - task.targetMidi);
+          const tol = task.toleranceSemitones != null ? task.toleranceSemitones : SG().DEFAULT_TOLERANCE;
           const onPitch = diff <= tol;
 
           if (onPitch) {
@@ -300,10 +302,10 @@
 
     function noteLabel(midi) {
       const inp = global.MTT.audioInput;
-      return inp ? inp.midiToName(midi, task.useFlats) : String(midi);
+      return inp ? inp.midiToName(Math.round(midi), task.useFlats) : String(Math.round(midi));
     }
 
-    const tolerance = task.toleranceSemitones != null ? task.toleranceSemitones : 1;
+    const tolerance = task.toleranceSemitones != null ? task.toleranceSemitones : SG().DEFAULT_TOLERANCE;
 
     function compareHTML(label, detected, g, noTakeText) {
       let html = `<div class="seq-compare">`;
@@ -417,9 +419,9 @@
         else if (g.combined > PARTIAL_SCORE_MIN) cls = "part";
         html += `<p class="seq-score ${cls}">${summaryParts.join(" · ")}</p>`;
         html += `<p class="seq-feedback">${g.feedback}</p>`;
-        const tolText = tolerance < 1 ? `within ±${tolerance} of a semitone` : `within ±${tolerance} semitone`;
+        const tolText = `within ${Math.round(tolerance * 100)} cents`;
         const rhythmText = g.rhythm ? "; rhythm judged relative to your own tempo" : "";
-        html += `<p class="muted" style="font-size:.8em;margin:.3em 0 0">Pitch graded ${tolText}, ignoring octave${rhythmText}.</p>`;
+        html += `<p class="muted" style="font-size:.8em;margin:.3em 0 0">Pitch graded ${tolText}, in any octave${rhythmText}.</p>`;
       }
 
       resultEl.innerHTML = html;
@@ -474,7 +476,7 @@
       if (finished) return;
       meter.update({ midi, cents, clarity });
       if (!listening) return;
-      readings.push({ midi: midi, clarity: clarity || 0 });
+      readings.push({ midi: midi == null ? null : exactMidi(midi, cents), clarity: clarity || 0 });
       const clear = midi != null && (clarity || 0) >= MIN_CLARITY;
       if (clear) {
         hasSang = true;
@@ -692,6 +694,9 @@
     return ctx.audio.ready();
   }
 
+  // Both audio players schedule a sequence's first note this far after the call.
+  const SEQUENCE_LEAD_MS = 40;
+
   function nowMs() {
     return (global.performance && global.performance.now) ? global.performance.now() : Date.now();
   }
@@ -883,6 +888,7 @@
         taps: taps,
         accents: gradeAccents ? accentsWithTouch(accents, velocities) : null,
         targetBeatMs: beatMs,
+        startMs: SEQUENCE_LEAD_MS,
         beatsPerBar: gradeAccents ? task.beatsPerBar : null,
       }) : null);
     }
@@ -891,9 +897,9 @@
 
     function showResult(res) {
       if (!res) { onResult(q.answer); return; }
-      const rows = [`<div class="seq-row"><span class="seq-row-label">Steadiness</span><span class="seq-note ${res.tempoStability >= 0.5 ? "match" : "miss"}">${pct(res.tempoStability)}%</span></div>`];
-      if (res.tempoAccuracy != null) rows.push(`<div class="seq-row"><span class="seq-row-label">Tempo</span><span class="seq-note ${res.tempoAccuracy >= 0.4 ? "match" : "miss"}">${pct(res.tempoAccuracy)}%</span></div>`);
-      if (res.accent != null) rows.push(`<div class="seq-row"><span class="seq-row-label">Strong beat</span><span class="seq-note ${res.accent >= 0.5 ? "match" : "miss"}">${pct(res.accent)}%</span></div>`);
+      const rows = [`<div class="seq-row"><span class="seq-row-label">Steadiness</span><span class="seq-note ${res.ok.stability ? "match" : "miss"}">${pct(res.tempoStability)}%</span></div>`];
+      if (res.tempoAccuracy != null) rows.push(`<div class="seq-row"><span class="seq-row-label">Tempo</span><span class="seq-note ${res.ok.tempo ? "match" : "miss"}">${pct(res.tempoAccuracy)}%</span></div>`);
+      if (res.accent != null) rows.push(`<div class="seq-row"><span class="seq-row-label">Strong beat</span><span class="seq-note ${res.ok.accent ? "match" : "miss"}">${pct(res.accent)}%</span></div>`);
       const bpm = res.bpm ? ` · ~${Math.round(res.bpm)} bpm` : "";
       resultEl.innerHTML = `<div class="seq-compare">${rows.join("")}</div>`
         + `<p class="seq-score ${res.pass ? "ok" : "bad"}">${res.feedback}${bpm}</p>`;

@@ -22,7 +22,7 @@ function take(notes, target, singOpts) {
   return { seg, g: SG.grade(seg.notes, target) };
 }
 
-const TARGET = { midis: [60, 62, 64, 62, 60], durations: [1, 1, 2, 1, 2], tolerance: 1 };
+const TARGET = { midis: [60, 62, 64, 62, 60], durations: [1, 1, 2, 1, 2] };
 const CORRECT = [[60, 1], [62, 1], [64, 2], [62, 1], [60, 2]];
 
 describe("singGrade.segment", () => {
@@ -104,7 +104,7 @@ describe("singGrade.grade", () => {
   });
 
   it("fails a take whose rhythm is substantially wrong even with every pitch right", () => {
-    const target = { midis: [60, 62, 64, 62, 60], durations: [2, 1, 1, 2, 2], tolerance: 1 };
+    const target = { midis: [60, 62, 64, 62, 60], durations: [2, 1, 1, 2, 2] };
     const { g } = take(CORRECT.map(([m]) => [m, 1]), target);
     expect(g.pitch.score).toBe(1);
     expect(g.rhythm.score).toBeLessThan(SG.DEFAULTS.rhythmPassFraction);
@@ -112,7 +112,7 @@ describe("singGrade.grade", () => {
   });
 
   it("names a single held-too-long note while keeping pitch credit", () => {
-    const target = { midis: [60, 62, 64, 65, 67], durations: [1, 1, 1, 1, 1], tolerance: 1 };
+    const target = { midis: [60, 62, 64, 65, 67], durations: [1, 1, 1, 1, 1] };
     const sungNotes = [[60, 1], [62, 2], [64, 1], [65, 1], [67, 1]];
     const { g } = take(sungNotes, target);
     expect(g.perNote[1].timing).toBe("long");
@@ -130,7 +130,7 @@ describe("singGrade.grade", () => {
   });
 
   it("keeps scheduling quality on the same side of the pass line as the verdict", () => {
-    const target = { midis: [60, 64, 67, 71, 74], tolerance: 1 };
+    const target = { midis: [60, 64, 67, 71, 74] };
     const oneWrong = take([[60, 1], [64, 1], [69, 1], [71, 1], [74, 1]], target).g;
     expect(oneWrong.pass).toBe(true);
     expect(oneWrong.combined).toBeLessThan(SG.DEFAULTS.passFraction);
@@ -150,12 +150,68 @@ describe("singGrade.grade", () => {
   });
 
   it("ignores octave and grades pitch only when no durations are given", () => {
-    const target = { midis: [60, 64, 67], tolerance: 1 };
+    const target = { midis: [60, 64, 67] };
     const { g } = take([[48, 1], [52, 1], [55, 1]], target);
     expect(g.rhythm).toBe(null);
     expect(g.pitch.score).toBe(1);
     expect(g.pass).toBe(true);
     expect(g.feedback).toBe("Pitch matched.");
+  });
+
+  describe("pitch tolerance in cents", () => {
+    const target = { midis: [60, 62, 64, 62, 60] };
+    const ON = [[60, 1], [62, 1], [64, 1], [62, 1], [60, 1]];
+
+    it("by default credits nothing nearer another note", () => {
+      const sungWith = (off) => SG.grade([{ midi: 60 + off, onsetMs: 0 }], { midis: [60] }).perNote[0].pitch;
+      expect(sungWith(0.45)).toBe("close");
+      expect(sungWith(-0.45)).toBe("close");
+      expect(sungWith(0.55)).toBe("miss");
+      expect(sungWith(-0.55)).toBe("miss");
+    });
+
+    it("fails a phrase sung a semitone off throughout", () => {
+      const { g } = take(ON.map(([m, b]) => [m + 1, b]), target);
+      expect(g.pitch.matched).toBe(0);
+      expect(g.pass).toBe(false);
+    });
+
+    it("fails a minor third sung for a major one", () => {
+      const { g } = take([[60, 1], [62, 1], [63, 1], [62, 1], [60, 1]], { midis: [60, 62, 64, 62, 60] });
+      expect(g.perNote[2].pitch).toBe("miss");
+      expect(g.feedback).toBe("Note 3 was too low.");
+    });
+
+    it("passes a slightly sharp note but says so", () => {
+      const { g } = take([[60, 1], [62, 1], [64.4, 1], [62, 1], [60, 1]], target);
+      expect(g.perNote[2].pitch).toBe("close");
+      expect(g.pass).toBe(true);
+      expect(g.feedback).toBe("Note 3 was slightly sharp.");
+    });
+
+    it("counts a note within a quarter-tone as spot on", () => {
+      const { g } = take(ON.map(([m, b]) => [m - 0.2, b]), target);
+      expect(g.perNote.every((p) => p.pitch === "match")).toBe(true);
+      expect(g.feedback).toBe("Pitch matched.");
+    });
+
+    it("does not credit a skipped note by splitting its neighbour", () => {
+      const { seg, g } = take([[60, 1], [62, 1], [64, 2], [60, 1]], target);
+      expect(seg.notes).toHaveLength(5);
+      expect(g.perNote[3].pitch).toBe("miss");
+    });
+
+    it("passes a whole phrase an octave down", () => {
+      const { g } = take(ON.map(([m, b]) => [m - 12, b]), target);
+      expect(g.pass).toBe(true);
+    });
+
+    it("fails a phrase whose notes jump between octaves", () => {
+      const { g } = take([[60, 1], [62, 1], [52, 1], [62, 1], [60, 1]], target);
+      expect(g.pitch.score).toBe(1);
+      expect(g.pass).toBe(false);
+      expect(g.feedback).toBe("Note 3 was in the wrong octave.");
+    });
   });
 
   it("scores nothing when nothing was detected", () => {

@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+- Aural tasks no longer credit wrong answers. Sung notes are graded on their
+  exact pitch, within 50 cents (40 at Grades 7-8), so a note a semitone out
+  counts as wrong; slightly sharp or flat notes still pass but are named in
+  the feedback, and a note sung in a different octave from the rest of the
+  phrase fails the take. Tap-the-pulse accents must land on the played
+  downbeats, and only there, over at least two bars, so a lone accent or a
+  two-beat pattern in 3/4 no longer passes, and taps between the beats fail.
+  Grade 1 spot-the-change never alters a note that could be called both the
+  beginning and the end of a short phrase.
 - Rhythm and singing input is more dependable. Clapping a rhythm back on the
   microphone waits out a minim in the middle of the pattern instead of ending
   the take early, and soft unaccented claps are no longer dropped when the
