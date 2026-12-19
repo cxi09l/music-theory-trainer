@@ -192,9 +192,13 @@
   function load() {
     if (_loading) return _loading;
     _loading = (global.VexFlow ? Promise.resolve() : injectVendor())
-      .then(() => global.VexFlow.loadFonts("Bravura", "Academico").catch(() => {
-        // No FontFace API (jsdom): glyphs still lay out from VexFlow's metrics.
-      }))
+      // The bundle registers both fonts from embedded data URIs on load;
+      // VexFlow.loadFonts would fetch second copies from a CDN.
+      .then(() => {
+        const fonts = global.document && global.document.fonts;
+        if (!fonts || !fonts.load) return null; // jsdom: glyphs lay out from VexFlow's metrics
+        return Promise.all([fonts.load('16px "Bravura"'), fonts.load('16px "Academico"')]).catch(() => {});
+      })
       .then(() => {
         global.VexFlow.setFonts("Bravura", "Academico");
         _ready = true;

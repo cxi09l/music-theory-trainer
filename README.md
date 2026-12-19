@@ -17,6 +17,10 @@ no bundler and no transpile step. It also has a real automated test suite and CI
 ## Running it
 
 Live at **https://pinin4fjords.github.io/music-theory-trainer/** - no install needed.
+After one visit it also works offline, and "Add to Home Screen" installs it as an app.
+`sw.js` precaches every file the app loads and answers network-first, so an online visit
+always gets the deployed build; a new file under `src/` must be added to its `SHELL` list
+(a test fails until it is).
 
 Locally, just open `index.html` in a browser (`open index.html` on macOS), or serve the
 folder with any static server. The hosted/served version is preferable because browsers

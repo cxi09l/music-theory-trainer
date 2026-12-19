@@ -31,6 +31,14 @@ export default [
     },
   },
   {
+    files: ["sw.js"],
+    languageOptions: {
+      ecmaVersion: 2022,
+      sourceType: "script",
+      globals: globals.serviceworker,
+    },
+  },
+  {
     files: ["test/**/*.js", "scripts/**/*.mjs", "*.config.js"],
     languageOptions: {
       ecmaVersion: 2022,
