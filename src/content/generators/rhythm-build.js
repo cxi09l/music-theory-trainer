@@ -352,7 +352,6 @@ const TUPLET_KINDS = {
   duplet: { notes: 2, occupied: 3, value: "8", sigs: ["6/8", "9/8"], name: "duplet" },
   quintuplet: { notes: 5, occupied: 4, value: "16", sigs: ["2/4", "3/4"], name: "quintuplet" },
   sextuplet: { notes: 6, occupied: 4, value: "16", sigs: ["2/4", "3/4"], name: "sextuplet" },
-  septuplet: { notes: 7, occupied: 4, value: "16", sigs: ["2/4", "3/4"], name: "septuplet" },
 };
 
 function tupletBuildQuestion(rng, kindName) {

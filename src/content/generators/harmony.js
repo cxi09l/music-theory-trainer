@@ -14,25 +14,25 @@ import buildTasks from "../build-tasks.js";
 
 const { pick, choices, tieredChoices, taggedChoices, staffBlock, a11y, keyName, aOrAn, cap,
   noteList, stack, placeFrom, TREBLE_CHORD_FLOOR, resolving, stepInKey } = helpers;
-const { pickScopeKey } = buildTasks;
+const { pickScopeKey, pickGradeKey, scopeChords } = buildTasks;
 const SCOPE = curriculum.WRITTEN_SCOPE;
 const { CADENCES, FIGURED, SUSPENSIONS, DIATONIC_SEVENTHS, CHROMATIC_CHORDS, AUG_SIXTHS } = chordsData;
 
-const DEGREE_FN = { 1: "tonic", 4: "subdominant", 5: "dominant" };
-const ROMAN = { 1: "I", 2: "ii", 4: "IV", 5: "V", 6: "vi" };
+const majorNumeral = (degree) => M.romanNumeral("C", "major", degree);
+const G4_CHORDS = scopeChords(4);
 function triadFunctionQuestion(rng) {
-  const { key, mode, label: k } = pickScopeKey(rng, 4);
+  const { key, mode, label: k } = pickGradeKey(rng, 4);
   const roman = (d) => M.romanNumeral(key, mode, d);
-  const degree = pick(rng, [1, 4, 5]);
+  const degree = pick(rng, G4_CHORDS.degrees);
   const notes = M.triad(key, mode, degree, 0);
-  const correct = DEGREE_FN[degree];
+  const correct = M.degreeName(degree);
   const names = notes.map((n) => M.spelledName(n)).join("-");
-  const all = [1, 4, 5].map((d) => `${roman(d)} ${DEGREE_FN[d]} ${noteList(M.triad(key, mode, d, 0))}`).join(", ");
+  const all = G4_CHORDS.degrees.map((d) => `${roman(d)} ${M.degreeName(d)} ${noteList(M.triad(key, mode, d, 0))}`).join(", ");
   const spec = { clef: "treble", notes: [notes] };
   return {
     prompt: `In <b>${k}</b>, which triad is this?` + staffBlock(spec),
     a11yText: a11y(`In ${k}, name this triad by function.`, spec),
-    choices: choices(rng, correct, ["tonic", "subdominant", "dominant"]),
+    choices: choices(rng, correct, G4_CHORDS.degrees.map((d) => M.degreeName(d))),
     answer: correct,
     explanation: `This is <b>${names}</b> on degree ${degree} - the <b>${correct}</b> triad (chord ${roman(degree)}). The primary triads of ${k} are ${all}.`
       + (mode === "minor" ? " The dominant takes the raised 7th of the harmonic minor, which makes it a major chord." : ""),
@@ -61,17 +61,17 @@ function tonicTriadQuestion(rng, majorKeys, minorKeys) {
   };
 }
 
-// Chord identification by Roman numeral + inversion, degrees I/ii/IV/V.
 const INV_SUFFIX = ["", ", first inversion", ", second inversion"];
+const G5_CHORDS = scopeChords(5);
 function chordIdQuestion(rng) {
-  const { key, mode, label: k } = pickScopeKey(rng, 5);
-  const roman = Object.fromEntries([1, 2, 4, 5].map((d) => [d, M.romanNumeral(key, mode, d)]));
-  const degree = pick(rng, [1, 2, 4, 5]);
-  const inv = pick(rng, [0, 1, 2]);
+  const { key, mode, label: k } = pickGradeKey(rng, 5);
+  const { degrees, inversions } = G5_CHORDS;
+  const roman = Object.fromEntries(degrees.map((d) => [d, M.romanNumeral(key, mode, d)]));
+  const degree = pick(rng, degrees);
+  const inv = pick(rng, inversions);
   const notes = M.triad(key, mode, degree, inv);
   const correct = roman[degree] + INV_SUFFIX[inv];
-  const distractors = [];
-  [1, 2, 4, 5].forEach((d) => [0, 1, 2].forEach((iv) => distractors.push(roman[d] + INV_SUFFIX[iv])));
+  const distractors = degrees.flatMap((d) => inversions.map((iv) => roman[d] + INV_SUFFIX[iv]));
   const spec = { clef: "treble", keySignature: M.keySignature(key, mode), notes: [notes] };
   const bass = M.spelledName(notes[0]);
   const bassDegree = ((degree - 1 + [0, 2, 4][inv]) % 7) + 1;
@@ -90,9 +90,9 @@ function chordIdQuestion(rng) {
 }
 
 // Cadence identification from the two chords given.
-const CADENCE_KEYS = ["C", "G", "D", "F"];
+const CADENCE_KEYS = SCOPE[5].cadenceKeys;
 const INTERRUPTED = CADENCES.find((c) => c.name === "interrupted");
-const G5_CADENCES = CADENCES.filter((c) => c !== INTERRUPTED);
+const G5_CADENCES = CADENCES.filter((c) => SCOPE[5].cadences.includes(c.name));
 const BEYOND_G5 = '<span class="pill outline">Beyond Grade 5</span> ';
 function cadenceQuestion(rng, c, pool) {
   const key = pick(rng, CADENCE_KEYS);
@@ -109,7 +109,7 @@ function cadenceQuestion(rng, c, pool) {
     a11yText: a11y(`In ${key} major, identify this cadence.`, spec),
     choices: choices(rng, c.name, pool.map((x) => x.name)),
     answer: c.name,
-    meta: { type: "cadence" },
+    meta: { type: "cadence", key },
     explanation: `${r1} - ${r2} is ${aOrAn(c.name)} <b>${c.name} cadence</b>: ${c.why}. ${c.nameNote}`,
     audio: () => audio.events(resolving(chord1, chord2)),
   };
@@ -130,14 +130,14 @@ function interruptedCadenceQuestion(rng) {
 // major). Any cadence a Grade 5 answer may use can be the target. The
 // distractors are only pairs that cannot harmonise the melody, so no other
 // valid answer is ever on offer.
-const TRIAD_DEGREES = { 1: [1, 3, 5], 2: [2, 4, 6], 4: [4, 6, 1], 5: [5, 7, 2] };
+const triadDegrees = (root) => [0, 2, 4].map((step) => ((root - 1 + step) % 7) + 1);
 const CADENCE_PAIRS = [
   { chords: [5, 1], name: "perfect" }, { chords: [4, 1], name: "plagal" },
   { chords: [1, 5], name: "imperfect" }, { chords: [2, 5], name: "imperfect" }, { chords: [4, 5], name: "imperfect" },
-];
-const CHORD_PAIRS = [1, 2, 4, 5].flatMap((a) => [1, 2, 4, 5].filter((b) => b !== a).map((b) => [a, b]));
-const harmonises = (pair, mel) => TRIAD_DEGREES[pair[0]].includes(mel[0]) && TRIAD_DEGREES[pair[1]].includes(mel[1]);
-const pairLabel = (pair) => pair.map((d) => ROMAN[d]).join(" - ");
+].filter((c) => SCOPE[5].cadences.includes(c.name));
+const CHORD_PAIRS = G5_CHORDS.degrees.flatMap((a) => G5_CHORDS.degrees.filter((b) => b !== a).map((b) => [a, b]));
+const harmonises = (pair, mel) => triadDegrees(pair[0]).includes(mel[0]) && triadDegrees(pair[1]).includes(mel[1]);
+const pairLabel = (pair) => pair.map(majorNumeral).join(" - ");
 const isCadencePair = (pair) => CADENCE_PAIRS.some((c) => c.chords.join() === pair.join());
 function nearest(note, from) {
   const target = M.spelledToMidi(from);
@@ -148,7 +148,7 @@ function nearest(note, from) {
 function cadenceHarmonyQuestion(rng) {
   const key = pick(rng, CADENCE_KEYS);
   const c = pick(rng, CADENCE_PAIRS);
-  const degs = [pick(rng, TRIAD_DEGREES[c.chords[0]]), pick(rng, TRIAD_DEGREES[c.chords[1]])];
+  const degs = [pick(rng, triadDegrees(c.chords[0])), pick(rng, triadDegrees(c.chords[1]))];
   const sc = M.scale(key, "major");
   const first = sc[degs[0] - 1];
   const mel = [first, nearest(sc[degs[1] - 1], first)];
@@ -164,7 +164,8 @@ function cadenceHarmonyQuestion(rng) {
     a11yText: a11y(`The last two melody notes of a phrase in ${key} major: ${M.spelledName(mel[0], { unicode: false })} then ${M.spelledName(mel[1], { unicode: false })}. Choose the chord pair that harmonises the cadence.`, spec),
     choices: tieredChoices(rng, correct, [fails.filter(isCadencePair).map(pairLabel), fails.map(pairLabel)]),
     answer: correct,
-    explanation: `${m1} belongs to chord ${ROMAN[c.chords[0]]} and ${m2} to chord ${ROMAN[c.chords[1]]}, so <b>${correct}</b> harmonises both notes and makes ${aOrAn(c.name)} ${c.name} cadence.`
+    meta: { type: "cadenceChords", key },
+    explanation: `${m1} belongs to chord ${majorNumeral(c.chords[0])} and ${m2} to chord ${majorNumeral(c.chords[1])}, so <b>${correct}</b> harmonises both notes and makes ${aOrAn(c.name)} ${c.name} cadence.`
       + (alsoFit.length ? ` ${alsoFit.join(" or ")} would also fit these two notes.` : "")
       + " Each other choice has a chord that does not contain the melody note above it.",
     audio: () => audio.events(resolving(chord1, chord2)),
@@ -455,7 +456,7 @@ function nonChordToneQuestion(rng) {
   ] };
   const info = NON_CHORD.find((x) => x.name === d.name);
   const barOf = bars[0].includes(marked) ? 0 : 1;
-  const roman = ROMAN[d.chords[barOf]];
+  const roman = majorNumeral(d.chords[barOf]);
   const k = `${keyName(key)} major`;
   const pair = d.name === "changing note" ? " (with the note after it)" : "";
   const sound = chords.map((notes, i) => ({ at: 2 * i, beats: 2, notes }));

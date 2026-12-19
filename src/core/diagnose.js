@@ -20,24 +20,6 @@ const REPEAT_THRESHOLD = 2;
 const withArticle = (word) => M.aOrAn(word) + " " + word;
 const withArticleBold = (word) => M.aOrAn(word) + " <b>" + word + "</b>";
 
-// "2nd", "octave", "unison" -> 2, 8, 1.
-function parseOrdinal(s) {
-  const str = String(s).trim().toLowerCase();
-  if (str === "octave") return 8;
-  if (str === "unison") return 1;
-  const m = /^(\d+)(?:st|nd|rd|th)$/.exec(str);
-  return m ? parseInt(m[1], 10) : null;
-}
-
-// "minor 6th", "perfect 5th", "augmented 4th", "octave", "unison" -> { quality, number }.
-function parseIntervalName(s) {
-  const str = String(s).trim().toLowerCase();
-  if (str === "octave" || str === "unison") return { quality: "perfect", number: parseOrdinal(str) };
-  const m = /^(compound\s+)?(perfect|major|minor|augmented|diminished)\s+(\S+)$/.exec(str);
-  const number = m && parseOrdinal(m[3]);
-  return number ? { quality: m[2], number } : null;
-}
-
 function parseSig(s) {
   if (/^none$/i.test(s)) return { count: 0, type: null };
   const m = /^(\d+)\s+(sharp|flat)/i.exec(s);
@@ -87,7 +69,7 @@ const MISCONCEPTIONS = {
     label: "Interval quality: counting the semitones",
     rule: "The letter names give an interval's number; the exact semitone count then gives its quality.",
     check(meta, picked, answer) {
-      const p = parseIntervalName(picked), a = parseIntervalName(answer);
+      const p = M.parseIntervalName(picked), a = M.parseIntervalName(answer);
       if (!p || !a || p.number !== a.number || p.quality === a.quality) return null;
       const diff = Math.abs(M.intervalSemitones(p.number, p.quality) - M.intervalSemitones(a.number, a.quality));
       return `You may have counted the letters correctly (${withArticle(M.ordinal(a.number))}) but not the semitones: `
@@ -99,7 +81,7 @@ const MISCONCEPTIONS = {
     label: "Spelling: same sound, different letter names",
     rule: "Two notes can sound the same yet be spelled differently, and the spelling decides the name.",
     check(meta, picked, answer) {
-      const p = parseIntervalName(picked), a = parseIntervalName(answer);
+      const p = M.parseIntervalName(picked), a = M.parseIntervalName(answer);
       if (!p || !a || p.number === a.number) return null;
       const semis = M.intervalSemitones(a.number, a.quality);
       if (M.intervalSemitones(p.number, p.quality) !== semis) return null;
@@ -111,7 +93,7 @@ const MISCONCEPTIONS = {
     label: "Interval number: counting the letter names",
     rule: "Count letter names inclusively: the lower note is 1, so C up to E is C-D-E, a 3rd.",
     check(meta, picked, answer) {
-      const p = parseIntervalName(picked), a = parseIntervalName(answer);
+      const p = M.parseIntervalName(picked), a = M.parseIntervalName(answer);
       if (!p || !a || p.number === a.number) return null;
       if (M.intervalSemitones(p.number, p.quality) === M.intervalSemitones(a.number, a.quality)) return null;
       return `You may have miscounted the letter names: it is ${withArticleBold(M.ordinal(a.number))}, not ${withArticle(M.ordinal(p.number))}. `
@@ -122,7 +104,7 @@ const MISCONCEPTIONS = {
     label: "Interval number: counting both end notes",
     rule: "Interval numbers count both end notes, because they come from ordinal positions in a scale, which start at 1, not 0.",
     check(meta, picked) {
-      if (meta.number == null || parseOrdinal(picked) !== meta.number - 1) return null;
+      if (meta.number == null || M.parseOrdinal(picked) !== meta.number - 1) return null;
       return `You may have counted the steps between the notes rather than the letter names: counting the lower note as 1 gives `
         + `${withArticleBold(M.ordinal(meta.number))}. Interval numbers are ordinal (first, second, third...), so there is no zero.`;
     },
@@ -132,7 +114,7 @@ const MISCONCEPTIONS = {
     rule: "An interval's number counts letter names, never semitones: C up to E is a 3rd although it is 4 semitones.",
     check(meta, picked) {
       if (meta.semitones == null || meta.semitones === meta.number) return null;
-      if (parseOrdinal(picked) !== meta.semitones) return null;
+      if (M.parseOrdinal(picked) !== meta.semitones) return null;
       return `You may have counted semitones (${meta.semitones} of them) rather than letter names. The interval number counts letters, `
         + `so this is ${withArticleBold(M.ordinal(meta.number))}.`;
     },
@@ -463,6 +445,6 @@ function patterns(log, { min = REPEAT_THRESHOLD } = {}) {
   return [...byId.values()].filter((p) => p.count >= min).sort((a, b) => b.count - a.count);
 }
 
-const api = { diagnose, repeatNote, patterns, parseIntervalName, MISCONCEPTIONS, BY_TYPE, REPEAT_THRESHOLD };
+const api = { diagnose, repeatNote, patterns, MISCONCEPTIONS, BY_TYPE, REPEAT_THRESHOLD };
 
 export default api;

@@ -20,6 +20,7 @@ const SMALL_POOLS = {
   "harmony.tonic-triad.identify.g3": "one per key Grade 3 adds (two major, six minor)",
   "harmony.tonic-triad.construct.g3": "one per key Grade 3 adds (two major, six minor)",
   "keys.minor-scale.construct-leading-note": "one per Grade 3 minor key",
+  "rhythm.note-values.breve": "the four values a breve holds at most 16 of, asked both ways",
   "harmony.figured-bass.suspensions": "the three standard suspensions, asked both ways",
 };
 

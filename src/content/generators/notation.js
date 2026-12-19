@@ -17,6 +17,7 @@ const { READ_RANGES, LEDGER_NOTES, ALTO_NOTES, ENHARM, TENOR_NOTES } = notationD
 const { TRANSPOSERS } = instrumentsData;
 const SCOPE = curriculum.WRITTEN_SCOPE;
 const CLEFS = SCOPE[5].clefs;
+const G5_TRANSPOSERS = TRANSPOSERS.filter((inst) => SCOPE[5].transposingKeys.includes(inst.key));
 
 // Letter-name choices led by what the note would be in each of `otherClefs`.
 function clefReadChoices(rng, clef, letter, octave, otherClefs) {
@@ -282,12 +283,12 @@ function transposerChoices(rng, inst, concert, written, pool) {
   const { choices: list, distractors } = taggedChoices(rng, answer, wrongWay ? [[wrongWay, "transposer-direction"]] : [], pool, { key: M.spelledPitchClass });
   return {
     choices: list, answer,
-    meta: { type: "transposer", instrument: inst.name, concert: M.spelledName(concert, { unicode: false }), number: inst.number, quality: inst.quality, distractors },
+    meta: { type: "transposer", instrument: inst.name, transposingKey: inst.key, concert: M.spelledName(concert, { unicode: false }), number: inst.number, quality: inst.quality, distractors },
   };
 }
 
 function transposeInstrumentQuestion(rng) {
-  const inst = pick(rng, TRANSPOSERS);
+  const inst = pick(rng, G5_TRANSPOSERS);
   const concert = M.parseSpelled(pick(rng, ["C", "D", "E", "F", "G", "A", "Bb", "Eb"]), 4);
   // Written pitch is the interval ABOVE concert (sound is below written).
   const written = M.transpose(concert, inst.number, inst.quality, +1);

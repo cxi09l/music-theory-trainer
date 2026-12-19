@@ -470,6 +470,24 @@ function romanDegree(symbol) {
   return ROMAN_NUMERALS.indexOf(m[1].toUpperCase()) + 1;
 }
 
+// "2nd", "octave", "unison" -> 2, 8, 1.
+function parseOrdinal(s) {
+  const str = String(s).trim().toLowerCase();
+  if (str === "octave") return 8;
+  if (str === "unison") return 1;
+  const m = /^(\d+)(?:st|nd|rd|th)$/.exec(str);
+  return m ? parseInt(m[1], 10) : null;
+}
+
+// "minor 6th", "perfect 5th", "augmented 4th", "octave", "unison" -> { quality, number }.
+function parseIntervalName(s) {
+  const str = String(s).trim().toLowerCase();
+  if (str === "octave" || str === "unison") return { quality: "perfect", number: parseOrdinal(str) };
+  const m = /^(compound\s+)?(perfect|major|minor|augmented|diminished)\s+(\S+)$/.exec(str);
+  const number = m && parseOrdinal(m[3]);
+  return number ? { quality: m[2], number } : null;
+}
+
 const api = {
   LETTERS, LETTER_SEMITONES, ACCIDENTAL, DEGREE_NAMES, SCALE_STEPS,
   MAJOR_SIGNATURES, SHARP_ORDER, FLAT_ORDER, BEAT_UNIT,
@@ -479,7 +497,7 @@ const api = {
   keySignature, sigCount, keyUsesFlats, keyAccidental, relativeMajorOf, relativeMinorOf,
   scale, interval, intervalQuality, intervalSemitones, invertInterval, semitoneCount,
   simpleNumber, ordinal, aOrAn, andList, transpose, chordTriad, triad, seventh, triadQuality, byPitch, degreeName,
-  ROMAN_NUMERALS, romanNumeral, romanDegree,
+  ROMAN_NUMERALS, romanNumeral, romanDegree, parseOrdinal, parseIntervalName,
 };
 
 export default api;

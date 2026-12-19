@@ -15,7 +15,7 @@ function flatWithCols(columns) {
 const GENERATORS = [
   ["buildNoteQuestion", (r) => H.buildNoteQuestion(r)],
   ["buildTonicTriadQuestion", (r) => H.buildTonicTriadQuestion(r, ["C", "G", "D", "F", "Bb"])],
-  ["buildIntervalAboveQuestion", (r) => H.buildIntervalAboveQuestion(r, ["C", "D", "E", "F", "G", "A", "B"])],
+  ["buildIntervalAboveQuestion", (r) => H.buildIntervalAboveQuestion(r, 3)],
   ["buildHarmonicSeventhQuestion", (r) => H.buildHarmonicSeventhQuestion(r)],
   ["buildDominantSeventhQuestion", (r) => H.buildDominantSeventhQuestion(r, ["C", "G", "F", "D"])],
 ];

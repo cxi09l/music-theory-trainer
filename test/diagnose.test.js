@@ -1,7 +1,7 @@
 import { describe, it, expect } from "vitest";
 import { families } from "./choice-checks.js";
 
-const { diagnose, content, rng } = globalThis.MTT;
+const { diagnose, content, rng, music } = globalThis.MTT;
 
 const ids = (q, picked) => (diagnose.diagnose(q, picked) || { ids: [] }).ids;
 const html = (q, picked) => (diagnose.diagnose(q, picked) || {}).html || null;
@@ -97,8 +97,8 @@ describe("diagnose - wording", () => {
   });
 
   it("parses interval names including octave/unison", () => {
-    expect(diagnose.parseIntervalName("octave")).toEqual({ quality: "perfect", number: 8 });
-    expect(diagnose.parseIntervalName("minor 6th")).toEqual({ quality: "minor", number: 6 });
+    expect(music.parseIntervalName("octave")).toEqual({ quality: "perfect", number: 8 });
+    expect(music.parseIntervalName("minor 6th")).toEqual({ quality: "minor", number: 6 });
   });
 });
 
