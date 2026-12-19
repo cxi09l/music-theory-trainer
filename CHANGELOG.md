@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- The estimated-level badge is measured against the whole written-theory
+  curriculum (now loaded at runtime from `src/core/curriculum-manifest.js`), so
+  objectives the app cannot yet practise count as not demonstrated. It stops at
+  Grade 5, the highest grade the app can currently assess, and reports Grades 6-8
+  as building blocks ("Grade 6 building blocks: 3 of 4") instead of a grade.
 - Staff notation is drawn by VexFlow (vendored, loaded on the first staff).
   Chords containing a second put the two notes either side of the stem and
   stagger their accidentals, so inverted seventh chords read correctly. A staff

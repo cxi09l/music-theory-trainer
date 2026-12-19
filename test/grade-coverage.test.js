@@ -1,11 +1,6 @@
 import { describe, expect, it } from "vitest";
-import {
-  CURRICULUM_MANIFEST,
-  CURRICULUM_TASK_FORMS,
-  OPEN_ENDED_ALLOWLIST,
-} from "./fixtures/curriculum-manifest.js";
-
-const { content, objectives, rng } = globalThis.MTT;
+const { content, curriculum, objectives, rng } = globalThis.MTT;
+const { MANIFEST, TASK_FORMS, OPEN_ENDED_ALLOWLIST } = curriculum;
 const VALID_STATUSES = new Set(["implemented", "partial", "planned", "open"]);
 const REVIEW_DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -30,9 +25,9 @@ function missingTaskForms(entry) {
 
 describe("curriculum manifest - schema and provenance", () => {
   it("uses unique neutral IDs and complete audit metadata", () => {
-    expect([...CURRICULUM_TASK_FORMS].sort()).toEqual([...objectives.TASK_KINDS].sort());
+    expect([...TASK_FORMS].sort()).toEqual([...objectives.TASK_KINDS].sort());
     const seen = new Set();
-    for (const entry of CURRICULUM_MANIFEST) {
+    for (const entry of MANIFEST) {
       expect(entry.id).toMatch(/^[a-z0-9]+(?:[.-][a-z0-9]+)*$/);
       expect(seen.has(entry.id), `duplicate curriculum objective ${entry.id}`).toBe(false);
       seen.add(entry.id);
@@ -42,7 +37,7 @@ describe("curriculum manifest - schema and provenance", () => {
       expect(entry.objective.trim().length).toBeGreaterThan(0);
       expect(entry.requiredTaskForms.length).toBeGreaterThan(0);
       expect(new Set(entry.requiredTaskForms).size).toBe(entry.requiredTaskForms.length);
-      entry.requiredTaskForms.forEach((taskForm) => expect(CURRICULUM_TASK_FORMS).toContain(taskForm));
+      entry.requiredTaskForms.forEach((taskForm) => expect(TASK_FORMS).toContain(taskForm));
       expect(VALID_STATUSES.has(entry.status)).toBe(true);
       expect(entry.sourceReference).toMatch(/^written-theory-specification:stage-[1-8]$/);
       expect(entry.lastReviewed).toMatch(REVIEW_DATE_PATTERN);
@@ -52,8 +47,8 @@ describe("curriculum manifest - schema and provenance", () => {
   });
 
   it("contains valid, acyclic prerequisite links", () => {
-    const byId = new Map(CURRICULUM_MANIFEST.map((entry) => [entry.id, entry]));
-    for (const entry of CURRICULUM_MANIFEST) {
+    const byId = new Map(MANIFEST.map((entry) => [entry.id, entry]));
+    for (const entry of MANIFEST) {
       expect(new Set(entry.prerequisiteIds).size).toBe(entry.prerequisiteIds.length);
       for (const prerequisiteId of entry.prerequisiteIds) {
         const prerequisite = byId.get(prerequisiteId);
@@ -73,7 +68,7 @@ describe("curriculum manifest - schema and provenance", () => {
       visiting.delete(id);
       visited.add(id);
     }
-    CURRICULUM_MANIFEST.forEach((entry) => visit(entry.id));
+    MANIFEST.forEach((entry) => visit(entry.id));
   });
 });
 
@@ -87,7 +82,7 @@ describe("curriculum manifest - implementation coverage", () => {
     }
 
     const mappedIds = new Set();
-    for (const entry of CURRICULUM_MANIFEST) {
+    for (const entry of MANIFEST) {
       for (const implementation of entry.implementations) {
         const actualFamily = actualById.get(implementation.objectiveId);
         expect(actualFamily, `${entry.id} maps unknown family ${implementation.objectiveId}`).toBeTruthy();
@@ -111,7 +106,7 @@ describe("curriculum manifest - implementation coverage", () => {
   });
 
   it("keeps status aligned with implemented and missing task forms", () => {
-    for (const entry of CURRICULUM_MANIFEST) {
+    for (const entry of MANIFEST) {
       const missing = missingTaskForms(entry);
       if (entry.status === "implemented") expect(missing, entry.id).toEqual([]);
       if (entry.status === "partial") {
@@ -126,10 +121,10 @@ describe("curriculum manifest - implementation coverage", () => {
   });
 
   it("allows only the named open-ended objectives to remain unimplemented", () => {
-    const open = CURRICULUM_MANIFEST.filter((entry) => entry.status === "open").map((entry) => entry.id);
+    const open = MANIFEST.filter((entry) => entry.status === "open").map((entry) => entry.id);
     expect(open).toEqual(OPEN_ENDED_ALLOWLIST);
     for (const id of OPEN_ENDED_ALLOWLIST) {
-      const entry = CURRICULUM_MANIFEST.find((candidate) => candidate.id === id);
+      const entry = MANIFEST.find((candidate) => candidate.id === id);
       expect(entry, `unknown open-ended objective ${id}`).toBeTruthy();
       expect(entry.status).toBe("open");
       expect(entry.trackingIssue).toBeGreaterThan(0);
@@ -144,7 +139,7 @@ describe("curriculum manifest - implementation coverage", () => {
       "terminology.instruments.g4",
     ];
     for (const id of expected) {
-      const entry = CURRICULUM_MANIFEST.find((candidate) => candidate.id === id);
+      const entry = MANIFEST.find((candidate) => candidate.id === id);
       expect(entry, id).toBeTruthy();
       expect(entry.status).toBe("planned");
       expect(entry.implementations).toEqual([]);
@@ -152,7 +147,7 @@ describe("curriculum manifest - implementation coverage", () => {
   });
 
   it("reports intentional task-form gaps", () => {
-    const gaps = CURRICULUM_MANIFEST.map((entry) => ({
+    const gaps = MANIFEST.map((entry) => ({
       entry,
       taskForms: missingTaskForms(entry),
     })).filter((gap) => gap.taskForms.length);

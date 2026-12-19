@@ -27,6 +27,13 @@
     };
   }
 
+  function cardMastery(card) {
+    const s = srs();
+    return 0.5 * s.accuracy(card) + 0.5 * (s.clampBox(card.box) / s.MAX_BOX);
+  }
+
+  const mean = (xs) => (xs.length ? xs.reduce((a, x) => a + x, 0) / xs.length : 0);
+
   function objectiveUnits(topics) {
     const seen = new Set();
     const out = [];
@@ -198,56 +205,89 @@
       const list = byG[g];
       const attempted = list.map((objective) => objectiveCard(map, objective)).filter((card) => S.evidence(card) > 0);
       const cards = list.map((objective) => objectiveCard(map, objective)).filter((card) => S.isConfirmed(card));
-      const coverage = list.length ? cards.length / list.length : 0;
-      let mastery = 0;
-      if (cards.length) {
-        mastery = cards.reduce((a, c) =>
-          a + (0.5 * S.accuracy(c) + 0.5 * (S.clampBox(c.box) / S.MAX_BOX)), 0) / cards.length;
-      }
-      out[+g] = { grade: +g, coverage, mastery, seen: cards.length, attempted: attempted.length, total: list.length };
+      out[+g] = { grade: +g, mastery: mean(cards.map(cardMastery)), seen: cards.length, attempted: attempted.length, total: list.length };
     });
     return out;
   }
 
-  // Coverage/mastery thresholds at which a grade counts as "demonstrated".
-  // Coverage requires most of the grade's topics to have been attempted at
-  // least once, so the level chip can't certify a grade where a large chunk
-  // of the syllabus was never seen.
+  // A grade counts as "demonstrated" when this share of its curriculum
+  // objectives is secure at this mastery. The share is taken over every
+  // objective the curriculum lists for the grade, including ones the app has no
+  // questions for, so a grade the app only partly covers cannot be certified.
+  // The same share of assessable objectives sets the cap on the level.
   const DEMO_COVERAGE = 0.7;
   const DEMO_MASTERY = 0.75;
 
   /**
+   * Per-grade demonstration state against the curriculum manifest. An objective
+   * is assessable when at least one question family implements it, and secure
+   * when every implementing family has a confirmed card. `topics` only resolves
+   * cards keyed by a topic id rather than an objective id; every manifest
+   * objective counts whether or not its topic is passed.
+   */
+  function manifestGrades(srsMap, topics, manifest) {
+    const S = srs();
+    const map = srsMap || {};
+    const units = new Map(objectiveUnits(topics).map((unit) => [unit.id, unit]));
+    const cardFor = (id) => objectiveCard(map, units.get(id) || { id });
+    const out = {};
+    const secureCards = {};
+    manifest.forEach((entry) => {
+      const g = (out[entry.stage] = out[entry.stage] || {
+        grade: entry.stage, total: 0, assessable: 0, secure: 0, attempted: 0, mastery: 0,
+      });
+      g.total++;
+      const cards = entry.implementations.map((family) => cardFor(family.objectiveId));
+      if (!cards.length) return;
+      g.assessable++;
+      if (cards.some((card) => S.evidence(card) > 0)) g.attempted++;
+      if (!cards.every((card) => S.isConfirmed(card))) return;
+      g.secure++;
+      (secureCards[g.grade] = secureCards[g.grade] || []).push(...cards);
+    });
+    Object.values(out).forEach((g) => { g.mastery = mean((secureCards[g.grade] || []).map(cardMastery)); });
+    return out;
+  }
+
+  /**
    * Estimate the learner's overall theory level from local performance. The level
    * is the highest grade for which that grade AND every grade below it are
-   * "demonstrated" (enough objectives confirmed, high enough mastery) - a competence floor,
-   * not a single lucky topic. This is an estimate from practice here, not an
-   * assessment.
-   * @returns {{ level: number|null, label: string, detail: string, grades: object }}
+   * "demonstrated" (enough curriculum objectives secure, high enough mastery) - a
+   * competence floor, not a single lucky topic. It never exceeds `cap`, the highest
+   * grade (with every grade below it) whose assessable objectives reach the
+   * coverage bar; above the cap, progress is reported as building blocks rather
+   * than a grade. This is an estimate from practice here, not an assessment.
+   * @param {object} [manifest] curriculum objectives; defaults to `MTT.curriculum.MANIFEST`
+   * @returns {{ level: number|null, cap: number, label: string, detail: string,
+   *   grades: object, beyond: Array<{ grade, secure, assessable }> }}
    */
-  function estimatedLevel(srsMap, topics) {
-    const gm = gradeMastery(srsMap, topics);
+  function estimatedLevel(srsMap, topics, manifest = global.MTT.curriculum.MANIFEST) {
+    const gm = manifestGrades(srsMap, topics, manifest);
     const grades = Object.values(gm).sort((a, b) => a.grade - b.grade);
-    const anySeen = grades.some((g) => g.attempted > 0);
-    if (!anySeen) {
-      return { level: null, label: "New", detail: "Answer a few questions and your estimated level appears here.", grades: gm };
+    let cap = 0;
+    for (const g of grades) {
+      if (g.assessable / g.total >= DEMO_COVERAGE) cap = g.grade;
+      else break;
+    }
+    const beyond = grades.filter((g) => g.grade > cap && g.attempted > 0)
+      .map((g) => ({ grade: g.grade, secure: g.secure, assessable: g.assessable }));
+    if (!grades.some((g) => g.attempted > 0)) {
+      return { level: null, cap, label: "New", detail: "Answer a few questions and your estimated level appears here.", grades: gm, beyond };
     }
     let level = 0;
     for (const g of grades) {
-      if (g.coverage >= DEMO_COVERAGE && g.mastery >= DEMO_MASTERY) level = g.grade;
+      if (g.secure / g.total >= DEMO_COVERAGE && g.mastery >= DEMO_MASTERY) level = g.grade;
       else break;
     }
-    const working = grades.find((g) => g.grade > level && g.attempted > 0);
-    let label, detail;
-    if (level === 0) {
-      label = "Starting out";
-      detail = "Building the Grade 1 foundations.";
-    } else {
-      label = "Grade " + level;
-      detail = working
-        ? `Solid through Grade ${level}; working on Grade ${working.grade}.`
-        : `Solid through Grade ${level}.`;
-    }
-    return { level, label, detail, grades: gm };
+    const working = grades.find((g) => g.grade > level && g.grade <= cap && g.attempted > 0);
+    const label = level ? "Grade " + level : "Starting out";
+    const parts = [];
+    if (!level) parts.push("Building the Grade 1 foundations.");
+    else if (level === cap) parts.push(`Solid through Grade ${level}, the highest level this app can currently assess.`);
+    else parts.push(`Solid through Grade ${level}.`);
+    if (working) parts.push(`Working on Grade ${working.grade}.`);
+    beyond.forEach((g) => parts.push(`Grade ${g.grade} building blocks: ${g.secure} of ${g.assessable}.`));
+    return { level, cap, label, detail: parts.join(" "), grades: gm, beyond };
   }
 
   const api = {
@@ -262,6 +302,7 @@
     overall,
     byGrade,
     gradeMastery,
+    manifestGrades,
     estimatedLevel,
   };
 

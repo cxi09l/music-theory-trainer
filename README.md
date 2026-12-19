@@ -55,6 +55,7 @@ index.html ── loads, in order:
 │                          draws them with VexFlow (lazy-loaded from src/vendor)
 ├── src/audio.js           Web Audio synth (autoplay-safe lifecycle)     MTT.audio
 ├── src/core/srs.js        Leitner spaced repetition + response signals  MTT.srs
+├── src/core/curriculum-manifest.js  written-theory objectives by stage  MTT.curriculum
 ├── src/core/analytics.js  local-only weak-area analytics                MTT.analytics
 ├── src/core/storage.js    versioned persistence + migration + backup    MTT.storage
 ├── src/core/persist.js    durable: persist()+IndexedDB+linked file      MTT.persist
@@ -163,10 +164,12 @@ or hand-edited state is merged onto defaults so no key is ever missing.
   cadence choice can be weak while chord recognition is strong. Measured performance
   counts more than self-report, and weak or overdue objectives resurface first.
 - **Estimated level** - a constant header badge estimates the highest grade you've
-  *demonstrated* (enough objectives confirmed by repeated evidence, high enough mastery,
-  all lower grades solid too),
-  computed locally from your practice (`analytics.estimatedLevel`). It's an estimate, not
-  an assessment.
+  *demonstrated* (enough of the grade's curriculum objectives confirmed by repeated
+  evidence, high enough mastery, all lower grades solid too), computed locally from your
+  practice (`analytics.estimatedLevel`). Objectives the app has no questions for count
+  as not yet demonstrated, so the badge stops at the highest grade the app can assess
+  (currently Grade 5) and shows higher grades as building blocks ("Grade 6 building
+  blocks: 3 of 4"). It's an estimate, not an assessment.
 - **Lower-grade interleaving** - a higher-grade session always mixes in a diagnostic slice
   of lower-grade questions, so the app can see what you *do* know even when the
   grade-level questions are hard. "Learning path" mode still leads with the current grade.
