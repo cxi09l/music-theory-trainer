@@ -138,6 +138,7 @@
       b.addEventListener("click", () => {
         store.setSetting("mode", b.dataset.mode);
         ctx.router.refresh();
+        C.focus(main.querySelector(`.mode-toggle button[data-mode="${b.dataset.mode}"]`));
       });
     });
 
@@ -231,16 +232,22 @@
       cards.appendChild(c);
     });
 
-    const dataView = global.MTT.ui.views.data;
-    const saveSummary = dataView.summary(ctx, store.storageOK);
-    view.querySelector("#home-data-title").textContent = saveSummary.title;
-    view.querySelector("#home-data-detail").textContent = saveSummary.detail;
-    view.querySelector(".home-data-status").dataset.tone = saveSummary.tone;
+    paintSaveStatus(view, ctx);
     view.querySelector("#manage-data").addEventListener("click", () => ctx.router.navigate("data"));
-
   }
 
-  const api = { render };
+  // Repaints only the save-status line, so news from storage doesn't
+  // re-render the page and move focus.
+  function paintSaveStatus(root, ctx) {
+    const box = root.querySelector(".home-data-status");
+    if (!box) return;
+    const saveSummary = global.MTT.ui.views.data.summary(ctx, ctx.store.storageOK);
+    box.querySelector("#home-data-title").textContent = saveSummary.title;
+    box.querySelector("#home-data-detail").textContent = saveSummary.detail;
+    box.dataset.tone = saveSummary.tone;
+  }
+
+  const api = { render, paintSaveStatus };
 
   global.MTT = global.MTT || {};
   global.MTT.ui = global.MTT.ui || {};
