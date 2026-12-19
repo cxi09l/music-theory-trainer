@@ -77,10 +77,13 @@
       d[tau] = (tau / runningSum) * sdf;
     }
 
-    // Find first dip below threshold 0.15 in valid lag range.
+    // Find first dip below threshold 0.15 in valid lag range, then follow it
+    // down to its local minimum: the first lag under the threshold sits on the
+    // dip's falling edge, a few samples short of the true period.
     const THRESHOLD = 0.15;
     for (let tau = minLag; tau <= maxLag; tau++) {
       if (d[tau] < THRESHOLD) {
+        while (tau + 1 <= maxLag && d[tau + 1] < d[tau]) tau++;
         // Refine with parabolic interpolation.
         let betterLag = tau;
         if (tau > 0 && tau < maxLag) {
@@ -233,6 +236,7 @@
     midiToName,
     hzToMidi,
     midiAndCents,
+    detectPitch,
     MIN_CLARITY,
   };
 

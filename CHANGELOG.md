@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Sing-back pitch detection reads notes accurately. The detector stopped on the
+  edge of each pitch dip instead of its bottom, so readings ran up to half a
+  semitone flat and E3 or E4 could register as E-flat.
 - Aural metre and modulation tasks follow the practical specification. Grades 1
   and 2 always offer exactly two time and three time. Grades 4-6 drill the metre
   as its own question after a clapped rhythm (two, three or four time), and the
