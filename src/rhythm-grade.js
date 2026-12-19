@@ -5,6 +5,7 @@
  *   detectOnsets(frames, opts)      energy envelope -> onset times (ms)
  *   gradeClap(targetIOIs, onsets)   clapped rhythm vs target inter-onset gaps
  *   gradeTaps({taps, accents, ...}) tap-along pulse: stability, tempo, accent
+ *   strongByVelocity(velocities)    which piano taps were played as accents
  *
  * Public surface: global `MTT.rhythmGrade`.
  */
@@ -35,7 +36,7 @@
     const ratio = opts.ratio != null ? opts.ratio : 1.8;
     const windowFrames = opts.windowFrames != null ? opts.windowFrames : 8;
     const floor = opts.floor != null ? opts.floor : 0.008;
-    const floorFrac = opts.floorFrac != null ? opts.floorFrac : 0.15;
+    const floorFrac = opts.floorFrac != null ? opts.floorFrac : 0.08;
 
     const n = frames.length;
     if (n === 0) return [];
@@ -151,6 +152,29 @@
     return best / n;
   }
 
+  // Smallest jump in velocity that counts as a deliberate change of touch.
+  const ACCENT_VELOCITY_GAP = 10;
+
+  // Split piano taps into strong and normal at the widest gap between their
+  // sorted velocities. At least half the beats in any metre are weak, so a split
+  // that leaves under a third of the taps below it is isolating a few stray soft
+  // taps rather than separating accents, and is skipped. Entries that are null
+  // (taps not from the piano) come back false. All false when no qualifying gap
+  // reaches ACCENT_VELOCITY_GAP.
+  function strongByVelocity(velocities) {
+    const played = velocities.filter(function (v) { return v != null; }).sort(function (a, b) { return a - b; });
+    let threshold = Infinity;
+    let widest = ACCENT_VELOCITY_GAP - 1;
+    for (let i = 1; i < played.length; i++) {
+      const gap = played[i] - played[i - 1];
+      if (i >= played.length / 3 && gap > widest) {
+        widest = gap;
+        threshold = (played[i] + played[i - 1]) / 2;
+      }
+    }
+    return velocities.map(function (v) { return v != null && v > threshold; });
+  }
+
   // Grade a tap-along-the-pulse attempt.
   //   input.taps         array of tap timestamps (ms)
   //   input.accents      parallel booleans: which taps were the strong beat
@@ -236,7 +260,7 @@
     return result;
   }
 
-  const api = { detectOnsets, gradeClap, gradeTaps, scoreAccents, toIOIs };
+  const api = { detectOnsets, gradeClap, gradeTaps, scoreAccents, strongByVelocity, toIOIs };
 
   global.MTT = global.MTT || {};
   global.MTT.rhythmGrade = api;

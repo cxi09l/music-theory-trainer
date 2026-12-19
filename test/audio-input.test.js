@@ -1,6 +1,7 @@
-import { describe, it, expect } from "vitest";
+import { describe, it, expect, afterEach } from "vitest";
 
-const { detectPitch } = globalThis.MTT.audioInput;
+const ai = globalThis.MTT.audioInput;
+const { detectPitch } = ai;
 const { midiToFreq } = globalThis.MTT.music;
 
 const SR = 44100;
@@ -37,5 +38,69 @@ describe("detectPitch", () => {
 
   it("reports low clarity for silence", () => {
     expect(detectPitch(new Float32Array(2048), SR).clarity).toBeLessThan(0.5);
+  });
+
+  it("ignores a clean tone too faint to be the singer", () => {
+    const faint = tone(midiToFreq(64)).map((x) => x * 0.0005);
+    expect(detectPitch(faint, SR)).toEqual({ hz: 0, clarity: 0 });
+  });
+});
+
+describe("microphone takes", () => {
+  const realNavigator = Object.getOwnPropertyDescriptor(globalThis, "navigator");
+  const realAC = globalThis.AudioContext;
+
+  afterEach(() => {
+    ai.stop();
+    if (realNavigator) Object.defineProperty(globalThis, "navigator", realNavigator);
+    globalThis.AudioContext = realAC;
+  });
+
+  function fakeMic() {
+    const contexts = [];
+    const streams = [];
+    Object.defineProperty(globalThis, "navigator", {
+      configurable: true,
+      value: { mediaDevices: { getUserMedia: async () => {
+        const track = { stopped: false, stop() { this.stopped = true; } };
+        const stream = { track, getTracks: () => [track] };
+        streams.push(stream);
+        return stream;
+      } } },
+    });
+    globalThis.AudioContext = class {
+      constructor() { this.state = "running"; this.sampleRate = SR; this.closed = false; contexts.push(this); }
+      createAnalyser() { return { getFloatTimeDomainData() {} }; }
+      createMediaStreamSource() { return { connect() {}, disconnect() {} }; }
+      close() { this.closed = true; return Promise.resolve(); }
+    };
+    return { contexts, streams };
+  }
+
+  it("closes the take's AudioContext and releases the mic when stopped", async () => {
+    const { contexts, streams } = fakeMic();
+    const stop = await ai.startOnsetDetection(() => {});
+    stop();
+    expect(contexts[0].closed).toBe(true);
+    expect(streams[0].track.stopped).toBe(true);
+  });
+
+  it("does not open a take stopped while the mic permission was pending", async () => {
+    const { contexts, streams } = fakeMic();
+    const pending = ai.startPitchDetection(() => {});
+    ai.stop();
+    await pending;
+    expect(contexts).toHaveLength(0);
+    expect(streams[0].track.stopped).toBe(true);
+  });
+
+  it("a stale take's stop leaves the newer take running", async () => {
+    const { contexts, streams } = fakeMic();
+    const stopOld = await ai.startPitchDetection(() => {});
+    await ai.startPitchDetection(() => {});
+    expect(contexts[0].closed).toBe(true);
+    stopOld();
+    expect(contexts[1].closed).toBe(false);
+    expect(streams[1].track.stopped).toBe(false);
   });
 });
