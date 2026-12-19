@@ -87,8 +87,8 @@ describe("Ornament signs", () => {
   it("Grade 5 realisations take their neighbours from the key signature", () => {
     const qs = sample("g5-ornaments", 120, (q) => !q.prompt.includes("written out in full"));
     for (const q of qs) {
-      const key = ascii(q.prompt.match(/In <b>([A-G][♯♭]?) major/)[1]);
-      const inKey = new Set(M.scale(key, "major").map((n) => M.spelledName(n)));
+      const [, name, mode] = q.prompt.match(/In <b>([A-G][♯♭]?) (major|minor)/);
+      const inKey = new Set(M.scale(ascii(name), mode === "minor" ? "naturalMinor" : "major").map((n) => M.spelledName(n)));
       for (const name of q.answer.split("-")) expect(inKey.has(name)).toBe(true);
     }
   });

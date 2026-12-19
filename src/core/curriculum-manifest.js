@@ -1021,8 +1021,9 @@
   // is the previous stage's. `added` holds what is new at that stage, in the
   // same order. Order is part of the data: generators draw from these lists by
   // index with a seeded rng, so reordering one changes the questions it gives.
-  // Nothing states key, metre or clef scope beyond stage 5, so stages 6-8
-  // keep stage 5's.
+  // From stage 6 any major or minor key may be set, which adds the seven
+  // sharp and seven flat keys. Metre and clef scope beyond stage 5 is assumed
+  // knowledge rather than new material, so stages 6-8 keep stage 5's.
   const WRITTEN_FACTS = ["majorKeys", "minorKeys", "timeSignatures", "clefs"];
 
   function writtenScope(stages) {
@@ -1075,7 +1076,10 @@
         "6/4", "9/4", "4/8", "6/16", "9/16", "12/16", "5/4", "7/8", "5/8", "7/4"],
       clefs: ["treble", "alto", "tenor", "bass"],
     },
-    6: {},
+    6: {
+      majorKeys: ["C", "G", "D", "A", "E", "B", "F#", "C#", "F", "Bb", "Eb", "Ab", "Db", "Gb", "Cb"],
+      minorKeys: ["A", "E", "B", "F#", "C#", "G#", "D#", "A#", "D", "G", "C", "F", "Bb", "Eb", "Ab"],
+    },
     7: {},
     8: {},
   });
