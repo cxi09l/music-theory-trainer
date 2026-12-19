@@ -34,9 +34,14 @@ token at <https://github.com/settings/tokens> and then disconnect the device.
   fixtures, or Gist content.
 - Validate the GitHub account and Gist lookup before retaining a new token.
 - Keep disconnect covered by tests that verify removal of both local values.
-- Preserve newest-copy-wins behavior. A stale remote copy must not replace newer
-  local progress.
+- Preserve the reconciliation rules in `storage.outranks`: a stale copy, or a
+  blank copy from a fresh browser, must not replace progress with history, and
+  sync pulls before it pushes.
 - Treat any script injection vulnerability as a possible GitHub token exposure.
+  Progress files and synced copies are untrusted input: `storage.normalize`
+  coerces every field, and views escape anything they interpolate with
+  `C.escapeHtml`. The Content-Security-Policy in `index.html` allows only
+  same-origin scripts and no inline handlers; keep scripts in files.
 
 ## Reporting a vulnerability
 

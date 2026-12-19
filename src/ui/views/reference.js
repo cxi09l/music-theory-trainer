@@ -24,10 +24,6 @@
     return items.length ? Object.assign({}, section, { items }) : null;
   }
 
-  function esc(str) {
-    return String(str).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
-  }
-
   function render(main, ctx, arg) {
     const C = ctx.C;
     const sections = ctx.content.reference || [];
@@ -103,12 +99,12 @@
       C.clear(content);
       const shown = sections.map((s) => matches(s, q)).filter(Boolean);
       if (!shown.length) {
-        content.appendChild(C.el(`<p class="muted">No matches for "${esc(q)}".</p>`));
+        content.appendChild(C.el(`<p class="muted">No matches for "${C.escapeHtml(q)}".</p>`));
         C.announce(`No matches for "${q}".`);
         return;
       }
       const countMsg = `${shown.length} section${shown.length === 1 ? "" : "s"} match "${q}".`;
-      content.appendChild(C.el(`<p class="muted ref-result-count">${esc(countMsg)}</p>`));
+      content.appendChild(C.el(`<p class="muted ref-result-count">${C.escapeHtml(countMsg)}</p>`));
       shown.forEach((s) => content.appendChild(sectionEl(s)));
       C.announce(countMsg);
     }

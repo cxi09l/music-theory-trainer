@@ -32,7 +32,7 @@ async function connectedPiano() {
 
 function bootWith(midi) {
   scaffold();
-  sessionStorage.clear();
+  localStorage.removeItem(globalThis.MTT.quizResume.KEY);
   window.location.hash = "";
   return app.boot({ document, storage: fakeStore(), seed: "midi-aural", midi });
 }

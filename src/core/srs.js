@@ -68,7 +68,12 @@
 
   function normalizeCard(card) {
     const source = card || {};
-    const c = Object.assign(defaultCard(), source);
+    const defaults = defaultCard();
+    const c = Object.assign({}, defaults, source);
+    Object.keys(defaults).forEach((k) => {
+      if (!Number.isFinite(c[k])) c[k] = defaults[k];
+    });
+    c.box = clampBox(Math.floor(c.box));
     if (typeof source.evidence !== "number" || source.evidence < 0 || (source.evidence === 0 && c.seen > 0)) {
       c.evidence = c.seen || 0;
     }

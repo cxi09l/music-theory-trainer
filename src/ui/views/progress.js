@@ -40,8 +40,8 @@
       <div class="stats-row">
         <div class="stat"><div class="stat-num">${est.level ? "Lvl " + est.level : est.label}</div><div class="stat-lbl">estimated level</div></div>
         <div class="stat"><div class="stat-num">${acc}</div><div class="stat-lbl">overall accuracy</div></div>
-        <div class="stat"><div class="stat-num">🔥 ${st.streak}</div><div class="stat-lbl">day streak</div></div>
-        <div class="stat"><div class="stat-num">${st.totalAnswered || 0}</div><div class="stat-lbl">answered</div></div>
+        <div class="stat"><div class="stat-num">🔥 ${C.escapeHtml(st.streak)}</div><div class="stat-lbl">day streak</div></div>
+        <div class="stat"><div class="stat-num">${C.escapeHtml(st.totalAnswered || 0)}</div><div class="stat-lbl">answered</div></div>
       </div>`));
     view.appendChild(C.el(`<p class="muted" style="margin:-8px 0 18px">${est.detail}</p>`));
 
@@ -127,9 +127,9 @@
       misses.forEach((m) => {
         list.appendChild(C.el(`
           <div class="miss-row">
-            <div class="miss-row-head"><span>Grade ${m.grade} · ${escapeHtml(m.objectiveTitle || m.topicTitle)}</span></div>
-            <p class="miss-prompt">${escapeHtml(m.prompt)}</p>
-            <p class="miss-answers">You said: <b>${escapeHtml(m.yourAnswer)}</b> · Correct: <b>${escapeHtml(m.correctAnswer)}</b></p>
+            <div class="miss-row-head"><span>Grade ${C.escapeHtml(m.grade)} · ${C.escapeHtml(m.objectiveTitle || m.topicTitle)}</span></div>
+            <p class="miss-prompt">${C.escapeHtml(m.prompt)}</p>
+            <p class="miss-answers">You said: <b>${C.escapeHtml(m.yourAnswer)}</b> · Correct: <b>${C.escapeHtml(m.correctAnswer)}</b></p>
           </div>`));
       });
       mc.appendChild(list);
@@ -137,10 +137,6 @@
     }
 
     view.appendChild(C.button("Back home", () => ctx.router.navigate("home"), { className: "ghost" }));
-  }
-
-  function escapeHtml(s) {
-    return String(s == null ? "" : s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
   }
 
   const api = { render };

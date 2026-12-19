@@ -13,6 +13,8 @@
 
   const TOKEN_KEY = "mtt.gh.token";
   const GIST_ID_KEY = "mtt.gh.gistId";
+  const SYNC_KEY = "mtt.gh.sync";
+  const MAX_GIST_PAGES = 30;
   const GIST_DESC = "music-theory-trainer-progress";
   const GIST_FILE = "progress.json";
 
@@ -40,6 +42,7 @@
     opts = opts || {};
     const store = opts.storage === undefined ? browserStore() : opts.storage;
     const request = opts.fetch || ((...args) => global.fetch(...args));
+    const clock = opts.now || (() => Date.now());
 
     function getToken() { return read(store, TOKEN_KEY); }
     function getGistId() { return read(store, GIST_ID_KEY); }
@@ -67,7 +70,11 @@
       }
       if (res.status === 204) return null;
       const data = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(readableError(data, res.status, token));
+      if (!res.ok) {
+        const error = new Error(readableError(data, res.status, token));
+        error.auth = res.status === 401;
+        throw error;
+      }
       return data;
     }
 
@@ -91,8 +98,13 @@
         throw error;
       }
 
-      const gists = await ghApiWithToken("/gists?per_page=100", token);
-      const existing = Array.isArray(gists) ? gists.find((gist) => gist.description === GIST_DESC) : null;
+      let existing = null;
+      for (let page = 1; page <= MAX_GIST_PAGES && !existing; page++) {
+        const gists = await ghApiWithToken("/gists?per_page=100&page=" + page, token);
+        if (!Array.isArray(gists)) break;
+        existing = gists.find((gist) => gist.description === GIST_DESC) || null;
+        if (gists.length < 100) break;
+      }
       if (!write(store, TOKEN_KEY, token)) {
         throw new Error("This browser could not save the GitHub connection.");
       }
@@ -101,6 +113,7 @@
         throw new Error("This browser could not save the GitHub connection.");
       }
       if (!existing) remove(store, GIST_ID_KEY);
+      remove(store, SYNC_KEY);
 
       return { username: user && user.login, gistId: existing ? existing.id : null };
     }
@@ -108,9 +121,45 @@
     function disconnect() {
       remove(store, TOKEN_KEY);
       remove(store, GIST_ID_KEY);
+      remove(store, SYNC_KEY);
     }
 
-    async function pull() {
+    // Bookkeeping for the Data page and for skipping redundant pushes:
+    // lastSuccess (ms), syncedSavedAt (the savedAt the Gist is known to hold)
+    // and the last error, if the most recent attempt failed.
+    function syncRecord() {
+      try {
+        const r = JSON.parse(read(store, SYNC_KEY));
+        return r && typeof r === "object" ? r : {};
+      } catch { return {}; }
+    }
+
+    function updateSyncRecord(patch) {
+      write(store, SYNC_KEY, JSON.stringify(Object.assign(syncRecord(), patch)));
+    }
+
+    async function tracked(fn, onSuccess) {
+      try {
+        const result = await fn();
+        updateSyncRecord(Object.assign({ lastSuccess: clock(), error: null, authError: false }, onSuccess(result)));
+        return result;
+      } catch (error) {
+        updateSyncRecord({ error: error.message, authError: !!error.auth });
+        throw error;
+      }
+    }
+
+    function needsPush(state) {
+      return !!state && state.savedAt !== syncRecord().syncedSavedAt;
+    }
+
+    function pull() {
+      return tracked(fetchRemote, (remote) => ({
+        syncedSavedAt: remote && Number.isFinite(remote.savedAt) ? remote.savedAt : null,
+      }));
+    }
+
+    async function fetchRemote() {
       const gistId = getGistId();
       if (!gistId) return null;
       const gist = await ghApi("/gists/" + encodeURIComponent(gistId));
@@ -126,7 +175,11 @@
       return text ? JSON.parse(text) : null;
     }
 
-    async function push(state) {
+    function push(state) {
+      return tracked(() => upload(state), () => ({ syncedSavedAt: state.savedAt }));
+    }
+
+    async function upload(state) {
       const gistId = getGistId();
       const text = JSON.stringify(state);
       if (gistId) {
@@ -149,10 +202,18 @@
     }
 
     function getStatus() {
-      return { connected: isConnected(), gistId: getGistId(), credentialStorage: isConnected() ? "device" : null };
+      const record = syncRecord();
+      return {
+        connected: isConnected(),
+        gistId: getGistId(),
+        credentialStorage: isConnected() ? "device" : null,
+        lastSuccess: Number.isFinite(record.lastSuccess) ? record.lastSuccess : null,
+        error: typeof record.error === "string" ? record.error : null,
+        authError: record.authError === true,
+      };
     }
 
-    return { isConnected, getStatus, connect, disconnect, pull, push };
+    return { isConnected, getStatus, connect, disconnect, pull, push, needsPush };
   }
 
   const api = create();

@@ -2,6 +2,25 @@
 
 ## Unreleased
 
+- Synced and saved progress can no longer be overwritten by an older or empty
+  copy. A fresh or cleared browser never outranks a copy with history, GitHub
+  sync checks the Gist before it pushes (and pushes only real changes, keeping
+  the time they were made), another open tab's progress is picked up before
+  this one saves, and a copy from another sink goes through the same
+  validation and migration as a restored backup. Linking a save file, choosing
+  an existing one, or connecting GitHub on a second device asks which progress
+  to keep when both hold some.
+- Restored and synced progress files are validated field by field and rendered
+  as text, and a Content-Security-Policy blocks inline script.
+- Save problems are visible: a banner appears when the browser can't save, the
+  linked file needs permission again, or GitHub rejects the token, and the Data
+  page shows when GitHub last synced or why it failed. Progress saved by a newer
+  version opens read-only instead of being downgraded. The Data page notes that
+  Safari can clear an uninstalled site's data after 7 days.
+- A background sync no longer restarts a quiz in progress, reloading after an
+  answer resumes at the next question instead of recording it twice, and an
+  interrupted quiz can be resumed for a day even after iOS closes the app.
+
 - Practice sessions follow the review schedule. Objectives that are due (or
   new) are asked first, at most once each per session, and ones not yet due
   only fill spare slots, least recently practised first, so a month of daily

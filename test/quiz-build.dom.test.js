@@ -53,7 +53,7 @@ const checkBtn = (main) => [...main.querySelectorAll("button")].find((b) => b.te
 let instance;
 beforeEach(() => {
   window.location.hash = "";
-  sessionStorage.clear();
+  localStorage.removeItem(globalThis.MTT.quizResume.KEY);
   scaffold();
   instance = app.boot({ document, storage: fakeStore(RETURNING), now: () => 1700000000000, seed: "build-seed" });
 });

@@ -5,19 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="Motif — daily music theory practice, Grades 1–8, grounded in why as well as what.">
   <title>Motif: daily music theory</title>
-  <script>
-    // Stamp the stored theme before first paint to avoid a light-to-dark flash.
-    (function () {
-      try {
-        var s = JSON.parse(localStorage.getItem("mtt.v1") || "{}");
-        var t = s && s.settings && s.settings.theme;
-        if (t === "system" || !t) {
-          t = window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
-        }
-        document.documentElement.setAttribute("data-theme", t);
-      } catch (e) { /* first run / storage blocked - app applies theme on boot */ }
-    })();
-  </script>
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; media-src 'self' data: blob:; connect-src 'self' data: blob: https://api.github.com https://gist.githubusercontent.com; object-src 'none'; base-uri 'self'; form-action 'none'">
+  <script src="src/theme-boot.js"></script>
   <meta name="theme-color" content="#4f46e5">
   <meta name="apple-mobile-web-app-title" content="Motif">
   <link rel="manifest" href="manifest.webmanifest">

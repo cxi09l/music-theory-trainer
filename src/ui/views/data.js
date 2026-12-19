@@ -12,17 +12,73 @@
   const TOKEN_URL = "https://github.com/settings/tokens/new?scopes=gist&description=Motif+music+theory+trainer";
   const REVOKE_URL = "https://github.com/settings/tokens";
 
-  function escapeHtml(value) {
-    return String(value).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+  function ago(ms, now) {
+    const mins = Math.max(0, Math.round((now - ms) / 60000));
+    if (mins < 1) return "just now";
+    if (mins < 60) return mins + (mins === 1 ? " minute ago" : " minutes ago");
+    const hours = Math.round(mins / 60);
+    if (hours < 48) return hours + (hours === 1 ? " hour ago" : " hours ago");
+    return Math.round(hours / 24) + " days ago";
+  }
+
+  function gistStatusLine(gistStatus, now) {
+    if (gistStatus.error) return "Last sync failed: " + gistStatus.error;
+    return gistStatus.lastSuccess ? "Last synced " + ago(gistStatus.lastSuccess, now) + "." : "Not synced yet.";
+  }
+
+  function ask(message, fallback) {
+    return typeof confirm === "function" ? !!confirm(message) : !!fallback;
+  }
+
+  // OK adopts the other copy; Cancel keeps this device's and overwrites it.
+  function chooseOtherCopy(source, theirs, ours, replaceVerb) {
+    return ask(
+      source + " already holds progress (" + describeCopy(theirs) + ").\n"
+      + "This device has " + describeCopy(ours) + ".\n\n"
+      + "OK: use that progress on this device.\n"
+      + "Cancel: keep this device's progress and " + replaceVerb + ".");
+  }
+
+  function describeCopy(s) {
+    const n = (s && s.totalAnswered) | 0;
+    const answered = n + (n === 1 ? " question answered" : " questions answered");
+    if (!s || !Number.isFinite(s.savedAt)) return answered;
+    return answered + ", last saved " + new Date(s.savedAt).toLocaleString();
+  }
+
+  // Safari and other WebKit browsers clear a site's storage after 7 days
+  // without a visit unless it was added to the Home Screen.
+  function isInstalled(win) {
+    try {
+      if (win.navigator && win.navigator.standalone) return true;
+      return !!(win.matchMedia && win.matchMedia("(display-mode: standalone)").matches);
+    } catch { return false; }
   }
 
   function summary(ctx, storageOK) {
     const status = ctx.persistStatus || {};
     const gistConnected = !!(ctx.gist && ctx.gist.isConnected());
+    if (ctx.store && ctx.store.readOnly) {
+      return {
+        title: "Changes aren't being saved",
+        detail: ctx.storage.NEWER_VERSION_MESSAGE,
+        tone: "warning",
+      };
+    }
     if (gistConnected) {
+      const gistStatus = ctx.gist.getStatus();
+      if (gistStatus.error) {
+        return {
+          title: "GitHub sync is failing",
+          detail: gistStatus.error + (gistStatus.authError
+            ? " Connect again with a new token to resume syncing."
+            : " Progress is still saved in this browser; sync retries when you return or reconnect."),
+          tone: "warning",
+        };
+      }
       return {
         title: "GitHub sync is on",
-        detail: "Progress is saved in this browser and syncs automatically to a private GitHub Gist.",
+        detail: "Progress is saved in this browser and syncs automatically to a private GitHub Gist. " + gistStatusLine(gistStatus, ctx.now()),
         tone: "synced",
       };
     }
@@ -36,9 +92,10 @@
     if (storageOK) {
       return {
         title: "Saved in this browser",
-        detail: status.persisted
+        detail: (status.persisted
           ? "The browser has granted durable storage for this progress."
-          : "A linked file or GitHub sync can add a second copy.",
+          : "A linked file or GitHub sync can add a second copy.")
+          + (isInstalled(global) ? "" : " Safari and iPad browsers may clear it after 7 days without a visit; adding Motif to the Home Screen, GitHub sync or a backup file keeps it safe."),
         tone: "local",
       };
     }
@@ -123,7 +180,7 @@
         return;
       }
       if (status.fileLinked && !status.needsPermission) {
-        area.appendChild(C.el(`<p class="ok-line">✓ Auto-saving to <b>${escapeHtml(status.fileName || "your linked file")}</b> on every change.</p>`));
+        area.appendChild(C.el(`<p class="ok-line">✓ Auto-saving to <b>${C.escapeHtml(status.fileName || "your linked file")}</b> on every change.</p>`));
         area.appendChild(C.button("Stop auto-saving", async () => {
           await ctx.persist.unlinkFile();
           await refreshPersistence();
@@ -145,22 +202,42 @@
         return;
       }
 
-      area.appendChild(C.el(`<p class="data-note">Your browser will ask where to create the file. Future changes are written there automatically.</p>`));
-      area.appendChild(C.button("Link a save file", async () => {
-        try {
-          await ctx.persist.linkFile(store.get());
-          await refreshPersistence();
-          C.announce("Save file linked. Progress now auto-saves to it.");
-        } catch {
-          C.announce("Couldn't link a save file.", true);
+      area.appendChild(C.el(`<p class="data-note">Create a new file, or pick the save file another device already uses. Future changes are written there automatically.</p>`));
+      area.appendChild(C.button("Create a save file", () => linkFile(false)));
+      if (status.fileOpenSupported) {
+        area.appendChild(C.button("Use an existing save file", () => linkFile(true), { className: "ghost" }));
+      }
+    }
+
+    async function linkFile(existing) {
+      try {
+        const r = await ctx.persist.linkFile(store.get(), { existing });
+        if (r.existing) {
+          if (chooseOtherCopy("This file", r.existing, store.get(), "overwrite the file")) adopt(r.existing);
+          else await ctx.persist.mirror(store.get());
         }
-      }));
+        await refreshPersistence();
+        C.announce("Save file linked. Progress now auto-saves to it.");
+      } catch (error) {
+        if (error && error.name === "AbortError") return;
+        C.announce("Couldn't link a save file." + (error && error.message ? " " + error.message : ""), true);
+      }
+    }
+
+    function adopt(copy) {
+      store.restore(ctx.storage.migrate(copy));
     }
 
     async function refreshPersistence() {
       await ctx.refreshPersistStatus();
       renderSummary();
       renderFileSave();
+    }
+
+    function disconnectGist() {
+      ctx.gist.disconnect();
+      renderSummary();
+      renderGithubSync();
     }
 
     function renderGithubSync() {
@@ -185,8 +262,8 @@
           syncBtn.disabled = true;
           syncBtn.textContent = "Syncing…";
           try {
-            await gist.push(Object.assign({}, store.get(), { savedAt: ctx.now() }));
-            C.announce("Synced to GitHub.");
+            await ctx.syncGist();
+            C.announce("Synced with GitHub.");
           } catch (error) {
             C.announce("Sync failed: " + error.message, true);
           } finally {
@@ -195,10 +272,11 @@
           }
         }, { className: "ghost" });
         actions.appendChild(syncBtn);
+        if (gist.getStatus().authError) {
+          actions.appendChild(C.button("Connect with a new token", () => disconnectGist()));
+        }
         actions.appendChild(C.button("Disconnect this device", () => {
-          gist.disconnect();
-          renderSummary();
-          renderGithubSync();
+          disconnectGist();
           C.announce("Disconnected from GitHub and removed the saved credential and Gist link from this device.");
         }, { className: "ghost" }));
         area.appendChild(connected);
@@ -254,11 +332,9 @@
         setError("");
         try {
           const info = await gist.connect(token);
-          try {
-            const remote = await gist.pull();
-            if (remote) store.hydrate(remote);
-          } catch { /* the local copy remains authoritative when a pull fails */ }
-          ctx.syncHeader();
+          let remote = null;
+          try { remote = await gist.pull(); } catch { /* sync below reports it */ }
+          await reconcileOnConnect(remote);
           renderSummary();
           renderGithubSync();
           C.announce("Connected to GitHub" + (info.username ? " as " + info.username : "") + ".");
@@ -266,6 +342,19 @@
           setConnecting(false);
           setError(error.message);
         }
+      }
+
+      // When both this device and the Gist hold real progress, the learner
+      // chooses which to keep; otherwise the usual sync rules apply.
+      async function reconcileOnConnect(remote) {
+        const S = ctx.storage;
+        const local = store.get();
+        if (remote && S.holdsProgress(remote) && S.holdsProgress(local) && remote.savedAt !== local.savedAt) {
+          if (chooseOtherCopy("GitHub", remote, local, "replace the copy on GitHub")) adopt(remote);
+          try { await gist.push(store.get()); } catch { /* shown in the sync status */ }
+          return;
+        }
+        try { await ctx.syncGist(); } catch { /* shown in the sync status */ }
       }
 
       connectBtn.addEventListener("click", connect);
@@ -281,9 +370,7 @@
     view.querySelector("#restore").addEventListener("click", () => fileInput.click());
     fileInput.addEventListener("change", () => importProgress(fileInput.files[0]));
     view.querySelector("#reset").addEventListener("click", () => {
-      const ok = typeof confirm === "function"
-        ? confirm("Reset all progress? This clears your streak, history and spaced-repetition state. Your grade and preferences are kept. This can't be undone.")
-        : true;
+      const ok = ask("Reset all progress? This clears your streak, history and spaced-repetition state. Your grade and preferences are kept. This can't be undone.", true);
       if (!ok) return;
       store.reset();
       ctx.syncHeader();
@@ -314,9 +401,7 @@
           alert(result.error);
           return;
         }
-        store.restore(result.state);
-        ctx.audio.setEnabled(store.settings().sound);
-        ctx.syncHeader();
+        adopt(result.state);
         ctx.router.navigate("data", undefined, { force: true });
         C.announce("Progress restored.");
       };
@@ -327,6 +412,9 @@
     renderSummary();
     renderFileSave();
     renderGithubSync();
+
+    const unsubscribe = ctx.subscribeSync ? ctx.subscribeSync(renderSummary) : null;
+    return () => { if (unsubscribe) unsubscribe(); };
   }
 
   const api = { render, summary };

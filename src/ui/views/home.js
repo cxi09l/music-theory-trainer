@@ -30,10 +30,10 @@
     const showStats = (st.totalAnswered || 0) > 0;
     const statsHtml = showStats ? `
         <div class="stats-row">
-          <div class="stat"><div class="stat-num">🔥 ${st.streak}</div><div class="stat-lbl">day streak</div></div>
-          <div class="stat"><div class="stat-num">${st.bestStreak || 0}</div><div class="stat-lbl">best streak</div></div>
-          <div class="stat"><div class="stat-num">${st.daysPracticed || 0}</div><div class="stat-lbl">days practised</div></div>
-          <div class="stat"><div class="stat-num">${st.totalAnswered || 0}</div><div class="stat-lbl">questions answered</div></div>
+          <div class="stat"><div class="stat-num">🔥 ${C.escapeHtml(st.streak)}</div><div class="stat-lbl">day streak</div></div>
+          <div class="stat"><div class="stat-num">${C.escapeHtml(st.bestStreak || 0)}</div><div class="stat-lbl">best streak</div></div>
+          <div class="stat"><div class="stat-num">${C.escapeHtml(st.daysPracticed || 0)}</div><div class="stat-lbl">days practised</div></div>
+          <div class="stat"><div class="stat-num">${C.escapeHtml(st.totalAnswered || 0)}</div><div class="stat-lbl">questions answered</div></div>
         </div>` : "";
 
     function renderOnboarding() {
@@ -141,22 +141,29 @@
       });
     });
 
-    // Resume banner: an interrupted quiz session left in sessionStorage - a
+    // Resume banner: an interrupted quiz session's stored snapshot - a
     // refresh or back-navigation would otherwise silently discard it.
     renderResumeBanner();
+    function resumePosition(saved) {
+      const total = Math.max(0, saved.total | 0);
+      const score = Math.max(0, saved.score | 0);
+      if ((saved.idx | 0) >= total) return "all " + total + " answered, score " + score;
+      return "question " + ((saved.idx | 0) + 1) + " of " + total + ", score " + score;
+    }
+
     function renderResumeBanner() {
       const area = view.querySelector("#resume-area");
-      const saved = ctx.quizResume.load(ctx.sessionStore);
+      const saved = ctx.quizResume.load(ctx.resumeStore, ctx.now());
       if (!area || !saved || typeof saved.idx !== "number" || typeof saved.total !== "number") return;
       const panel = C.el(`
         <div class="why-box resume-box" role="note">
           <p style="margin:0 0 8px"><strong>▶ Resume your session</strong></p>
-          <p style="margin:0 0 10px">${escapeHtml(saved.label || "Practice")} - question ${saved.idx + 1} of ${saved.total}, score ${saved.score}.</p>
+          <p style="margin:0 0 10px">${C.escapeHtml(saved.label || "Practice")} - ${C.escapeHtml(resumePosition(saved))}.</p>
         </div>`);
       const row = C.el(`<div style="display:flex;gap:10px;flex-wrap:wrap"></div>`);
       row.appendChild(C.button("Resume", () => ctx.router.navigate("quiz", { resume: true })));
       row.appendChild(C.button("Discard", () => {
-        ctx.quizResume.clear(ctx.sessionStore);
+        ctx.quizResume.clear(ctx.resumeStore);
         panel.remove();
       }, { className: "ghost" }));
       panel.appendChild(row);
@@ -230,10 +237,6 @@
     view.querySelector("#home-data-detail").textContent = saveSummary.detail;
     view.querySelector(".home-data-status").dataset.tone = saveSummary.tone;
     view.querySelector("#manage-data").addEventListener("click", () => ctx.router.navigate("data"));
-
-    function escapeHtml(s) {
-      return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
-    }
 
   }
 
