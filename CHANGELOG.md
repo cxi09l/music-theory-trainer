@@ -19,6 +19,15 @@
   turn), grace notes with or without a slashed stem, and a marked note, and can
   carry accidentals to the bar line so a later note gets a cancelling natural.
   Text alternatives describe each sign by its appearance, not its name.
+- With a MIDI keyboard connected, aural rhythm tasks accept taps on any piano
+  key: clap-back is graded like a clapped take, and in pulse tasks a harder
+  press marks the strong beat. Sing-back tasks gain a practice step, finding
+  the phrase on the piano before singing it; a piano take is shown but not
+  scored, because the exam asks for singing.
+- The first phrase played after the sampled piano loads is no longer silent.
+  Sounds wait for the piano's samples to decode, with a "Loading piano sound"
+  notice, and timed aural tasks start their response window only once the
+  sound plays. The piano starts loading on the first tap anywhere in the app.
 - Grade 5 written theory matches the published scope. Cadence questions use C,
   G, D and F major and the perfect, plagal and imperfect cadences; the
   interrupted cadence appears as a separate extra marked "Beyond Grade 5" that

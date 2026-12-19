@@ -214,6 +214,7 @@
     const POLL_MS = 80;          // pitch detector polling interval in milliseconds (matches audio-input.js)
     const MIN_CLARITY = 0.78;
     const MAX_LISTEN_MS = 20000; // hard stop so an open mic can't stay live forever
+    const PIANO_QUIET_MS = 2000;
 
     let stopDetector = null;
     let maxTimer = null; // auto-stop watchdog
@@ -292,27 +293,20 @@
 
     const tolerance = task.toleranceSemitones != null ? task.toleranceSemitones : 1;
 
-    function showResult(seg) {
-      const detected = seg.notes;
-      const g = SG().grade(detected, {
-        midis: targets.map(function (t) { return t.midi; }),
-        durations: task.durations,
-        tolerance: tolerance,
-      }, { passFraction: PASS_FRACTION });
-
+    function compareHTML(label, detected, g, noTakeText) {
       let html = `<div class="seq-compare">`;
       html += `<div class="seq-row"><span class="seq-row-label">Expected</span>`;
       targets.forEach(function (t, i) {
         html += `<span class="seq-note exp">${t.name}</span>`;
         if (i < targets.length - 1) html += `<span class="seq-arrow">→</span>`;
       });
-      html += `</div><div class="seq-row"><span class="seq-row-label">You sang</span>`;
-      const noTakeText = detected ? null : NO_TAKE_TEXT[seg.reason];
+      html += `</div><div class="seq-row"><span class="seq-row-label">${label}</span>`;
       if (!detected) {
         html += `<span class="muted" style="font-style:italic">${noTakeText}</span>`;
       } else {
         detected.forEach(function (note, i) {
-          html += `<span class="seq-note ${g.perNote[i].pitch}">${noteLabel(note.midi)}</span>`;
+          const cls = g.perNote[i] ? g.perNote[i].pitch : "miss";
+          html += `<span class="seq-note ${cls}">${noteLabel(note.midi)}</span>`;
           if (i < detected.length - 1) html += `<span class="seq-arrow">→</span>`;
         });
       }
@@ -326,7 +320,75 @@
         });
         html += `</div>`;
       }
-      html += `</div>`;
+      return html + `</div>`;
+    }
+
+    // Playing the phrase on the piano is a practice step only: aural exams ask
+    // for it to be sung, so a piano take is shown but never scored.
+    const piano = connectedPiano(ctx);
+    let cancelPiano = null;
+    function pianoPracticeEl() {
+      const box = C.el(`<div class="piano-practice"></div>`);
+      box.appendChild(C.el(`<p class="muted piano-practice-note">Practice step: find the phrase on the piano, then sing it. Only singing is scored, as in the exam.</p>`));
+      const status = C.el(`<p class="mic-status" aria-live="polite" aria-atomic="true"></p>`);
+      const result = C.el(`<div class="mic-seq-result piano-practice-result"></div>`);
+      result.hidden = true;
+      const label = hasAutoPlay ? "🎹 Hear & find it on the piano" : "🎹 Play it on the piano";
+      const btn = C.button(label, async function () {
+        if (cancelPiano) cancelPiano();
+        btn.disabled = true;
+        result.hidden = true;
+        if (hasAutoPlay) {
+          if (!(await soundReady(ctx, status))) { btn.disabled = false; return; }
+          status.textContent = "Listen carefully…";
+          try { q.audio(); } catch { /* ignore */ }
+        }
+        cancelPiano = capturePiano(piano, {
+          delayMs: hasAutoPlay ? task.autoPlayAndRespondMs : 0,
+          quietMs: PIANO_QUIET_MS,
+          maxMs: MAX_LISTEN_MS,
+          onStart: function () { status.textContent = "Play the phrase, then stop."; },
+          onNote: function (e, n) { status.textContent = `${n} of ${N} notes…`; },
+          onDone: function (take) {
+            cancelPiano = null;
+            btn.disabled = false;
+            status.textContent = "";
+            const played = take.notes.length ? take.notes : null;
+            const g = SG().grade(played, {
+              midis: targets.map(function (t) { return t.midi; }),
+              durations: task.durations,
+              tolerance: 0,
+            }, { passFraction: PASS_FRACTION });
+            let html = compareHTML("You played", played, g, "No notes played.");
+            if (played) html += `<p class="seq-feedback">${g.feedback}</p>`;
+            html += `<p class="muted" style="font-size:.8em;margin:.3em 0 0">Practice only. Now sing it to score the question.</p>`;
+            result.innerHTML = html;
+            result.hidden = false;
+          },
+        });
+      }, { className: "ghost" });
+      box.appendChild(btn);
+      box.appendChild(status);
+      box.appendChild(result);
+      return box;
+    }
+    if (piano) panel.appendChild(pianoPracticeEl());
+
+    function teardown() {
+      stopMic();
+      if (cancelPiano) cancelPiano();
+    }
+
+    function showResult(seg) {
+      const detected = seg.notes;
+      const g = SG().grade(detected, {
+        midis: targets.map(function (t) { return t.midi; }),
+        durations: task.durations,
+        tolerance: tolerance,
+      }, { passFraction: PASS_FRACTION });
+
+      const noTakeText = detected ? null : NO_TAKE_TEXT[seg.reason];
+      let html = compareHTML("You sang", detected, g, noTakeText);
 
       // Plain-text score summary, reused both in the panel and (on a wrong
       // result) in the question's reveal feedback.
@@ -383,7 +445,7 @@
     if (!ai || !ai.isAvailable()) {
       panel.appendChild(C.el(`<p class="muted" style="font-size:.9em">Microphone not available — use self-report below.</p>`));
       view.appendChild(panel);
-      return stopMic;
+      return teardown;
     }
 
     const startBtn = document.createElement("button");
@@ -445,6 +507,7 @@
       listening = false;
 
       if (hasAutoPlay) {
+        if (!(await soundReady(ctx, statusEl))) return;
         // Phase 1: play the phrase with the mic CLOSED. On Android, getUserMedia
         // switches the OS audio session to communication mode, which ducks/cuts
         // any sound currently playing — even on a separate AudioContext — so the
@@ -480,7 +543,7 @@
     panel.appendChild(statusEl);
     panel.appendChild(resultEl);
     view.appendChild(panel);
-    return stopMic;
+    return teardown;
   }
 
   // Multi-echo variant: presents q.micTask.phrases (an array of phrase
@@ -498,9 +561,49 @@
     const panel = C.el(`<div class="mic-panel mic-multi-echo-panel"></div>`);
     view.appendChild(panel);
 
+    // Sub-question for one phrase: wire audioFn as the question audio so that
+    // renderMicSequence's "Hear & respond" auto-play path works normally.
+    function phraseQuestion(idx) {
+      const phrase = phrases[idx];
+      return Object.assign({}, q, {
+        audio: phrase.audioFn,
+        micTask: {
+          type: "sequence",
+          targets: phrase.targets,
+          autoPlayAndRespondMs: phrase.autoPlayAndRespondMs,
+          toleranceSemitones: phrase.toleranceSemitones,
+          durations: phrase.durations,
+          useFlats: phrase.useFlats,
+          revealStaffHtml: phrase.revealStaffHtml,
+        },
+      });
+    }
+
+    function phraseCounter(idx) {
+      return C.el(`<p class="mic-echo-counter muted" style="font-size:.85em;margin:0 0 .4em">Phrase ${idx + 1} of ${N}</p>`);
+    }
+
     if (!ai || !ai.isAvailable()) {
-      panel.appendChild(C.el(`<p class="muted" style="font-size:.9em">Microphone not available — use self-report below.</p>`));
-      return function () {};
+      if (!connectedPiano(ctx)) {
+        panel.appendChild(C.el(`<p class="muted" style="font-size:.9em">Microphone not available — use self-report below.</p>`));
+        return function () {};
+      }
+      // Without a mic the phrases can still be practised on the piano in turn;
+      // self-report below scores the question.
+      let stopPractice = null;
+      const practise = function (idx) {
+        if (stopPractice) stopPractice();
+        panel.innerHTML = "";
+        panel.appendChild(phraseCounter(idx));
+        stopPractice = renderMicSequence(panel, phraseQuestion(idx), C, ctx, function () {});
+        if (idx < N - 1) {
+          const row = C.el(`<div class="seq-btn-row"></div>`);
+          row.appendChild(C.button(`Phrase ${idx + 2} of ${N} →`, function () { practise(idx + 1); }, { className: "ghost" }));
+          panel.appendChild(row);
+        }
+      };
+      practise(0);
+      return function () { if (stopPractice) stopPractice(); };
     }
 
     let activeStop = null;
@@ -514,27 +617,9 @@
       stopActive();
       panel.innerHTML = "";
 
-      const phrase = phrases[idx];
-      panel.appendChild(C.el(
-        `<p class="mic-echo-counter muted" style="font-size:.85em;margin:0 0 .4em">Phrase ${idx + 1} of ${N}</p>`
-      ));
+      panel.appendChild(phraseCounter(idx));
 
-      // Sub-question for this phrase: wire audioFn as the question audio so that
-      // renderMicSequence's "Hear & respond" auto-play path works normally.
-      const subQ = Object.assign({}, q, {
-        audio: phrase.audioFn,
-        micTask: {
-          type: "sequence",
-          targets: phrase.targets,
-          autoPlayAndRespondMs: phrase.autoPlayAndRespondMs,
-          toleranceSemitones: phrase.toleranceSemitones,
-          durations: phrase.durations,
-          useFlats: phrase.useFlats,
-          revealStaffHtml: phrase.revealStaffHtml,
-        },
-      });
-
-      activeStop = renderMicSequence(panel, subQ, C, ctx, function (phraseAnswer, scoreDetail, quality) {
+      activeStop = renderMicSequence(panel, phraseQuestion(idx), C, ctx, function (phraseAnswer, scoreDetail, quality) {
         phraseResults.push({
           correct: phraseAnswer === q.answer,
           scoreDetail: scoreDetail || null,
@@ -585,8 +670,56 @@
 
   // A monotonic millisecond clock for tap/onset timing, independent of the
   // injected ctx.now (which tests may stub to Date.now).
+  // Timed tasks open their response window a fixed time after the prompt
+  // starts, so they must not start it while the piano is still loading.
+  // Resolves false if the wait is cancelled (the view went away).
+  function soundReady(ctx, statusEl) {
+    if (!ctx.audio || !ctx.audio.ready) return Promise.resolve(true);
+    statusEl.textContent = "Loading piano sound…";
+    return ctx.audio.ready();
+  }
+
   function nowMs() {
     return (global.performance && global.performance.now) ? global.performance.now() : Date.now();
+  }
+
+  function connectedPiano(ctx) {
+    const midi = ctx && ctx.midi;
+    return midi && midi.isConnected() ? midi : null;
+  }
+
+  // Record a take from the piano. Recording starts after `delayMs` (the prompt
+  // plays first, as with the mic) and ends `quietMs` after the last note-on, or
+  // at `maxMs`. Returns a cancel function.
+  function capturePiano(piano, opts) {
+    let stopRecord = null, unsubscribe = null, quietTimer = null, maxTimer = null, count = 0, done = false;
+    const startTimer = global.setTimeout(function () {
+      stopRecord = piano.record();
+      unsubscribe = piano.subscribe(function (e) {
+        if (e.type !== "noteon") return;
+        count++;
+        if (opts.onNote) opts.onNote(e, count);
+        clearTimeout(quietTimer);
+        quietTimer = global.setTimeout(finish, opts.quietMs);
+      });
+      maxTimer = global.setTimeout(finish, opts.maxMs);
+      if (opts.onStart) opts.onStart();
+    }, opts.delayMs || 0);
+    function cleanup() {
+      done = true;
+      clearTimeout(startTimer); clearTimeout(quietTimer); clearTimeout(maxTimer);
+      if (unsubscribe) unsubscribe();
+    }
+    function finish() {
+      if (done) return;
+      cleanup();
+      opts.onDone(stopRecord());
+    }
+    return function cancel() {
+      if (done) return;
+      cleanup();
+      if (stopRecord) stopRecord();
+    };
   }
 
   // Tap-the-pulse variant (type "pulse"): a steady pulse plays and the learner
@@ -603,13 +736,16 @@
     const playMs = beatMs * task.totalBeats;
     const gradeAccents = task.gradeAccents !== false;
 
+    const piano = connectedPiano(ctx);
     let taps = [];
     let accents = [];
+    let velocities = [];
     let t0 = 0;
     let capturing = false;
     let finished = false;
     let endTimer = null;
     let keyHandler = null;
+    let unsubscribePiano = null;
 
     const panel = C.el(`<div class="mic-panel mic-pulse-panel"></div>`);
     const statusEl = C.el(`<p class="mic-status" aria-live="polite" aria-atomic="true"></p>`);
@@ -637,13 +773,15 @@
     function stop() {
       if (endTimer) { clearTimeout(endTimer); endTimer = null; }
       detachKeys();
+      if (unsubscribePiano) { unsubscribePiano(); unsubscribePiano = null; }
       capturing = false;
     }
 
-    function registerTap(isAccent) {
+    function registerTap(isAccent, velocity, time) {
       if (!capturing || finished) return;
-      taps.push(nowMs() - t0);
+      taps.push((time != null ? time : nowMs()) - t0);
       accents.push(!!isAccent);
+      velocities.push(velocity != null ? velocity : null);
       const strong = accents.filter(Boolean).length;
       countEl.textContent = `Taps: ${taps.length}` + (strong ? ` (${strong} strong)` : "");
       const btn = isAccent ? accentBtn : beatBtn;
@@ -651,10 +789,11 @@
       global.setTimeout(function () { btn.classList.remove("tap-flash"); }, 90);
     }
 
-    function begin() {
+    async function begin() {
       startBtn.disabled = true;
+      if (!(await soundReady(ctx, statusEl))) return;
       startBtn.textContent = "🥁 Tapping…";
-      taps = []; accents = []; finished = false; capturing = true;
+      taps = []; accents = []; velocities = []; finished = false; capturing = true;
       countEl.textContent = "Taps: 0";
       resultEl.hidden = true;
       beatBtn.disabled = false;
@@ -662,6 +801,14 @@
       statusEl.textContent = gradeAccents
         ? "Tap every beat, and press ◆ / A on the first beat of each bar."
         : "Tap every beat and keep the gaps even.";
+      if (piano) {
+        statusEl.textContent += gradeAccents
+          ? " Or tap any piano key, harder on the first beat of each bar."
+          : " Or tap any piano key.";
+        unsubscribePiano = piano.subscribe(function (e) {
+          if (e.type === "noteon") registerTap(false, e.velocity, e.time);
+        });
+      }
       t0 = nowMs();
       try { task.playFn(); } catch { /* ignore */ }
       keyHandler = function (e) {
@@ -683,7 +830,7 @@
       statusEl.textContent = "";
       showResult(grader ? grader.gradeTaps({
         taps: taps,
-        accents: gradeAccents ? accents : null,
+        accents: gradeAccents ? accentsWithTouch(accents, velocities) : null,
         targetBeatMs: beatMs,
         beatsPerBar: gradeAccents ? task.beatsPerBar : null,
       }) : null);
@@ -725,6 +872,21 @@
     return stop;
   }
 
+  // A piano tap is a strong beat when it is played harder than the midpoint of
+  // the take's velocity range, provided the range shows a real difference in
+  // touch. Taps from the buttons or keyboard keep their explicit marking.
+  const ACCENT_VELOCITY_SPREAD = 15;
+  function accentsWithTouch(accents, velocities) {
+    const played = velocities.filter(function (v) { return v != null; });
+    if (!played.length) return accents;
+    const lo = Math.min.apply(null, played), hi = Math.max.apply(null, played);
+    const varied = hi - lo >= ACCENT_VELOCITY_SPREAD;
+    return accents.map(function (a, i) {
+      if (velocities[i] == null) return a;
+      return varied && velocities[i] >= (lo + hi) / 2;
+    });
+  }
+
   // Clap-back variant (type "clap"): play a target rhythm, then open the mic and
   // grade the clapped-back rhythm against the target inter-onset intervals via
   // energy-envelope onset detection (MTT.audioInput.startOnsetDetection feeding
@@ -756,19 +918,62 @@
     const resultEl = C.el(`<div class="mic-seq-result"></div>`);
     resultEl.hidden = true;
 
+    const piano = connectedPiano(ctx);
+    let cancelPiano = null;
+    let startBtn = null;
+
     function stopMic() {
       if (maxTimer) { clearTimeout(maxTimer); maxTimer = null; }
       if (stopDetector) { try { stopDetector(); } catch { /* ok */ } stopDetector = null; }
       listening = false;
     }
 
-    if (!ai || !ai.isAvailable()) {
-      panel.appendChild(C.el(`<p class="muted" style="font-size:.9em">Microphone not available, so pick the matching rhythm below instead.</p>`));
-      view.appendChild(panel);
-      return stopMic;
+    function teardown() {
+      stopMic();
+      if (cancelPiano) { cancelPiano(); cancelPiano = null; }
     }
 
-    const startBtn = document.createElement("button");
+    // Tapping the rhythm on a piano key exercises the same skill as clapping it,
+    // so a piano take is graded and scored like a clapped one.
+    function pianoTapBtn() {
+      const longestGap = Math.max.apply(null, task.targetIOIs.concat([0]));
+      const btn = C.button("🎹 Hear & tap it on the piano", async function () {
+        if (cancelPiano) cancelPiano();
+        btn.disabled = true;
+        resultEl.hidden = true;
+        if (!(await soundReady(ctx, statusEl))) { btn.disabled = false; return; }
+        statusEl.textContent = "Listen carefully…";
+        if (ctx.audio && ctx.audio.cancel) { try { ctx.audio.cancel(); } catch { /* ok */ } }
+        try { q.audio(); } catch { /* ignore */ }
+        cancelPiano = capturePiano(piano, {
+          delayMs: task.autoPlayAndRespondMs || 1500,
+          quietMs: Math.max(SILENCE_MS, longestGap * 1.5),
+          maxMs: MAX_LISTEN_MS,
+          onStart: function () { statusEl.textContent = "Tap the rhythm on any key, then stop."; },
+          onNote: function () { statusEl.textContent = "Tapping…"; },
+          onDone: function (take) {
+            cancelPiano = null;
+            btn.disabled = false;
+            statusEl.textContent = "";
+            showResult(grader ? grader.gradeClap(task.targetIOIs, take.onsets) : null);
+          },
+        });
+      }, { className: "ghost" });
+      return btn;
+    }
+
+    if (!ai || !ai.isAvailable()) {
+      panel.appendChild(C.el(`<p class="muted" style="font-size:.9em">Microphone not available, so ${piano ? "tap it on the piano or " : ""}pick the matching rhythm below instead.</p>`));
+      if (piano) {
+        panel.appendChild(pianoTapBtn());
+        panel.appendChild(statusEl);
+        panel.appendChild(resultEl);
+      }
+      view.appendChild(panel);
+      return teardown;
+    }
+
+    startBtn = document.createElement("button");
     startBtn.className = "btn mic-start-btn";
     startBtn.type = "button";
     startBtn.textContent = "▶ Hear & clap back";
@@ -808,11 +1013,12 @@
       }
     }
 
-    startBtn.addEventListener("click", function () {
+    startBtn.addEventListener("click", async function () {
       startBtn.disabled = true;
       finished = false; listening = false; hasClapped = false;
       maxEnergy = 0; frames = []; lastLoudT = 0;
       resultEl.hidden = true;
+      if (!(await soundReady(ctx, statusEl))) return;
       startBtn.textContent = "▶ Playing…";
       statusEl.textContent = "Listen carefully…";
       if (ctx.audio && ctx.audio.cancel) { try { ctx.audio.cancel(); } catch { /* ok */ } }
@@ -845,22 +1051,23 @@
       const actRow = C.el(`<div class="seq-btn-row"></div>`);
       actRow.appendChild(C.button("↺ Try again", function () {
         resultEl.hidden = true; actRow.remove();
-        startBtn.textContent = "▶ Hear & clap back";
+        if (startBtn) startBtn.textContent = "▶ Hear & clap back";
         statusEl.textContent = "";
       }));
       actRow.appendChild(C.button("Score it", function () {
-        stopMic();
+        teardown();
         onResult(res.pass ? q.answer : q.choices.find(function (c) { return c !== q.answer; }), detail);
       }, { className: res.pass ? "" : "ghost" }));
       panel.appendChild(actRow);
     }
 
     panel.appendChild(startBtn);
+    if (piano) panel.appendChild(pianoTapBtn());
     panel.appendChild(pulseDot);
     panel.appendChild(statusEl);
     panel.appendChild(resultEl);
     view.appendChild(panel);
-    return stopMic;
+    return teardown;
   }
 
   // --- Build task panel -----------------------------------------------------
