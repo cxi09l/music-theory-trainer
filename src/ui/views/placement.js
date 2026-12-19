@@ -5,17 +5,28 @@
  * renders each step, records the outcome and shows the evidence at the end.
  * The learner can accept the suggestion or pick any grade.
  *
- * Rendered directly (not via a hash route) as a transient onboarding step; on
- * finish it sets the grade and hands back to the router.
+ * Routed as `#placement`; on finish it sets the grade and returns home.
  *
  * Public surface: global `MTT.ui.views.placement`.
  */
 (function (global) {
   "use strict";
 
-  const STATUS_TEXT = { secure: "Secure", uncertain: "Unclear", failed: "Not yet" };
-  const STATUS_CLASS = { secure: "ok", uncertain: "part", failed: "bad" };
-  const STATUS_MARK = { secure: "✓", uncertain: "~", failed: "✗" };
+  const STATUS_UI = {
+    secure: { text: "Secure", cls: "ok", mark: "✓" },
+    uncertain: { text: "Unclear", cls: "part", mark: "~" },
+    failed: { text: "Not yet", cls: "bad", mark: "✗" },
+  };
+  const STRAND_UI = {
+    correct: { mark: "✓", said: "correct" },
+    mixed: { mark: "~", said: "mixed" },
+    missed: { mark: "✗", said: "missed" },
+  };
+  const REVEAL = {
+    correct: { tone: "good", lead: () => `<span class="ok">✓ Correct</span>` },
+    skipped: { tone: "", lead: (ans) => `<span class="muted">Not learnt yet, that's fine.</span> The answer is <b>${ans}</b>.` },
+    wrong: { tone: "bad", lead: (ans) => `<span class="no">✗ Not quite</span>. The answer is <b>${ans}</b>.` },
+  };
 
   function render(main, ctx) {
     const C = ctx.C;
@@ -25,13 +36,14 @@
     const quizView = global.MTT.ui.views.quiz;
     const canBuild = !!(quizView && quizView.renderBuildTask && global.MTT.staffEditor);
     const rng = ctx.rng.create(ctx.seed != null ? ctx.seed : undefined);
-    const bands = P.plan(ctx.content);
+    const bands = P.plan(ctx.content, ctx.placementAnchors);
     const answers = [];
     const seen = new Set();
     let activeKeyHandler = null;
     let teardownBuild = null;
 
     advance();
+    return detach;
 
     function detach() {
       if (activeKeyHandler) { document.removeEventListener("keydown", activeKeyHandler); activeKeyHandler = null; }
@@ -39,8 +51,7 @@
     }
 
     function generate(anchor) {
-      const unit = Object.assign({}, anchor.topic, { scheduledObjectiveId: anchor.objectiveId });
-      const picks = session.assemble([unit], 1, rng, seen);
+      const picks = session.assemble([anchor.unit], 1, rng, seen);
       const q = picks.length ? picks[0].q : null;
       if (!q || q.micTask || (q.buildTask && !canBuild)) return null;
       return q;
@@ -52,8 +63,7 @@
         if (!step) return showSuggestion();
         const q = generate(step.anchor);
         if (q) return renderQuestion(step, q);
-        answers.push({ grade: step.anchor.grade, anchorIndex: step.anchor.index, phase: step.phase,
-          strand: step.anchor.strand, outcome: "unavailable" });
+        answers.push(P.answerFor(step, "unavailable"));
       }
     }
 
@@ -62,7 +72,7 @@
       C.clear(main);
       const anchor = step.anchor;
       const questionStart = ctx.now();
-      const asked = answers.filter((a) => a.outcome !== "unavailable").length;
+      const asked = P.askedCount(answers);
       const remaining = P.remainingEstimate(bands, answers);
       let answered = false;
 
@@ -73,7 +83,7 @@
           <p>A quick sense of where to start. Answer what you can, and say so when you haven't met something yet.</p>
         </div>`));
       view.appendChild(C.el(
-        `<div class="topic-label">Grade ${anchor.grade} · ${anchor.topic.title}`
+        `<div class="topic-label">Grade ${anchor.grade} · ${anchor.unit.title}`
         + `<span class="muted placement-progress"> (question ${asked + 1} of about ${asked + remaining})</span></div>`));
 
       const prompt = C.el(`<div class="quiz-prompt"></div>`);
@@ -104,7 +114,6 @@
       view.appendChild(skipBtn);
 
       main.appendChild(view);
-      prompt.setAttribute("tabindex", "-1");
       if (!q.buildTask) C.focus(view.querySelector("h1"));
 
       if (choiceButtons.length) {
@@ -125,11 +134,10 @@
         if (answered) return;
         answered = true;
         detach();
-        answers.push({
-          grade: anchor.grade, anchorIndex: anchor.index, phase: step.phase, strand: anchor.strand, outcome,
-          objectiveId: q.meta.objectiveId, responseMs: ctx.now() - questionStart, now: ctx.now(),
-          choices: q.buildTask ? undefined : q.choices.length,
-        });
+        const now = ctx.now();
+        const extra = { objectiveId: q.meta.objectiveId, responseMs: now - questionStart, now };
+        if (!q.buildTask) extra.choices = q.choices.length;
+        answers.push(P.answerFor(step, outcome, extra));
 
         choiceButtons.forEach((c) => {
           c.disabled = true;
@@ -140,14 +148,9 @@
         view.querySelectorAll(".build-actions button").forEach((b) => { b.disabled = true; });
 
         const answerText = q.buildTask ? q.buildTask.answerText : q.answer;
-        const verdict = outcome === "correct"
-          ? `<span class="ok">✓ Correct</span>`
-          : outcome === "skipped"
-            ? `<span class="muted">Not learnt yet, that's fine.</span> The answer is <b>${answerText}</b>.`
-            : `<span class="no">✗ Not quite</span>. The answer is <b>${answerText}</b>.`;
+        const reveal = REVEAL[outcome];
         const why = q.explanation ? `<div class="why-line">${q.explanation}</div>` : "";
-        const tone = outcome === "correct" ? "good" : outcome === "skipped" ? "" : "bad";
-        view.appendChild(C.el(`<div class="reveal ${tone}" role="status">${verdict}${why}</div>`));
+        view.appendChild(C.el(`<div class="reveal ${reveal.tone}" role="status">${reveal.lead(answerText)}${why}</div>`));
 
         const next = C.button("Next", advance);
         next.style.marginTop = "16px";
@@ -171,14 +174,14 @@
       if (b.skipped) parts.push(`${b.skipped} not learnt yet`);
       const strands = Object.keys(b.strands).map((s) => {
         const st = b.strands[s];
-        const mark = st.missed ? (st.correct ? "~" : "✗") : "✓";
-        const said = st.missed ? (st.correct ? "mixed" : "missed") : "correct";
-        return `<span class="placement-strand"><span aria-hidden="true">${mark}</span> ${P.strandLabel(s)}`
-          + `<span class="sr-only">: ${said}</span></span>`;
+        const ui = STRAND_UI[!st.missed ? "correct" : st.correct ? "mixed" : "missed"];
+        return `<span class="placement-strand"><span aria-hidden="true">${ui.mark}</span> ${P.strandLabel(s)}`
+          + `<span class="sr-only">: ${ui.said}</span></span>`;
       }).join("");
-      return C.el(`<div class="breakdown-row ${STATUS_CLASS[b.status]}">`
-        + `<span class="breakdown-mark" aria-hidden="true">${STATUS_MARK[b.status]}</span>`
-        + `<span class="breakdown-title">Grade ${b.grade}: ${STATUS_TEXT[b.status]}`
+      const ui = STATUS_UI[b.status];
+      return C.el(`<div class="breakdown-row ${ui.cls}">`
+        + `<span class="breakdown-mark" aria-hidden="true">${ui.mark}</span>`
+        + `<span class="breakdown-title">Grade ${b.grade}: ${ui.text}`
         + `<span class="placement-strands">${strands}</span></span>`
         + `<span class="breakdown-score">${parts.join(", ")}</span></div>`);
     }

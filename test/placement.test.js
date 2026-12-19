@@ -10,11 +10,7 @@ function walk(respond, bands) {
   for (let guard = 0; guard < 60; guard++) {
     const step = P.next(plan, answers);
     if (!step) break;
-    answers.push({
-      grade: step.anchor.grade, anchorIndex: step.anchor.index, phase: step.phase,
-      strand: step.anchor.strand, objectiveId: step.anchor.objectiveId,
-      outcome: respond(step.anchor, answers),
-    });
+    answers.push(P.answerFor(step, respond(step.anchor, answers)));
   }
   return { answers, res: P.result(plan, answers), plan };
 }
@@ -29,7 +25,7 @@ describe("placement - anchor coverage", () => {
       const band = plan.find((b) => b.grade === Number(grade));
       expect(band, "grade " + grade).toBeTruthy();
       expect(band.anchors.length).toBe(P.ANCHORS[grade].length);
-      band.anchors.forEach((anchor) => expect(anchor.topic.grade).toBe(Number(grade)));
+      band.anchors.forEach((anchor) => expect(anchor.unit.grade).toBe(Number(grade)));
     });
     expect(plan.map((b) => b.grade)).toEqual([1, 2, 3, 4, 5, 6, 7, 8]);
   });
@@ -47,7 +43,7 @@ describe("placement - anchor coverage", () => {
   it("includes a constructed (staff-built) answer among each Grade 1-5 boundary reserve", () => {
     plan.filter((b) => b.grade <= 5).forEach((band) => {
       const builds = band.anchors.slice(P.SCREEN_PER_BAND).filter((anchor) => {
-        const q = anchor.topic.questions.forObjective(anchor.objectiveId, rng.create("b" + band.grade));
+        const q = anchor.unit.questions.forObjective(anchor.objectiveId, rng.create("b" + band.grade));
         return q && q.buildTask;
       });
       expect(builds.length, "grade " + band.grade).toBeGreaterThan(0);
@@ -56,8 +52,7 @@ describe("placement - anchor coverage", () => {
 
   it("every anchor generates a valid, non-microphone question", () => {
     plan.forEach((band) => band.anchors.forEach((anchor) => {
-      const unit = Object.assign({}, anchor.topic, { scheduledObjectiveId: anchor.objectiveId });
-      const picks = session.assemble([unit], 1, rng.create("a" + anchor.objectiveId));
+      const picks = session.assemble([anchor.unit], 1, rng.create("a" + anchor.objectiveId));
       expect(picks.length, anchor.objectiveId).toBe(1);
       expect(picks[0].q.micTask).toBeFalsy();
       expect(picks[0].q.meta.objectiveId).toBe(anchor.objectiveId);
@@ -174,8 +169,7 @@ describe("placement - learner profiles", () => {
     const estimates = [];
     for (let step = P.next(plan, answers); step; step = P.next(plan, answers)) {
       estimates.push(P.remainingEstimate(plan, answers));
-      answers.push({ grade: step.anchor.grade, anchorIndex: step.anchor.index, phase: step.phase,
-        strand: step.anchor.strand, outcome: respond(step.anchor) });
+      answers.push(P.answerFor(step, respond(step.anchor)));
     }
     expect(P.remainingEstimate(plan, answers)).toBe(0);
     expect(estimates.every((n) => n >= 1)).toBe(true);

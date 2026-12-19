@@ -25,7 +25,7 @@
   // Grades 6-8 only offer harmony objectives, so their anchors differ by skill
   // rather than strand. Grade 8 has two objectives, so its reserves are fresh
   // questions from the same two.
-  const ANCHORS = {
+  const ANCHORS = Object.freeze({
     1: ["notation.note.read", "rhythm.note-values.g1",
       "notation.note.construct", "keys.signature.g1", "rhythm.time-signature.simple.g1"],
     2: ["keys.signature.major.g2", "rhythm.time-signature.simple.g2",
@@ -42,12 +42,13 @@
       "harmony.secondary-sevenths", "harmony.figured-bass.g7"],
     8: ["harmony.augmented-sixths", "harmony.secondary-dominants",
       "harmony.augmented-sixths", "harmony.secondary-dominants"],
-  };
+  });
 
   const SCREEN_PER_BAND = 2;
   const BOUNDARY_BUDGET = 3;
   const SECURE_MIN_CORRECT = 2;
   const SECURE_RATIO = 2 / 3;
+  const FAIL_MIN_MISSES = 2;
 
   const STRAND_LABELS = {
     notation: "notation",
@@ -62,20 +63,18 @@
   // missing from the content are dropped, so a renamed objective degrades the
   // band rather than crashing onboarding (the placement test suite catches it).
   function plan(content, anchors) {
+    const S = global.MTT.session;
     const table = anchors || ANCHORS;
-    const topicFor = new Map();
-    (content.grades || []).forEach((g) => g.topics.forEach((t) => {
-      if (typeof t.questions !== "function") return;
-      (t.questions.objectives || []).forEach((o) => {
-        if (!topicFor.has(o.id)) topicFor.set(o.id, { topic: Object.assign({}, t, { grade: g.grade }), objective: o });
-      });
-    }));
+    const unitFor = new Map();
+    S.objectiveUnits(S.quizableTopics(content)).forEach((unit) => {
+      if (unit.scheduledObjectiveId && !unitFor.has(unit.scheduledObjectiveId)) unitFor.set(unit.scheduledObjectiveId, unit);
+    });
     return Object.keys(table).map(Number).sort((a, b) => a - b).map((grade) => ({
       grade,
       anchors: table[grade]
         .map((id, index) => {
-          const hit = topicFor.get(id);
-          return hit ? { index, grade, objectiveId: id, strand: hit.objective.strand, topic: hit.topic } : null;
+          const unit = unitFor.get(id);
+          return unit ? { index, grade, objectiveId: id, strand: unit.scheduledObjective.strand, unit } : null;
         })
         .filter(Boolean),
     })).filter((band) => band.anchors.length);
@@ -87,12 +86,23 @@
   // the anchor without counting as evidence.
   function isEvidence(a) { return a.outcome !== "unavailable"; }
 
+  function answerFor(step, outcome, extra) {
+    return Object.assign({ grade: step.anchor.grade, anchorIndex: step.anchor.index, phase: step.phase,
+      strand: step.anchor.strand, objectiveId: step.anchor.objectiveId, outcome }, extra);
+  }
+
+  function askedCount(answers, where) {
+    return answers.filter((a) => isEvidence(a) && (!where || where(a))).length;
+  }
+
   function bandEvidence(answers, grade) {
-    const ev = { grade, correct: 0, wrong: 0, skipped: 0, total: 0 };
+    const ev = { grade, correct: 0, wrong: 0, skipped: 0, total: 0, strands: {} };
     answers.forEach((a) => {
       if (a.grade !== grade || !isEvidence(a)) return;
       ev.total++;
       ev[a.outcome]++;
+      const s = ev.strands[a.strand] || (ev.strands[a.strand] = { correct: 0, missed: 0 });
+      if (a.outcome === "correct") s.correct++; else s.missed++;
     });
     return ev;
   }
@@ -101,7 +111,7 @@
     if (!ev.total) return "unattempted";
     const ratio = ev.correct / ev.total;
     if (ev.correct >= SECURE_MIN_CORRECT && ratio >= SECURE_RATIO) return "secure";
-    if (ev.total - ev.correct >= 2) return "failed";
+    if (ev.total - ev.correct >= FAIL_MIN_MISSES) return "failed";
     return "uncertain";
   }
 
@@ -128,24 +138,19 @@
     const grades = attemptedGrades(answers);
     const byGrade = new Map(planBands.map((b) => [b.grade, b]));
 
-    // Finish screening the current band.
     const current = grades.length ? byGrade.get(grades[grades.length - 1]) : null;
-    if (current) {
-      const screened = answers.filter((a) => a.grade === current.grade && a.phase === "screen" && isEvidence(a)).length;
-      const boundaryHere = answers.some((a) => a.grade === current.grade && a.phase === "boundary");
-      if (screened < SCREEN_PER_BAND && !boundaryHere) {
-        const anchor = unusedAnchor(current, answers);
-        if (anchor) return { anchor, phase: "screen" };
-      }
+    if (current && askedCount(answers, (a) => a.grade === current.grade && a.phase === "screen") < SCREEN_PER_BAND) {
+      const anchor = unusedAnchor(current, answers);
+      if (anchor) return { anchor, phase: "screen" };
     }
 
     const statuses = grades.map((g) => status(bandEvidence(answers, g)));
     if (!ceilingFound(statuses)) {
-      const following = planBands.find((b) => grades.indexOf(b.grade) === -1 && (!current || b.grade > current.grade));
+      const following = planBands.find((b) => !current || b.grade > current.grade);
       if (following) return { anchor: following.anchors[0], phase: "screen" };
     }
 
-    const budget = BOUNDARY_BUDGET - answers.filter((a) => a.phase === "boundary" && isEvidence(a)).length;
+    const budget = BOUNDARY_BUDGET - askedCount(answers, (a) => a.phase === "boundary");
     if (budget > 0) {
       for (let i = 0; i < grades.length; i++) {
         if (statuses[i] !== "uncertain") continue;
@@ -169,26 +174,20 @@
     });
     const ceiling = tried.indexOf(clean + 1) === -1 ? clean + 1 : clean;
     const sim = answers.slice();
+    const limit = planBands.length * SCREEN_PER_BAND + BOUNDARY_BUDGET;
     let count = 0;
-    for (let step = next(planBands, sim); step && count < 64; step = next(planBands, sim)) {
-      sim.push({ grade: step.anchor.grade, anchorIndex: step.anchor.index, phase: step.phase,
-        strand: step.anchor.strand, outcome: step.anchor.grade <= ceiling ? "correct" : "wrong" });
+    for (let step = next(planBands, sim); step && count < limit; step = next(planBands, sim)) {
+      sim.push(answerFor(step, step.anchor.grade <= ceiling ? "correct" : "wrong"));
       count++;
     }
     return count;
   }
 
   function result(planBands, answers) {
-    const grades = attemptedGrades(answers).slice().sort((a, b) => a - b);
+    const grades = attemptedGrades(answers).sort((a, b) => a - b);
     const bands = grades.map((grade) => {
       const ev = bandEvidence(answers, grade);
-      const strands = {};
-      answers.forEach((a) => {
-        if (a.grade !== grade || !isEvidence(a)) return;
-        const s = strands[a.strand] || (strands[a.strand] = { correct: 0, missed: 0 });
-        if (a.outcome === "correct") s.correct++; else s.missed++;
-      });
-      return Object.assign(ev, { status: status(ev), strands });
+      return Object.assign(ev, { status: status(ev) });
     });
 
     const lowest = planBands.length ? planBands[0].grade : 1;
@@ -239,7 +238,7 @@
 
   const api = {
     ANCHORS, SCREEN_PER_BAND, BOUNDARY_BUDGET, STRAND_LABELS,
-    plan, next, bandEvidence, status, remainingEstimate, result, summary, strandLabel, recordable,
+    plan, next, answerFor, askedCount, bandEvidence, status, remainingEstimate, result, summary, strandLabel, recordable,
   };
 
   global.MTT = global.MTT || {};

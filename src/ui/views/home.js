@@ -74,12 +74,8 @@
 
       // Optional placement check: a short adaptive diagnostic that suggests a
       // starting grade. The manual picker above stays the default/override.
-      const placement = global.MTT.ui.views.placement;
-      if (placement) {
-        const cta = view.querySelector("#placement-cta");
-        const btn = C.button("Take a quick placement check", () => placement.render(main, ctx), { className: "ghost" });
-        cta.appendChild(btn);
-      }
+      const cta = view.querySelector("#placement-cta");
+      cta.appendChild(C.button("Take a quick placement check", () => ctx.router.navigate("placement"), { className: "ghost" }));
 
       C.focus(view.querySelector("h1"));
     }

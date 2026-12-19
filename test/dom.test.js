@@ -588,17 +588,17 @@ describe("DOM - first-run onboarding", () => {
 });
 
 describe("DOM - adaptive placement", () => {
-  const { placement } = globalThis.MTT;
-
-  function startPlacement(seed) {
+  function startPlacement(seed, anchors) {
     scaffold();
     const inst = app.boot({ document, storage: fakeStore(), now: () => NOW, seed });
+    if (anchors) inst.ctx.placementAnchors = anchors;
     document.querySelector("#placement-cta button").click();
     return inst;
   }
 
   it("ends after two 'not learnt yet' answers, keeps the cards new and shows the evidence", () => {
     const inst = startPlacement("place-beginner");
+    expect(inst.router.getCurrent()).toBe("placement");
     expect(document.activeElement).toBe(document.querySelector(".placement-view h1"));
     expect(document.querySelector(".placement-progress").textContent).toMatch(/question 1 of about \d+/);
     for (let i = 0; i < 2; i++) {
@@ -622,20 +622,39 @@ describe("DOM - adaptive placement", () => {
   });
 
   it("asks a constructed staff answer when the anchor is a build task", () => {
-    const saved = placement.ANCHORS[1].slice();
-    placement.ANCHORS[1].splice(0, saved.length, "notation.note.construct", "rhythm.note-values.g1");
+    startPlacement("place-build", { 1: ["notation.note.construct", "rhythm.note-values.g1"] });
+    const view = document.querySelector(".placement-view");
+    expect(view.querySelector(".build-panel")).toBeTruthy();
+    expect(view.querySelector(".choice")).toBeFalsy();
+    const check = [...view.querySelectorAll(".build-actions .btn")].find((b) => /Check answer/.test(b.textContent));
+    check.click();
+    expect(view.querySelector(".reveal")).toBeTruthy();
+    expect(check.disabled).toBe(true);
+    expect(view.querySelector(".placement-skip").disabled).toBe(true);
+  });
+
+  it("leaves cleanly through the Home tab mid-check, dropping its number-key shortcuts", () => {
+    const live = new Set();
+    const add = vi.spyOn(document, "addEventListener").mockImplementation(function (type, fn, o) {
+      if (type === "keydown") live.add(fn);
+      return EventTarget.prototype.addEventListener.call(this, type, fn, o);
+    });
+    const remove = vi.spyOn(document, "removeEventListener").mockImplementation(function (type, fn, o) {
+      if (type === "keydown") live.delete(fn);
+      return EventTarget.prototype.removeEventListener.call(this, type, fn, o);
+    });
     try {
-      startPlacement("place-build");
-      const view = document.querySelector(".placement-view");
-      expect(view.querySelector(".build-panel")).toBeTruthy();
-      expect(view.querySelector(".choice")).toBeFalsy();
-      const check = [...view.querySelectorAll(".build-actions .btn")].find((b) => /Check answer/.test(b.textContent));
-      check.click();
-      expect(view.querySelector(".reveal")).toBeTruthy();
-      expect(check.disabled).toBe(true);
-      expect(view.querySelector(".placement-skip").disabled).toBe(true);
+      const inst = startPlacement("place-leave");
+      expect(document.querySelector(".placement-view .choice")).toBeTruthy();
+      const duringPlacement = live.size;
+      document.querySelector('[data-tab="home"]').click();
+      expect(inst.router.getCurrent()).toBe("home");
+      expect(document.querySelector(".placement-view")).toBeFalsy();
+      expect(document.querySelector("#placement-cta button")).toBeTruthy();
+      expect(live.size).toBe(duringPlacement - 1);
     } finally {
-      placement.ANCHORS[1].splice(0, placement.ANCHORS[1].length, ...saved);
+      add.mockRestore();
+      remove.mockRestore();
     }
   });
 });
