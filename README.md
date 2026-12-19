@@ -116,6 +116,7 @@ index.html ── <script src="src/theme-boot.js">          theme before first p
 │   └── index.js           assembles the content tree the rest of the app reads
 ├── src/core/session.js               session assembly (filter, order, validate)
 ├── src/core/placement.js             adaptive onboarding placement diagnostic
+├── src/core/mock.js                  mock papers: a seeded, fixed mix per grade
 ├── src/core/state.js                 central state store (DOM-free)
 ├── src/ui/icons.js                   category glyphs for topic tiles
 ├── src/ui/components.js              reusable, accessible DOM primitives
@@ -125,8 +126,8 @@ index.html ── <script src="src/theme-boot.js">          theme before first p
 ├── src/ui/lab-visuals.js             responsive diagrams for music-lab results
 ├── src/ui/lab.js                     shared four-stage lab + optional note
 ├── src/ui/router.js                  view routing + focus/announce on change
-├── src/ui/views/*.js                 home, learn, aural, quiz, placement, explainer,
-│                                     playground, progress, reference, data
+├── src/ui/views/*.js                 home, learn, aural, quiz, placement, mock,
+│                                     explainer, playground, progress, reference, data
 ├── src/ui/quiz/answer-modes.js       answer-mode registry
 ├── src/ui/quiz/*.js                  answer modes, one per file: choice, build,
 │                                     sung phrase, multi-echo, pulse tap, clap;
@@ -267,6 +268,13 @@ or hand-edited state is merged onto defaults so no key is ever missing.
   written answers.
 - **Two modes**: *Daily mix* (spaced review across the current grade and below) and a
   *Learning path* that leads with the current grade's new material.
+- **Mock papers** for Grades 1-5 work like an exam instead: two questions from each
+  section of the grade, staff-writing and choice mixed, then a set on one printed
+  extract, with an optional time limit. Nothing is marked until the paper is handed
+  in; then the review shows every answer and explanation and links each lost mark
+  to its lesson. A paper is rebuilt from its seed, so a reload carries on where it
+  stopped and a past paper can be reviewed or sat again. Results are kept apart
+  from practice and never change the spaced-repetition schedule.
 - **Music labs**, tied into practice: five shared predict, manipulate/listen,
   observe and explain experiments cover frequency and cents, beating, harmonic
   spectra and missing-fundamental pitch, stretched strings, and metric

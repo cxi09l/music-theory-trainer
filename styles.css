@@ -839,6 +839,42 @@ footer.note { text-align: center; color: var(--ink-faint); font-size: .82rem; pa
 .grade-pick:active { transform: translateY(1px); }
 .grade-pick.on { border-color: var(--accent); background: var(--accent); color: var(--btn-fg); }
 .onboard-or { text-align: center; }
+
+/* A row of buttons that wraps. */
+.button-row { display: flex; gap: 10px; flex-wrap: wrap; }
+
+/* Mock papers. */
+.mock-compare { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 14px; }
+.mock-compare ul { margin: 0; padding-left: 18px; }
+.mock-compare li { margin: 4px 0; }
+.mock-compare-mock { border-color: color-mix(in srgb, var(--accent) 40%, var(--line)); }
+.mock-start .seg { align-self: center; }
+.mock-label { margin: 10px 0 0; }
+.mock-label:first-child { margin-top: 0; }
+.mock-review-title { margin: 6px 0 2px; }
+.mock-review-note { margin: 0; }
+.mock-paper-size { font-size: .85rem; margin: 4px 0 10px; text-align: center; }
+.mock-past { grid-template-columns: 48px 1fr auto auto; }
+.mock-past-actions { display: flex; gap: 6px; }
+.mock-bar {
+  display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap;
+  font-size: .9rem; color: var(--ink-soft); margin-bottom: 12px;
+}
+.mock-timer { font-variant-numeric: tabular-nums; font-weight: 600; }
+.mock-choice.selected { border-color: var(--accent); background: var(--accent-soft); }
+.mock-choice.selected .choice-key { background: var(--accent); color: var(--btn-fg); }
+.mock-actions { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 16px; }
+.mock-early { margin-top: 22px; }
+.mock-item { border-top: 1px solid var(--line); padding: 14px 0; }
+.mock-item:first-of-type { border-top: 0; }
+.mock-item-head { display: flex; justify-content: space-between; gap: 10px; font-size: 1rem; margin: 0 0 8px; }
+.mock-item.bad .mock-item-head { color: var(--bad); }
+.mock-item-prompt { margin-bottom: 8px; }
+.mock-part { margin: 6px 0; }
+.mock-part-ask, .mock-part-answer { margin: 4px 0; }
+.mock-part.ok .mock-part-answer > span:first-child { color: var(--good); font-weight: 700; }
+.mock-part.bad .mock-part-answer > span:first-child { color: var(--bad); font-weight: 700; }
+.mock-study { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 8px; }
 .placement-skip { margin-top: 12px; }
 
 /* --- Quiz: dominant prompt, counter, confident I-don't-know ------------- */

@@ -14,12 +14,14 @@
  * never resurrects a session from last week.
  *
  * The store is injected (defaults to the global localStorage) so tests can use
- * a fake.
+ * a fake. slot(key) gives the same save/load/clear under another key, for
+ * another kind of session.
  *
  * Default export: the module's API object.
  */
 
 const KEY = "mtt.quiz-resume.v1";
+const MOCK_KEY = "mtt.mock-resume.v1";
 const MAX_AGE_MS = 24 * 60 * 60 * 1000;
 
 function getStore(store) {
@@ -31,41 +33,45 @@ function getStore(store) {
   }
 }
 
-function save(snapshot, store) {
-  const s = getStore(store);
-  if (!s) return false;
-  try {
-    s.setItem(KEY, JSON.stringify(snapshot));
-    return true;
-  } catch {
-    return false;
+function slot(key) {
+  function save(snapshot, store) {
+    const s = getStore(store);
+    if (!s) return false;
+    try {
+      s.setItem(key, JSON.stringify(snapshot));
+      return true;
+    } catch {
+      return false;
+    }
   }
+
+  // `now` drops a snapshot whose `savedAt` is more than MAX_AGE_MS old.
+  function load(store, now) {
+    const s = getStore(store);
+    if (!s) return null;
+    let raw;
+    try {
+      raw = JSON.parse(s.getItem(key));
+    } catch {
+      return null; // corruption-safe
+    }
+    if (!raw || typeof raw !== "object") return null;
+    if (now != null && !(Number.isFinite(raw.savedAt) && now - raw.savedAt <= MAX_AGE_MS)) {
+      clear(store);
+      return null;
+    }
+    return raw;
+  }
+
+  function clear(store) {
+    const s = getStore(store);
+    if (!s) return;
+    try { s.removeItem(key); } catch { /* ok */ }
+  }
+
+  return { KEY: key, save, load, clear };
 }
 
-// `now` drops a snapshot whose `savedAt` is more than MAX_AGE_MS old.
-function load(store, now) {
-  const s = getStore(store);
-  if (!s) return null;
-  let raw;
-  try {
-    raw = JSON.parse(s.getItem(KEY));
-  } catch {
-    return null; // corruption-safe
-  }
-  if (!raw || typeof raw !== "object") return null;
-  if (now != null && !(Number.isFinite(raw.savedAt) && now - raw.savedAt <= MAX_AGE_MS)) {
-    clear(store);
-    return null;
-  }
-  return raw;
-}
-
-function clear(store) {
-  const s = getStore(store);
-  if (!s) return;
-  try { s.removeItem(KEY); } catch { /* ok */ }
-}
-
-const api = { KEY, MAX_AGE_MS, save, load, clear };
+const api = Object.assign({ MAX_AGE_MS, MOCK_KEY, slot }, slot(KEY));
 
 export default api;

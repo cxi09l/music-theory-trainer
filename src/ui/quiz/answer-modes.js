@@ -18,9 +18,10 @@
  *              idkBtn }: stop tears the controls down (or is null);
  *              choiceButtons are picked by number keys and marked on reveal;
  *              idkBtn (or null) is disabled on reveal.
- *   render(view, q, C, ctx, onResult, lockPlayback)
+ *   render(view, q, C, ctx, onResult, lockPlayback, opts)
  *              every mode but "choice": the answer panel alone, reporting
  *              through the mode's own onResult signature. Returns a teardown.
+ *              opts.quiet (build mode) withholds every sign of correctness.
  *   slowReplay          offer "Replay slower" next to "Hear it"
  *   numberKeys          keys 1-9 pick a choice button
  *   countsChoices       record the number of choices with the answer
@@ -62,10 +63,9 @@ function stripTags(html) {
 
 const IDK_TEXT = "(said I don't know)";
 
-// A numbered button per choice (keys 1-9 pick them) and an "I don't know"
-// button, appended to `view`. onPick(choice, button) gets null for both when
-// the learner doesn't know.
-function choiceControls(view, C, choices, onPick) {
+// A numbered button per choice, appended to `view` in one group;
+// onClick(choice, button) runs on a click.
+function choiceButtons(view, C, choices, onClick) {
   const wrap = C.el(`<div class="choices" role="group" aria-label="Answer choices" style="margin-top:16px"></div>`);
   const buttons = choices.map((choice, i) => {
     const btn = /** @type {ChoiceButton} */ (document.createElement("button"));
@@ -73,11 +73,35 @@ function choiceControls(view, C, choices, onPick) {
     btn.type = "button";
     btn.innerHTML = `<span class="choice-key" aria-hidden="true">${i + 1}</span> ${choice}`;
     btn._choice = choice;
-    btn.addEventListener("click", () => onPick(choice, btn));
+    btn.addEventListener("click", () => onClick(choice, btn));
     wrap.appendChild(btn);
     return btn;
   });
   view.appendChild(wrap);
+  return buttons;
+}
+
+// Keys 1-9 give onKey the matching button, except while typing in a field
+// or holding a modifier (Ctrl+1 and the like switch tabs). The listener is on
+// the document because focus is rarely on the question. Returns a detach.
+function numberKeys(buttons, onKey) {
+  function listener(e) {
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    if (e.target && /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) return;
+    const n = parseInt(e.key, 10);
+    if (n >= 1 && n <= buttons.length) {
+      e.preventDefault();
+      onKey(buttons[n - 1]);
+    }
+  }
+  document.addEventListener("keydown", listener);
+  return () => document.removeEventListener("keydown", listener);
+}
+
+// Choice buttons (choiceButtons) and an "I don't know" button. onPick(choice,
+// button) gets null for both when the learner doesn't know.
+function choiceControls(view, C, choices, onPick) {
+  const buttons = choiceButtons(view, C, choices, onPick);
   const idkBtn = document.createElement("button");
   idkBtn.className = "idk-btn";
   idkBtn.type = "button";
@@ -94,6 +118,6 @@ function missVerdict(kind, answer) {
     : `<span class="idk-label">The answer is <b>${answer}</b>.</span>`;
 }
 
-const api = { register, forQuestion, byId, stripTags, choiceControls, missVerdict, IDK_TEXT };
+const api = { register, forQuestion, byId, stripTags, choiceButtons, numberKeys, choiceControls, missVerdict, IDK_TEXT };
 
 export default api;

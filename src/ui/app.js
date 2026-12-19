@@ -33,6 +33,7 @@ import homeView from "./views/home.js";
 import learnView from "./views/learn.js";
 import quizView from "./views/quiz.js";
 import placementView from "./views/placement.js";
+import mockView from "./views/mock.js";
 import explainerView from "./views/explainer.js";
 import playgroundView from "./views/playground.js";
 import progressView from "./views/progress.js";
@@ -132,6 +133,7 @@ function boot(opts) {
     now: opts.now || (() => Date.now()),
     seed: opts.seed, // fixed seed in tests; undefined => time-seeded in production
     quizResume: quizResume,
+    mockResume: quizResume.slot(quizResume.MOCK_KEY),
     resumeStore: opts.resumeStorage || null, // injectable for tests; null => quizResume uses the global localStorage
     persistStatus: { supported: false, fileSupported: false, fileLinked: false },
     syncHeader: header.syncHeader,
@@ -150,6 +152,7 @@ function boot(opts) {
   router.register("quiz", quizView.render);
   router.register("progress", progressView.render);
   router.register("placement", placementView.render);
+  router.register("mock", mockView.render);
   router.register("reference", referenceView.render);
   function refreshPersistStatus() {
     return persist.init().then((status) => {
