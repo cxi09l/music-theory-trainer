@@ -2,6 +2,17 @@
 
 ## Unreleased
 
+- Practice sessions follow the review schedule. Objectives that are due (or
+  new) are asked first, at most once each per session, and ones not yet due
+  only fill spare slots, least recently practised first, so a month of daily
+  practice spreads evenly across a grade instead of repeating the same few.
+  A correct answer moves an objective up a box only when it was due, so one
+  long sitting can't mark a topic secure. New lower-grade objectives start
+  from the grade nearest the one being studied.
+- Days, streaks and due dates follow the local calendar rather than UTC, and a
+  review due in a day comes due at midnight, not 24 hours to the minute after
+  the last answer.
+
 - Drills that kept asking the same handful of questions now vary. Triplets
   and duplets are asked about across note values (what one or two groups last,
   how many tuplet notes fill a longer note), not only by definition. Note-value questions

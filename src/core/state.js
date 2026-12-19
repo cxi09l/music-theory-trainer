@@ -14,7 +14,6 @@
 (function (global) {
   "use strict";
 
-  const DAY = 86400000;
   // Answers needed in a day before the streak is credited, whether or not a
   // session ever calls finish() - matches the session-length gate finish()
   // itself used to apply alone.
@@ -26,7 +25,7 @@
   const srs = () => global.MTT.srs;
 
   function dayStr(ms) {
-    return new Date(ms).toISOString().slice(0, 10);
+    return srs().dayKey(ms);
   }
 
   function create(opts) {
@@ -130,7 +129,7 @@
       const t = now != null ? now : clock();
       const today = dayStr(t);
       if (state.lastDay === today) return false;
-      const yesterday = dayStr(t - DAY);
+      const yesterday = dayStr(srs().startOfDay(t, -1));
       state.streak = state.lastDay === yesterday ? (state.streak || 0) + 1 : 1;
       state.bestStreak = Math.max(state.bestStreak || 0, state.streak);
       state.daysPracticed = (state.daysPracticed || 0) + 1;

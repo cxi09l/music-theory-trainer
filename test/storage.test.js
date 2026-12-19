@@ -36,7 +36,7 @@ describe("storage - legacy migration (no progress lost)", () => {
     const s = storage.migrate(legacyV1);
     expect(s.legacyTopicSrs["g1-notes"].box).toBe(3);
     expect(s.legacyTopicSrs["g1-notes"].lastSeen).toBe(500);
-    expect(s.legacyTopicSrs["g1-notes"].dueAt).toBe(500 + srs.intervalMs(3));
+    expect(s.legacyTopicSrs["g1-notes"].dueAt).toBe(srs.dueFrom(500, 3));
     expect(s.srs["notation.note.read"].box).toBe(0);
     expect(s.srs["notation.note.construct"].box).toBe(0);
     expect(srs.evidence(s.srs["notation.note.read"])).toBe(0.5);

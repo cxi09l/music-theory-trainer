@@ -9,7 +9,13 @@
  * session builder can resurface genuinely weak or hesitant objectives first - not
  * just whatever is nominally "due".
  *
- * Pure and deterministic: callers pass `now` (ms epoch); nothing reads the clock.
+ * Review intervals count local calendar days: a card due in one day comes due at
+ * the start of tomorrow, whatever time it was answered today. A correct answer
+ * promotes only a card that is due, so a box climbs at most once a day however
+ * many times the objective comes up in one sitting.
+ *
+ * Deterministic: callers pass `now` (ms epoch); nothing reads the clock. Day
+ * boundaries follow the runtime's local timezone.
  *
  * Public surface: global `MTT.srs`.
  *
@@ -24,9 +30,10 @@
   const MAX_BOX = 5;
   const DAY = 86400000;
 
-  // Review interval for each Leitner box (ms). Box 0 is due immediately (still in
-  // the active rotation); higher boxes wait days, roughly doubling.
-  const BOX_INTERVAL = [0, 1 * DAY, 2 * DAY, 4 * DAY, 8 * DAY, 16 * DAY];
+  // Review interval for each Leitner box, in days. Box 0 is due immediately
+  // (still in the active rotation); higher boxes wait days, roughly doubling.
+  const BOX_DAYS = [0, 1, 2, 4, 8, 16];
+  const BOX_INTERVAL = BOX_DAYS.map((d) => d * DAY);
 
   // Response times above this are treated as "walked away", not slow recall.
   const MAX_RESPONSE_MS = 60000;
@@ -80,6 +87,25 @@
     return BOX_INTERVAL[clampBox(box)];
   }
 
+  function startOfDay(ms, addDays) {
+    const d = new Date(ms);
+    return new Date(d.getFullYear(), d.getMonth(), d.getDate() + (addDays || 0)).getTime();
+  }
+
+  // Local calendar date (YYYY-MM-DD) for day-keyed records such as streaks.
+  function dayKey(ms) {
+    const d = new Date(ms);
+    const pad = (n) => String(n).padStart(2, "0");
+    return d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate());
+  }
+
+  // When a card answered at `now` into `box` next comes due: immediately for box
+  // 0, otherwise the start of the local day `intervalMs(box)` days on.
+  function dueFrom(now, box) {
+    const days = BOX_DAYS[clampBox(box)];
+    return days ? startOfDay(now, days) : now;
+  }
+
   /**
    * Apply an answer to a card, returning a NEW card (no mutation).
    *
@@ -99,6 +125,7 @@
   function update(card, result) {
     const c = normalizeCard(card);
     const now = result.now;
+    const wasDue = isDue(c, now);
     const confidence = typeof result.confidence === "number" && isFinite(result.confidence)
       ? clamp01(result.confidence) : 1;
 
@@ -118,13 +145,15 @@
     if (outcome === "pass") {
       c.correct += 1;
       c.streak += 1;
-      c.promotionCredit += confidence;
-      const fewChoices = typeof result.choices === "number" && result.choices <= GUESS_MAX_CHOICES;
-      const looksLikeGuess = (responseMs != null && responseMs < GUESS_MS) || fewChoices;
-      const unconfirmedNewCard = c.box === 0 && c.streak < CONFIRM_STREAK;
-      if (c.promotionCredit >= 1 && !(unconfirmedNewCard && looksLikeGuess)) {
-        c.box = clampBox(c.box + 1);
-        c.promotionCredit -= 1;
+      if (wasDue) {
+        c.promotionCredit += confidence;
+        const fewChoices = typeof result.choices === "number" && result.choices <= GUESS_MAX_CHOICES;
+        const looksLikeGuess = (responseMs != null && responseMs < GUESS_MS) || fewChoices;
+        const unconfirmedNewCard = c.box === 0 && c.streak < CONFIRM_STREAK;
+        if (c.promotionCredit >= 1 && !(unconfirmedNewCard && looksLikeGuess)) {
+          c.box = clampBox(c.box + 1);
+          c.promotionCredit -= 1;
+        }
       }
     } else if (outcome === "hold") {
       c.streak = 0;
@@ -141,7 +170,7 @@
     }
 
     c.lastSeen = now;
-    c.dueAt = now + intervalMs(c.box);
+    if (wasDue || outcome === "miss") c.dueAt = dueFrom(now, c.box);
     return c;
   }
 
@@ -166,21 +195,31 @@
   }
 
   /**
-   * Urgency score: higher means "practise sooner". Ordering, in effect:
-   *   never-seen  >  overdue  >  low box  >  poor accuracy  >  slow/hesitant.
-   * Used by the session builder to rank the candidate pool.
+   * Urgency score: higher means "practise sooner". Tiers, in order:
+   *   never-seen  >  due  >  not yet due.
+   * Due cards rank by  low box  >  poor accuracy  >  overdue  >  slow/hesitant.
+   * Not-yet-due cards rank by how far through their interval they are (the
+   * least recently practised for their box first), then poor accuracy, so the
+   * spare slots they fill rotate rather than repeating the same few.
+   * The due tier outweighs any boost the session builder adds (under 1e10).
    */
   function priority(card, now) {
     const c = normalizeCard(card);
-    if (!c.seen) return 1e12; // unseen objectives first
+    if (!c.seen) return 1e12;
     const box = clampBox(c.box);
-    const overdue = c.dueAt == null ? DAY : Math.max(0, now - c.dueAt);
     const acc = accuracy(c);
     const slow = c.avgMs != null ? Math.min(c.avgMs, MAX_RESPONSE_MS) / MAX_RESPONSE_MS : 0;
-    return (MAX_BOX - box) * 1e8 // weakest boxes dominate
-      + (1 - acc) * 1e6 // then poor accuracy
-      + Math.min(overdue / DAY, 1e3) * 1e3 // then how overdue
-      + slow * 100; // then hesitancy
+    const tail = (1 - acc) * 1e6 + slow * 100;
+    if (!isDue(c, now)) {
+      const since = c.lastSeen == null ? c.dueAt : c.lastSeen;
+      const progress = c.dueAt > since ? Math.max(0, now - since) / (c.dueAt - since) : 0;
+      return Math.min(1, progress) * 1e8 + tail;
+    }
+    const overdue = c.dueAt == null ? DAY : Math.max(0, now - c.dueAt);
+    return 1e10
+      + (MAX_BOX - box) * 1e8 // weakest boxes dominate
+      + Math.min(overdue / DAY, 1e3) * 1e3
+      + tail;
   }
 
   // A 0..1 "needs work" score for analytics/weak-area surfacing.
@@ -217,7 +256,7 @@
 
   const api = {
     MAX_BOX, BOX_INTERVAL, DAY, CONFIRMED_EVIDENCE,
-    defaultCard, normalizeCard, update, intervalMs, accuracy, evidence, isConfirmed,
+    defaultCard, normalizeCard, update, intervalMs, dueFrom, dayKey, startOfDay, accuracy, evidence, isConfirmed,
     isDue, priority, weakness, aggregate, clampBox,
   };
 

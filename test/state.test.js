@@ -125,6 +125,42 @@ describe("state - store", () => {
   });
 });
 
+describe("state - local calendar days", () => {
+  const at = (y, m, d, h, min) => new Date(y, m - 1, d, h, min || 0).getTime();
+  const practiseDay = (store, now) => {
+    for (let i = 0; i < 5; i++) store.recordAnswer("g1-notes", { correct: true, now: now + i });
+  };
+
+  it("keys days by the local date, not the UTC one", () => {
+    expect(state.dayStr(at(2026, 5, 12, 23, 30))).toBe("2026-05-12");
+    expect(state.dayStr(at(2026, 5, 13, 0, 30))).toBe("2026-05-13");
+  });
+
+  it("credits a streak for a late evening then an earlier evening the next local day", () => {
+    const store = state.create({ storage: fakeStore(), now: () => 0 });
+    practiseDay(store, at(2026, 5, 11, 21));
+    practiseDay(store, at(2026, 5, 12, 18));
+    expect(store.get().streak).toBe(2);
+    expect(store.get().daysPracticed).toBe(2);
+  });
+
+  it("treats two sessions on the same local day as one, even across UTC midnight", () => {
+    const store = state.create({ storage: fakeStore(), now: () => 0 });
+    practiseDay(store, at(2026, 5, 12, 9));
+    practiseDay(store, at(2026, 5, 12, 22));
+    expect(store.get().daysPracticed).toBe(1);
+    expect(store.doneToday(at(2026, 5, 12, 23, 59))).toBe(true);
+    expect(store.doneToday(at(2026, 5, 13, 0, 1))).toBe(false);
+  });
+
+  it("keeps the streak across the short day of a DST change", () => {
+    const store = state.create({ storage: fakeStore(), now: () => 0 });
+    practiseDay(store, at(2026, 3, 8, 12));
+    practiseDay(store, at(2026, 3, 9, 0, 30));
+    expect(store.get().streak).toBe(2);
+  });
+});
+
 describe("state - recent misses log (issue #54)", () => {
   it("starts empty and records a miss newest-first", () => {
     const store = state.create({ storage: fakeStore(), now: () => 0 });
