@@ -545,9 +545,9 @@ describe("DOM - first-run onboarding", () => {
     document.querySelector("#placement-cta button").click();
     expect(document.querySelector(".placement-view")).toBeTruthy();
     for (let i = 0; i < 40 && !document.querySelector(".placement-result"); i++) {
-      const choice = document.querySelector("#main .choice");
+      const choice = document.querySelector("#main .choice") || document.querySelector("#main .placement-skip");
       if (!choice) break;
-      choice.click(); // reveal + record
+      choice.click(); // reveal
       [...document.querySelectorAll("#main .btn")].pop().click(); // Next
     }
   }
@@ -584,6 +584,59 @@ describe("DOM - first-run onboarding", () => {
     expect(inst.store.settings().grade).toBe(7);
     expect(inst.store.settings().gradeChosen).toBe(true);
     expect(document.querySelector("#main h1").textContent).toMatch(/few minutes of theory/i);
+  });
+});
+
+describe("DOM - adaptive placement", () => {
+  const { placement } = globalThis.MTT;
+
+  function startPlacement(seed) {
+    scaffold();
+    const inst = app.boot({ document, storage: fakeStore(), now: () => NOW, seed });
+    document.querySelector("#placement-cta button").click();
+    return inst;
+  }
+
+  it("ends after two 'not learnt yet' answers, keeps the cards new and shows the evidence", () => {
+    const inst = startPlacement("place-beginner");
+    expect(document.activeElement).toBe(document.querySelector(".placement-view h1"));
+    expect(document.querySelector(".placement-progress").textContent).toMatch(/question 1 of about \d+/);
+    for (let i = 0; i < 2; i++) {
+      document.querySelector(".placement-skip").click();
+      expect(document.querySelector(".reveal").textContent).toMatch(/Not learnt yet/);
+      [...document.querySelectorAll("#main .btn")].pop().click();
+    }
+    const result = document.querySelector(".placement-result");
+    expect(result).toBeTruthy();
+    expect(result.querySelector("h1").textContent).toBe("We suggest Grade 1");
+    expect(document.activeElement).toBe(result.querySelector("h1"));
+    expect(result.querySelector(".placement-summary").textContent).toBe("Most likely Grade 1.");
+    const row = result.querySelector(".breakdown-row");
+    expect(row.textContent).toMatch(/Grade 1: Not yet/);
+    expect(row.textContent).toMatch(/2 not learnt yet/);
+    const strands = [...row.querySelectorAll(".placement-strand")];
+    expect(strands.length).toBe(2);
+    strands.forEach((el) => expect(el.querySelector(".sr-only").textContent).toBe(": missed"));
+    expect(inst.store.get().totalAnswered).toBe(0);
+    expect(Object.keys(inst.store.srsMap())).toEqual([]);
+  });
+
+  it("asks a constructed staff answer when the anchor is a build task", () => {
+    const saved = placement.ANCHORS[1].slice();
+    placement.ANCHORS[1].splice(0, saved.length, "notation.note.construct", "rhythm.note-values.g1");
+    try {
+      startPlacement("place-build");
+      const view = document.querySelector(".placement-view");
+      expect(view.querySelector(".build-panel")).toBeTruthy();
+      expect(view.querySelector(".choice")).toBeFalsy();
+      const check = [...view.querySelectorAll(".build-actions .btn")].find((b) => /Check answer/.test(b.textContent));
+      check.click();
+      expect(view.querySelector(".reveal")).toBeTruthy();
+      expect(check.disabled).toBe(true);
+      expect(view.querySelector(".placement-skip").disabled).toBe(true);
+    } finally {
+      placement.ANCHORS[1].splice(0, placement.ANCHORS[1].length, ...saved);
+    }
   });
 });
 
