@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Sing-back pitch detection reads notes accurately. The detector stopped on the
+  edge of each pitch dip instead of its bottom, so readings ran up to half a
+  semitone flat and E3 or E4 could register as E-flat.
 - A MIDI keyboard can be connected from Settings in browsers with Web MIDI
   (desktop Chrome, Edge and Firefox; on iPad, a Web MIDI browser such as
   MIDIWeb). The row names the connected inputs and the notes last played, and
