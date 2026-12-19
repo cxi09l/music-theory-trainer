@@ -34,8 +34,8 @@ import signsData from "../data/signs.js";
 import ornamentsData from "../data/ornaments.js";
 import instrumentsData from "../data/instruments.js";
 
-const { pick, tieredChoices, staffBlock, a11y, keyName, cap, aOrAn, keyPitches, keyWalk } = helpers;
-const { pickScopeKey } = buildTasks;
+const { pick, tieredChoices, staffBlock, a11y, keyName, cap, aOrAn, keyPitches, keyWalk, triadDegrees } = helpers;
+const { pickScopeKey, gradeKeys, keyLabel } = buildTasks;
 const { composeBar, flatten } = rhythmBuild;
 const { termMeaningQuestion, termsUpTo, signsUpTo, writtenForm, withSign, passageKindQuestion, PASSAGE_INSTRUMENTS } = terminology;
 const { intervalNumberChoices, intervalChoices: nameChoices } = intervals;
@@ -65,11 +65,12 @@ const SECTION = {
   },
 };
 
-// What each extract kind is called, and the topic a set on it must include.
+// What each extract kind is called, the topic a set on it must include, and
+// how the set introduces it.
 const EXTRACT_KINDS = {
-  melody: { noun: "melody" },
-  passage: { noun: "passage", needs: "instrument" },
-  piano: { noun: "music", line: "right-hand part", needs: "instrument" },
+  melody: { noun: "melody", intro: () => "Read this melody," },
+  passage: { noun: "passage", needs: "instrument", intro: (ext) => `This passage is for the <b>${ext.player.inst.name}</b>. Read it,` },
+  piano: { noun: "music", line: "right-hand part", needs: "instrument", intro: () => "This music is for piano. Read it," },
 };
 
 // The melody stays within this many steps of the clef's middle line: on the
@@ -77,13 +78,11 @@ const EXTRACT_KINDS = {
 const REACH = 5;
 const ORDINAL_POSITION = ["first", "second", "third"];
 const NUMBER_WORD = { 2: "two", 3: "three", 4: "four", 5: "five", 6: "six", 7: "seven", 9: "nine", 12: "twelve" };
-const G5_INTERVAL_POOL = SCOPE[5].intervals;
 const MAX_ATTEMPTS = 40;
 
 // --- The extract ------------------------------------------------------------
 
 const rhythmOf = (events) => events.map((e) => `${e.duration}.${e.dots}.${e.rest ? "r" : "n"}`).join(" ");
-const midi = (n) => M.spelledToMidi(n);
 const range = (a, b) => Array.from({ length: b - a + 1 }, (_, i) => a + i);
 const barNumbers = (ext) => range(1, ext.barCount);
 
@@ -120,8 +119,6 @@ function composeMelody(rng, ext) {
   return withBars(flat);
 }
 
-const triadDegrees = (root) => [0, 2, 4].map((k) => ((root - 1 + k) % 7) + 1);
-
 const VALUES = ["w", "h", "q", "8", "16"].flatMap((duration) => [[duration, 1], [duration, 0]])
   .sort((a, b) => RM.valueTicks(...b) - RM.valueTicks(...a));
 
@@ -149,8 +146,9 @@ function composeBass(ext) {
   return Object.assign(withBars(flatten(bars)), { clef: "bass", slurs: [], hairpins: [] });
 }
 
-const notesIn = (line, bar) => line.events.map((e, i) => i).filter((i) => line.barOf[i] === bar && !line.events[i].rest);
-const soundingIn = (line) => line.events.map((e, i) => i).filter((i) => !line.events[i].rest);
+const indicesWhere = (list, pred) => list.flatMap((x, i) => (pred(x, i) ? [i] : []));
+const notesIn = (line, bar) => indicesWhere(line.events, (e, i) => line.barOf[i] === bar && !e.rest);
+const soundingIn = (line) => indicesWhere(line.events, (e) => !e.rest);
 
 // "the second note of bar 3", counted over notes, not rests.
 function placeOf(ext, i) {
@@ -203,11 +201,8 @@ function addHairpin(rng, ext) {
 
 function addOrnament(rng, ext) {
   if (ext.grade < 4) return;
-  const candidates = ext.events.map((e, i) => i).filter((i) => {
-    const e = ext.events[i];
-    return i > 0 && i < ext.events.length - 2 && !e.rest && !e.articulation && !e.tieToNext && !ext.events[i - 1].tieToNext
-      && RM.valueTicks(e.duration, e.dots) >= RM.TICKS_PER_CROTCHET && placeOf(ext, i);
-  });
+  const candidates = indicesWhere(ext.events, (e, i) => i > 0 && i < ext.events.length - 2 && !e.rest && !e.articulation
+    && !e.tieToNext && !ext.events[i - 1].tieToNext && RM.valueTicks(e.duration, e.dots) >= RM.TICKS_PER_CROTCHET && placeOf(ext, i));
   if (!candidates.length) return;
   const i = pick(rng, candidates);
   const signed = withSign(pick(rng, ORNAMENTS), ext.events[i].note, ext.sig);
@@ -232,7 +227,7 @@ function readFeatures(ext) {
   if (tieAt >= 0) curve = { tie: true, from: ext.barOf[tieAt] };
   else if (slur) curve = { tie: false, from: ext.barOf[slur[0]] };
 
-  const marked = ev.map((e, i) => i).filter((i) => ev[i].articulation);
+  const marked = indicesWhere(ev, (e) => e.articulation);
   const articulated = marked.length && marked.every((i) => ev[i].articulation === ev[marked[0]].articulation && ext.barOf[i] === ext.barOf[marked[0]]);
   const articulation = articulated
     ? { sign: SIGNS.find((s) => s.id === ev[marked[0]].articulation), notes: marked, bar: ext.barOf[marked[0]] }
@@ -246,7 +241,7 @@ function readFeatures(ext) {
   const ornament = o && placeOf(ext, at) ? { o, at } : null;
 
   const pool = termsUpTo(ext.grade);
-  const term = (cat, text) => pool.find((t) => (cat === "tempo" ? t.cat === "tempo" : t.cat === "dynamics") && writtenForm(t) === text);
+  const term = (cat, text) => pool.find((t) => t.cat === cat && writtenForm(t) === text);
   const opening = { tempo: term("tempo", ev[0].text), dynamic: term("dynamics", ev[0].dynamic), pool };
   return { curve, articulation, hairpin, ornament, opening };
 }
@@ -336,18 +331,11 @@ function shownName(n, sig) {
   return n.accidental === 0 && M.keyAccidental(sig, n.letter) !== 0 ? `${n.letter}♮` : M.spelledName(n);
 }
 
-function scopeKeys(grade) {
-  const scope = SCOPE[grade];
-  return scope.majorKeys.map((k) => ({ key: k, mode: "major" })).concat(scope.minorKeys.map((k) => ({ key: k, mode: "minor" })));
-}
-
-const keyLabel = ({ key, mode }) => `${keyName(key)} ${mode}`;
-
 function keyFact(rng, ext) {
   const { key, mode, label, sig, grade, noun } = ext;
-  const relative = mode === "major" ? `${keyName(M.relativeMinorOf(key))} minor` : `${keyName(M.relativeMajorOf(key))} major`;
-  const others = scopeKeys(grade).map(keyLabel);
-  const parallel = `${keyName(key)} ${mode === "major" ? "minor" : "major"}`;
+  const relative = mode === "major" ? keyLabel({ key: M.relativeMinorOf(key), mode: "minor" }) : keyLabel({ key: M.relativeMajorOf(key), mode: "major" });
+  const others = gradeKeys(grade).map(keyLabel);
+  const parallel = keyLabel({ key, mode: mode === "major" ? "minor" : "major" });
   const tonic = keyName(key);
   const sigText = sig.count === 0 ? "no sharps or flats" : M.sigCount(sig);
   let why;
@@ -379,11 +367,11 @@ function scaleFact(rng, ext) {
   const scaleName = ({ key, mode }) => `${keyName(key)} ${mode === "minor" ? "harmonic minor" : "major"}`;
   const written = new Set(allNotes(ext).map((n) => M.spelledName(n)));
   const misses = (k) => {
-    const names = new Set(M.scale(k.key, k.mode === "minor" ? "harmonicMinor" : "major").map((n) => M.spelledName(n)));
+    const names = new Set(M.keyScale(k.key, k.mode).map((n) => M.spelledName(n)));
     return [...written].filter((n) => !names.has(n));
   };
   const own = { key: ext.key, mode: ext.mode };
-  const wrong = scopeKeys(ext.grade).filter((k) => misses(k).length);
+  const wrong = gradeKeys(ext.grade).filter((k) => misses(k).length);
   if (!wrong.length) return null;
   const answer = scaleName(own);
   return {
@@ -447,10 +435,9 @@ function signFacts(rng, ext, feature, topic) {
   const { sign } = feature;
   const pool = signsUpTo(ext.grade).filter((s) => s.id !== sign.id && !["slur", "tie"].includes(s.id));
   const close = pool.filter((s) => (topic === "hairpin" ? ["cresc", "dim"] : ARTICULATIONS).includes(s.id));
-  const otherBars = barNumbers(ext).filter((b) => b !== feature.bar).map(String);
   const what = `It is ${aOrAn(sign.name)} <b>${sign.name}</b>: ${sign.meaning}. ${sign.note}`;
   const meaning = { topic, answer: sign.meaning, wrong: [close.map((s) => s.meaning), pool.map((s) => s.meaning)], why: what };
-  const inBar = { topic, number: true, answer: String(feature.bar), wrong: [otherBars], why: `The ${sign.name} is in <b>bar ${feature.bar}</b>. ${what}` };
+  const inBar = Object.assign(barFact(topic, feature.bar, barNumbers(ext)), { why: `The ${sign.name} is in <b>bar ${feature.bar}</b>. ${what}` });
   if (topic === "hairpin") {
     const change = sign.id === "cresc" ? "louder" : "quieter";
     return [
@@ -559,13 +546,9 @@ function degreeFact(rng, ext) {
 function intervalChoices(rng, iv, grade) {
   if (grade < 3) {
     const { choices: list, answer } = intervalNumberChoices(rng, iv.number, iv.semitones);
-    return { ask: "Give the number of the interval", answer, choices: list };
+    return { lead: "Give the number of the interval", answer, choices: list };
   }
-  return { ask: "Name the interval (number and type)", answer: iv.name, choices: nameChoices(rng, iv.name, SCOPE[grade].intervals) };
-}
-
-function lowHigh(a, b) {
-  return midi(a) <= midi(b) ? [a, b] : [b, a];
+  return { lead: "Name the interval (number and type)", answer: iv.name, choices: nameChoices(rng, iv.name, SCOPE[grade].intervals) };
 }
 
 // Grades 1-3 name intervals above the key note only, so the lower note of the
@@ -575,24 +558,26 @@ function intervalPairs(ext) {
   const ev = ext.events;
   for (let i = 0; i + 1 < ev.length; i++) {
     if (ev[i].rest || ev[i + 1].rest || ev[i].tieToNext) continue;
-    const [low, high] = lowHigh(ev[i].note, ev[i + 1].note);
+    const [low, high] = M.byPitch([ev[i].note, ev[i + 1].note]);
     const iv = M.interval(low, high);
     if (iv.number < 2 || iv.number > 8 || !iv.quality) continue;
     if (ext.grade <= 3 && ext.pitches.degree(M.diatonic(low)) !== 1) continue;
-    out.push({ at: [i, i + 1], low, high, iv });
+    out.push({ marked: [[ext, i], [ext, i + 1]], low, high, iv });
   }
   return out;
 }
 
-function markedIntervalFact(rng, ext, low, high, iv, marked, ask) {
-  const { ask: name, answer, choices: list } = intervalChoices(rng, iv, ext.grade);
+// The pair is its two notes, low first, their interval, and the [line, index]
+// of each note to star.
+function markedIntervalFact(rng, ext, { low, high, iv, marked }, where) {
+  const { lead, answer, choices: list } = intervalChoices(rng, iv, ext.grade);
   const span = ext.grade >= 3 ? ` It spans ${M.semitoneCount(iv.semitones)}.` : "";
   const simple = iv.compound && M.interval(low, M.spelled(high.letter, high.accidental, high.octave - 1)).name;
   const compound = simple ? ` Take away the octave and it is ${aOrAn(simple)} ${simple}.` : "";
   return {
     topic: "marked",
     marked,
-    ask: `${name} between ${ask}.`,
+    ask: `${lead} between ${where}.`,
     sentence: `The interval between the notes marked * is {a}.`,
     answer,
     choices: list,
@@ -603,20 +588,14 @@ function markedIntervalFact(rng, ext, low, high, iv, marked, ask) {
 function intervalFact(rng, ext) {
   const pairs = intervalPairs(ext);
   if (!pairs.length) return null;
-  const p = pick(rng, pairs);
-  return markedIntervalFact(rng, ext, p.low, p.high, p.iv, p.at.map((i) => [ext, i]), "the two notes marked *");
-}
-
-// Ticks from the start to each event.
-function onsets(line) {
-  let t = 0;
-  return line.events.map((e) => { const at = t; t += RM.valueTicks(e.duration, e.dots); return at; });
+  return markedIntervalFact(rng, ext, pick(rng, pairs), "the two notes marked *");
 }
 
 // A right-hand note and the left-hand note struck with it, a compound
 // interval at most two octaves apart.
 function handsIntervalFact(rng, ext) {
   if (!ext.lh) return null;
+  const onsets = (line) => RM.spans(line).map(([start]) => start);
   const upper = onsets(ext);
   const lower = onsets(ext.lh);
   const pairs = [];
@@ -625,18 +604,18 @@ function handsIntervalFact(rng, ext) {
     const struck = (line, k) => k >= 0 && !line.events[k].rest && !(k > 0 && line.events[k - 1].tieToNext);
     if (!struck(ext, i) || !struck(ext.lh, j)) return;
     const iv = M.interval(ext.lh.events[j].note, e.note);
-    if (iv.quality && iv.number >= 2 && iv.number <= 14 && G5_INTERVAL_POOL.includes(iv.name)) pairs.push({ i, j, iv });
+    if (iv.quality && iv.number >= 2 && iv.number <= 14 && SCOPE[5].intervals.includes(iv.name)) {
+      pairs.push({ low: ext.lh.events[j].note, high: e.note, iv, marked: [[ext, i], [ext.lh, j]] });
+    }
   });
   if (!pairs.length) return null;
-  const { i, j, iv } = pick(rng, pairs);
-  return markedIntervalFact(rng, ext, ext.lh.events[j].note, ext.events[i].note, iv, [[ext, i], [ext.lh, j]],
-    "the two notes marked *, one in each hand");
+  return markedIntervalFact(rng, ext, pick(rng, pairs), "the two notes marked *, one in each hand");
 }
 
 function extremeFacts(rng, ext, end) {
   const notes = allNotes(ext);
-  const target = (end === "highest" ? Math.max : Math.min)(...notes.map(midi));
-  const at = notes.filter((n) => midi(n) === target);
+  const target = (end === "highest" ? Math.max : Math.min)(...notes.map(M.spelledToMidi));
+  const at = notes.filter((n) => M.spelledToMidi(n) === target);
   const name = M.spelledName(at[0]);
   const bars = [...new Set(at.map((n) => n.bar))];
   const where = ext.lh ? (end === "highest" ? " It is in the right hand." : " It is in the left hand.") : "";
@@ -654,15 +633,11 @@ function extremeFacts(rng, ext, end) {
     });
   }
   if (bars.length === 1) {
-    facts.push({
-      topic: end,
-      number: true,
+    facts.push(Object.assign(barFact(end, bars[0], barNumbers(ext)), {
       ask: `In which bar is the ${end} note?`,
       sentence: `The ${end} note in the ${ext.noun} is in bar {}.`,
-      answer: String(bars[0]),
-      wrong: [barNumbers(ext).filter((b) => b !== bars[0]).map(String)],
       why: `The ${end} note, ${name}, is in <b>bar ${bars[0]}</b>.${where}`,
-    });
+    }));
   }
   return facts;
 }
@@ -677,15 +652,11 @@ function sameRhythmFact(rng, ext) {
   const first = rhythmOf(barEvents(1));
   const matches = range(2, ext.barCount).filter((b) => rhythmOf(barEvents(b)) === first);
   if (matches.length !== 1) return null;
-  return {
-    topic: "rhythm",
-    number: true,
+  return Object.assign(barFact("rhythm", matches[0], range(2, ext.barCount)), {
     ask: `Which bar of the ${ext.line} has exactly the same rhythm as bar 1?`,
     sentence: `The rhythm of bar 1 of the ${ext.line} comes back exactly in bar {}.`,
-    answer: String(matches[0]),
-    wrong: [range(2, ext.barCount).filter((b) => b !== matches[0]).map(String)],
     why: `<b>Bar ${matches[0]}</b> repeats the rhythm of bar 1 with different notes. Repeating a rhythm while the pitches change is one of the commonest ways a melody holds together.`,
-  };
+  });
 }
 
 const CROTCHET_SHARE = { 0.25: "a quarter of a crotchet", 0.5: "half a crotchet", 0.75: "three quarters of a crotchet", 1: "one crotchet" };
@@ -695,7 +666,7 @@ const CROTCHET_SHARE = { 0.25: "a quarter of a crotchet", 0.5: "half a crotchet"
 function valueFact(rng, ext) {
   const ev = ext.events;
   const { noteValues, rests: restNames } = SCOPE[ext.grade];
-  const rests = ev.map((e, i) => i).filter((i) => ev[i].rest && restNames.includes(RM.valueName(ev[i]))
+  const rests = indicesWhere(ev, (e, i) => e.rest && restNames.includes(RM.valueName(e))
     && ev.filter((x, j) => x.rest && ext.barOf[j] === ext.barOf[i]).length === 1);
   const i = rests.length && rng.bool() ? pick(rng, rests) : ev.length - 1;
   const e = ev[i];
@@ -713,6 +684,11 @@ function valueFact(rng, ext) {
     wrong: [near, pool],
     why: `${cap(where)} is ${aOrAn(answer)} <b>${answer}</b>, worth ${CROTCHET_SHARE[beats] || `${beats} crotchets`}.${e.dots ? " The dot adds half the value again." : ""}`,
   };
+}
+
+// A bar number answered from the other bars in `bars`.
+function barFact(topic, bar, bars) {
+  return { topic, number: true, answer: String(bar), wrong: [bars.filter((b) => b !== bar).map(String)] };
 }
 
 // A count answered from nearby numbers, none below `min`.
@@ -779,19 +755,15 @@ function valuesFact(rng, ext) {
   const ev = ext.events;
   const names = [...new Set(ev.map((e) => RM.valueName(e)))];
   const name = pick(rng, names);
-  const at = ev.map((e, i) => i).filter((i) => RM.valueName(ev[i]) === name);
+  const at = indicesWhere(ev, (e) => RM.valueName(e) === name);
   const bars = [...new Set(at.map((i) => ext.barOf[i]))];
   const roll = rng.next();
   if (roll < 0.35 && bars.length === 1) {
-    return {
-      topic: "values",
-      number: true,
+    return Object.assign(barFact("values", bars[0], barNumbers(ext)), {
       ask: `In which bar of the ${ext.line} is the only ${name}?`,
       sentence: `The only ${name} in the ${ext.line} is in bar {}.`,
-      answer: String(bars[0]),
-      wrong: [barNumbers(ext).filter((b) => b !== bars[0]).map(String)],
       why: `There is one ${name}, in <b>bar ${bars[0]}</b>.`,
-    };
+    });
   }
   if (roll < 0.7 && at.length >= 2 && at.length <= 9) {
     return Object.assign(countFact("values", at.length, 1), {
@@ -813,7 +785,7 @@ function valuesFact(rng, ext) {
 function intervalCountFact(rng, ext) {
   if (ext.grade < 4) return null;
   const pool = SCOPE[ext.grade].intervals;
-  const name = (a, b) => M.interval(...lowHigh(a, b)).name;
+  const name = (a, b) => M.interval(...M.byPitch([a, b])).name;
   const ev = ext.events;
   const notes = soundingIn(ext);
   const adjacent = range(0, ev.length - 2).filter((i) => !ev[i].rest && !ev[i + 1].rest).map((i) => name(ev[i].note, ev[i + 1].note));
@@ -873,7 +845,6 @@ function handFact(rng, ext) {
 }
 
 const rangeOf = (name) => SOUNDING_RANGES[name].map(([n, octave]) => M.parseSpelled(n, octave));
-const withOctave = (n) => M.spelledName(n) + n.octave;
 
 // Which instrument could play two bars of one hand at the same pitch. An
 // instrument counts as unable only when the part runs more than a whole tone
@@ -883,19 +854,22 @@ function suitabilityFact(rng, ext) {
   const part = partOf(rng, ext);
   const from = rng.int(1, ext.barCount - 1);
   const notes = soundingIn(part).filter((i) => part.barOf[i] === from || part.barOf[i] === from + 1).map((i) => part.events[i].note);
-  const [low, high] = [Math.min, Math.max].map((f) => notes.find((n) => midi(n) === f(...notes.map(midi))));
+  const sorted = M.byPitch(notes);
+  const [low, high] = [sorted[0], sorted[sorted.length - 1]];
+  const [bottom, top] = [low, high].map(M.spelledToMidi);
   const fits = [];
   const unable = [];
   Object.keys(SOUNDING_RANGES).forEach((name) => {
     const [lo, hi] = rangeOf(name);
-    if (midi(lo) <= midi(low) && midi(high) <= midi(hi)) fits.push(name);
-    else if (midi(low) < midi(lo) - 2) unable.push([name, `the ${name} cannot play below ${withOctave(lo)}`]);
-    else if (midi(high) > midi(hi) + 2) unable.push([name, `the ${name} rarely goes above ${withOctave(hi)}`]);
+    const [floor, ceiling] = [lo, hi].map(M.spelledToMidi);
+    if (floor <= bottom && top <= ceiling) fits.push(name);
+    else if (bottom < floor - 2) unable.push([name, `the ${name} cannot play below ${M.spelledNoteName(lo)}`]);
+    else if (top > ceiling + 2) unable.push([name, `the ${name} rarely goes above ${M.spelledNoteName(hi)}`]);
   });
   if (!fits.length || unable.length < 3) return null;
   const answer = pick(rng, fits);
   const wrong = rng.shuffle(unable).slice(0, 3);
-  const [lo, hi] = rangeOf(answer).map(withOctave);
+  const [lo, hi] = rangeOf(answer).map(M.spelledNoteName);
   const what = `the ${part.name} of bars ${from}-${from + 1}`;
   return {
     topic: "instrument",
@@ -903,7 +877,7 @@ function suitabilityFact(rng, ext) {
     sentence: `${cap(what)} could be played at the same pitch on {a}.`,
     answer,
     wrong: [wrong.map(([name]) => name)],
-    why: `${cap(what)} runs from ${withOctave(low)} to ${withOctave(high)} (middle C is C4). The <b>${answer}</b> plays from ${lo} to about ${hi}, so it can play all of it at the same pitch, but ${M.andList(wrong.map(([, reason]) => reason))}.`,
+    why: `${cap(what)} runs from ${M.spelledNoteName(low)} to ${M.spelledNoteName(high)} (middle C is C4). The <b>${answer}</b> plays from ${lo} to about ${hi}, so it can play all of it at the same pitch, but ${M.andList(wrong.map(([, reason]) => reason))}.`,
   };
 }
 
@@ -992,8 +966,7 @@ function extractQuestion(rng, grade) {
     const withMarks = chosen.find((c) => c.fact.marked);
     const spec = staffSpec(ext, withMarks ? withMarks.fact.marked : []);
     const parts = chosen.map((c) => asPart(rng, c.fact, c.format));
-    const intro = { melody: "Read this melody,", passage: `This passage is for the <b>${ext.player && ext.player.inst.name}</b>. Read it,`, piano: "This music is for piano. Read it," }[ext.kind];
-    const text = `${intro} then answer the questions about it.`;
+    const text = `${EXTRACT_KINDS[ext.kind].intro(ext)} then answer the questions about it.`;
     return {
       prompt: text + staffBlock(spec),
       a11yText: a11y(text.replace(/<[^>]+>/g, ""), spec),
@@ -1004,6 +977,6 @@ function extractQuestion(rng, grade) {
   throw new Error(`No Grade ${grade} extract set in ${MAX_ATTEMPTS} tries`);
 }
 
-const api = { extractQuestion, SECTION, G5_INTERVAL_POOL };
+const api = { extractQuestion, SECTION };
 
 export default api;

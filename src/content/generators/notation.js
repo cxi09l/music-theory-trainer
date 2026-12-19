@@ -320,6 +320,6 @@ function transposeIntervalQuestion(rng) {
 }
 
 const api = { readNotesQuestion, ledgerReadQuestion, accidentalReadQuestion, ledgerPlace, ledgerWords, ledgerExplanation, BLACK_KEY_SKIPS, altoClefQuestion, enharmonicQuestion, octaveTransposeQuestion,
-  fourClefQuestion, clefRewriteQuestion, transposeInstrumentQuestion, transposeIntervalQuestion };
+  fourClefQuestion, clefRewriteQuestion, transposeInstrumentQuestion, transposeIntervalQuestion, G5_TRANSPOSERS };
 
 export default api;

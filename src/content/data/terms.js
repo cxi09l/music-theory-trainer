@@ -2,6 +2,7 @@
  * specification list first names each.
  */
 import N from "../../notation.js";
+import helpers from "../helpers.js";
 
 // Performance terms. `cat` is the job a term does, `lang` its language.
 // Terms sharing a `same` group (one name or several) mean (nearly) the same thing, so one is never
@@ -373,8 +374,7 @@ const TERM_GRADES = {
   8: ["En pressant", "En dehors", "Bewegt", "Breit", "Wenig", "Immer"],
 };
 const UNLISTED = ["Coda", "Tacet", "En retenant", "Kräftig"];
-const gradeOf = new Map(Object.entries(TERM_GRADES).flatMap(([g, list]) => list.map((term) => [term, +g])));
-TERMS.forEach((t) => { t.lvl = gradeOf.get(t.term) ?? Infinity; });
+helpers.stampGrades(TERMS, TERM_GRADES, (t) => t.term);
 
 const LANG_NAME = { "It.": "Italian", "Fr.": "French", "Ger.": "German", "Lat.": "Latin" };
 

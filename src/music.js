@@ -249,6 +249,12 @@ function scale(tonic, type, octave = 4) {
   return out;
 }
 
+// A key's scale: minor keys use the harmonic form, whose raised 7th is the
+// leading note.
+function keyScale(tonic, mode, octave) {
+  return scale(tonic, mode === "minor" ? "harmonicMinor" : "major", octave);
+}
+
 // --- Intervals -----------------------------------------------------------
 
 function ordinal(n) {
@@ -403,7 +409,7 @@ function chordTriad(root, quality) {
 // position from the scale that starts on the tonic in `octave`. Minor keys
 // use the harmonic minor, so V is major.
 function diatonicChord(tonic, mode, degree, size, inversion, octave) {
-  const sc = scale(tonic, mode === "minor" ? "harmonicMinor" : "major", octave);
+  const sc = keyScale(tonic, mode, octave);
   const idx = degree - 1;
   const at = (k) => {
     const n = sc[k % 7];
@@ -495,7 +501,7 @@ const api = {
   spelled, spelledToMidi, spelledName, spelledNoteName, sameSpelling, spellingsOf, ACCIDENTAL_WORD, prettyAccidentals, spokenAccidentals, parseSpelled, sameSound,
   diatonic, fromDiatonic, letterInClef,
   keySignature, sigCount, keyUsesFlats, keyAccidental, relativeMajorOf, relativeMinorOf,
-  scale, interval, intervalQuality, intervalSemitones, invertInterval, semitoneCount,
+  scale, keyScale, interval, intervalQuality, intervalSemitones, invertInterval, semitoneCount,
   simpleNumber, ordinal, aOrAn, andList, transpose, chordTriad, triad, seventh, triadQuality, byPitch, degreeName,
   ROMAN_NUMERALS, romanNumeral, romanDegree, parseOrdinal, parseIntervalName,
 };
