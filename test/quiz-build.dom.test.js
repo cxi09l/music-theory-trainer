@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { describe, it, expect, beforeEach } from "vitest";
+import { describe, it, expect, beforeEach, vi } from "vitest";
 
 const { app } = globalThis.MTT;
 const M = globalThis.MTT.music;
@@ -97,5 +97,51 @@ describe("DOM - build-task quiz questions (issue #21)", () => {
     const main = renderBuild(instance, Object.assign({ columns: [[note("C", 0, 4)]], target: [note("G", 0, 4)] }, base));
     [...main.querySelectorAll("button")].find((b) => /don't know/.test(b.textContent)).click();
     expect(main.querySelector(".reveal.idk")).toBeTruthy();
+  });
+});
+
+describe("DOM - build tasks answered on a piano", () => {
+  const triad = {
+    clef: "treble", editableCols: [0], spelling: "exact", ignoreOctave: true,
+    range: { minMidi: M.noteToMidi("A3"), maxMidi: M.noteToMidi("C6") },
+    columns: [[note("C", 0, 4), note("E", 0, 4), note("G", 0, 4)]],
+    target: [note("F", 0, 4), note("A", 0, 4), note("C", 0, 5)],
+  };
+
+  it("takes a chord from a connected MIDI keyboard", async () => {
+    const port = { id: "kbd", name: "Piano", state: "connected", onmidimessage: null };
+    const midi = globalThis.MTT.midiInput.create({
+      navigator: { requestMIDIAccess: () => Promise.resolve({ inputs: new Map([["kbd", port]]), onstatechange: null }) },
+    });
+    await midi.connect();
+    instance.ctx.midi = midi;
+    const main = renderBuild(instance, triad);
+    expect(main.querySelector(".build-piano").textContent).toMatch(/Play the chord on your piano/);
+
+    vi.useFakeTimers();
+    [65, 69, 72].forEach((m, i) => port.onmidimessage({ data: Uint8Array.from([0x90, m, 70]), timeStamp: 1000 + i * 10 }));
+    await vi.advanceTimersByTimeAsync(100);
+    vi.useRealTimers();
+
+    checkBtn(main).click();
+    expect(main.querySelector(".reveal").classList.contains("good")).toBe(true);
+  });
+
+  it("pops up the on-screen piano and takes taps on it", async () => {
+    const main = renderBuild(instance, triad);
+    expect(main.querySelector(".build-piano .kb")).toBeNull();
+    [...main.querySelectorAll("button")].find((b) => /Show piano/.test(b.textContent)).click();
+    await Promise.resolve();
+    const kb = main.querySelector(".build-piano .kb");
+    expect(kb).toBeTruthy();
+    const tap = (m) => {
+      const k = kb.querySelector(`.kb-key[data-midi="${m}"]`);
+      k.dispatchEvent(new MouseEvent("pointerdown", { bubbles: true, button: 0 }));
+      k.dispatchEvent(new MouseEvent("pointerup", { bubbles: true, button: 0 }));
+    };
+    [65, 69, 72, 60, 64, 67].forEach(tap);
+
+    checkBtn(main).click();
+    expect(main.querySelector(".reveal").classList.contains("good")).toBe(true);
   });
 });

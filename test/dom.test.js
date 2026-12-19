@@ -1054,7 +1054,7 @@ async function singTake(readingMidis, { topicId = "g4-aural-sight-sing", task } 
     readingMidis.forEach((m) => capturedCallback({ midi: m, cents: 0, clarity: m == null ? 0.2 : 0.9 }));
     for (let i = 0; i < 18; i++) capturedCallback({ midi: null, cents: 0, clarity: 0 });
 
-    const result = document.querySelector(".mic-seq-result");
+    const result = document.querySelector(".mic-seq-result:not(.piano-practice-result)");
     const rhythmCells = [...result.querySelectorAll(".seq-rhythm-row .seq-note")].map((n) => n.textContent);
     const feedback = result.querySelector(".seq-feedback")?.textContent;
     const scoreBtn = [...document.querySelectorAll(".seq-btn-row button")]

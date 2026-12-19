@@ -587,7 +587,6 @@
         "double octave",
       ];
       const NOTE_NAMES = ["C", "C♯", "D", "D♯", "E", "F", "F♯", "G", "G♯", "A", "A♯", "B"];
-      const BLACK_PCS = new Set([1, 3, 6, 8, 10]);
 
       function midiLabel(midi) {
         const pc = midi % 12, oct = Math.floor(midi / 12) - 1;
@@ -597,22 +596,9 @@
       const card = C.el(`<div class="card"></div>`);
       card.appendChild(C.el(`<h3 style="margin-top:0">Pick two notes</h3>`));
 
-      const kbWrap = C.el(`<div class="iv-kb-wrap"><div class="iv-kb" role="group" aria-label="Two-octave keyboard for exploring intervals"></div></div>`);
-      const kb = kbWrap.querySelector(".iv-kb");
-      const keyEls = [];
-
-      for (let midi = 60; midi <= 84; midi++) {
-        const isBlack = BLACK_PCS.has(midi % 12);
-        const key = document.createElement("button");
-        key.type = "button";
-        key.className = "iv-key" + (isBlack ? " black" : "");
-        key.dataset.midi = String(midi);
-        key.setAttribute("aria-label", midiLabel(midi));
-        key.addEventListener("click", () => pickMidi(midi));
-        kb.appendChild(key);
-        keyEls.push(key);
-      }
-      card.appendChild(kbWrap);
+      const keyboard = global.MTT.ui.keyboard.create({ label: "Two-octave keyboard for exploring intervals", onPress: pickMidi });
+      const keyEls = keyboard.keys();
+      card.appendChild(keyboard.el);
 
       const display = C.el(`<div class="iv-display muted" aria-live="polite">Click a key to choose a starting note.</div>`);
       card.appendChild(display);
