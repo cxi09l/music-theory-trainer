@@ -566,7 +566,10 @@
       objective: "Read and rewrite notation across four clefs",
       requiredTaskForms: ["recognise", "transcribe"],
       prerequisiteIds: ["notation.clef-transposition.g4"],
-      implementations: [family("notation.clefs.four", "recognise")],
+      implementations: [
+        family("notation.clefs.four", "recognise"),
+        family("notation.clefs.octave-rewrite", "recognise"),
+      ],
       status: "partial",
       trackingIssue: 70,
     }),
@@ -598,7 +601,7 @@
       id: "terminology.instruments-voices.g5",
       stage: 5,
       strand: "terminology",
-      objective: "Classify instruments and voices",
+      objective: "Classify instruments and voices, their clefs and sound production",
       requiredTaskForms: ["recognise"],
       prerequisiteIds: ["terminology.instruments.g4"],
       implementations: [family("terminology.instruments-voices", "recognise")],
@@ -612,6 +615,17 @@
       requiredTaskForms: ["calculate", "construct"],
       prerequisiteIds: ["rhythm.metre.g4"],
       implementations: [family("rhythm.metre.irregular", "calculate")],
+      status: "partial",
+      trackingIssue: 70,
+    }),
+    objective({
+      id: "rhythm.irregular-divisions.g5",
+      stage: 5,
+      strand: "rhythm",
+      objective: "Interpret and write irregular divisions of simple time values",
+      requiredTaskForms: ["calculate", "construct"],
+      prerequisiteIds: ["rhythm.metre.g4"],
+      implementations: [family("rhythm.tuplet.irregular", "calculate")],
       status: "partial",
       trackingIssue: 70,
     }),
@@ -777,7 +791,13 @@
     "analysis.score.g8",
   ]);
 
-  const api = { TASK_FORMS, MANIFEST, OPEN_ENDED_ALLOWLIST };
+  // Question families drilled beyond their stage's scope. They map to no
+  // objective, so they never count toward the level estimate.
+  const ENRICHMENT_FAMILIES = Object.freeze([
+    "harmony.cadence.interrupted",
+  ]);
+
+  const api = { TASK_FORMS, MANIFEST, OPEN_ENDED_ALLOWLIST, ENRICHMENT_FAMILIES };
 
   global.MTT = global.MTT || {};
   global.MTT.curriculum = api;

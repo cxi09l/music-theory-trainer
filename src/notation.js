@@ -57,6 +57,8 @@
     breve: "breve", w: "semibreve", h: "minim", q: "crotchet", 8: "quaver", 16: "semiquaver", 32: "demisemiquaver",
   };
 
+  const TUPLET_NAME = { 2: "duplet", 3: "triplet", 4: "quadruplet", 5: "quintuplet", 6: "sextuplet", 7: "septuplet" };
+
   function asColumn(c) { return Array.isArray(c) ? c : [c]; }
   function columnsOf(list) { return (list || []).map(asColumn); }
   function voicesOf(spec) { return spec.voices ? spec.voices.map(columnsOf) : [columnsOf(spec.notes)]; }
@@ -90,12 +92,15 @@
   // Bar lines and tuplets belong to the first voice, figures to the lowest.
   function voiceText(columns, spec, first, lowest) {
     const bars = new Set(first ? spec.barlines || [] : []);
-    const tupletCols = new Set();
-    (first ? spec.tuplets || [] : []).forEach(([a, b]) => { for (let i = a; i <= b; i++) tupletCols.add(i); });
+    const tupletCols = new Map();
+    (first ? spec.tuplets || [] : []).forEach(([a, b]) => {
+      const word = TUPLET_NAME[b - a + 1] || (b - a + 1) + "-note tuplet";
+      for (let i = a; i <= b; i++) tupletCols.set(i, word);
+    });
     const items = [];
     columns.forEach((col, i) => {
       let t = columnText(col, lowest && spec.figures ? spec.figures[i] : null);
-      if (tupletCols.has(i)) t += " (triplet)";
+      if (tupletCols.has(i)) t += " (" + tupletCols.get(i) + ")";
       items.push(t);
       if (bars.has(i) && i < columns.length - 1) items.push("bar line");
     });
