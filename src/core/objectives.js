@@ -51,6 +51,7 @@
       if (typeof question[field] === "string") question[field] = pretty(question[field]);
     });
     if (Array.isArray(question.choices)) question.choices = question.choices.map(pretty);
+    if (typeof question.a11yText === "string") question.a11yText = M.spokenAccidentals(question.a11yText);
     return question;
   }
 

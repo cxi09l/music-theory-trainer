@@ -125,8 +125,9 @@ describe("content generators - property/smoke tests", () => {
       const q = topic.questions(r);
       if (/descending/i.test(q.prompt)) {
         found = true;
-        expect(q.answer).toMatch(/Natural minor/);
+        expect(q.answer).toMatch(/natural minor/);
       }
+      if (/ascending/i.test(q.prompt)) expect(q.answer).toBe("6th and 7th both raised");
     }
     expect(found).toBe(true);
   });
@@ -193,10 +194,8 @@ describe("content generators - property/smoke tests", () => {
       expect(q.prompt.toLowerCase()).not.toContain("duplet");
       const m = q.prompt.match(/<b>(\d+\/\d+)<\/b>/);
       if (m) sigsSeen.add(m[1]);
-      if (/triplet/i.test(q.prompt)) {
-        sawTriplet = true;
-        expect(q.answer).toBe("3 notes in the time of 2");
-      }
+      if (/triplet/i.test(q.prompt)) sawTriplet = true;
+      if (/What does <b>a triplet<\/b> mean/.test(q.prompt)) expect(q.answer).toBe("3 notes in the time of 2");
     }
     for (const sig of ["2/2", "3/2", "4/2", "3/8"]) expect(sigsSeen.has(sig), `never saw ${sig}`).toBe(true);
     expect(sawTriplet).toBe(true);
@@ -255,7 +254,8 @@ describe("content generators - property/smoke tests", () => {
       if (!/best harmonises the cadence/.test(q.prompt)) continue;
       sawCadenceHarmony = true;
       const key = q.prompt.match(/<b>([A-G][#b]?) major<\/b>/)[1];
-      const [m1, m2] = q.a11yText.match(/major: ([A-G][#b]?) then ([A-G][#b]?)\./).slice(1);
+      const [m1, m2] = q.a11yText.match(/major: ([A-G](?: sharp| flat)?) then ([A-G](?: sharp| flat)?)\./).slice(1)
+        .map((n) => n.replace(" sharp", "#").replace(" flat", "b"));
       const pc1 = pcOfNote(m1);
       const pc2 = pcOfNote(m2);
       const consistent = q.choices.filter((choice) => {

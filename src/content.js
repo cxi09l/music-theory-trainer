@@ -218,11 +218,11 @@
   // "Raise the 7th to make <root> harmonic minor" - the natural minor scale is
   // shown with only its 7th degree editable.
   function buildHarmonicSeventhQuestion(rng) {
-    const root = pick(rng, ["A", "E", "D", "B", "G"]);
+    const root = pick(rng, GRADE3_MINOR_KEYS);
     const natural = M.scale(root, "naturalMinor");
     const target = M.scale(root, "harmonicMinor");
     return buildQ({
-      prompt: `This is the <b>${root} natural minor</b> scale. Raise its <b>7th</b> to make <b>${root} harmonic minor</b> (use Shift+↑ to add the sharp).`,
+      prompt: `This is the <b>${root} natural minor</b> scale. Raise its <b>7th</b> a semitone to make <b>${root} harmonic minor</b> (Shift+↑ raises the note).`,
       a11yText: `The ${root} natural minor scale is shown. Raise the seventh degree a semitone to make ${root} harmonic minor.`,
       columns: natural.map((n) => [n]),
       editableCols: [6],
@@ -326,26 +326,54 @@
   // the grades that introduce them.
   const VALUE_PAIRS_DEMI = [
     ["semiquaver", "demisemiquavers", 2], ["quaver", "demisemiquavers", 4],
-    ["crotchet", "demisemiquavers", 8], ["minim", "demisemiquavers", 16],
+    ["crotchet", "demisemiquavers", 8], ["minim", "demisemiquavers", 16], ["semibreve", "demisemiquavers", 32],
   ];
   const VALUE_PAIRS_BREVE = [
     ["breve", "semibreves", 2], ["breve", "minims", 4], ["breve", "crotchets", 8], ["breve", "quavers", 16],
+    ["breve", "semiquavers", 32],
   ];
+  // Asked both ways round: how many short notes fill a long one, and which long
+  // note a run of short ones adds up to. Wrong names come from the same pairs,
+  // so no grade meets a value it has not learned.
   function noteValueQuestion(rng, pairs) {
-    const [big, small, n] = pick(rng, pairs || VALUE_PAIRS);
+    const set = pairs || VALUE_PAIRS;
+    const [big, small, n] = pick(rng, set);
     const smallSingular = small.replace(/s$/, "");
+    const explanation = `A ${big} lasts <b>${n} ${small}</b>. ${noteValueGlyph(big)} = ${n} × ${noteValueGlyph(smallSingular)}`;
+    if (rng.bool()) {
+      const names = [...new Set(set.flatMap(([b, s]) => [b, s.replace(/s$/, "")]))];
+      // With one long value in the set, asking for it would always have the
+      // same answer, so ask for the short one instead.
+      if (set.every(([b]) => b === big)) {
+        return {
+          prompt: `Which note fits exactly <b>${n}</b> times into a <b>${noteValueGlyph(big)}${big}</b>?`,
+          a11yText: `Which note fits exactly ${n} times into a ${big}?`,
+          choices: choices(rng, smallSingular, names.filter((v) => v !== big)),
+          answer: smallSingular,
+          explanation,
+        };
+      }
+      return {
+        prompt: `Which single note lasts as long as <b>${n} ${noteValueGlyph(smallSingular)}${small}</b>?`,
+        a11yText: `Which single note lasts as long as ${n} ${small}?`,
+        choices: choices(rng, big, names.filter((v) => v !== smallSingular)),
+        answer: big,
+        explanation,
+      };
+    }
     return {
       prompt: `How many <b>${noteValueGlyph(smallSingular)}${small}</b> fit in a <b>${noteValueGlyph(big)}${big}</b>?`,
       a11yText: `How many ${small} fit in a ${big}?`,
-      choices: choices(rng, String(n), ["1", "2", "3", "4", "6", "8", "16"]),
+      choices: choices(rng, String(n), ["1", "2", "3", "4", "6", "8", "16", "32"]),
       answer: String(n),
-      explanation: `A ${big} lasts <b>${n} ${small}</b>. ${noteValueGlyph(big)} = ${n} × ${noteValueGlyph(smallSingular)}`,
+      explanation,
     };
   }
 
   const TS_PAIRS = [
     ["E", "F", "semitone"], ["B", "C", "semitone"], ["C", "D", "tone"], ["F", "G", "tone"],
     ["G", "A", "tone"], ["A", "B", "tone"], ["D", "E", "tone"], ["C", "C#", "semitone"], ["F", "F#", "semitone"],
+    ["E", "F#", "tone"], ["B", "C#", "tone"], ["Bb", "C", "tone"], ["A", "Bb", "semitone"], ["F#", "G", "semitone"],
   ];
   function toneSemitoneQuestion(rng) {
     const [a, b, ans] = pick(rng, TS_PAIRS);
@@ -419,18 +447,28 @@
   }
 
   const MINOR_FORMS = [["naturalMinor", "natural minor"], ["harmonicMinor", "harmonic minor"], ["melodicMinorAsc", "melodic (ascending) minor"]];
-  function melodicMinorDescendingQuestion(rng) {
+  const MELODIC_FORMS = {
+    natural: "Neither raised (as in natural minor)",
+    harmonic: "Only the 7th raised",
+    raised: "6th and 7th both raised",
+  };
+  // The raised 6th and 7th appear only going up, so both directions are asked.
+  function melodicMinorQuestion(rng) {
     const root = pick(rng, ["A", "D", "E", "G", "C", "B"]);
-    const notes = M.scale(root, "naturalMinor").slice().reverse();
+    const up = rng.bool();
+    const notes = up ? M.scale(root, "melodicMinorAsc") : M.scale(root, "naturalMinor").slice().reverse();
+    const dir = up ? "ascending" : "descending";
     const spec = { clef: "treble", notes };
-    const correct = "Natural minor (6th and 7th both lowered)";
-    const distractors = ["Harmonic minor (7th raised, 6th lowered)", "Melodic minor ascending (6th and 7th both raised)"];
+    const correct = up ? MELODIC_FORMS.raised : MELODIC_FORMS.natural;
+    const explanation = up
+      ? `Ascending, melodic minor raises both the 6th and the 7th: the raised 7th gives a leading note that pulls <i>upward</i> into the tonic, and raising the 6th as well avoids the awkward augmented 2nd of harmonic minor. Coming down, both revert to <b>${root} natural minor</b>.`
+      : `Descending, melodic minor drops the raised 6th and 7th used going up - that raised leading note only serves to pull <i>upward</i> into the tonic, so it isn't needed coming down. ${root} melodic minor descending is spelled identically to <b>${root} natural minor</b>.`;
     return {
-      prompt: `<b>${root} melodic minor, descending</b> - which notes does it use?` + staffBlock(spec),
-      a11yText: a11y(`${root} melodic minor descending - which notes does it use?`, spec),
-      choices: choices(rng, correct, [correct, ...distractors]),
+      prompt: `<b>${root} melodic minor, ${dir}</b> - which notes does it use?` + staffBlock(spec),
+      a11yText: a11y(`${root} melodic minor ${dir} - which notes does it use?`, spec),
+      choices: choices(rng, correct, Object.values(MELODIC_FORMS)),
       answer: correct,
-      explanation: `Descending, melodic minor drops the raised 6th and 7th used going up - that raised leading note only serves to pull <i>upward</i> into the tonic, so it isn't needed coming down. ${root} melodic minor descending is spelled identically to <b>${root} natural minor</b>.`,
+      explanation,
       audio: () => audio().sequence(notes),
     };
   }
@@ -577,7 +615,7 @@
     const spec = { clef: "treble", notes: [noteA, noteB], accidentals: "all" };
     return {
       prompt: `Which note is the same pitch (the <b>enharmonic equivalent</b>) as <b>${e.a}</b>?`,
-      choices: choices(rng, e.b, ENHARM_POOL),
+      choices: choices(rng, e.b, ENHARM_POOL, 4, { excludeEnharmonic: true }),
       answer: e.b,
       explanation: `<b>${e.a}</b> and <b>${e.b}</b> are enharmonic - the same key on the piano spelled differently: ${e.why}. The spelling you choose depends on the key: every scale must use one of each letter name, which sometimes forces double accidentals (e.g. the leading note of G# minor is F𝄪, not G).` + staffBlock(spec) + kbBlock([M.spelledToMidi(noteA), M.spelledToMidi(noteB)]),
       audio: () => audio().note(M.noteToMidi(e.play)),
@@ -607,30 +645,70 @@
       explanation: `<b>${t.sig}</b> is <b>${t.cat}</b>: ${t.why}.`,
     };
   }
+  // Lengths in demisemiquavers. A double dot adds half and then a quarter, so
+  // only a unit a quarter of the note's length or shorter gives a whole count.
+  const DOTTABLE = [["quaver", 4], ["crotchet", 8], ["minim", 16], ["semibreve", 32], ["breve", 64]];
+  const DOT_UNITS = [["demisemiquaver", 1], ["semiquaver", 2], ["quaver", 4], ["crotchet", 8]];
   function dottedValueQuestion(rng) {
-    const [name, sq] = pick(rng, [["crotchet", 4], ["minim", 8], ["semibreve", 16]]);
-    const dd = sq + sq / 2 + sq / 4;
-    const distractors = [String(sq), String(sq + sq / 2), String(sq * 2), String(dd + 1)];
+    const [name, len] = pick(rng, DOTTABLE);
+    const [unit, size] = pick(rng, DOT_UNITS.filter(([, u]) => u * 4 <= len));
+    const base = len / size;
+    const dd = base + base / 2 + base / 4;
+    const distractors = [String(base), String(base + base / 2), String(base * 2), String(dd + 1)];
     return {
-      prompt: `A <b>double-dotted ${name}</b> lasts how many semiquavers?`,
+      prompt: `A <b>double-dotted ${name}</b> lasts how many ${unit}s?`,
       choices: choices(rng, String(dd), distractors),
       answer: String(dd),
-      explanation: `A ${name} is ${sq} semiquavers. The first dot adds half (${sq / 2}), the second dot adds half again (${sq / 4}): ${sq} + ${sq / 2} + ${sq / 4} = <b>${dd}</b>.`,
+      explanation: `A ${name} is ${base} ${unit}s. The first dot adds half (${base / 2}), the second dot adds half again (${base / 4}): ${base} + ${base / 2} + ${base / 4} = <b>${dd}</b>.`,
     };
   }
-  const TUPLETS = [
-    { q: "a duplet", a: "2 notes in the time of 3", d: ["3 notes in the time of 2", "2 notes in the time of 4", "4 notes in the time of 3"], why: "it squeezes two equal notes into a space that normally holds three, so it appears in compound time" },
-    { q: "a triplet", a: "3 notes in the time of 2", d: ["2 notes in the time of 3", "3 notes in the time of 4", "3 notes in the time of 1"], why: "it fits three equal notes into the time of two, so it appears in simple time" },
-  ];
-  const TRIPLET_ONLY = TUPLETS.filter((t) => t.q === "a triplet");
-  const DUPLET_ONLY = TUPLETS.filter((t) => t.q === "a duplet");
-  function tupletQuestion(rng, pool) {
-    const t = pick(rng, pool || TUPLETS);
+  // `fills` maps each value to the note one group of it lasts, then two groups.
+  const TUPLETS = {
+    triplet: {
+      played: 3, normal: 2,
+      a: "3 notes in the time of 2", d: ["2 notes in the time of 3", "3 notes in the time of 4", "3 notes in the time of 1"],
+      why: "it fits three equal notes into the time of two, so it appears in simple time",
+      fills: { semiquaver: ["quaver", "crotchet"], quaver: ["crotchet", "minim"], crotchet: ["minim", "semibreve"], minim: ["semibreve"] },
+    },
+    duplet: {
+      played: 2, normal: 3,
+      a: "2 notes in the time of 3", d: ["3 notes in the time of 2", "2 notes in the time of 4", "4 notes in the time of 3"],
+      why: "it squeezes two equal notes into a space that normally holds three, so it appears in compound time",
+      fills: { semiquaver: ["dotted quaver", "dotted crotchet"], quaver: ["dotted crotchet", "dotted minim"], crotchet: ["dotted minim"] },
+    },
+  };
+  const SPAN_NAMES = ["semibreve", "minim", "crotchet", "quaver", "dotted minim", "dotted crotchet", "dotted quaver"];
+  function tupletQuestion(rng, kind) {
+    const t = TUPLETS[kind];
+    const form = rng.int(0, 2);
+    if (form === 0) {
+      return {
+        prompt: `What does <b>a ${kind}</b> mean?`,
+        choices: choices(rng, t.a, t.d),
+        answer: t.a,
+        explanation: `A ${kind} means <b>${t.a}</b> - ${t.why}.`,
+      };
+    }
+    const v = pick(rng, Object.keys(t.fills));
+    const groups = rng.int(1, t.fills[v].length);
+    const target = t.fills[v][groups - 1];
+    const explanation = `A ${kind} plays <b>${t.played}</b> ${v}s in the time of <b>${t.normal}</b> ordinary ones, which together make a <b>${t.fills[v][0]}</b>.`
+      + (groups > 1 ? ` Two groups make a <b>${target}</b>.` : "");
+    if (form === 1) {
+      const group = groups > 1 ? `Two ${kind}s of ${v}s, one after the other,` : `A ${kind} of ${t.played} ${v}s`;
+      return {
+        prompt: `${group} last${groups > 1 ? "" : "s"} as long as which single note?`,
+        choices: choices(rng, target, SPAN_NAMES.filter((n) => n !== v)),
+        answer: target,
+        explanation,
+      };
+    }
+    const n = String(t.played * groups);
     return {
-      prompt: `What does <b>${t.q}</b> mean?`,
-      choices: choices(rng, t.a, t.d),
-      answer: t.a,
-      explanation: `${t.q[0].toUpperCase() + t.q.slice(1)} means <b>${t.a}</b> - ${t.why}.`,
+      prompt: `How many ${kind} ${v}s fill a ${target}?`,
+      choices: choices(rng, n, ["1", "2", "3", "4", "6", "8"]),
+      answer: n,
+      explanation,
     };
   }
   // Grade 4 also drills the breve (the longest common value) by value.
@@ -761,8 +839,9 @@
     { sig: "7/4", beats: 7, unit: "crotchet", group: "4+3 or 3+4" },
   ];
   function irregularTimeQuestion(rng) {
-    if (rng.bool(0.45)) {
-      const t = pick(rng, IRREGULAR_TIMES);
+    const t = pick(rng, IRREGULAR_TIMES);
+    const form = rng.int(0, 2);
+    if (form === 0) {
       return {
         prompt: `How many ${t.unit} beats are in a bar of <b>${t.sig}</b>?`,
         choices: choices(rng, String(t.beats), ["4", "5", "6", "7", "8"]),
@@ -771,12 +850,20 @@
         meta: { type: "timesig" },
       };
     }
-    const odd = pick(rng, IRREGULAR_TIMES);
+    if (form === 1) {
+      return {
+        prompt: `In <b>${t.sig}</b>, which note value is counted as one beat?`,
+        choices: choices(rng, t.unit, ["minim", "crotchet", "quaver", "semiquaver"]),
+        answer: t.unit,
+        explanation: `In irregular time the bottom number names the note value counted, so <b>${t.sig}</b> counts in <b>${t.unit}s</b>; the top number says there are ${t.beats} of them, grouped unevenly (often ${t.group}).`,
+        meta: { type: "timesig" },
+      };
+    }
     return {
       prompt: `Which of these is an <b>irregular</b> (asymmetric) time signature?`,
-      choices: choices(rng, odd.sig, ["2/4", "3/4", "4/4", "6/8", "9/8", "12/8"]),
-      answer: odd.sig,
-      explanation: `<b>${odd.sig}</b> is irregular: its beats group unevenly (${odd.group}). The others divide cleanly into twos (simple/compound duple), threes (triple) or fours. Holst put 'Mars' in five and Brubeck's 'Take Five' is in 5/4.`,
+      choices: choices(rng, t.sig, ["2/4", "3/4", "4/4", "6/8", "9/8", "12/8"]),
+      answer: t.sig,
+      explanation: `<b>${t.sig}</b> is irregular: its beats group unevenly (${t.group}). The others divide cleanly into twos (simple/compound duple), threes (triple) or fours. Holst put 'Mars' in five and Brubeck's 'Take Five' is in 5/4.`,
       meta: { type: "timesig" },
     };
   }
@@ -2201,7 +2288,7 @@
           what: "<p>The <b>bottom</b> number still names the beat by how many fill a semibreve: 2 = minim, 4 = crotchet, 8 = quaver. So <b>2/2</b> is two minim beats, <b>3/2</b> three, <b>4/2</b> four, and <b>3/8</b> three quaver beats. A <b>triplet</b> fits three equal notes into the time of two, marked with a small <b>3</b>.</p>",
           questions: QM([
             Q("rhythm.time-signature.simple.g2", "Interpret Grade 2 time signatures", "rhythm", "calculate", 2, (rng) => simpleTimeQuestion(rng, GRADE2_TIME_SIGS)),
-            Q("rhythm.tuplet.triplet", "Recognise triplets", "rhythm", "recognise", 2, (rng) => tupletQuestion(rng, TRIPLET_ONLY)),
+            Q("rhythm.tuplet.triplet", "Recognise triplets", "rhythm", "recognise", 2, (rng) => tupletQuestion(rng, "triplet")),
           ], (rng) => rng.bool(0.75) ? 0 : 1),
         },
         {
@@ -2242,7 +2329,7 @@
           what: "<p><b>Natural</b> minor uses the key signature as-is; <b>harmonic</b> minor raises the 7th (making an augmented 2nd); <b>melodic</b> minor raises the 6th and 7th ascending, reverting descending.</p>",
           questions: QM([
             Q("keys.minor-scale.construct-leading-note", "Construct the harmonic-minor leading note", "keys", "construct", 3, buildHarmonicSeventhQuestion),
-            Q("keys.minor-scale.melodic-descending", "Recognise descending melodic minor", "keys", "recognise", 3, melodicMinorDescendingQuestion),
+            Q("keys.minor-scale.melodic-descending", "Recognise melodic minor in each direction", "keys", "recognise", 3, melodicMinorQuestion),
             Q("keys.minor-scale.forms", "Distinguish the three minor-scale forms", "keys", "recognise", 3, minorFormQuestion),
           ], (rng) => { const r = rng.next(); return r < 0.25 ? 0 : r < 0.45 ? 1 : 2; }),
         },
@@ -2320,7 +2407,7 @@
         {
           id: "g4-double-acc", title: "Double sharps/flats & enharmonics",
           why: "Double accidentals keep spelling consistent inside a key - the leading note of G# minor is F𝄪, not G, because every scale needs one of each letter name.",
-          what: "<p>A <b>double sharp (𝄪)</b> raises a note two semitones; a <b>double flat (𝄫)</b> lowers it two. Two notes that sound identical but are spelled differently - like F𝄪 and G, or G# and A♭ - are <b>enharmonic equivalents</b>. Which spelling you use depends on the key and the musical direction.</p>",
+          what: "<p>A <b>double sharp (𝄪)</b> raises a note two semitones; a <b>double flat (𝄫)</b> lowers it two. Two notes that sound identical but are spelled differently - like F𝄪 and G, or G♯ and A♭ - are <b>enharmonic equivalents</b>. Which spelling you use depends on the key and the musical direction.</p>",
           questions: Q("notation.enharmonic.double-accidentals", "Resolve double accidentals and enharmonics", "notation", "calculate", 4, enharmonicQuestion),
         },
         {
@@ -2330,7 +2417,7 @@
           questions: QM([
             Q("rhythm.note-values.breve", "Relate the breve to shorter values", "rhythm", "calculate", 4, breveValueQuestion),
             Q("rhythm.note-values.double-dotted", "Calculate double-dotted note values", "rhythm", "calculate", 4, dottedValueQuestion),
-            Q("rhythm.tuplet.duplet", "Recognise duplets", "rhythm", "recognise", 4, (rng) => tupletQuestion(rng, DUPLET_ONLY)),
+            Q("rhythm.tuplet.duplet", "Recognise duplets", "rhythm", "recognise", 4, (rng) => tupletQuestion(rng, "duplet")),
             Q("rhythm.metre.simple-compound.g4", "Classify stage-four metres", "rhythm", "recognise", 4, timeClassifyQuestion),
           ], (rng) => rng.int(0, 3)),
         },
@@ -2384,7 +2471,7 @@
           why: "Naming chords by Roman numeral and inversion, and hearing the cadences at phrase-ends, is the gateway to all the harmony in Grades 6-8.",
           what: "<p>Identify the triads on <b>I, ii, IV and V</b> in root position and first/second inversion. Recognise three cadences in C, G, D and F major: <b>perfect</b> (V-I), <b>plagal</b> (IV-I) and <b>imperfect</b> (ending on V). The <b>interrupted</b> cadence (V-vi) appears now and then as an extra, marked <i>Beyond Grade 5</i>; it does not count toward your Grade 5 level.</p><p class=\"muted\" style=\"font-size:.9em\"><b>Why these names?</b> 'Perfect' (V-I) is the most conclusive landing - both chords root-position, ending on the 'perfect' stability of the tonic. 'Plagal' (IV-I) comes from Greek <i>plagios</i> (oblique); it was the 'Amen' cadence of church music, approaching home from the subdominant below rather than the dominant above - quieter and less forceful. 'Interrupted' (V-vi) tricks the ear: the dominant sets up an expected resolution to I, then goes somewhere else instead.</p>",
           questions: QM([
-            Q("harmony.dominant-seventh.construct", "Construct dominant seventh chords", "harmony", "construct", 5, (rng) => buildDominantSeventhQuestion(rng, ["C", "G", "F", "D"])),
+            Q("harmony.dominant-seventh.construct", "Construct dominant seventh chords", "harmony", "construct", 5, (rng) => buildDominantSeventhQuestion(rng, ALL_MAJOR_KEYS)),
             Q("harmony.chord.function-inversion", "Identify chord function and inversion", "harmony", "calculate", 5, chordIdQuestion),
             Q("harmony.cadence.identify", "Identify cadence types", "harmony", "recognise", 5, g5CadenceQuestion),
             Q("harmony.cadence.choose-chords", "Choose chords at cadence points", "harmony", "calculate", 5, cadenceHarmonyQuestion),

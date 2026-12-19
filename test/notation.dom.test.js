@@ -72,7 +72,7 @@ describe("notation - placeholder", () => {
 describe("notation - describe", () => {
   it("is unchanged for a plain pitch spec", () => {
     expect(N.describe({ clef: "treble", keySignature: M.keySignature("D", "major"), notes: [sp("D", 0, 4), [sp("F", 1, 4), sp("A", 0, 4)]] }))
-      .toBe("Treble clef, key signature 2 sharps. Notes: D4, F#4 and A4.");
+      .toBe("Treble clef, key signature 2 sharps. Notes: D4, F sharp 4 and A4.");
   });
 
   it("states time signature, durations, rests, ties, bar lines and beams", () => {
