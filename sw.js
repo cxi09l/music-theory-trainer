@@ -1,0 +1,132 @@
+/* sw.js - offline support.
+ *
+ * Precaches the whole app on install, then answers app requests network-first
+ * so an online visit always gets the deployed build and an offline one gets
+ * the last copy that loaded. Requests outside SHELL (GitHub sync, other sites)
+ * are left to the browser.
+ */
+"use strict";
+
+const CACHE_PREFIX = "motif-shell-";
+const CACHE = CACHE_PREFIX + "v1";
+
+const SHELL = [
+  "index.html",
+  "styles.css",
+  "manifest.webmanifest",
+  "icons/icon.svg",
+  "icons/icon-180.png",
+  "icons/icon-192.png",
+  "icons/icon-512.png",
+  "src/core/rng.js",
+  "src/music.js",
+  "src/core/objectives.js",
+  "src/core/validate.js",
+  "src/core/diagnose.js",
+  "src/notation.js",
+  "src/staff-editor.js",
+  "src/audio.js",
+  "src/audio-piano.js",
+  "src/audio-input.js",
+  "src/midi-input.js",
+  "src/rhythm-grade.js",
+  "src/sing-grade.js",
+  "src/core/srs.js",
+  "src/core/curriculum-manifest.js",
+  "src/core/analytics.js",
+  "src/core/storage.js",
+  "src/core/quiz-resume.js",
+  "src/core/persist.js",
+  "src/core/gist.js",
+  "src/labs.js",
+  "src/content.js",
+  "src/aural-generators.js",
+  "src/aural-content.js",
+  "src/core/session.js",
+  "src/core/placement.js",
+  "src/core/state.js",
+  "src/ui/icons.js",
+  "src/ui/components.js",
+  "src/ui/keyboard.js",
+  "src/ui/curriculum-dashboard.js",
+  "src/ui/lab-visuals.js",
+  "src/ui/lab.js",
+  "src/ui/router.js",
+  "src/ui/views/data.js",
+  "src/ui/views/home.js",
+  "src/ui/views/learn.js",
+  "src/ui/views/quiz.js",
+  "src/ui/views/placement.js",
+  "src/ui/views/explainer.js",
+  "src/ui/views/playground.js",
+  "src/ui/views/progress.js",
+  "src/ui/views/reference.js",
+  "src/ui/views/aural.js",
+  "src/ui/app.js",
+  "src/main.js",
+  "src/vendor/vexflow-bravura.js",
+  "src/vendor/webaudiofont-player.js",
+  "src/vendor/piano-fluidr3.js",
+];
+
+const base = new URL("./", self.location.href);
+const shellUrls = new Set(SHELL.map((path) => new URL(path, base).href));
+const indexUrl = new URL("index.html", base).href;
+
+// The app routes by hash, so the scope root and index.html are one page.
+function cacheKey(request) {
+  const url = new URL(request.url);
+  url.hash = "";
+  url.search = "";
+  if (url.href === base.href) return indexUrl;
+  return shellUrls.has(url.href) ? url.href : null;
+}
+
+async function store(cache, key, response) {
+  const etag = response.headers.get("etag");
+  const stored = etag && await cache.match(key);
+  if (stored && stored.headers.get("etag") === etag) return;
+  await cache.put(key, response);
+}
+
+self.addEventListener("install", (event) => {
+  event.waitUntil(
+    caches.open(CACHE)
+      .then((cache) => cache.addAll([...shellUrls].map((url) => new Request(url, { cache: "no-cache" }))))
+      .then(() => self.skipWaiting()),
+  );
+});
+
+self.addEventListener("activate", (event) => {
+  event.waitUntil((async () => {
+    const names = await caches.keys();
+    await Promise.all(names
+      .filter((name) => name.startsWith(CACHE_PREFIX) && name !== CACHE)
+      .map((name) => caches.delete(name)));
+    const cache = await caches.open(CACHE);
+    const entries = await cache.keys();
+    await Promise.all(entries
+      .filter((request) => !shellUrls.has(request.url))
+      .map((request) => cache.delete(request)));
+    await self.clients.claim();
+  })());
+});
+
+self.addEventListener("fetch", (event) => {
+  const request = event.request;
+  if (request.method !== "GET") return;
+  const key = cacheKey(request);
+  if (!key) return;
+  event.respondWith((async () => {
+    const cache = await caches.open(CACHE);
+    try {
+      const response = await fetch(request);
+      if (response.ok) event.waitUntil(store(cache, key, response.clone()));
+      return response;
+    } catch (error) {
+      const cached = await cache.match(key);
+      if (cached) return cached;
+      throw error;
+    }
+  })());
+});

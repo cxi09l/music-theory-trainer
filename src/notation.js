@@ -50,6 +50,7 @@
   const M = global.MTT.music;
 
   const VENDOR_SRC = "src/vendor/vexflow-bravura.js";
+  const FONTS = ["Bravura", "Academico"];
   const SPACE = 10; // VexFlow's stave-line spacing in its own units
   const DISPLAY_SCALE = 1.2;
   const ACC_CODE = { "-2": "bb", "-1": "b", "0": "n", "1": "#", "2": "##" };
@@ -192,11 +193,15 @@
   function load() {
     if (_loading) return _loading;
     _loading = (global.VexFlow ? Promise.resolve() : injectVendor())
-      .then(() => global.VexFlow.loadFonts("Bravura", "Academico").catch(() => {
-        // No FontFace API (jsdom): glyphs still lay out from VexFlow's metrics.
-      }))
+      // The bundle registers both fonts from embedded data URIs on load;
+      // VexFlow.loadFonts would fetch second copies from a CDN.
       .then(() => {
-        global.VexFlow.setFonts("Bravura", "Academico");
+        const fonts = global.document && global.document.fonts;
+        if (!fonts || !fonts.load) return; // jsdom: glyphs lay out from VexFlow's metrics
+        return Promise.all(FONTS.map((f) => fonts.load('16px "' + f + '"'))).catch(() => {});
+      })
+      .then(() => {
+        global.VexFlow.setFonts(...FONTS);
         _ready = true;
       });
     _loading.catch(() => { _loading = null; });
