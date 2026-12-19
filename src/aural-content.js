@@ -1190,8 +1190,6 @@
 
   function g6EchoTwoPartQuestion(rng) { return twoPartEchoQuestion(rng, "top", "Grade 6"); }
 
-  // In the exam the other part plays along. Here it stops when the take
-  // starts, because the mic can't separate a voice from the piano under it.
   const SOLO_TAKE_NOTE = "The other part stops when you start singing, so the mic hears only you; in the exam it plays along.";
 
   function g6SightSingQuestion(rng) {

@@ -41,7 +41,7 @@ class MttCaptureProcessor extends AudioWorkletProcessor {
     if (!ch) return true;
     for (let i = 0; i < ch.length; i++) {
       this.ring[this.write] = ch[i];
-      this.write = (this.write + 1) % this.ring.length;
+      if (++this.write === this.ring.length) this.write = 0;
       this.frames++;
       if (--this.untilHop === 0) {
         this.untilHop = this.hop;

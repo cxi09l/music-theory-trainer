@@ -67,23 +67,19 @@
     piano: "The piano sounded while the mic was listening, so this take can't be scored as singing. Find the notes first, then sing without playing.",
   };
 
-  // Calls onBleed("playback" | "piano") the first time the app starts a sound,
-  // or, with watchPiano, a connected MIDI piano plays a note. Returns a stop
+  // Calls onBleed("playback" | "piano") whenever the app starts a sound or,
+  // with watchPiano, a connected MIDI piano plays a note. Returns a stop
   // function.
   function watchBleed(ctx, watchPiano, onBleed) {
     const stops = [];
-    let fired = false;
-    function bleed(reason) {
-      if (fired) return;
-      fired = true;
-      onBleed(reason);
-    }
-    if (ctx.audio && ctx.audio.onSound) stops.push(ctx.audio.onSound(function () { bleed("playback"); }));
+    if (ctx.audio && ctx.audio.onSound) stops.push(ctx.audio.onSound(function () { onBleed("playback"); }));
     const midi = watchPiano && connectedPiano(ctx);
-    if (midi) stops.push(midi.subscribe(function (e) { if (e.type === "noteon") bleed("piano"); }));
+    if (midi) stops.push(midi.subscribe(function (e) { if (e.type === "noteon") onBleed("piano"); }));
     return function () { stops.forEach(function (stop) { stop(); }); };
   }
 
+  // Best-effort: a stale audio graph that can't be cancelled cleanly during
+  // rapid replays or view switches must not stop the next sound.
   function silence(ctx) {
     if (ctx.audio && ctx.audio.cancel) { try { ctx.audio.cancel(); } catch { /* ok */ } }
   }
@@ -233,8 +229,6 @@
       lockTake(false);
     }
 
-    // While a take is running nothing else may sound: the question's replay
-    // buttons and the piano practice button are disabled.
     let practiceBtn = null;
     function lockTake(locked) {
       if (lockPlayback) lockPlayback(locked);
@@ -415,8 +409,6 @@
       return actRow;
     }
 
-    // A take the mic shared with other sound: show why and offer a retry, but
-    // no "Score it".
     function voidTake(reason) {
       if (finished) return;
       finished = true;
@@ -497,7 +489,7 @@
       startBtn.disabled = true;
       lockClefChoice(true);
       lockTake(true);
-      if (cancelPiano) cancelPiano();
+      if (cancelPiano) { cancelPiano(); cancelPiano = null; }
       silence(ctx);
       readings = [];
       hasSang = false;
@@ -506,7 +498,7 @@
       listening = false;
 
       if (hasAutoPlay) {
-        if (!(await soundReady(ctx, statusEl))) return;
+        if (!(await soundReady(ctx, statusEl))) { lockTake(false); return; }
         // Phase 1: play the phrase with the mic CLOSED. On Android, getUserMedia
         // switches the OS audio session to communication mode, which ducks/cuts
         // any sound currently playing — even on a separate AudioContext — so the
@@ -962,8 +954,6 @@
       if (pianoTap) pianoTap.disabled = locked;
     }
 
-    // Piano taps through the speakers are the rhythm itself, so only app
-    // playback voids a clap take.
     function voidTake(reason) {
       if (finished) return;
       finished = true;
@@ -1075,7 +1065,7 @@
       finished = false; listening = false; hasClapped = false;
       maxEnergy = 0; frames = []; lastLoudT = 0;
       resultEl.hidden = true;
-      if (!(await soundReady(ctx, statusEl))) return;
+      if (!(await soundReady(ctx, statusEl))) { lockTake(false); return; }
       startBtn.textContent = "▶ Playing…";
       statusEl.textContent = "Listen carefully…";
       silence(ctx);
@@ -1090,6 +1080,8 @@
         if (!(await beginListening())) return;
         frames = []; hasClapped = false; maxEnergy = 0;
         listening = true;
+        // Piano taps through the speakers are the rhythm itself, so only app
+        // playback voids a clap take.
         stopBleedWatch = watchBleed(ctx, false, voidTake);
         maxTimer = global.setTimeout(finishAttempt, MAX_LISTEN_MS);
         startBtn.textContent = "👏 Clap now!";
@@ -1301,11 +1293,7 @@
       : ctx.session.build({ content: ctx.content, settings, srsMap: srsSnapshot, rng, now, length: sessionLength });
 
     function playQuestionAudio(q, slower) {
-      if (ctx.audio && ctx.audio.cancel) {
-        // Best-effort only: replay should still continue if a stale audio graph
-        // can't be cancelled cleanly during rapid replays or view switches.
-        try { ctx.audio.cancel(); } catch { /* ok */ }
-      }
+      silence(ctx);
       if (slower) withStretchedAudio(SLOW_REPLAY_FACTOR, function () { safe(q.audio); });
       else safe(q.audio);
     }

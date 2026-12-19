@@ -32,8 +32,23 @@
   let readyWaiters = [];
   let waitTimer = null;
   let waitStarted = 0;
-  const loadingListeners = [];
-  const soundListeners = [];
+  // A set of subscribers; add() returns an unsubscribe. emit() iterates a copy
+  // because a listener may unsubscribe while being notified.
+  function listenerList() {
+    const fns = [];
+    return {
+      add(fn) {
+        fns.push(fn);
+        return () => {
+          const i = fns.indexOf(fn);
+          if (i >= 0) fns.splice(i, 1);
+        };
+      },
+      emit(arg) { fns.slice().forEach((fn) => { try { fn(arg); } catch { /* ok */ } }); },
+    };
+  }
+  const loadingListeners = listenerList();
+  const soundListeners = listenerList();
 
   function AudioCtor() {
     return global.AudioContext || global.webkitAudioContext || null;
@@ -112,35 +127,20 @@
   }
 
   function notifyLoading() {
-    const loading = isLoading();
-    loadingListeners.slice().forEach((fn) => { try { fn(loading); } catch { /* ok */ } });
+    loadingListeners.emit(isLoading());
   }
 
   /** Subscribe to the "waiting for the piano" state. Returns an unsubscribe. */
-  function onLoadingChange(fn) {
-    loadingListeners.push(fn);
-    return () => {
-      const i = loadingListeners.indexOf(fn);
-      if (i >= 0) loadingListeners.splice(i, 1);
-    };
-  }
+  const onLoadingChange = loadingListeners.add;
 
   /**
    * Subscribe to every sound the app starts (prompts, replays, on-screen keys),
    * so an open microphone can tell its take was not only the learner. Returns
    * an unsubscribe.
    */
-  function onSound(fn) {
-    soundListeners.push(fn);
-    return () => {
-      const i = soundListeners.indexOf(fn);
-      if (i >= 0) soundListeners.splice(i, 1);
-    };
-  }
+  const onSound = soundListeners.add;
 
-  function notifySound() {
-    soundListeners.slice().forEach((fn) => { try { fn(); } catch { /* ok */ } });
-  }
+  function notifySound() { soundListeners.emit(); }
 
   function finishWaiting() {
     global.clearInterval(waitTimer);

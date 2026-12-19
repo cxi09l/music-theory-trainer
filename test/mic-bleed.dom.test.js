@@ -1,42 +1,15 @@
 // @vitest-environment jsdom
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 
-const { app, midiInput, audio } = globalThis.MTT;
+import { bootApp, connectedPiano, openQuestion as openWith, buttonByText } from "./app-harness.js";
 
-function scaffold() {
-  document.body.innerHTML = `
-    <header class="appbar">
-      <nav class="tabs"><button type="button" data-tab="home" class="active">Home</button></nav>
-      <select id="grade-select"></select>
-    </header>
-    <main id="main" tabindex="-1"></main>`;
-}
-
-function fakeStore() {
-  const m = new Map([["mtt.v1", JSON.stringify({ stateVersion: 2, srs: {}, settings: { grade: 4, gradeChosen: true, sound: true } })]]);
-  return { getItem: (k) => (m.has(k) ? m.get(k) : null), setItem: (k, v) => m.set(k, String(v)), removeItem: (k) => m.delete(k) };
-}
-
-async function connectedPiano() {
-  const port = { id: "kbd", name: "Piano", manufacturer: "", state: "connected", onmidimessage: null };
-  const midi = midiInput.create({
-    navigator: { requestMIDIAccess: () => Promise.resolve({ inputs: new Map([["kbd", port]]), onstatechange: null }) },
-  });
-  await midi.connect();
-  const press = (note) => port.onmidimessage({ data: Uint8Array.from([0x90, note, 70]), timeStamp: 0 });
-  return { midi, press };
-}
+const { audio } = globalThis.MTT;
 
 function openQuestion(inst, topicId, objectiveId) {
-  const topic = inst.ctx.content.auralGrades.flatMap((ag) => ag.topics).find((t) => t.id === topicId);
-  const q = objectiveId
-    ? topic.questions.forObjective(objectiveId, globalThis.MTT.rng.create("bleed"))
-    : topic.questions(globalThis.MTT.rng.create("bleed"));
-  inst.router.navigate("quiz", { single: Object.assign({}, topic, { questions: () => q }) });
-  return q;
+  const rng = globalThis.MTT.rng.create("bleed");
+  return openWith(inst, topicId, (t) => (objectiveId ? t.questions.forObjective(objectiveId, rng) : t.questions(rng)));
 }
 
-const buttonByText = (re) => [...document.querySelectorAll("button")].find((b) => re.test(b.textContent));
 const replayButtons = () => [...document.querySelectorAll(".audio-btn")];
 
 const piano = { cancelled: 0, preload() {}, isReady: () => true, note() {}, sequence() {}, sequenceRhythm() {}, events() {}, cancel() { this.cancelled++; } };
@@ -66,12 +39,7 @@ afterEach(() => {
   delete globalThis.AudioContext;
 });
 
-async function boot(midi) {
-  scaffold();
-  localStorage.removeItem(globalThis.MTT.quizResume.KEY);
-  window.location.hash = "";
-  return app.boot({ document, storage: fakeStore(), seed: "mic-bleed", midi: midi || midiInput.create({ navigator: {} }) });
-}
+const boot = (midi) => bootApp({ seed: "mic-bleed", midi, sound: true });
 
 async function startSinging() {
   document.querySelector(".mic-sequence-panel .mic-start-btn").click();

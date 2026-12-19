@@ -161,11 +161,13 @@
   // missing or its module won't load (file://, a blocked fetch, a hung load).
   async function workletNode(ctx, source, windowSize, hopMs, mode) {
     if (!ctx.audioWorklet || typeof global.AudioWorkletNode !== "function") return null;
+    let timer = null;
     try {
       await Promise.race([
         ctx.audioWorklet.addModule(WORKLET_URL),
-        new Promise((_, reject) => setTimeout(() => reject(new Error("worklet load timed out")), WORKLET_LOAD_MS)),
+        new Promise((_, reject) => { timer = setTimeout(() => reject(new Error("worklet load timed out")), WORKLET_LOAD_MS); }),
       ]);
+      clearTimeout(timer);
       const node = new global.AudioWorkletNode(ctx, "mtt-capture", {
         numberOfInputs: 1,
         numberOfOutputs: 1,
@@ -180,6 +182,7 @@
       mute.connect(ctx.destination);
       return node;
     } catch {
+      clearTimeout(timer);
       return null;
     }
   }
@@ -211,11 +214,17 @@
     // MediaStreamSource to the playback context switches the audio route to
     // voice-comm mode, which cuts off any melody already playing.
     const AC = global.AudioContext || global.webkitAudioContext;
-    const ctx = new AC();
-    // Created after an await, so WebKit may not count it as user-initiated.
-    if (ctx.state === "suspended" && ctx.resume) ctx.resume().catch(() => { /* ok */ });
-
-    const source = ctx.createMediaStreamSource(stream);
+    let ctx, source;
+    try {
+      ctx = new AC();
+      // Created after an await, so WebKit may not count it as user-initiated.
+      if (ctx.state === "suspended" && ctx.resume) ctx.resume().catch(() => { /* ok */ });
+      source = ctx.createMediaStreamSource(stream);
+    } catch (err) {
+      stream.getTracks().forEach((t) => t.stop());
+      if (ctx && ctx.close) ctx.close().catch(() => { /* ok */ });
+      throw err;
+    }
     const take = { stream, ctx, source, timer: null, node: null };
     current = take;
 
