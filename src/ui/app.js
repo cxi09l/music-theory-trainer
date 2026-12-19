@@ -84,6 +84,7 @@ function boot(opts) {
     navButtons,
     window: win,
     onNavigate: (name) => {
+      components.closeModals();
       header.setLibraryOpen(false);
       header.setLibraryCurrent(name);
     },

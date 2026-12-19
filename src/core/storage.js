@@ -16,14 +16,16 @@
  *
  * Default export: the module's API object.
  */
-import objectivesApi from "./objectives.js";
 import srs from "./srs.js";
-import content from "../content/index.js";
+import legacyTopicObjectives from "./legacy-topic-objectives.js";
 
 const KEY = "mtt.v1";
 const PROBE = "mtt.probe";
 const CURRENT_VERSION = 3;
 const MISCONCEPTION_LOG_MAX = 40;
+// Recent-misses history is deliberately small: a glance-back list for
+// deliberate review, not a full answer log.
+const MISS_LOG_MAX = 20;
 const NEWER_VERSION_MESSAGE = "This progress was saved by a newer version of Motif. Reload the app to update it.";
 
 function defaultState() {
@@ -114,17 +116,17 @@ const MIGRATIONS = {
 
     Object.keys(oldCards).forEach((topicId) => {
       const card = S.normalizeCard(oldCards[topicId]);
-      const objectives = objectivesApi
-        ? objectivesApi.forTopic(content, topicId) : [];
+      const objectives = Object.prototype.hasOwnProperty.call(legacyTopicObjectives, topicId)
+        ? legacyTopicObjectives[topicId] : [];
       if (objectives.length === 1) {
-        next.srs[objectives[0].id] = card;
+        next.srs[objectives[0]] = card;
         return;
       }
       if (objectives.length > 1 && card.seen > 0) {
         const sharedEvidence = Math.min(0.5, S.evidence(card) / objectives.length);
         const accuracy = S.accuracy(card) || 0;
-        objectives.forEach((objective) => {
-          next.srs[objective.id] = Object.assign(S.defaultCard(), {
+        objectives.forEach((objectiveId) => {
+          next.srs[objectiveId] = Object.assign(S.defaultCard(), {
             evidence: sharedEvidence,
             earned: sharedEvidence * accuracy,
             avgMs: card.avgMs,
@@ -227,7 +229,7 @@ function normalizeClean(data) {
   ["streak", "bestStreak", "daysPracticed", "totalAnswered", "answersToday"].forEach((k) => { out[k] = count(out[k]); });
   out.lastDay = dayOrNull(out.lastDay);
   out.answersTodayDay = dayOrNull(out.answersTodayDay);
-  out.misses = Array.isArray(data.misses) ? data.misses.map(normalizeMiss).filter(Boolean) : [];
+  out.misses = Array.isArray(data.misses) ? data.misses.map(normalizeMiss).filter(Boolean).slice(0, MISS_LOG_MAX) : [];
   out.misconceptionLog = Array.isArray(data.misconceptionLog) ? data.misconceptionLog.map(normalizeMisconception).filter(Boolean).slice(0, MISCONCEPTION_LOG_MAX) : [];
   if (!Number.isFinite(out.savedAt)) delete out.savedAt;
   if (!Number.isFinite(out.resetAt)) delete out.resetAt;
@@ -354,7 +356,7 @@ function importJSON(text) {
 }
 
 const api = {
-  KEY, CURRENT_VERSION, MIGRATIONS, NEWER_VERSION_MESSAGE, MISCONCEPTION_LOG_MAX,
+  KEY, CURRENT_VERSION, MIGRATIONS, NEWER_VERSION_MESSAGE, MISCONCEPTION_LOG_MAX, MISS_LOG_MAX,
   defaultState, probe, migrate, normalize, load, readRaw, save,
   exportJSON, importJSON, validateImport,
   isBlank, holdsProgress, outranks, isFromNewerVersion,

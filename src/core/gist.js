@@ -39,7 +39,7 @@ function remove(store, key) {
 function create(opts) {
   opts = opts || {};
   const store = opts.storage === undefined ? browserStore() : opts.storage;
-  const request = opts.fetch || ((...args) => globalThis.fetch(...args));
+  const request = opts.fetch || ((url, init) => globalThis.fetch(url, init));
   const clock = opts.now || (() => Date.now());
 
   function getToken() { return read(store, TOKEN_KEY); }
@@ -69,7 +69,7 @@ function create(opts) {
     if (res.status === 204) return null;
     const data = await res.json().catch(() => ({}));
     if (!res.ok) {
-      const error = new Error(readableError(data, res.status, token));
+      const error = /** @type {Error & { auth?: boolean }} */ (new Error(readableError(data, res.status, token)));
       error.auth = res.status === 401;
       throw error;
     }

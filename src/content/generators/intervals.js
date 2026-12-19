@@ -156,6 +156,7 @@ function buildG4IntervalQuestion(rng) {
 // Full interval identification including augmented/diminished, from natural-ish
 // roots so spellings stay sane. The qualities come from constructing the upper
 // note with M.transpose, then re-deriving the name with M.interval.
+/** @type {[number, string][]} */
 const G5_INTERVALS = [
   [2, "minor"], [2, "major"], [3, "minor"], [3, "major"],
   [4, "perfect"], [4, "augmented"], [5, "diminished"], [5, "perfect"],

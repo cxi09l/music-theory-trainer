@@ -169,7 +169,7 @@ function g4SightSingQuestion(rng) {
   const useFlats = melodyUsesFlats(m);
   const spelled = spellMelody(m);
   return {
-    prompt: `Listen to the tonic of <b>${m.key} major</b>, then <strong>sing each note</strong> shown in order. Start when you\'re ready.${sequenceStaff(spelled)}`,
+    prompt: `Listen to the tonic of <b>${m.key} major</b>, then <strong>sing each note</strong> shown in order. Start when you're ready.${sequenceStaff(spelled)}`,
     audio: function () { audio().note(m.tonicMidi, 1.2); },
     micTask: {
       type: "sequence",
@@ -178,7 +178,7 @@ function g4SightSingQuestion(rng) {
     },
     choices: ["I sang the phrase", "I couldn't manage it"],
     answer: "I sang the phrase",
-    explanation: `Grade 4 sight-singing: 5 notes in C, F, or G major, starting and ending on the tonic and staying within a 3rd of it. Steps and small skips only — work out each note\'s position relative to the tonic you heard.`,
+    explanation: `Grade 4 sight-singing: 5 notes in C, F, or G major, starting and ending on the tonic and staying within a 3rd of it. Steps and small skips only — work out each note's position relative to the tonic you heard.`,
   };
 }
 

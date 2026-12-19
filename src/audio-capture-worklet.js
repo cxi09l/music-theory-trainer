@@ -8,7 +8,6 @@
  *
  * Loaded by src/audio-input.js through audioWorklet.addModule().
  */
-/* global AudioWorkletProcessor, registerProcessor, sampleRate */
 class MttCaptureProcessor extends AudioWorkletProcessor {
   constructor(options) {
     super();

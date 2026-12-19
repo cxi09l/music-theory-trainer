@@ -12,7 +12,7 @@ concurrency:
 
 jobs:
   check:
-    name: Lint, validate content & test
+    name: Lint, type check, validate content & test
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -28,6 +28,9 @@ jobs:
 
       - name: Lint
         run: npm run lint
+
+      - name: Type check
+        run: npm run typecheck
 
       - name: Validate content (schema + generated questions)
         run: npm run validate-content

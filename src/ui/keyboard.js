@@ -89,7 +89,8 @@ function create(options) {
   el.addEventListener("pointerup", lift);
   el.addEventListener("pointercancel", lift);
 
-  function keys() { return [...el.querySelectorAll(".kb-key")]; }
+  /** @returns {HTMLElement[]} */
+  function keys() { return /** @type {HTMLElement[]} */ ([...el.querySelectorAll(".kb-key")]); }
 
   function highlight(midis) {
     const on = new Set(midis);

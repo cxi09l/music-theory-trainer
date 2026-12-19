@@ -1,4 +1,4 @@
-/* ui/views/placement.js - the optional onboarding placement check.
+/** ui/views/placement.js - the optional onboarding placement check.
  *
  * Offered at first run alongside the manual grade picker. The question order,
  * stopping rule and suggestion all come from core/placement.js; this view only
@@ -8,6 +8,8 @@
  * Routed as `#placement`; on finish it sets the grade and returns home.
  *
  * Default export: the module's API object.
+ *
+ * @typedef {HTMLButtonElement & { _choice?: string }} ChoiceButton
  */
 import staffEditor from "../../staff-editor.js";
 import placement from "../../core/placement.js";
@@ -98,7 +100,7 @@ function render(main, ctx) {
     } else {
       const wrap = C.el(`<div class="choices" role="group" aria-label="Answer choices" style="margin-top:16px"></div>`);
       q.choices.forEach((choice, i) => {
-        const btn = document.createElement("button");
+        const btn = /** @type {ChoiceButton} */ (document.createElement("button"));
         btn.className = "choice";
         btn.type = "button";
         btn.innerHTML = `<span class="choice-key" aria-hidden="true">${i + 1}</span> ${choice}`;

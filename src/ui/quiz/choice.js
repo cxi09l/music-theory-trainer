@@ -1,4 +1,4 @@
-/* ui/quiz/choice.js - the multiple-choice answer mode.
+/** ui/quiz/choice.js - the multiple-choice answer mode.
  *
  * Answers any question no other mode claims by picking one of q.choices, with
  * the number keys 1-9 as shortcuts, or by saying "I don't know".
@@ -7,6 +7,8 @@
  * imports this file so the registration runs.
  *
  * Default export: the registered mode.
+ *
+ * @typedef {HTMLButtonElement & { _choice?: string }} ChoiceButton
  */
 import answerModes from "./answer-modes.js";
 
@@ -21,7 +23,7 @@ const mode = answerModes.register({
     const wrap = C.el(`<div class="choices" role="group" aria-label="Answer choices" style="margin-top:16px"></div>`);
 
     q.choices.forEach((choice, i) => {
-      const btn = document.createElement("button");
+      const btn = /** @type {ChoiceButton} */ (document.createElement("button"));
       btn.className = "choice";
       btn.type = "button";
       // Number prefix doubles as a keyboard shortcut hint.

@@ -1,4 +1,4 @@
-/* core/srs.js - spaced-repetition scheduling (Leitner + response signals).
+/** core/srs.js - spaced-repetition scheduling (Leitner + response signals).
  *
  * One card of state per learning-objective id. A correct answer promotes it to a
  * higher Leitner box (seen less often); a miss demotes it (resurfaces sooner).

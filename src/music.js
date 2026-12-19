@@ -1,4 +1,4 @@
-/* music.js - the music-theory model.
+/** music.js - the music-theory model.
  *
  * Pure, dependency-free functions shared by lessons, quizzes, explainers and the
  * playground: note <-> MIDI conversion, key signatures, scale + interval + triad

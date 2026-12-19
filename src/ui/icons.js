@@ -58,6 +58,7 @@ const OVERRIDES = {
 // Ordered id-substring rules, first match wins. Order matters where one id
 // could otherwise match more than one rule (e.g. "aural...sing" before the
 // more general "aural").
+/** @type {[RegExp, string][]} */
 const RULES = [
   [/aural.*sing|sight-sing/, "voice"],
   [/aural/, "ear"],

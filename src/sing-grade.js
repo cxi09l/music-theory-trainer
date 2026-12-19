@@ -164,6 +164,7 @@ function gradeRhythm(onsetsMs, durations, opts) {
     });
   }
 
+  /** @type {{ ok: number, timing: string[] } | null} */
   let best = null;
   det.forEach(function (d, i) {
     if (!(tgt[i] > 0)) return;

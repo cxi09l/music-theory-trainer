@@ -14,6 +14,7 @@ const { pick, choices, tieredChoices, taggedChoices, tagsOn, staffBlock, a11y } 
 const { TIMES } = timeSignaturesData;
 const SCOPE = curriculum.WRITTEN_SCOPE;
 
+/** @type {[string, string, number][]} */
 const VALUE_PAIRS = [
   ["semibreve", "minims", 2], ["minim", "crotchets", 2], ["crotchet", "quavers", 2], ["quaver", "semiquavers", 2],
   ["semibreve", "crotchets", 4], ["minim", "quavers", 4], ["crotchet", "semiquavers", 4], ["semibreve", "quavers", 8],
@@ -133,7 +134,9 @@ function dottedPairQuestion(rng) {
 }
 // Lengths in demisemiquavers. A double dot adds half and then a quarter, so
 // only a unit a quarter of the note's length or shorter gives a whole count.
+/** @type {[string, number][]} */
 const DOTTABLE = [["quaver", 4], ["crotchet", 8], ["minim", 16], ["semibreve", 32], ["breve", 64]];
+/** @type {[string, number][]} */
 const DOT_UNITS = [["demisemiquaver", 1], ["semiquaver", 2], ["quaver", 4], ["crotchet", 8]];
 function dottedValueQuestion(rng) {
   const [name, len] = pick(rng, DOTTABLE);
