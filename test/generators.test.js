@@ -1,4 +1,5 @@
 import { describe, it, expect } from "vitest";
+import { staffSpecsIn as specsOf } from "./staff-specs.js";
 
 const { content, session, validate, rng, diagnose } = globalThis.MTT;
 const music = globalThis.MTT.music;
@@ -442,8 +443,6 @@ describe("content generators - property/smoke tests", () => {
 
 describe("Grade 5 written scope", () => {
   const g5 = (id) => topics.find((t) => t.id === id);
-  const specsOf = (html) => [...html.matchAll(/data-staff="([^"]*)"/g)]
-    .map((m) => JSON.parse(m[1].replace(/&quot;/g, "\"").replace(/&amp;/g, "&")));
 
   it("asks Grade 5 cadences in C, G, D and F major without the interrupted cadence", () => {
     const r = rng.create("g5-cadence-scope");

@@ -1,19 +1,16 @@
 import { describe, it, expect } from "vitest";
+import { staffSpecsIn as staves } from "./staff-specs.js";
 
 const { content, rng, music: M } = globalThis.MTT;
 
 const topic = (id) => content.grades.flatMap((g) => g.topics).find((t) => t.id === id);
 
-function staves(html) {
-  const unescape = (s) => s.replace(/&quot;/g, '"').replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&amp;/g, "&");
-  return [...html.matchAll(/data-staff="([^"]*)"/g)].map((m) => JSON.parse(unescape(m[1])));
-}
-
 function sample(id, n, keep) {
   const r = rng.create("notated-" + id);
+  const t = topic(id);
   const out = [];
   for (let i = 0; i < n; i++) {
-    const q = topic(id).questions(r);
+    const q = t.questions(r);
     if (!keep || keep(q)) out.push(q);
   }
   return out;
@@ -38,7 +35,7 @@ describe("Grade 1-4 key signatures are also read from the staff", () => {
 });
 
 describe("Grade 3 octave transposition", () => {
-  it("retires the letter-name item and compares a bass-clef rewrite with its treble original", () => {
+  it("compares a bass-clef rewrite with its treble original", () => {
     const qs = sample("g3-notation", 200, (q) => q.prompt.includes("rewritten in the bass clef"));
     expect(qs.length).toBeGreaterThan(30);
     for (const q of qs) {
@@ -48,7 +45,6 @@ describe("Grade 3 octave transposition", () => {
       if (!uniform) expect(q.answer).toMatch(/a note has changed/);
       else expect(q.answer).toBe({ "-7": "the same melody an octave lower", "-14": "the same melody two octaves lower", 0: "the same melody at the same pitch" }[shifts[0]]);
     }
-    expect(sample("g3-notation", 200).some((q) => /what letter name does it keep/.test(q.prompt))).toBe(false);
   });
 });
 

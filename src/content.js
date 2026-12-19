@@ -68,6 +68,17 @@
 
   function aOrAn(word) { return /^[aeiou]/i.test(word) ? "an" : "a"; }
 
+  const cap = (s) => s[0].toUpperCase() + s.slice(1);
+
+  // "none", "1 sharp", "3 flats"...
+  function sigCount(sig) {
+    const n = Math.abs(sig.count);
+    return n === 0 ? "none" : `${n} ${sig.type}${n > 1 ? "s" : ""}`;
+  }
+
+  // "F♯ C♯ G♯"
+  function sigOrder(sig) { return sig.accidentals.map((l) => l + (sig.type === "sharp" ? "♯" : "♭")).join(" "); }
+
   function noteList(notes) { return notes.map((n) => M.spelledName(n)).join("-"); }
 
   // `bass` plus a note at each [number, quality] interval above it.
@@ -354,17 +365,12 @@
   function readKeySignatureQuestion(rng, key, mode, pool) {
     const sig = M.keySignature(key, mode);
     const spec = { clef: pick(rng, ["treble", "bass"]), keySignature: sig };
-    const n = Math.abs(sig.count);
     const label = (k) => `${keyName(k)} ${mode}`;
-    const order = sig.accidentals.map((l) => l + (sig.type === "sharp" ? "♯" : "♭")).join(" ");
-    let why = n === 0
+    let why = sig.count === 0
       ? `No sharps or flats: <b>${label(key)}</b>.`
-      : `${n} ${sig.type}${n > 1 ? "s" : ""} (${order}) is the signature of <b>${label(key)}</b>.`;
-    if (n > 0 && mode === "major") {
-      why += sig.type === "sharp"
-        ? " With sharps, the key note is a semitone above the last sharp."
-        : n > 1 ? " With flats, the key note is the second-to-last flat." : "";
-    }
+      : `${cap(sigCount(sig))} (${sigOrder(sig)}) is the signature of <b>${label(key)}</b>.`;
+    if (mode === "major" && sig.count > 0) why += " With sharps, the key note is a semitone above the last sharp.";
+    if (mode === "major" && sig.count < -1) why += " With flats, the key note is the second-to-last flat.";
     if (mode === "minor") why += ` A minor key shares its relative major's signature (${keyName(M.relativeMajorOf(key))} major), a minor 3rd above.`;
     return {
       prompt: `Which <b>${mode}</b> key has this key signature?` + staffBlock(spec),
@@ -381,8 +387,8 @@
     if (rng.bool()) return readKeySignatureQuestion(rng, key, m, keys);
     const sig = M.keySignature(key, m);
     const n = Math.abs(sig.count);
-    const correct = n === 0 ? "none" : `${n} ${sig.type}${n > 1 ? "s" : ""}`;
-    const order = sig.accidentals.map((l) => l + (sig.type === "sharp" ? "♯" : "♭")).join(" ");
+    const correct = sigCount(sig);
+    const order = sigOrder(sig);
     return {
       prompt: `How many sharps or flats are in the key signature of <b>${key} ${m}</b>?`,
       choices: choices(rng, correct, ["none", "1 sharp", "2 sharps", "3 sharps", "4 sharps", "1 flat", "2 flats", "3 flats", "4 flats"]),
@@ -503,8 +509,8 @@
     if (rng.bool()) return readKeySignatureQuestion(rng, key, mode, pool);
     const sig = M.keySignature(key, mode);
     const n = Math.abs(sig.count);
-    const correct = n === 0 ? "none" : `${n} ${sig.type}${n > 1 ? "s" : ""}`;
-    const order = sig.accidentals.map((l) => l + (sig.type === "sharp" ? "♯" : "♭")).join(" ");
+    const correct = sigCount(sig);
+    const order = sigOrder(sig);
     let explanation;
     if (n === 0) {
       explanation = minor
@@ -886,8 +892,9 @@
     [1, "perfect"], [2, "minor"], [2, "major"], [3, "minor"], [3, "major"], [4, "perfect"], [4, "augmented"],
     [5, "perfect"], [6, "minor"], [6, "major"], [7, "minor"], [7, "major"], [8, "perfect"],
   ];
-  const SHARP_FOURTH = 6;
-  const FLAT_THIRD_OR_SEVENTH = [3, 10];
+  const stepAt = (num, qual) => CHROMATIC_STEPS.findIndex(([n, q]) => n === num && q === qual);
+  const SHARP_FOURTH = stepAt(4, "augmented");
+  const FLAT_THIRD_OR_SEVENTH = [stepAt(3, "minor"), stepAt(7, "minor")];
   const CHROMATIC_VERDICTS = {
     correct: "Yes - it is written correctly",
     missing: "No - a semitone is missing",
@@ -904,7 +911,7 @@
     const fault = pick(rng, Object.keys(CHROMATIC_VERDICTS));
     let why;
     if (fault === "missing") {
-      const i = rng.int(1, 11);
+      const i = rng.int(1, CHROMATIC_STEPS.length - 2);
       const [gone] = notes.splice(i, 1);
       why = `${M.spelledName(notes[i - 1])} to ${M.spelledName(notes[i])} is a tone: ${M.spelledName(gone)} is missing between them.`;
     } else if (fault === "repeated") {
@@ -979,84 +986,36 @@
     return octaveRewriteQuestion(rng);
   }
 
-  // A treble melody between G4 and D5 and a bass-clef version of it: an exact
-  // octave lower, at another octave, or an octave lower with one note changed.
-  const OCTAVE_REWRITES = [
-    { kind: "octave", steps: -7, label: "the same melody an octave lower" },
-    { kind: "two", steps: -14, label: "the same melody two octaves lower" },
-    { kind: "same", steps: 0, label: "the same melody at the same pitch" },
-    { kind: "changed", steps: -7, label: "not the same melody: a note has changed" },
-  ];
-  function octaveRewriteQuestion(rng) {
-    const lo = M.diatonic(M.spelled("G", 0, 4)), hi = M.diatonic(M.spelled("D", 0, 5));
-    let p = rng.int(lo, hi);
-    const positions = [p];
-    for (let i = 1; i < 4; i++) {
-      const next = p + pick(rng, [-2, -1, 1, 2]);
-      p = next < lo || next > hi ? p - (next - p) : next;
-      positions.push(p);
-    }
-    const r = pick(rng, OCTAVE_REWRITES);
-    const shifted = positions.map((q) => q + r.steps);
-    let changed = -1;
-    if (r.kind === "changed") {
-      changed = rng.int(1, 3);
-      shifted[changed] += pick(rng, [-1, 1]);
-    }
-    const melody = positions.map(M.fromDiatonic);
-    const rewrite = shifted.map(M.fromDiatonic);
-    const treble = { clef: "treble", notes: melody };
-    const bass = { clef: "bass", notes: rewrite };
-    const names = (ns) => ns.map(N.noteName).join(" ");
-    let why;
-    if (r.kind === "changed") {
-      why = `Note ${changed + 1} should be <b>${N.noteName(M.fromDiatonic(positions[changed] - 7))}</b> but is written as ${N.noteName(rewrite[changed])}: an octave transposition keeps every letter name, so one wrong letter means a different melody.`;
-    } else {
-      why = `${names(melody)} has become ${names(rewrite)}: every letter name is kept and only the octave number moves, so this is <b>${r.label}</b>. Middle C (C4) sits one ledger line above the bass staff and one below the treble staff; use it to compare the two clefs.`;
-    }
-    return {
-      prompt: `The melody on the treble staff is rewritten in the bass clef. What is the rewrite?` + staffBlock(treble) + staffBlock(bass),
-      a11yText: `The melody on the treble staff is rewritten in the bass clef. What is the rewrite? First stave: ${N.describe(treble)} Second stave: ${N.describe(bass)}`,
-      choices: choices(rng, r.label, OCTAVE_REWRITES.map((x) => x.label)),
-      answer: r.label,
-      explanation: why,
-      audio: () => { audio().sequence(melody); audio().after(() => audio().sequence(rewrite), 2200); },
-      meta: { type: "transpose" },
-    };
-  }
-
   // `shape` is the realisation in diatonic steps from the written note; `sign`
   // is how the staff draws it (an ornament sign, or a grace note `step` away).
   const ORNAMENTS = [
-    { name: "trill", desc: "a rapid alternation between the written note and the note above", ety: "from Italian <i>trillo</i>, a warble", shape: [0, 1, 0, 1, 0, 1, 0], sign: { ornament: "trill" } },
-    { name: "upper mordent", desc: "a single quick alternation with the note above, then back", ety: "from Italian <i>mordere</i>, to bite - it 'bites' at the note", shape: [0, 1, 0], sign: { ornament: "upperMordent" } },
-    { name: "lower mordent", desc: "a single quick alternation with the note below, then back", ety: "from Italian <i>mordere</i>, to bite", shape: [0, -1, 0], sign: { ornament: "lowerMordent" } },
-    { name: "turn", desc: "the note above, the written note, the note below, then the note again", ety: "also called by its Italian name <i>gruppetto</i>, a 'little group'", shape: [1, 0, -1, 0], sign: { ornament: "turn" } },
-    { name: "acciaccatura", desc: "a very quick 'crushed' grace note just before the main note", ety: "from Italian <i>acciaccare</i>, to crush", shape: [-1, 0], sign: { step: -1, slash: true } },
-    { name: "appoggiatura", desc: "a leaning grace note that takes part of the main note's value", ety: "from Italian <i>appoggiare</i>, to lean", shape: [1, 0], sign: { step: 1 } },
+    { name: "trill", desc: "a rapid alternation between the written note and the note above", ety: "from Italian <i>trillo</i>, a warble",
+      shape: [0, 1, 0, 1, 0, 1, 0], sign: { ornament: "trill" }, looks: "the letters <b>tr</b> above the note" },
+    { name: "upper mordent", desc: "a single quick alternation with the note above, then back", ety: "from Italian <i>mordere</i>, to bite - it 'bites' at the note",
+      shape: [0, 1, 0], sign: { ornament: "upperMordent" }, looks: "a short zigzag above the note" },
+    { name: "lower mordent", desc: "a single quick alternation with the note below, then back", ety: "from Italian <i>mordere</i>, to bite",
+      shape: [0, -1, 0], sign: { ornament: "lowerMordent" }, looks: "a short zigzag with a vertical stroke through it" },
+    { name: "turn", desc: "the note above, the written note, the note below, then the note again", alias: "<i>gruppetto</i>, a 'little group'",
+      shape: [1, 0, -1, 0], sign: { ornament: "turn" }, looks: "a sideways S above the note" },
+    { name: "acciaccatura", desc: "a very quick 'crushed' grace note just before the main note", ety: "from Italian <i>acciaccare</i>, to crush",
+      shape: [-1, 0], sign: { grace: true, slash: true }, looks: "a small grace note with a stroke through its stem" },
+    { name: "appoggiatura", desc: "a leaning grace note that takes part of the main note's value", ety: "from Italian <i>appoggiare</i>, to lean",
+      shape: [1, 0], sign: { grace: true }, looks: "a small grace note with no stroke" },
   ];
-  const SIGN_LOOKS = {
-    trill: "the letters <b>tr</b> above the note",
-    "upper mordent": "a short zigzag above the note",
-    "lower mordent": "a short zigzag with a vertical stroke through it",
-    turn: "a sideways S above the note",
-    acciaccatura: "a small grace note with a stroke through its stem",
-    appoggiatura: "a small grace note with no stroke",
-  };
+  const nameOrigin = (o) => (o.ety ? `The name is ${o.ety}.` : `It is also called by its Italian name, ${o.alias}.`);
   const ORNAMENT_HISTORY = "Ornaments grew out of Baroque harpsichord technique: the harpsichord's plucked strings decay immediately, so players alternated notes rapidly to keep long notes alive. On the piano, which sustains naturally, ornaments are now purely expressive.";
 
   // The note `step` letters from `n`, inflected by the key signature.
   function stepInKey(n, step, sig) {
-    const t = M.fromDiatonic(M.diatonic(n) + step);
-    const inKey = sig && sig.accidentals.indexOf(t.letter) !== -1;
-    return M.spelled(t.letter, inKey ? (sig.type === "sharp" ? 1 : -1) : 0, t.octave);
+    const t = diatonicShift(n, step);
+    return M.spelled(t.letter, M.keyAccidental(sig, t.letter), t.octave);
   }
 
   function realise(o, main, sig) { return o.shape.map((step) => stepInKey(main, step, sig)); }
 
   function withSign(o, main, sig) {
     if (o.sign.ornament) return Object.assign({}, main, { ornament: o.sign.ornament });
-    return Object.assign({}, main, { grace: { note: stepInKey(main, o.sign.step, sig), slash: !!o.sign.slash } });
+    return Object.assign({}, main, { grace: { note: stepInKey(main, o.shape[0], sig), slash: !!o.sign.slash } });
   }
 
   const G4_ORNAMENT_NOTES = [["E", 4], ["F", 4], ["G", 4], ["A", 4], ["B", 4], ["C", 5], ["D", 5], ["E", 5]];
@@ -1069,7 +1028,6 @@
     const spec = { clef: "treble", notes: [withSign(o, main, null)] };
     const played = realise(o, main, null);
     const playIt = () => audio().sequence(played, 0.13, 0.16);
-    const ety = o.ety.startsWith("from") ? ` The name is ${o.ety}.` : ` It is ${o.ety}.`;
     const sounds = `On this ${letter} it sounds <b>${noteList(played)}</b>.`;
     if (rng.bool(0.6)) {
       return {
@@ -1077,7 +1035,7 @@
         a11yText: a11y("Which ornament does this sign show?", spec),
         choices: choices(rng, o.name, ORNAMENTS.map((x) => x.name)),
         answer: o.name,
-        explanation: `${SIGN_LOOKS[o.name][0].toUpperCase() + SIGN_LOOKS[o.name].slice(1)} marks ${aOrAn(o.name)} <b>${o.name}</b>: ${o.desc}. ${sounds}${ety} ${ORNAMENT_HISTORY}`,
+        explanation: `${cap(o.looks)} marks ${aOrAn(o.name)} <b>${o.name}</b>: ${o.desc}. ${sounds} ${nameOrigin(o)} ${ORNAMENT_HISTORY}`,
         audio: playIt,
       };
     }
@@ -1086,7 +1044,7 @@
       a11yText: a11y("What does the ornament sign on this note tell the player to do?", spec),
       choices: choices(rng, o.desc, ORNAMENTS.map((x) => x.desc)),
       answer: o.desc,
-      explanation: `This is a <b>${o.name}</b>: ${o.desc}. ${sounds}${ety} ${ORNAMENT_HISTORY}`,
+      explanation: `This is ${aOrAn(o.name)} <b>${o.name}</b>: ${o.desc}. ${sounds} ${nameOrigin(o)} ${ORNAMENT_HISTORY}`,
       audio: playIt,
     };
   }
@@ -1100,11 +1058,7 @@
     const o = pick(rng, REALISED_ORNAMENTS);
     const key = pick(rng, G5_ORNAMENT_KEYS);
     const sig = M.keySignature(key, "major");
-    const scale = M.scale(key, "major");
-    const floor = M.diatonic(M.spelled("E", 0, 4)), ceiling = M.diatonic(M.spelled("E", 0, 5));
-    const mains = scale.concat(scale.map((n) => M.spelled(n.letter, n.accidental, n.octave + 1)))
-      .filter((n) => M.diatonic(n) >= floor && M.diatonic(n) <= ceiling);
-    const main = pick(rng, mains);
+    const main = stepInKey(M.spelled("E", 0, 4), rng.int(0, 7), sig);
     const played = realise(o, main, sig);
     const k = `${keyName(key)} major`;
     if (rng.bool()) {
@@ -1115,7 +1069,7 @@
         a11yText: a11y(`In ${k}, this ornament is written out in full. Which ornament sign does it stand for?`, spec),
         choices: choices(rng, o.name, ORNAMENTS.map((x) => x.name)),
         answer: o.name,
-        explanation: `${noteList(played)} is ${aOrAn(o.name)} <b>${o.name}</b> on ${M.spelledName(main)}: ${o.desc}. A composer writes ${SIGN_LOOKS[o.name]} instead, and the player takes the upper and lower notes from the key signature.`,
+        explanation: `${noteList(played)} is ${aOrAn(o.name)} <b>${o.name}</b> on ${M.spelledName(main)}: ${o.desc}. A composer writes ${o.looks} instead, and the player takes the upper and lower notes from the key signature.`,
         audio: () => audio().sequence(played, 0.13, 0.16),
       };
     }
@@ -1126,7 +1080,7 @@
       a11yText: a11y(`In ${k}, which notes does this ornament sign tell the player to play?`, spec),
       choices: choices(rng, answer, REALISED_ORNAMENTS.map((x) => noteList(realise(x, main, sig)))),
       answer,
-      explanation: `The sign is a <b>${o.name}</b> (${SIGN_LOOKS[o.name]}): ${o.desc}. On ${M.spelledName(main)} in ${k} it plays <b>${answer}</b>, its neighbours taken from the key signature.`,
+      explanation: `The sign is ${aOrAn(o.name)} <b>${o.name}</b> (${o.looks}): ${o.desc}. On ${M.spelledName(main)} in ${k} it plays <b>${answer}</b>, its neighbours taken from the key signature.`,
       audio: () => audio().sequence(played, 0.13, 0.16),
     };
   }
@@ -1143,31 +1097,18 @@
     const mode = rng.bool() ? "major" : "minor";
     const keys = mode === "major" ? ALL_MAJOR_KEYS : ALL_MINOR_KEYS;
     const key = pick(rng, keys);
+    if (rng.bool()) return readKeySignatureQuestion(rng, key, mode, keys);
     const sig = M.keySignature(key, mode);
-    const n = Math.abs(sig.count);
-    const sigText = n === 0 ? "no sharps or flats" : `${n} ${sig.type}${n > 1 ? "s" : ""}`;
+    const sigText = sig.count === 0 ? "no sharps or flats" : sigCount(sig);
     const sigSpec = { clef: "treble", keySignature: sig };
-    if (rng.bool()) {
-      // key -> signature
-      const correct = n === 0 ? "none" : `${n} ${sig.type}${n > 1 ? "s" : ""}`;
-      const distract = ["none", "1 sharp", "2 sharps", "3 sharps", "4 sharps", "5 sharps", "6 sharps", "1 flat", "2 flats", "3 flats", "4 flats", "5 flats", "6 flats"];
-      return {
-        prompt: `What is the key signature of <b>${key} ${mode}</b>?`,
-        choices: choices(rng, correct, distract),
-        answer: correct,
-        explanation: (`${key} ${mode} has <b>${sigText}</b>.` + (mode === "minor" ? ` It shares the signature of its relative major, ${M.relativeMajorOf(key)} major.` : "")) + staffBlock(sigSpec),
-        meta: { type: "keysig" },
-      };
-    }
-    // signature -> key: show the staff in the prompt so the student reads the notation.
-    const others = (mode === "major" ? ALL_MAJOR_KEYS : ALL_MINOR_KEYS).map((k) => `${k} ${mode}`);
-    const correct = `${key} ${mode}`;
+    const correct = sigCount(sig);
+    const distract = ["none", "1 sharp", "2 sharps", "3 sharps", "4 sharps", "5 sharps", "6 sharps", "1 flat", "2 flats", "3 flats", "4 flats", "5 flats", "6 flats"];
     return {
-      prompt: `Which <b>${mode}</b> key has this signature?` + staffBlock(sigSpec),
-      a11yText: `Which ${mode} key has ${sigText}?`,
-      choices: choices(rng, correct, others),
+      prompt: `What is the key signature of <b>${key} ${mode}</b>?`,
+      choices: choices(rng, correct, distract),
       answer: correct,
-      explanation: `${sigText.charAt(0).toUpperCase() + sigText.slice(1)} is <b>${key} ${mode}</b>.` + staffBlock(sigSpec),
+      explanation: (`${key} ${mode} has <b>${sigText}</b>.` + (mode === "minor" ? ` It shares the signature of its relative major, ${M.relativeMajorOf(key)} major.` : "")) + staffBlock(sigSpec),
+      meta: { type: "keysig" },
     };
   }
 
@@ -1367,6 +1308,19 @@
   // each clef's middle line anchors the range a melody may use on that stave.
   const CLEF_MIDDLE = { treble: 4 * 7 + 6, alto: 4 * 7, tenor: 3 * 7 + 5, bass: 3 * 7 + 1 };
   const fitsClef = (positions, clef, reach) => positions.every((p) => Math.abs(p - CLEF_MIDDLE[clef]) <= reach);
+
+  // Four diatonic positions moving by steps and skips, starting within `start`
+  // of the clef's middle line and turning back before passing `reach`.
+  function clefWalk(rng, clef, start, reach) {
+    let p = CLEF_MIDDLE[clef] + rng.int(-start, start);
+    const positions = [p];
+    for (let i = 1; i < 4; i++) {
+      const next = p + pick(rng, [-2, -1, 1, 2]);
+      p = fitsClef([next], clef, reach) ? next : p - (next - p);
+      positions.push(p);
+    }
+    return positions;
+  }
   const OCTAVE_SHIFTS = [
     { steps: -14, label: "two octaves lower" },
     { steps: -7, label: "an octave lower" },
@@ -1381,13 +1335,7 @@
     let shifts;
     // A 4-note walk spans at most 6 steps, so some octave shift always fits.
     do {
-      let p = CLEF_MIDDLE[from] + rng.int(-3, 3);
-      positions = [p];
-      for (let i = 1; i < 4; i++) {
-        const next = p + pick(rng, [-2, -1, 1, 2]);
-        p = fitsClef([next], from, 4) ? next : p - (next - p);
-        positions.push(p);
-      }
+      positions = clefWalk(rng, from, 3, 4);
       shifts = OCTAVE_SHIFTS.filter((s) => fitsClef(positions.map((q) => q + s.steps), to, 6));
     } while (!shifts.length);
     const shift = pick(rng, shifts);
@@ -1402,6 +1350,42 @@
       answer: shift.label,
       explanation: `The first note is <b>${N.noteName(original[0])}</b> in the ${from} clef and <b>${N.noteName(rewritten[0])}</b> in the ${to} clef, so the rewrite sits <b>${shift.label}</b>. Anchor each clef on middle C (C4) to compare: a note can look higher on one stave and still sound lower.`,
       audio: () => { audio().sequence(original); audio().after(() => audio().sequence(rewritten), 2200); },
+    };
+  }
+
+  // A treble melody around the middle line and a bass-clef version of it: an exact
+  // octave lower, at another octave, or an octave lower with one note changed.
+  const OCTAVE_REWRITES = OCTAVE_SHIFTS.filter((s) => s.steps <= 0)
+    .map((s) => ({ steps: s.steps, label: `the same melody ${s.label}` }))
+    .concat([{ steps: -7, changed: true, label: "not the same melody: a note has changed" }]);
+  function octaveRewriteQuestion(rng) {
+    const positions = clefWalk(rng, "treble", 2, 2);
+    const r = pick(rng, OCTAVE_REWRITES);
+    const shifted = positions.map((q) => q + r.steps);
+    let changed = -1;
+    if (r.changed) {
+      changed = rng.int(1, 3);
+      shifted[changed] += pick(rng, [-1, 1]);
+    }
+    const melody = positions.map(M.fromDiatonic);
+    const rewrite = shifted.map(M.fromDiatonic);
+    const treble = { clef: "treble", notes: melody };
+    const bass = { clef: "bass", notes: rewrite };
+    const names = (ns) => ns.map(N.noteName).join(" ");
+    let why;
+    if (r.changed) {
+      why = `Note ${changed + 1} should be <b>${N.noteName(M.fromDiatonic(positions[changed] - 7))}</b> but is written as ${N.noteName(rewrite[changed])}: an octave transposition keeps every letter name, so one wrong letter means a different melody.`;
+    } else {
+      why = `${names(melody)} has become ${names(rewrite)}: every letter name is kept and only the octave number moves, so this is <b>${r.label}</b>. Middle C (C4) sits one ledger line above the bass staff and one below the treble staff; use it to compare the two clefs.`;
+    }
+    return {
+      prompt: `The melody on the treble staff is rewritten in the bass clef. What is the rewrite?` + staffBlock(treble) + staffBlock(bass),
+      a11yText: `The melody on the treble staff is rewritten in the bass clef. What is the rewrite? First stave: ${N.describe(treble)} Second stave: ${N.describe(bass)}`,
+      choices: choices(rng, r.label, OCTAVE_REWRITES.map((x) => x.label)),
+      answer: r.label,
+      explanation: why,
+      audio: () => audio().sequencePair(melody, rewrite),
+      meta: { type: "transpose" },
     };
   }
 
@@ -1852,12 +1836,14 @@
     { name: "changing note", chords: [1, 4], melody: ["7:q 8:8* 6:8", "7:h"] },
   ];
   const BEATS = { h: 2, q: 1, 8: 0.5 };
-  const DECORATION_KEYS = ["C", "G", "D", "A", "F", "Bb", "Eb"];
+  const HARMONY_KEYS = { major: ["C", "G", "D", "A", "F", "Bb", "Eb"], minor: ["A", "E", "B", "D", "G", "C", "F"] };
   const BASS_CHORD_FLOOR = M.spelled("F", 0, 2);
 
   function parseBar(bar, scaleNote) {
     return bar.split(" ").map((tok) => {
-      const [, deg, dur, dot, flags] = /^(\d):(h|q|8)(\.?)([*~]*)$/.exec(tok);
+      const m = /^(\d):(h|q|8)(\.?)([*~]*)$/.exec(tok);
+      if (!m) throw new Error("Bad melody token: " + tok);
+      const [, deg, dur, dot, flags] = m;
       return Object.assign(scaleNote(Number(deg)), {
         duration: dur, dots: dot ? 1 : 0, mark: flags.includes("*"), tieToNext: flags.includes("~"),
       });
@@ -1866,12 +1852,10 @@
 
   function nonChordToneQuestion(rng) {
     const d = pick(rng, DECORATIONS);
-    const key = pick(rng, DECORATION_KEYS);
-    const scale = M.scale(key, "major");
-    const scaleNote = (deg) => {
-      const n = scale[deg % 7];
-      return M.spelled(n.letter, n.accidental, n.octave + Math.floor(deg / 7));
-    };
+    const key = pick(rng, HARMONY_KEYS.major);
+    const sig = M.keySignature(key, "major");
+    const tonic = M.parseSpelled(key, 4);
+    const scaleNote = (deg) => stepInKey(tonic, deg, sig);
     const bars = d.melody.map((bar) => parseBar(bar, scaleNote));
     // Root-position chords in the bass, leaving out any upper chord note the
     // melody already sounds in that bar so the four parts never double it.
@@ -1886,8 +1870,8 @@
     const quavers = melody.map((n, i) => (n.duration === "8" && !n.dots ? i : -1)).filter((i) => i >= 0);
     const beams = quavers.length === 2 && quavers[1] === quavers[0] + 1 ? [quavers] : [];
     const spec = { brace: true, staves: [
-      { clef: "treble", keySignature: M.keySignature(key, "major"), timeSignature: "2/4", barlines: [bars[0].length - 1], beams, notes: melody },
-      { clef: "bass", keySignature: M.keySignature(key, "major"), timeSignature: "2/4", barlines: [0], notes: chords },
+      { clef: "treble", keySignature: sig, timeSignature: "2/4", barlines: [bars[0].length - 1], beams, notes: melody },
+      { clef: "bass", keySignature: sig, timeSignature: "2/4", barlines: [0], notes: chords },
     ] };
     const info = NON_CHORD.find((x) => x.name === d.name);
     const barOf = bars[0].includes(marked) ? 0 : 1;
@@ -1906,7 +1890,7 @@
       a11yText: a11y(`In ${k}, the note marked with an asterisk is not part of the chord beneath it. What kind of melodic decoration is it?`, spec),
       choices: choices(rng, d.name, NON_CHORD.map((x) => x.name)),
       answer: d.name,
-      explanation: `The marked ${M.spelledName(marked)}${pair} sits over chord <b>${roman}</b> (${noteList(M.triad(key, "major", d.chords[barOf]))}), so it is ${aOrAn(d.name)} <b>${d.name}</b>: ${info.desc}. ${info.why[0].toUpperCase() + info.why.slice(1)}.`,
+      explanation: `The marked ${M.spelledName(marked)}${pair} sits over chord <b>${roman}</b> (${noteList(M.triad(key, "major", d.chords[barOf]))}), so it is ${aOrAn(d.name)} <b>${d.name}</b>: ${info.desc}. ${cap(info.why)}.`,
       audio: () => {
         const a = audio();
         a.chord(chords[0], 0.95);
@@ -2000,27 +1984,57 @@
     { name: "supertonic 7th", desc: "a 7th chord built on the second degree (ii7), often leading to V", why: "its notes overlap heavily with IV but its root lies a 5th above V, so it sets up the dominant with an even stronger root-motion pull" },
     { name: "dominant 7th", desc: "a major triad on the dominant with a minor 7th added (V7), resolving to the tonic", why: "the added 7th forms a tritone with the chord's 3rd, and that tritone's inward resolution is what drives the chord home to the tonic" },
   ];
-  const HARMONY_KEYS = { major: ["C", "G", "D", "A", "F", "Bb", "Eb"], minor: ["A", "E", "B", "D", "G", "C", "F"] };
+  const DOMINANT_7TH = [[3, "major"], [5, "perfect"], [7, "minor"]];
+  const about = (table, name) => table.find((x) => x.name === name);
 
-  // The Grade 7 chords of a key, spelled from the tonic upward.
+  // A chord drawn in a key, asked both ways: name it, or pick its spelling.
+  // Each chord is { name, called, notes, nearMisses? }; `nearMisses` replace
+  // most of the other chords as distractors when its spelling is asked.
+  // `nameOnly` keeps a chord out of the spelling form.
+  function chordInKeyQuestion(rng, { k, sig, chords, c, ask, why, shown, play }) {
+    const notes = placeFrom(c.notes, TREBLE_CHORD_FLOOR);
+    const spec = { clef: "treble", keySignature: sig, notes: [notes] };
+    const explanation = why + staffBlock({ clef: "treble", keySignature: sig, notes: shown || [notes] });
+    if (c.nameOnly || rng.bool(0.6)) {
+      return {
+        prompt: `In <b>${k}</b>, ${ask}` + staffBlock(spec),
+        a11yText: a11y(`In ${k}, ${ask}`, spec),
+        choices: choices(rng, c.name, chords.map((x) => x.name)),
+        answer: c.name,
+        explanation,
+        audio: play,
+      };
+    }
+    const answer = noteList(c.notes);
+    const others = c.nearMisses ? [...c.nearMisses, pick(rng, chords.filter((x) => x !== c)).notes] : chords.map((x) => x.notes);
+    return {
+      prompt: `In <b>${k}</b>, which notes form <b>${c.called}</b>?`,
+      choices: choices(rng, answer, others.map(noteList)),
+      answer,
+      explanation,
+      audio: play,
+    };
+  }
+
+  // The Grade 7 chords of a key.
   function chromaticChordsIn(key, mode) {
     const tonic = M.parseSpelled(key, 4);
     const lead = M.transpose(tonic, 7, "major");
     const flat2 = M.transpose(tonic, 2, "minor");
-    const dom = M.transpose(tonic, 5, "perfect");
-    const sup = M.transpose(tonic, 2, "major");
     const n6bass = M.transpose(flat2, 3, "major");
+    const [dom, sup] = [diatonicSeventh(key, mode, 5), diatonicSeventh(key, mode, 2)];
     const name = M.spelledName;
+    const chord = (title, label, notes, how, extra) =>
+      Object.assign({ name: title, called: `the ${title} (${label})`, label, notes, how, why: about(CHROMATIC_CHORDS, title).why }, extra);
     return [
-      { name: "diminished 7th", label: "vii°7", notes: stack(lead, [[3, "minor"], [5, "diminished"], [7, "diminished"]]),
-        how: `four notes stacked in minor 3rds on the leading note, ${name(lead)}` },
-      { name: "Neapolitan 6th", label: "♭IIb", notes: stack(n6bass, [[3, "minor"], [6, "minor"]]),
-        how: `a major triad on the flattened supertonic, ${name(flat2)}, in first inversion with its 3rd, ${name(n6bass)}, in the bass`,
-        nearMisses: [stack(flat2, [[3, "major"], [5, "perfect"]]), stack(n6bass, [[3, mode === "major" ? "major" : "minor"], [6, "major"]])] },
-      { name: "dominant 7th", label: "V7", notes: stack(dom, [[3, "major"], [5, "perfect"], [7, "minor"]]),
-        how: `a major triad on the dominant, ${name(dom)}, with a minor 7th added` },
-      { name: "supertonic 7th", label: "ii7", notes: stack(sup, [[3, "minor"], [5, mode === "major" ? "perfect" : "diminished"], [7, "minor"]]),
-        how: `the diatonic 7th chord on the supertonic, ${name(sup)}${mode === "minor" ? " (half-diminished in a minor key)" : ""}` },
+      chord("diminished 7th", "vii°7", stack(lead, [[3, "minor"], [5, "diminished"], [7, "diminished"]]),
+        `four notes stacked in minor 3rds on the leading note, ${name(lead)}`),
+      chord("Neapolitan 6th", "♭IIb", stack(n6bass, [[3, "minor"], [6, "minor"]]),
+        `a major triad on the flattened supertonic, ${name(flat2)}, in first inversion with its 3rd, ${name(n6bass)}, in the bass`,
+        { nearMisses: [M.chordTriad(flat2, "major"), stack(n6bass, [[3, mode === "major" ? "major" : "minor"], [6, "major"]])] }),
+      chord("dominant 7th", "V7", dom, `a major triad on the dominant, ${name(dom[0])}, with a minor 7th added`),
+      chord("supertonic 7th", "ii7", sup,
+        `the diatonic 7th chord on the supertonic, ${name(sup[0])}${mode === "minor" ? " (half-diminished in a minor key)" : ""}`),
     ];
   }
 
@@ -2029,30 +2043,13 @@
     const key = pick(rng, HARMONY_KEYS[mode]);
     const chords = chromaticChordsIn(key, mode);
     const c = pick(rng, chords);
-    const notes = placeFrom(c.notes, TREBLE_CHORD_FLOOR);
-    const spec = { clef: "treble", keySignature: M.keySignature(key, mode), notes: [notes] };
     const k = `${keyName(key)} ${mode}`;
-    const info = CHROMATIC_CHORDS.find((x) => x.name === c.name);
-    const why = `${info.why[0].toUpperCase() + info.why.slice(1)}.`;
-    if (rng.bool(0.6)) {
-      return {
-        prompt: `In <b>${k}</b>, which chord is this?` + staffBlock(spec),
-        a11yText: a11y(`In ${k}, which chord is this?`, spec),
-        choices: choices(rng, c.name, chords.map((x) => x.name)),
-        answer: c.name,
-        explanation: `${noteList(c.notes)} is the <b>${c.name}</b> (${c.label}) of ${k}: ${c.how}. ${why}`,
-        audio: () => audio().chord(notes),
-      };
-    }
-    const answer = noteList(c.notes);
-    const others = c.nearMisses ? [...c.nearMisses, pick(rng, chords.filter((x) => x !== c)).notes] : chords.map((x) => x.notes);
-    return {
-      prompt: `In <b>${k}</b>, which notes form the <b>${c.name}</b> (${c.label})?`,
-      choices: choices(rng, answer, others.map(noteList)),
-      answer,
-      explanation: `The ${c.name} of ${k} is <b>${answer}</b>: ${c.how}. ${why}` + staffBlock(spec),
-      audio: () => audio().chord(notes),
-    };
+    const notes = placeFrom(c.notes, TREBLE_CHORD_FLOOR);
+    return chordInKeyQuestion(rng, {
+      k, sig: M.keySignature(key, mode), chords, c, ask: "which chord is this?",
+      why: `${noteList(c.notes)} is <b>${c.called}</b> of ${k}: ${c.how}. ${cap(c.why)}.`,
+      play: () => audio().chord(notes),
+    });
   }
 
   const AUG_SIXTHS = [
@@ -2066,12 +2063,14 @@
   // dominant 7th that sounds like the German 6th but is spelled with a minor 7th.
   function augmentedSixthsIn(key) {
     const bass = M.transpose(M.parseSpelled(key, 4), 6, "minor");
+    const sixth = (title, intervals, extra) =>
+      Object.assign({ called: `the ${title}`, notes: stack(bass, intervals) }, about(AUG_SIXTHS, title), extra);
     return [
-      { name: "Italian 6th", notes: stack(bass, [[3, "major"], [6, "augmented"]]),
-        nearMisses: [stack(bass, [[3, "major"], [7, "minor"]]), stack(bass, [[3, "minor"], [6, "augmented"]])] },
-      { name: "French 6th", notes: stack(bass, [[3, "major"], [4, "augmented"], [6, "augmented"]]) },
-      { name: "German 6th", notes: stack(bass, [[3, "major"], [5, "perfect"], [6, "augmented"]]) },
-      { name: "dominant 7th", notes: stack(bass, [[3, "major"], [5, "perfect"], [7, "minor"]]) },
+      sixth("Italian 6th", [[3, "major"], [6, "augmented"]],
+        { nearMisses: [stack(bass, [[3, "major"], [7, "minor"]]), stack(bass, [[3, "minor"], [6, "augmented"]])] }),
+      sixth("French 6th", [[3, "major"], [4, "augmented"], [6, "augmented"]]),
+      sixth("German 6th", [[3, "major"], [5, "perfect"], [6, "augmented"]]),
+      { name: "dominant 7th", notes: stack(bass, DOMINANT_7TH), nameOnly: true },
     ];
   }
 
@@ -2079,40 +2078,21 @@
     const mode = rng.bool(0.6) ? "minor" : "major";
     const key = pick(rng, HARMONY_KEYS[mode]);
     const chords = augmentedSixthsIn(key);
-    const k = `${keyName(key)} ${mode}`;
     const c = pick(rng, chords);
     const notes = placeFrom(c.notes, TREBLE_CHORD_FLOOR);
-    const dominant = stack(M.transpose(notes[0], 2, "minor", -1), [[3, "major"], [5, "perfect"], [8, "perfect"]]);
-    const spec = { clef: "treble", keySignature: M.keySignature(key, mode), notes: [notes] };
-    const bassName = M.spelledName(notes[0]);
-    const top = M.spelledName(notes[notes.length - 1]);
-    const info = AUG_SIXTHS.find((x) => x.name === c.name);
-    const why = info
-      ? `Above the flattened submediant, ${bassName}, it has ${info.desc}: ${info.why}. ${AUG6_RESOLVE}`
-      : `Its top note, ${top}, is a <b>minor 7th</b> above ${bassName}, not an augmented 6th: it sounds exactly like a German 6th but is spelled as the dominant 7th of ${bassName}, so it resolves to a chord on ${M.spelledName(M.transpose(notes[0], 4, "perfect"))}, not to V.`;
-    const play = () => {
-      audio().chord(notes);
-      if (info) audio().after(() => audio().chord(dominant), 1300);
-    };
-    if (!info || rng.bool(0.6)) {
-      return {
-        prompt: `In <b>${k}</b>, which chord is this?` + staffBlock(spec),
-        a11yText: a11y(`In ${k}, which chord is this?`, spec),
-        choices: choices(rng, c.name, chords.map((x) => x.name)),
-        answer: c.name,
-        explanation: `${noteList(notes)} is ${info ? "the" : "a"} <b>${c.name}</b>. ${why}`,
-        audio: play,
-      };
+    const bass = M.spelledName(notes[0]);
+    let why, play;
+    if (c.nameOnly) {
+      why = `${noteList(notes)} is a <b>dominant 7th</b>. Its top note, ${M.spelledName(notes[3])}, is a <b>minor 7th</b> above ${bass}, not an augmented 6th: it sounds exactly like a German 6th but is spelled as the dominant 7th of ${bass}, so it resolves to a chord on ${M.spelledName(M.transpose(notes[0], 4, "perfect"))}, not to V.`;
+      play = () => audio().chord(notes);
+    } else {
+      const dominant = stack(M.transpose(notes[0], 2, "minor", -1), [[3, "major"], [5, "perfect"], [8, "perfect"]]);
+      why = `${noteList(notes)} is the <b>${c.name}</b>. Above the flattened submediant, ${bass}, it has ${c.desc}: ${c.why}. ${AUG6_RESOLVE}`;
+      play = () => { audio().chord(notes); audio().after(() => audio().chord(dominant), 1300); };
     }
-    const answer = noteList(notes);
-    const others = c.nearMisses ? [...c.nearMisses, pick(rng, chords.filter((x) => x !== c)).notes] : chords.map((x) => x.notes);
-    return {
-      prompt: `In <b>${k}</b>, which notes form the <b>${c.name}</b>?`,
-      choices: choices(rng, answer, others.map(noteList)),
-      answer,
-      explanation: `The ${c.name} of ${k} is <b>${answer}</b>. ${why}` + staffBlock(spec),
-      audio: play,
-    };
+    return chordInKeyQuestion(rng, {
+      k: `${keyName(key)} ${mode}`, sig: M.keySignature(key, mode), chords, c, ask: "which chord is this?", why, play,
+    });
   }
 
   // Secondary dominant 7ths of a major key: V7 of each chord from ii to vi.
@@ -2121,42 +2101,28 @@
     const scale = M.scale(key, "major");
     return SECONDARY_TARGETS.map((t) => {
       const target = scale[t.degree - 1];
-      const root = M.transpose(target, 5, "perfect");
-      return { label: `V7/${t.label}`, target, degree: t.degree, notes: stack(root, [[3, "major"], [5, "perfect"], [7, "minor"]]) };
+      const name = `V7/${t.label}`;
+      return { name, called: name, target, targetLabel: t.label, degree: t.degree, notes: stack(M.transpose(target, 5, "perfect"), DOMINANT_7TH) };
     });
   }
 
   function secondaryDominantQuestion(rng) {
     const key = pick(rng, HARMONY_KEYS.major);
-    const all = secondaryDominantsIn(key);
-    const s = pick(rng, all);
+    const chords = secondaryDominantsIn(key);
+    const c = pick(rng, chords);
     const k = `${keyName(key)} major`;
     const sig = M.keySignature(key, "major");
-    const notes = placeFrom(s.notes, TREBLE_CHORD_FLOOR);
-    const resolution = placeFrom(M.triad(key, "major", s.degree), TREBLE_CHORD_FLOOR);
-    const outside = s.notes.filter((n) => n.accidental !== (sig.accidentals.indexOf(n.letter) === -1 ? 0 : sig.type === "sharp" ? 1 : -1));
+    const notes = placeFrom(c.notes, TREBLE_CHORD_FLOOR);
+    const resolution = placeFrom(M.triad(key, "major", c.degree), TREBLE_CHORD_FLOOR);
+    const outside = c.notes.filter((n) => n.accidental !== M.keyAccidental(sig, n.letter));
     const chromatic = outside.length ? ` Its ${outside.map((n) => M.spelledName(n)).join(" and ")} ${outside.length > 1 ? "are" : "is"} not in ${k}.` : "";
-    const why = `${noteList(s.notes)} is the dominant 7th of ${M.spelledName(s.target)}, so it is <b>${s.label}</b>: its root, ${M.spelledName(s.notes[0])}, is a perfect 5th above ${M.spelledName(s.target)}, and it resolves to chord ${s.label.split("/")[1]}.${chromatic}`;
-    const play = () => { audio().chord(notes); audio().after(() => audio().chord(resolution), 1300); };
-    if (rng.bool(0.6)) {
-      const spec = { clef: "treble", keySignature: sig, notes: [notes] };
-      return {
-        prompt: `In <b>${k}</b>, this is a secondary dominant 7th. Label it.` + staffBlock(spec),
-        a11yText: a11y(`In ${k}, this is a secondary dominant 7th. Label it.`, spec),
-        choices: choices(rng, s.label, all.map((x) => x.label)),
-        answer: s.label,
-        explanation: why + staffBlock({ clef: "treble", keySignature: sig, notes: [notes, resolution] }),
-        audio: play,
-      };
-    }
-    const answer = noteList(s.notes);
-    return {
-      prompt: `In <b>${k}</b>, which notes form <b>${s.label}</b>?`,
-      choices: choices(rng, answer, all.map((x) => noteList(x.notes))),
-      answer,
-      explanation: why + staffBlock({ clef: "treble", keySignature: sig, notes: [notes, resolution] }),
-      audio: play,
-    };
+    const target = M.spelledName(c.target);
+    return chordInKeyQuestion(rng, {
+      k, sig, chords, c, ask: "this is a secondary dominant 7th. Label it.",
+      why: `${noteList(c.notes)} is the dominant 7th of ${target}, so it is <b>${c.name}</b>: its root, ${M.spelledName(c.notes[0])}, is a perfect 5th above ${target}, and it resolves to chord ${c.targetLabel}.${chromatic}`,
+      shown: [notes, resolution],
+      play: () => { audio().chord(notes); audio().after(() => audio().chord(resolution), 1300); },
+    });
   }
 
   // === Curriculum tree ====================================================
@@ -2625,12 +2591,9 @@
   // learners can find a fact directly instead of only meeting it in practice.
 
   function keySignatureRows() {
-    const glyph = (sig) => sig.accidentals.map((l) => l + (sig.type === "sharp" ? "♯" : "♭")).join(" ");
     return Object.keys(M.MAJOR_SIGNATURES).map((key) => {
       const sig = M.keySignature(key, "major");
-      const n = Math.abs(sig.count);
-      const count = n === 0 ? "none" : `${n} ${sig.type}${n > 1 ? "s" : ""}`;
-      return [key + " major", count, n === 0 ? "-" : glyph(sig), M.relativeMinorOf(key) + " minor"];
+      return [key + " major", sigCount(sig), sig.count === 0 ? "-" : sigOrder(sig), M.relativeMinorOf(key) + " minor"];
     });
   }
 
@@ -2749,7 +2712,6 @@
     { term: "Human hearing range", def: "≈ 20 Hz to 20,000 Hz; a piano spans about 27.5 Hz (A0) to 4186 Hz (C8)" },
   ];
 
-  const cap = (s) => s[0].toUpperCase() + s.slice(1);
   const reference = [
     // Pitch & keys
     { id: "keys", group: "Pitch & keys", title: "Key signatures", type: "table", columns: ["Key", "Signature", "Accidentals", "Relative minor"], rows: keySignatureRows() },
@@ -2811,7 +2773,7 @@
     { id: "navigation", group: "Tempo & expression", title: "Navigation & signs", type: "glossary", items: termsBy("navigation") },
     { id: "ornaments", group: "Tempo & expression", title: "Ornaments", type: "glossary",
       note: "Ornaments are relics of the harpsichord, whose plucked strings decay at once and cannot swell. Players alternated notes rapidly to keep a long note alive and to mark important beats - decoration the performer once improvised. The piano sustains by itself, so ornaments survive today as purely expressive gestures.",
-      items: ORNAMENTS.map((o) => ({ term: o.name, def: o.desc + (o.ety ? ` (${o.ety})` : "") })) },
+      items: ORNAMENTS.map((o) => ({ term: o.name, def: o.desc + (o.ety ? ` (${o.ety})` : ` (also called ${o.alias})`) })) },
     // French & German
     { id: "french", group: "French & German", title: "French terms", type: "glossary",
       note: "French and German terms appear because not every composer wrote in Italian. Some Romantic composers - Debussy, Fauré, Ravel - deliberately marked their scores in French as a point of national pride.",

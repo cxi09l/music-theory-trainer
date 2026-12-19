@@ -40,7 +40,8 @@
  * `voices` puts two voices on one stave (first stems up). `beams` ([first,
  * last] column indices, inclusive), `tuplets` ([first, last, notesOccupied?])
  * and `barlines` (a bar line after each listed column) index the first voice.
- * `figures` sit under the lowest voice. `staves` stacks specs into a system,
+ * `figures` sit under the lowest voice. Accidentals "bar" reads the bar lines
+ * too, so it suits a single-voice stave. `staves` stacks specs into a system,
  * braced when `brace` is set; voices across staves must have equal durations.
  */
 (function (global) {
@@ -213,27 +214,26 @@
     return sig.count > 0 ? SHARP_KEYS[sig.count] : FLAT_KEYS[-sig.count];
   }
 
-  function keyEffect(sig, letter) {
-    if (!sig || !sig.accidentals || sig.accidentals.indexOf(letter) === -1) return 0;
-    return sig.type === "sharp" ? 1 : -1;
-  }
-
   // "auto" judges each note on its own, printing an accidental wherever the
   // note departs from the key signature; "all" also prints accidentals the key
   // signature already supplies; "bar" follows engraving practice, where an
   // accidental lasts to the bar line, so a later note on the same line or space
   // needs a sign (a natural, say) only when it differs from the one in force.
-  function accidentalFor(n, sig, mode, inForce) {
-    if (mode === "none") return null;
-    if (mode === "bar") {
-      const at = n.letter + n.octave;
-      const current = at in inForce ? inForce[at] : keyEffect(sig, n.letter);
-      inForce[at] = n.accidental;
-      return n.accidental === current ? null : ACC_CODE[String(n.accidental)];
-    }
-    const keyAcc = keyEffect(sig, n.letter);
-    if (mode === "all") return n.accidental === 0 && keyAcc === 0 ? null : ACC_CODE[String(n.accidental)];
-    return n.accidental === keyAcc ? null : ACC_CODE[String(n.accidental)];
+  function accidentalTracker(sig, mode) {
+    let inForce = {};
+    return {
+      of(n) {
+        if (mode === "none") return null;
+        const keyAcc = M.keyAccidental(sig, n.letter);
+        if (mode === "all") return n.accidental === 0 && keyAcc === 0 ? null : ACC_CODE[String(n.accidental)];
+        if (mode !== "bar") return n.accidental === keyAcc ? null : ACC_CODE[String(n.accidental)];
+        const at = n.letter + n.octave;
+        const current = at in inForce ? inForce[at] : keyAcc;
+        inForce[at] = n.accidental;
+        return n.accidental === current ? null : ACC_CODE[String(n.accidental)];
+      },
+      newBar() { inForce = {}; },
+    };
   }
 
   function vexDuration(head) {
@@ -246,16 +246,15 @@
     return note;
   }
 
-  function graceGroup(VF, grace, clef, sig, mode, inForce) {
+  function graceGroup(VF, grace, clef, accidentals) {
     const g = new VF.GraceNote({ keys: [vfKey(grace.note)], duration: "8", slash: !!grace.slash, clef });
-    const acc = accidentalFor(grace.note, sig, mode, inForce);
+    const acc = accidentals.of(grace.note);
     if (acc) g.addModifier(new VF.Accidental(acc), 0);
     return new VF.GraceNoteGroup([g], true);
   }
 
   // `stem` is 1 (up) or -1 (down) for a voice sharing its stave, else null.
-  // `inForce` carries accidentals through the bar for the "bar" mode.
-  function buildNote(VF, col, clef, sig, mode, stem, inForce) {
+  function buildNote(VF, col, clef, accidentals, stem) {
     const head = col[0];
     const duration = vexDuration(head);
     if (head.gap) return new VF.GhostNote({ duration });
@@ -263,9 +262,9 @@
     const opts = { keys: col.map(vfKey), duration, clef };
     if (stem) opts.stemDirection = stem; else opts.autoStem = true;
     const note = new VF.StaveNote(opts);
-    if (head.grace) note.addModifier(graceGroup(VF, head.grace, clef, sig, mode, inForce), 0);
+    if (head.grace) note.addModifier(graceGroup(VF, head.grace, clef, accidentals), 0);
     col.forEach((n, i) => {
-      const acc = accidentalFor(n, sig, mode, inForce);
+      const acc = accidentals.of(n);
       if (acc) note.addModifier(new VF.Accidental(acc), i);
     });
     if (head.ornament) note.addModifier(new VF.Ornament(ORNAMENT[head.ornament].code), 0);
@@ -290,10 +289,10 @@
     const stemFor = (v) => (columns.length === 1 ? null : v === 0 ? 1 : -1);
     const bars = new Set(spec.barlines || []);
     const notes = columns.map((cols, v) => {
-      let inForce = {};
+      const accidentals = accidentalTracker(sig, mode);
       return cols.map((col, c) => {
-        const note = buildNote(VF, col, clef, sig, mode, stemFor(v), inForce);
-        if (v === 0 && bars.has(c)) inForce = {};
+        const note = buildNote(VF, col, clef, accidentals, stemFor(v));
+        if (v === 0 && bars.has(c)) accidentals.newBar();
         return note;
       });
     });

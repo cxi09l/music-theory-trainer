@@ -139,6 +139,12 @@
     return { count, accidentals: letters, type: count >= 0 ? "sharp" : "flat" };
   }
 
+  // The accidental a key signature gives a letter: 1, -1 or 0.
+  function keyAccidental(sig, letter) {
+    if (!sig || !sig.accidentals || sig.accidentals.indexOf(letter) === -1) return 0;
+    return sig.type === "sharp" ? 1 : -1;
+  }
+
   const RELATIVE_MAJOR = {
     A: "C", E: "G", B: "D", "F#": "A", "C#": "E", "G#": "B", "D#": "F#", "A#": "C#",
     D: "F", G: "Bb", C: "Eb", F: "Ab", Bb: "Db", Eb: "Gb", Ab: "Cb",
@@ -324,7 +330,7 @@
     noteToMidi, midiToFreq, noteToFreq,
     spelled, spelledToMidi, spelledName, prettyAccidentals, parseSpelled, sameSound,
     diatonic, fromDiatonic,
-    keySignature, relativeMajorOf, relativeMinorOf,
+    keySignature, keyAccidental, relativeMajorOf, relativeMinorOf,
     scale, interval, intervalQuality, intervalSemitones, invertInterval,
     simpleNumber, ordinal, transpose, chordTriad, triad, triadQuality, degreeName,
   };
