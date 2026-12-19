@@ -56,6 +56,7 @@ const NOW = 1700000000000;
 let instance;
 beforeEach(() => {
   window.location.hash = ""; // start each test from a clean URL
+  localStorage.removeItem(globalThis.MTT.quizResume.KEY);
   scaffold();
   instance = app.boot({ document, storage: fakeStore(RETURNING), now: () => NOW, seed: "dom-seed" });
 });
@@ -201,8 +202,6 @@ describe("DOM - quiz flow & feedback", () => {
 });
 
 describe("DOM - quiz session resume", () => {
-  beforeEach(() => { localStorage.removeItem(globalThis.MTT.quizResume.KEY); });
-
   it("persists progress across a simulated refresh and resumes into the exact same session", () => {
     instance.router.navigate("quiz");
     expect(document.querySelector(".progress-count").textContent).toBe("1 / 10");
@@ -290,8 +289,6 @@ describe("DOM - quiz session resume", () => {
 });
 
 describe("DOM - grade change mid-quiz (issue #46)", () => {
-  beforeEach(() => { localStorage.removeItem(globalThis.MTT.quizResume.KEY); });
-
   it("declining the confirmation leaves the running quiz and its resume snapshot untouched", () => {
     instance.router.navigate("quiz");
     document.querySelector(".choice").click();

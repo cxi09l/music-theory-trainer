@@ -13,18 +13,18 @@ function scaffold() {
         <button type="button" data-tab="explore">Why</button>
         <button type="button" data-tab="play">Playground</button>
         <div class="library-nav">
-          <button type="button" id="library-toggle" aria-haspopup="true" aria-expanded="false" aria-controls="library-menu">Library</button>
-          <div id="library-menu" role="menu" aria-label="Library" hidden>
-            <button type="button" data-tab="reference" role="menuitem">Reference</button>
-            <button type="button" data-tab="explore" role="menuitem">Explainers</button>
-            <button type="button" data-tab="play" role="menuitem">Playground</button>
+          <button type="button" id="library-toggle" aria-expanded="false" aria-controls="library-menu">Library</button>
+          <div id="library-menu" aria-label="Library" hidden>
+            <button type="button" data-tab="reference">Reference</button>
+            <button type="button" data-tab="explore">Explainers</button>
+            <button type="button" data-tab="play">Playground</button>
           </div>
         </div>
       </nav>
       <select id="grade-select" aria-label="grade"></select>
       <span id="streak">🔥 0</span>
       <div class="settings">
-        <button type="button" class="icon-btn" id="settings-toggle" aria-haspopup="true" aria-expanded="false" aria-controls="settings-menu" aria-label="Settings">⚙</button>
+        <button type="button" class="icon-btn" id="settings-toggle" aria-expanded="false" aria-controls="settings-menu" aria-label="Settings">⚙</button>
         <div class="settings-menu" id="settings-menu" role="group" aria-label="Settings" hidden>
           <button type="button" class="menu-row menu-link" id="progress-menu-link">📈 Progress</button>
           <button type="button" class="menu-row menu-link" id="data-menu-link">Your data</button>
@@ -131,6 +131,32 @@ describe("a11y - library menu focus management", () => {
   });
 });
 
+describe("a11y - home focus", () => {
+  const returning = () => {
+    const storage = fakeStore();
+    storage.setItem("mtt.v1", JSON.stringify({ stateVersion: 2, srs: {}, settings: { grade: 1, gradeChosen: true, mode: "daily" } }));
+    window.location.hash = "";
+    scaffold();
+    return app.boot({ document, storage, now: () => 1700000000000, seed: "a11y" });
+  };
+
+  it("keeps focus on the practice-mode toggle after switching mode", () => {
+    returning();
+    document.querySelector('.mode-toggle button[data-mode="path"]').click();
+    const active = document.activeElement;
+    expect(active.dataset.mode).toBe("path");
+    expect(active.getAttribute("aria-pressed")).toBe("true");
+  });
+
+  it("renders Home once on boot, repainting only the save status after storage settles", async () => {
+    returning();
+    const heading = document.querySelector("#main h1");
+    expect(heading).toBeTruthy();
+    await new Promise((r) => setTimeout(r, 0));
+    expect(document.querySelector("#main h1")).toBe(heading);
+  });
+});
+
 describe("a11y - explainer modal focus trap", () => {
   it("Tab wraps from the last focusable element back to the first", () => {
     instance.router.navigate("learn", "g1-notes");
@@ -194,11 +220,13 @@ describe("a11y - quiz interactivity", () => {
     expect(document.activeElement).toBe(prompt);
   });
 
-  it("the reveal carries role=status and focus moves to the Next control", () => {
+  it("the verdict is announced once and focus moves to the Next control", async () => {
     instance.router.navigate("quiz", { single: notesTopic });
     document.querySelector(".choice").click();
     const reveal = document.querySelector(".reveal");
-    expect(reveal.getAttribute("role")).toBe("status");
+    expect(reveal.closest("[role=status], [aria-live]")).toBeNull();
+    await new Promise((r) => requestAnimationFrame(r));
+    expect(document.getElementById("a11y-live").textContent).toMatch(/^(Correct|Not quite)/);
     const next = [...document.querySelectorAll("#main .btn")].pop();
     expect(document.activeElement).toBe(next);
   });

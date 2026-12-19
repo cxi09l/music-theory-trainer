@@ -7,7 +7,8 @@
  *   - Shift + Up / Down   raise / lower its accidental (sharps & flats)
  *   - Left / Right        move between editable notes
  *   - click               select a note; in a resizable editor, click an empty
- *                         line or space to add one
+ *                         line or space to add one. A touch within a step of
+ *                         a note selects it, since a finger is wider than a step
  *   - Delete / Backspace  remove the selected note (resizable editors)
  *   - R                   respell the selected note (F♯ -> G♭ -> E𝄪 ...)
  * play(midis) writes notes played on a piano: a chord replaces a resizable
@@ -19,7 +20,9 @@
  * Notes are plain `music.js` spelled-note objects ({letter, accidental,
  * octave}); the editor's `columns` array IS the answer state, so reading it back
  * needs no parsing. `setValidity` styles individual notes (e.g. flag a wrong
- * interval red) for a real-time feedback loop.
+ * interval red, marked ✗ and labelled) for a real-time feedback loop.
+ * `destroy()` freezes the editor once the question is answered, leaving the
+ * staff visible.
  *
  * Public surface: global `MTT.staffEditor`.
  *   MTT.staffEditor.create(options) -> { el, getNotes, setValidity, focusFirst, play, toggle, takesChord, destroy }
@@ -39,6 +42,9 @@
   const M = global.MTT.music;
   const N = global.MTT.notation;
   const MAX_PER_COLUMN = 6;
+  const TOUCH_SNAP_STEPS = 1;
+  const SVG_NS = "http://www.w3.org/2000/svg";
+  const VALIDITY_LABEL = { ok: "fits the answer", error: "not in the answer" };
 
   // A staff step lands on the adjacent line/space with a natural accidental;
   // sharps and flats are added separately, as when writing by hand.
@@ -144,6 +150,8 @@
     let validity = null; // last flat "ok"/"error" array, re-applied after re-render
     let layout = null;
     let focusWhenDrawn = false;
+    let coarsePointer = false;
+    let locked = false;
 
     const el = document.createElement("div");
     el.className = "staff-editor";
@@ -167,6 +175,11 @@
     const controls = document.createElement("div");
     controls.className = "staff-editor-controls";
     el.appendChild(controls);
+
+    const status = document.createElement("p");
+    status.className = "sr-only";
+    status.setAttribute("aria-live", "polite");
+    el.appendChild(status);
 
     function ctlBtn(glyph, aria, fn) {
       const b = document.createElement("button");
@@ -194,6 +207,9 @@
 
     stage.addEventListener("keydown", onKeydown);
     stage.addEventListener("click", onClick);
+    stage.addEventListener("pointerdown", onPointerDown);
+
+    function onPointerDown(e) { coarsePointer = e.pointerType === "touch" || e.pointerType === "pen"; }
 
     // Column-major order shared by getNotes / setValidity, so a flat validity
     // array lines up with the notes read back.
@@ -214,6 +230,7 @@
     }
 
     function onKeydown(e) {
+      if (locked) return;
       const slot = e.target.closest && e.target.closest(".note-slot");
       if (!slot || slot.classList.contains("fixed")) return;
       active = { col: +slot.dataset.col, note: +slot.dataset.note };
@@ -237,7 +254,7 @@
     // diatonic step under the pointer.
     function onClick(e) {
       const svg = surface.querySelector("svg");
-      if (!layout || !svg) return;
+      if (locked || !layout || !svg) return;
       const box = svg.getBoundingClientRect();
       if (!box.width || !box.height) return;
       const x = (e.clientX - box.left) * (layout.width / box.width);
@@ -248,15 +265,11 @@
       });
       if (col === -1) return;
       const d = layout.diatonicAt(y);
-      const hit = columns[col].findIndex((n) => M.diatonic(n) === d);
-      if (hit !== -1) {
-        active = { col, note: hit };
-        focusActive();
-      } else if (resizable) {
+      const gap = (i) => Math.abs(M.diatonic(columns[col][i]) - d);
+      const nearest = columns[col].reduce((b, _, i) => (gap(i) < gap(b) ? i : b), 0);
+      if (resizable && gap(nearest) > (coarsePointer ? TOUCH_SNAP_STEPS : 0)) {
         addNote(col, M.fromDiatonic(d));
       } else {
-        const nearest = columns[col].reduce((b, n, i) =>
-          (Math.abs(M.diatonic(n) - d) < Math.abs(M.diatonic(columns[col][b]) - d) ? i : b), 0);
         active = { col, note: nearest };
         focusActive();
       }
@@ -282,7 +295,7 @@
     }
 
     function setActiveNote(next) {
-      if (!active || next == null) return;
+      if (locked || !active || next == null) return;
       if (sameNote(next, columns[active.col][active.note]) || !inRange(next, range)) return;
       if (occupied(active.col, M.diatonic(next), active.note)) return;
       columns[active.col][active.note] = next;
@@ -336,6 +349,7 @@
     }
 
     function play(midis) {
+      if (locked) return;
       const pitches = [...new Set(midis.map(fitRange).filter((m) => m !== null))].sort((a, b) => a - b);
       if (!pitches.length) return;
       if (resizable) {
@@ -370,6 +384,7 @@
 
     // Adds a played pitch to a chord column, or removes it if already there.
     function toggle(midi) {
+      if (locked) return;
       if (!resizable) { play([midi]); return; }
       const m = fitRange(midi);
       if (m === null) return;
@@ -387,7 +402,7 @@
     }
 
     function addNote(col, n) {
-      if (!resizable || !editableCols.has(col) || columns[col].length >= MAX_PER_COLUMN) return;
+      if (locked || !resizable || !editableCols.has(col) || columns[col].length >= MAX_PER_COLUMN) return;
       if (!inRange(n, range) || occupied(col, M.diatonic(n), -1)) return;
       columns[col].push(n);
       active = { col, note: columns[col].length - 1 };
@@ -406,7 +421,7 @@
     }
 
     function removeActive() {
-      if (!resizable || !active || columns[active.col].length <= 1) return;
+      if (locked || !resizable || !active || columns[active.col].length <= 1) return;
       columns[active.col].splice(active.note, 1);
       active = { col: active.col, note: Math.min(active.note, columns[active.col].length - 1) };
       changed();
@@ -418,24 +433,32 @@
       columns.forEach((col, ci) => col.forEach((n, ni) => {
         const head = layout.heads[ci][ni];
         if (!head) return;
-        const name = M.spokenAccidentals(N.noteName(n));
         head.classList.add("note-slot");
         head.dataset.col = String(ci);
         head.dataset.note = String(ni);
-        if (editableCols.has(ci)) {
+        if (editableCols.has(ci) && !locked) {
           head.setAttribute("tabindex", "0");
           head.setAttribute("role", "button");
-          head.setAttribute("aria-label", name);
         } else {
           head.classList.add("fixed");
           head.setAttribute("tabindex", "-1");
-          head.setAttribute("aria-label", name + " (fixed)");
         }
+        head.setAttribute("aria-label", slotLabel(ci, ni));
         if (active && active.col === ci && active.note === ni) head.classList.add("active");
       }));
       layout.svg.removeAttribute("aria-hidden");
       if (validity) applyValidity(validity);
       if (focusWhenDrawn) { focusWhenDrawn = false; focusActive(); }
+    }
+
+    function noteName(n) { return M.spokenAccidentals(N.noteName(n)); }
+
+    function slotLabel(ci, ni, mark) {
+      const name = noteName(columns[ci][ni]);
+      const parts = [name];
+      if (!editableCols.has(ci)) parts.push("fixed");
+      if (VALIDITY_LABEL[mark]) parts.push(VALIDITY_LABEL[mark]);
+      return parts.length === 1 ? name : name + " (" + parts.slice(1).join(", ") + ")";
     }
 
     function slotEl(s) {
@@ -453,14 +476,45 @@
       }
     }
 
+    // Colour alone can't carry right/wrong: a wrong note is also marked ✗
+    // beside its head and named in its label.
     function applyValidity(arr) {
+      if (!layout) return;
+      const old = layout.svg.querySelector(".validity-marks");
+      if (old) old.remove();
+      const marks = document.createElementNS(SVG_NS, "g");
+      marks.setAttribute("class", "validity-marks");
+      marks.setAttribute("aria-hidden", "true");
       flatSlots().forEach((s, i) => {
         const node = slotEl(s);
         if (!node) return;
         node.classList.remove("error", "ok");
-        if (arr[i] === "error") node.classList.add("error");
-        else if (arr[i] === "ok") node.classList.add("ok");
+        if (arr[i] === "error" || arr[i] === "ok") node.classList.add(arr[i]);
+        node.setAttribute("aria-label", slotLabel(s.col, s.note, arr[i]));
+        if (arr[i] !== "error") return;
+        const t = document.createElementNS(SVG_NS, "text");
+        t.setAttribute("x", String(layout.columnX[s.col] + 16));
+        t.setAttribute("y", String(layout.yForDiatonic(M.diatonic(columns[s.col][s.note])) + 4));
+        t.setAttribute("class", "validity-mark");
+        t.textContent = "✗";
+        marks.appendChild(t);
       });
+      layout.svg.appendChild(marks);
+    }
+
+    // Names the selected note's verdict, so a screen reader hears what the
+    // colour shows.
+    function announceActive(arr) {
+      const i = flatSlots().findIndex((s) => active && s.col === active.col && s.note === active.note);
+      if (i === -1 || !VALIDITY_LABEL[arr[i]]) return;
+      status.textContent = noteName(columns[active.col][active.note]) + ", " + VALIDITY_LABEL[arr[i]];
+    }
+
+    function lock() {
+      locked = true;
+      controls.querySelectorAll("button").forEach((b) => { b.disabled = true; });
+      el.classList.add("locked");
+      render();
     }
 
     function getNotes() {
@@ -474,14 +528,20 @@
       toggle,
       takesChord: resizable,
       // Accepts a flat "ok"/"error"/"" array aligned to getNotes() order.
-      setValidity(arr) { validity = arr ? arr.slice() : null; applyValidity(validity || []); },
+      setValidity(arr) {
+        validity = arr ? arr.slice() : null;
+        applyValidity(validity || []);
+        if (validity) announceActive(validity);
+      },
       focusFirst() {
         const first = editableSlots()[0];
         if (first) { active = first; focusActive(); }
       },
       destroy() {
+        lock();
         stage.removeEventListener("keydown", onKeydown);
         stage.removeEventListener("click", onClick);
+        stage.removeEventListener("pointerdown", onPointerDown);
       },
     };
   }

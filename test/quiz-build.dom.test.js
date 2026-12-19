@@ -93,6 +93,13 @@ describe("DOM - build-task quiz questions (issue #21)", () => {
     expect(main.querySelector(".reveal").classList.contains("good")).toBe(true);
   });
 
+  it("disables Check answer and the piano toggle once answered", () => {
+    const main = renderBuild(instance, Object.assign({ columns: [[note("C", 0, 4)]], target: [note("G", 0, 4)] }, base));
+    checkBtn(main).click();
+    expect(checkBtn(main).disabled).toBe(true);
+    expect([...main.querySelectorAll(".build-panel button")].every((b) => b.disabled)).toBe(true);
+  });
+
   it("reveals the answer when the learner gives up", () => {
     const main = renderBuild(instance, Object.assign({ columns: [[note("C", 0, 4)]], target: [note("G", 0, 4)] }, base));
     [...main.querySelectorAll("button")].find((b) => /don't know/.test(b.textContent)).click();

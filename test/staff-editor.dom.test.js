@@ -216,6 +216,53 @@ describe("staffEditor - adding and removing notes", () => {
     click(topY + 20);
     expect(names()).toEqual(["C4", "B4"]);
   });
+
+  it("selects the nearest note on a touch a step off, where a mouse click adds one", () => {
+    mount({ columns: [[note("E", 0, 4)]] });
+    const svg = ed.el.querySelector("svg");
+    const vb = svg.getAttribute("viewBox").split(" ").map(Number);
+    svg.getBoundingClientRect = () => ({ left: 0, top: 0, width: vb[2], height: vb[3] });
+    const stage = ed.el.querySelector(".staff-editor-stage");
+    // Top line F5 to E4 is eight steps of half a space (5 units) each; F4 is one step above E4.
+    const topY = Math.floor(Number(/^M[\d.]+ ([\d.]+)/.exec(ed.el.querySelector(".vf-stave path").getAttribute("d"))[1]));
+    const f4 = topY + 7 * 5;
+    const tap = (pointerType) => {
+      const down = new MouseEvent("pointerdown", { bubbles: true });
+      Object.defineProperty(down, "pointerType", { value: pointerType });
+      stage.dispatchEvent(down);
+      stage.dispatchEvent(new MouseEvent("click", { bubbles: true, clientX: 40, clientY: f4 }));
+    };
+    tap("touch");
+    expect(names()).toEqual(["E4"]);
+    tap("mouse");
+    expect(names()).toEqual(["E4", "F4"]);
+  });
+
+  it("marks a wrong note with a ✗ and its label, and announces the selected note's verdict", () => {
+    mount({ columns: [[C4], [note("E", 0, 4)]], editableCols: [0, 1] });
+    ed.focusFirst();
+    ed.setValidity(["error", "ok"]);
+    expect(ed.el.querySelectorAll(".validity-mark").length).toBe(1);
+    expect(ed.el.querySelector('.note-slot[data-col="0"]').getAttribute("aria-label")).toBe("C4 (not in the answer)");
+    expect(ed.el.querySelector('.note-slot[data-col="1"]').getAttribute("aria-label")).toBe("E4 (fits the answer)");
+    expect(ed.el.querySelector("[aria-live]").textContent).toBe("C4, not in the answer");
+    ed.setValidity(null);
+    expect(ed.el.querySelectorAll(".validity-mark").length).toBe(0);
+    expect(ed.el.querySelector('.note-slot[data-col="0"]').getAttribute("aria-label")).toBe("C4");
+  });
+
+  it("freezes on destroy: notes, controls and piano input stop editing", () => {
+    mount({ columns: [[C4]] });
+    ed.destroy();
+    const slot = ed.el.querySelector(".note-slot");
+    expect(slot.getAttribute("tabindex")).toBe("-1");
+    key(slot, "ArrowUp");
+    ed.play([67]);
+    ed.toggle(64);
+    expect(names()).toEqual(["C4"]);
+    expect([...ed.el.querySelectorAll(".staff-editor-btn")].every((b) => b.disabled)).toBe(true);
+    expect(onChange).not.toHaveBeenCalled();
+  });
 });
 
 describe("staffEditor - piano entry and respelling", () => {
