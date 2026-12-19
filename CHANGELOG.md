@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- With a MIDI keyboard connected, aural rhythm tasks accept taps on any piano
+  key: clap-back is graded like a clapped take, and in pulse tasks a harder
+  press marks the strong beat. Sing-back tasks gain a practice step, finding
+  the phrase on the piano before singing it; a piano take is shown but not
+  scored, because the exam asks for singing.
 - The first phrase played after the sampled piano loads is no longer silent.
   Sounds wait for the piano's samples to decode, with a "Loading piano sound"
   notice, and timed aural tasks start their response window only once the
