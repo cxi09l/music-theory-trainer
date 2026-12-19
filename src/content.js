@@ -492,7 +492,7 @@
       a11yText: a11y(`Name the interval from ${M.spelledName(sc[0], { unicode: false })} up to ${M.spelledName(top, { unicode: false })}.`, spec),
       choices: choices(rng, iv.name, INTERVAL_NAME_POOL),
       answer: iv.name,
-      explanation: `${M.spelledName(sc[0])} up to ${M.spelledName(top)} spans ${iv.number} letter names and ${Math.abs(iv.semitones)} semitone${Math.abs(iv.semitones) === 1 ? "" : "s"}, making it a <b>${iv.name}</b>. ${intervalContrast(iv)}`,
+      explanation: `${M.spelledName(sc[0])} up to ${M.spelledName(top)} spans ${iv.number} letter names and ${M.semitoneCount(iv.semitones)}, making it a <b>${iv.name}</b>. ${intervalContrast(iv)}`,
       audio: () => audio().sequence([sc[0], top]),
       meta: { type: "interval", number: iv.number, quality: iv.quality },
     };
