@@ -60,8 +60,8 @@ describe("session - assembly", () => {
     const lower = { id: "lower", grade: 4 };
     const current = { id: "current", grade: 5 };
     const srsMap = {
-      lower: { box: 0, seen: 2, correct: 0, lastSeen: 0, dueAt: 0 },
-      current: { box: 4, seen: 6, correct: 6, lastSeen: 0, dueAt: 0 },
+      lower: Object.assign(srs.defaultCard(), { box: 0, seen: 2, correct: 0, lastSeen: 0, dueAt: 0 }),
+      current: Object.assign(srs.defaultCard(), { box: 4, seen: 6, correct: 6, lastSeen: 0, dueAt: 0 }),
     };
     const ids = (mode) => session.orderPool([lower, current], srsMap, now, 5, mode).map((t) => t.id);
     expect(ids("daily")).toEqual(["lower", "current"]);

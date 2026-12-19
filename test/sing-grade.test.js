@@ -238,23 +238,21 @@ describe("gradePhrases", () => {
   const phrases = (...correct) => correct.map((c) => ({ correct: c, quality: c ? 1 : 0 }));
 
   it("passes when enough phrases are correct, including the last", () => {
-    const r = SG.gradePhrases(phrases(true, false, true, true, true), 5);
+    const r = SG.gradePhrases(phrases(true, false, true, true, true));
     expect(r.correct).toBe(4);
     expect(r.pass).toBe(true);
     expect(r.quality).toBeCloseTo(0.8);
   });
 
   it("fails when the last phrase is wrong, however many others are right", () => {
-    expect(SG.gradePhrases(phrases(true, true, true, true, false), 5).pass).toBe(false);
+    expect(SG.gradePhrases(phrases(true, true, true, true, false)).pass).toBe(false);
   });
 
   it("fails when too few phrases are correct", () => {
-    expect(SG.gradePhrases(phrases(true, false, false, true, true), 5).pass).toBe(false);
+    expect(SG.gradePhrases(phrases(true, false, false, true, true)).pass).toBe(false);
   });
 
-  it("fails an unfinished sequence and averages quality over every phrase", () => {
-    const r = SG.gradePhrases(phrases(true, true, true, true), 5);
-    expect(r.pass).toBe(false);
-    expect(r.quality).toBeCloseTo(0.8);
+  it("fails an empty take", () => {
+    expect(SG.gradePhrases([]).pass).toBe(false);
   });
 });

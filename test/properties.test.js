@@ -1,11 +1,9 @@
 import { describe, it, expect } from "vitest";
 import fc from "fast-check";
-import { plain, soundOf, SPELLING_IS_THE_SKILL } from "./choice-checks.js";
+import { families, pcOf, plain, soundOf, SPELLING_IS_THE_SKILL } from "./choice-checks.js";
 
 const { music: M, staffEditor, srs, rng, validate, content } = globalThis.MTT;
 
-// A fixed seed keeps CI reproducible; set FC_SEED to explore other inputs.
-// fast-check reports the seed, path and shrunk counterexample on failure.
 const SEED = Number(process.env.FC_SEED) || 20261219;
 const check = (prop, numRuns = 2000) => fc.assert(prop, { seed: SEED, numRuns });
 
@@ -15,7 +13,6 @@ const note = (minAcc = -1, maxAcc = 1) => fc.record({
   accidental: fc.integer({ min: minAcc, max: maxAcc }),
   octave: fc.integer({ min: 2, max: 6 }),
 });
-const name = (n) => n.letter + n.accidental + "@" + n.octave;
 
 // Two notes written upward. Intervals past doubly augmented or diminished
 // (Fb up to B#) have no name, so they are left out.
@@ -41,14 +38,14 @@ describe("properties - intervals", () => {
   it("transposing a note by the interval to another note reaches that note", () => {
     check(fc.property(ascendingPair, ([a, b]) => {
       const iv = M.interval(a, b);
-      expect(name(M.transpose(a, iv.number, iv.quality))).toBe(name(b));
+      expect(M.transpose(a, iv.number, iv.quality)).toEqual(b);
     }));
   });
 
   it("transposing up then down by the same interval is the identity, spelling included", () => {
     check(fc.property(note(), simpleInterval, (n, iv) => {
       const up = M.transpose(n, iv.number, iv.quality);
-      expect(name(M.transpose(up, iv.number, iv.quality, -1))).toBe(name(n));
+      expect(M.transpose(up, iv.number, iv.quality, -1)).toEqual(n);
     }));
   });
 
@@ -70,7 +67,7 @@ describe("properties - intervals", () => {
 });
 
 const MAJOR_KEYS = Object.keys(M.MAJOR_SIGNATURES);
-const MINOR_KEYS = ["A", "E", "B", "F#", "C#", "G#", "D#", "A#", "D", "G", "C", "F", "Bb", "Eb", "Ab"];
+const MINOR_KEYS = MAJOR_KEYS.map(M.relativeMinorOf);
 const key = fc.oneof(
   fc.record({ tonic: fc.constantFrom(...MAJOR_KEYS), mode: fc.constant("major") }),
   fc.record({ tonic: fc.constantFrom(...MINOR_KEYS), mode: fc.constant("minor") }),
@@ -109,12 +106,11 @@ describe("properties - staff editor grading", () => {
   });
 
   it("moving any one note to a pitch class the target lacks fails, under every policy", () => {
-    const pc = (n) => ((M.spelledToMidi(n) % 12) + 12) % 12;
     check(fc.property(target, fc.nat(), fc.integer({ min: 1, max: 11 }), fc.constantFrom(...POLICIES),
       (notes, at, shift, policy) => {
         const i = at % notes.length;
         const moved = Object.assign({}, notes[i], { accidental: notes[i].accidental + shift });
-        fc.pre(!notes.some((n) => pc(n) === pc(moved)));
+        fc.pre(!notes.some((n) => pcOf(n) === pcOf(moved)));
         const changed = notes.map((n, j) => (j === i ? moved : n));
         expect(staffEditor.grade(changed, notes, policy)).toBe(false);
       }));
@@ -145,11 +141,6 @@ describe("properties - spaced repetition", () => {
   });
 });
 
-function families(grades) {
-  return (grades || []).flatMap((g) => g.topics
-    .filter((t) => typeof t.questions === "function" && typeof t.questions.forObjective === "function")
-    .flatMap((t) => (t.objectives || []).map((o) => ({ id: o.id, topic: t }))));
-}
 const FAMILIES = families(content.grades).concat(families(content.auralGrades));
 
 describe("properties - question generators", () => {

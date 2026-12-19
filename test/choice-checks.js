@@ -16,3 +16,12 @@ export function soundOf(choice) {
   const m = NOTE_NAME.exec(choice);
   return m && (music.spelledToMidi(music.parseSpelled(m[1])) % 12) + (m[2] || "");
 }
+
+export const pcOf = (n) => ((music.spelledToMidi(n) % 12) + 12) % 12;
+
+// One entry per objective of every generated topic in `grades`.
+export function families(grades) {
+  return (grades || []).flatMap((g) => g.topics
+    .filter((t) => typeof t.questions === "function")
+    .flatMap((t) => (t.objectives || []).map((o) => ({ id: o.id, taskKind: o.taskKind, topic: t }))));
+}

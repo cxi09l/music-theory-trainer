@@ -566,7 +566,7 @@
           }));
         } else {
           // All phrases done — show summary and final "Score it".
-          const { correct, pass, quality } = SG().gradePhrases(phraseResults, N, { passFraction: PASS_FRACTION });
+          const { correct, pass, quality } = SG().gradePhrases(phraseResults, { passFraction: PASS_FRACTION });
           const allGood = correct === N;
           panel.appendChild(C.el(
             `<p class="seq-score ${allGood ? "ok" : correct > 0 ? "part" : "bad"}">${correct} of ${N} phrases correct</p>`

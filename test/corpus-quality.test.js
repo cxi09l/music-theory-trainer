@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { plain, soundOf, SPELLING_IS_THE_SKILL } from "./choice-checks.js";
+import { families, plain, soundOf, SPELLING_IS_THE_SKILL } from "./choice-checks.js";
 
 const { content, rng } = globalThis.MTT;
 
@@ -20,12 +20,6 @@ const SMALL_POOLS = {
   "keys.minor-scale.construct-leading-note": "one per Grade 3 minor key",
   "harmony.figured-bass.suspensions": "the three standard suspensions, asked both ways",
 };
-
-function families(grades) {
-  return grades.flatMap((g) => g.topics
-    .filter((t) => typeof t.questions === "function")
-    .flatMap((t) => (t.objectives || []).map((o) => ({ id: o.id, taskKind: o.taskKind, topic: t }))));
-}
 
 const written = families(content.grades);
 const all = written.concat(families(content.auralGrades || []));

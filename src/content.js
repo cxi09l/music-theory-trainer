@@ -45,19 +45,22 @@
   // note/pitch, so no two choices sound the same: F# is never a "wrong" choice
   // beside Gb, and C# and Db never both appear, which would mark both wrong.
   function choices(rng, correct, distractors, n = 4, { excludeEnharmonic = false } = {}) {
-    return tieredChoices(rng, correct, [distractors], n, excludeEnharmonic ? M.sameSound : null);
+    const key = excludeEnharmonic ? (name) => M.spelledToMidi(M.parseSpelled(name)) % 12 : undefined;
+    return tieredChoices(rng, correct, [distractors], { n, key });
   }
 
   // Up to n - 1 distractors taken tier by tier, so the first tiers (the closest
   // relatives of the answer) are used up before the later ones are touched.
-  // `clash(a, b)` optionally rules out a distractor too like a choice already taken.
-  function tieredChoices(rng, correct, tiers, n = 4, clash = null) {
+  // Choices with the same `key` count as the same choice.
+  function tieredChoices(rng, correct, tiers, { n = 4, key = (d) => d } = {}) {
     const out = [];
-    const clashes = (d) => clash && [correct, ...out].some((c) => clash(c, d));
+    const taken = new Set([key(correct)]);
     for (const tier of tiers) {
-      for (const d of rng.shuffle([...new Set(tier)].filter((x) => x !== correct))) {
+      for (const d of rng.shuffle([...new Set(tier)])) {
         if (out.length >= n - 1) break;
-        if (out.indexOf(d) === -1 && !clashes(d)) out.push(d);
+        if (taken.has(key(d))) continue;
+        taken.add(key(d));
+        out.push(d);
       }
     }
     return rng.shuffle([correct, ...out]);

@@ -337,15 +337,14 @@
   // Credit for a multi-phrase echo: enough phrases correct, and the last one
   // among them, since a sequence that falls apart at the end has not landed.
   //   results   one { correct, quality } per phrase, in order
-  //   total     number of phrases in the task
-  function gradePhrases(results, total, opts) {
-    const passFraction = opt(opts, "passFraction");
+  function gradePhrases(results, opts) {
+    const n = results.length;
+    if (!n) return { correct: 0, pass: false, quality: 0 };
     const correct = results.filter(function (r) { return r.correct; }).length;
-    const lastCorrect = results.length === total && results[total - 1].correct;
     return {
       correct: correct,
-      pass: total > 0 && correct / total >= passFraction && lastCorrect,
-      quality: total ? results.reduce(function (s, r) { return s + r.quality; }, 0) / total : 0,
+      pass: correct / n >= opt(opts, "passFraction") && results[n - 1].correct,
+      quality: results.reduce(function (s, r) { return s + r.quality; }, 0) / n,
     };
   }
 
