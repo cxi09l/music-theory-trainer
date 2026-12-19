@@ -7,6 +7,11 @@
 - In a browser without Web Audio, timed aural tasks start straight away
   instead of showing "Loading piano sound…" for ten seconds first.
 
+- The app loads on Safari and iPadOS 15 and later; it used regex syntax that
+  only Safari 16.4 can parse. Lint now rejects JavaScript beyond that floor.
+  A link with a malformed section in its address opens the page instead of a
+  blank screen. Note names in aural feedback for flat minor keys (D, G, C and
+  F minor) are spelled with flats, so B♭ no longer reads as A♯.
 - Aural tasks no longer credit wrong answers. Sung notes are graded on their
   exact pitch, within 50 cents (40 at Grades 7-8), so a note a semitone out
   counts as wrong; slightly sharp or flat notes still pass but are named in

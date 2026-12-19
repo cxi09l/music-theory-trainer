@@ -15,8 +15,7 @@
   "use strict";
 
   // Answers needed in a day before the streak is credited, whether or not a
-  // session ever calls finish() - matches the session-length gate finish()
-  // itself used to apply alone.
+  // session ever calls finish().
   const DAY_CREDIT_THRESHOLD = 5;
   // Recent-misses history is deliberately small: a glance-back list for
   // deliberate review, not a full answer log.
