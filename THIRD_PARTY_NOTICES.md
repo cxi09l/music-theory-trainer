@@ -16,18 +16,58 @@ The local file is byte-for-byte identical to the pinned upstream file. Motif
 is distributed under the same compatible licence. The complete GNU General
 Public License v3.0 text is included in `LICENSE`.
 
-## JCLive acoustic grand piano preset
+## FluidR3 GM acoustic grand piano preset
 
-- Local file: `src/vendor/piano-jclive.js`
+- Local file: `src/vendor/piano-fluidr3.js`
 - Upstream project: [WebAudioFont data](https://github.com/surikov/webaudiofontdata)
-- Upstream revision: `c3b9d090f84a092e52d60c7920f00fdd7d9ea811`
-- Upstream file: [`sound/0000_JCLive_sf2_file.js`](https://github.com/surikov/webaudiofontdata/blob/c3b9d090f84a092e52d60c7920f00fdd7d9ea811/sound/0000_JCLive_sf2_file.js)
-- SHA-256: `201b5e975e6dfd30937c2c153f226e2ca5e0c413b778b5a4a22318d24381765a`
-- Licence: [MIT](https://github.com/surikov/webaudiofontdata/blob/c3b9d090f84a092e52d60c7920f00fdd7d9ea811/LICENSE)
+- Upstream revision: `23ca907d4370a04fd89ca483a92915e4d6159ab9`
+- Upstream file: [`sound/0000_FluidR3_GM_sf2_file.js`](https://github.com/surikov/webaudiofontdata/blob/23ca907d4370a04fd89ca483a92915e4d6159ab9/sound/0000_FluidR3_GM_sf2_file.js)
+- SHA-256: `d50ed8e9fe511fe5016841a5355120a903a090374a6624d0a4179bcfda3b3cf5`
+- Licence: [MIT](https://github.com/surikov/webaudiofontdata/blob/23ca907d4370a04fd89ca483a92915e4d6159ab9/LICENSE)
+  for the WebAudioFont conversion, and
+  [MIT](https://github.com/musescore/MuseScore/blob/2de5a45a9277a1352bf3312845ebd47d57f8c07b/share/sound/FluidR3Mono_License.md)
+  for the underlying Fluid (R3) GM SoundFont samples
 
-The local file is byte-for-byte identical to the pinned upstream file. The
-upstream WebAudioFont data repository distributes this converted preset under
-the following terms:
+The local file is byte-for-byte identical to the pinned upstream file. It is a
+WebAudioFont conversion of the acoustic grand piano (program 0) from the Fluid
+(R3) General MIDI SoundFont. The upstream WebAudioFont data README links the
+FluidR3 licence for its FluidR3-derived presets. Both layers are covered by the
+MIT License.
+
+### Fluid (R3) SoundFont
+
+> Fluid (R3) SoundFont
+>
+> Copyright (c) 2000-2002, 2008 Frank Wen <getfrank@gmail.com>
+>
+> I hereby release Fluid under the MIT license, as described in COPYING.
+
+The FluidR3 COPYING terms:
+
+> Copyright (c) 2000-2002, 2008 Frank Wen <getfrank@gmail.com>
+>
+> Permission is hereby granted, free of charge, to any person
+> obtaining a copy of this software and associated documentation
+> files (the "Software"), to deal in the Software without
+> restriction, including without limitation the rights to use,
+> copy, modify, merge, publish, distribute, sublicense, and/or sell
+> copies of the Software, and to permit persons to whom the
+> Software is furnished to do so, subject to the following
+> conditions:
+>
+> The above copyright notice and this permission notice shall be
+> included in all copies or substantial portions of the Software.
+>
+> THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND,
+> EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES
+> OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND
+> NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT
+> HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY,
+> WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING
+> FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR
+> OTHER DEALINGS IN THE SOFTWARE.
+
+### WebAudioFont data conversion
 
 > MIT License
 >
