@@ -63,7 +63,7 @@ index.html ── loads, in order:
 │                          draws them with VexFlow (lazy-loaded from src/vendor)
 ├── src/audio.js           Web Audio synth (autoplay-safe lifecycle)     MTT.audio
 ├── src/core/srs.js        Leitner spaced repetition + response signals  MTT.srs
-├── src/core/curriculum-manifest.js  written-theory objectives by stage  MTT.curriculum
+├── src/core/curriculum-manifest.js  written and listening objectives by stage  MTT.curriculum
 ├── src/core/analytics.js  local-only weak-area analytics                MTT.analytics
 ├── src/core/storage.js    versioned persistence + migration + backup    MTT.storage
 ├── src/core/persist.js    durable: persist()+IndexedDB+linked file      MTT.persist

@@ -83,9 +83,17 @@ wrapper supplies the required objective ID, task kind, strand, and difficulty.
 
 For written theory, also update `src/core/curriculum-manifest.js`. The
 manifest records the stage, strand, required task forms, prerequisites,
-implementation status, source reference, and review date. Link each implemented
-task form to its `Q` objective ID. Keep source descriptions neutral and original;
+implementation status, the specification points it covers, and review date.
+Link each implemented task form to its `Q` objective ID. `SPECIFICATION` lists
+every numbered item of the written-theory specification as neutral point names,
+and each objective cites its points as `"stage.item/point"`; the tests fail if a
+point is cited by no objective. Keep source descriptions neutral and original;
 the manifest must not reproduce a publisher's syllabus wording.
+
+For aural topics, add the objective to `LISTENING` in the same file with the
+parameters the practical specification fixes (phrase count, note count, range,
+metres, permitted answers or chords). `test/curriculum-alignment.test.js`
+samples each generator and holds it to those parameters.
 
 Non-drillable, open-ended topics (composition, harmonisation) should set
 `questions: null` and `tags: ["comingNext"]`; the UI shows a clear "coming next"
@@ -105,6 +113,20 @@ npm test -- test/grade-coverage.test.js # curriculum objective and task-form aud
 deterministic questions, and `test/properties.test.js` checks each objective from
 arbitrary seeds, so a new generator is covered the moment it's added. Add
 focused unit tests for any new music theory in `test/music.test.js`.
+
+A separate CI job checks `src/music.js` against
+[music21](https://github.com/cuthbertLab/music21), an independent Python
+implementation, whenever `src/music.js` changes: intervals, inversions, key
+signatures, scales, diatonic triads and transpositions. To run it locally
+(Python 3.10 or later):
+
+```bash
+pip install -r scripts/requirements-crosscheck.txt
+node scripts/dump-theory.mjs theory.json
+python scripts/crosscheck_music21.py theory.json
+```
+
+music21 is only a test-time oracle and never ships with the app.
 
 ## Pull requests
 
