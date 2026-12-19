@@ -66,6 +66,10 @@
     endsOn: "free",
   };
 
+  // Grades 7-8 ask for closer tuning than the sing grader's default, in
+  // semitones either side of the target.
+  const SING_TOLERANCE_ADVANCED = 0.4;
+
   const MELODY_SPECS = {
     g1Echo: { keys: ["C"], mode: "major", range: { above: 2, below: 0 }, bars: 2, beatsPerBar: 2, rhythmPalette: [[1, 1], [2]], maxLeap: 2, startsOn: ["tonic", "mediant"], endsOn: "free" },
     g2Echo: { keys: ["C", "G", "F"], mode: "major", range: { above: 4, below: 0 }, bars: 2, beatsPerBar: 2, rhythmPalette: [[1, 1], [2]], maxLeap: 2, startsOn: "tonic", endsOn: "free" },
@@ -504,7 +508,6 @@
           durationBeats: durations.reduce(function (sum, duration) { return sum + duration; }, 0),
           audioFn: function () { audio().sequenceRhythm(notes, durations, beatSec); },
           autoPlayAndRespondMs: echoRespondMs(durations, beatSec),
-          toleranceSemitones: copy.tolerance != null ? copy.tolerance : 1.0,
           useFlats: uf,
           revealStaffHtml: sequenceStaff(spelled),
         };
@@ -677,7 +680,6 @@
         targets: makeSequenceTargets(m.notes, useFlats, spelled),
         durations: m.durations,
         autoPlayAndRespondMs: autoPlayAndRespondMs,
-        toleranceSemitones: 1.0,
         revealStaffHtml: sequenceStaff(spelled),
       },
       choices: ["I sang it back", "I couldn't manage it"],
@@ -701,7 +703,6 @@
         type: "sequence",
         useFlats: useFlats,
         targets: makeSequenceTargets(m.notes, useFlats, spelled),
-        toleranceSemitones: 1.0,
         minHoldMs: 500,
       },
       choices: ["I sang the phrase", "I couldn't manage it"],
@@ -806,7 +807,6 @@
         type: "sequence",
         useFlats: useFlats,
         targets: makeSequenceTargets(m.notes, useFlats, spelled),
-        toleranceSemitones: 1.0,
         minHoldMs: 500,
       },
       choices: ["I sang the phrase", "I couldn't manage it"],
@@ -1154,7 +1154,7 @@
         targets: makeSequenceTargets(target, useFlats),
         durations: m.durations,
         autoPlayAndRespondMs: echoRespondMs(m.durations, MULTI_BEAT),
-        toleranceSemitones: gradeLabel === "Grade 7" ? 0.5 : 1.0,
+        toleranceSemitones: gradeLabel === "Grade 7" ? SING_TOLERANCE_ADVANCED : undefined,
         revealStaffHtml: midiStaff(target, useFlats),
       },
       choices: ["I sang the " + which + " line", "I couldn't match it"],
@@ -1177,7 +1177,7 @@
         targets: makeSequenceTargets(bottom, useFlats),
         durations: m.durations,
         autoPlayAndRespondMs: echoRespondMs(m.durations, MULTI_BEAT),
-        toleranceSemitones: 0.5,
+        toleranceSemitones: SING_TOLERANCE_ADVANCED,
         revealStaffHtml: midiStaff(bottom, useFlats),
       },
       choices: ["I sang the lowest line", "I couldn't match it"],
@@ -1242,7 +1242,6 @@
         useFlats: useFlats,
         targets: makeSequenceTargets(m.notes, useFlats, notation.notes),
         notation: notation,
-        toleranceSemitones: 1.0,
         minHoldMs: 500,
       },
       choices: ["I sang the phrase", "I couldn't manage it"],
@@ -1333,7 +1332,7 @@
         useFlats: useFlats,
         targets: makeSequenceTargets(m.notes, useFlats, notation.notes),
         notation: notation,
-        toleranceSemitones: 0.5,
+        toleranceSemitones: SING_TOLERANCE_ADVANCED,
         minHoldMs: 500,
       },
       choices: ["I sang the phrase", "I couldn't manage it"],
@@ -1412,7 +1411,7 @@
         useFlats: useFlats,
         targets: makeSequenceTargets(lower.notes, useFlats, notation.notes),
         notation: notation,
-        toleranceSemitones: 0.5,
+        toleranceSemitones: SING_TOLERANCE_ADVANCED,
         minHoldMs: 500,
       },
       choices: ["I sang the phrase", "I couldn't manage it"],
