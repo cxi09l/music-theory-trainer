@@ -8,12 +8,11 @@
  * Routed as `#placement`; on finish it sets the grade and returns home.
  *
  * Default export: the module's API object.
- *
- * @typedef {HTMLButtonElement & { _choice?: string }} ChoiceButton
  */
 import staffEditor from "../../staff-editor.js";
 import placement from "../../core/placement.js";
 import quizViewApi from "./quiz.js";
+import answerModes from "../quiz/answer-modes.js";
 
 const STATUS_UI = {
   secure: { text: "Secure", cls: "ok", mark: "✓" },
@@ -42,14 +41,14 @@ function render(main, ctx) {
   const bands = P.plan(ctx.content, ctx.placementAnchors);
   const answers = [];
   const seen = new Set();
-  let activeKeyHandler = null;
+  let activeKeyHandler = null; // detaches the number-key listener
   let teardownBuild = null;
 
   advance();
   return detach;
 
   function detach() {
-    if (activeKeyHandler) { document.removeEventListener("keydown", activeKeyHandler); activeKeyHandler = null; }
+    if (activeKeyHandler) { activeKeyHandler(); activeKeyHandler = null; }
     if (teardownBuild) { teardownBuild(); teardownBuild = null; }
   }
 
@@ -94,22 +93,12 @@ function render(main, ctx) {
     if (q.a11yText) { prompt.setAttribute("aria-label", q.a11yText); prompt.setAttribute("role", "group"); }
     view.appendChild(prompt);
 
-    const choiceButtons = [];
+    const pick = (choice, btn) => answer(choice === q.answer ? "correct" : "wrong", btn);
+    let choiceButtons = [];
     if (q.buildTask) {
       teardownBuild = quizView.renderBuildTask(view, q, C, ctx, (correct) => answer(correct ? "correct" : "wrong", null));
     } else {
-      const wrap = C.el(`<div class="choices" role="group" aria-label="Answer choices" style="margin-top:16px"></div>`);
-      q.choices.forEach((choice, i) => {
-        const btn = /** @type {ChoiceButton} */ (document.createElement("button"));
-        btn.className = "choice";
-        btn.type = "button";
-        btn.innerHTML = `<span class="choice-key" aria-hidden="true">${i + 1}</span> ${choice}`;
-        btn._choice = choice;
-        btn.addEventListener("click", () => answer(choice === q.answer ? "correct" : "wrong", btn));
-        wrap.appendChild(btn);
-        choiceButtons.push(btn);
-      });
-      view.appendChild(wrap);
+      choiceButtons = answerModes.choiceButtons(view, C, q.choices, pick);
     }
 
     const skipBtn = C.button("I haven't learnt this yet", () => answer("skipped", null), { className: "ghost" });
@@ -119,19 +108,7 @@ function render(main, ctx) {
     main.appendChild(view);
     if (!q.buildTask) C.focus(view.querySelector("h1"));
 
-    if (choiceButtons.length) {
-      activeKeyHandler = function (e) {
-        if (answered) return;
-        if (e.target && /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) return;
-        const n = parseInt(e.key, 10);
-        if (n >= 1 && n <= choiceButtons.length) {
-          e.preventDefault();
-          const b = choiceButtons[n - 1];
-          answer(b._choice === q.answer ? "correct" : "wrong", b);
-        }
-      };
-      document.addEventListener("keydown", activeKeyHandler);
-    }
+    if (choiceButtons.length) activeKeyHandler = answerModes.numberKeys(choiceButtons, (b) => pick(b._choice, b));
 
     function answer(outcome, pickedBtn) {
       if (answered) return;

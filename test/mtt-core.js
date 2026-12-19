@@ -28,11 +28,12 @@ import auralGen from "../src/content/aural/melody-engine.js";
 import content from "../src/content/index.js";
 import session from "../src/core/session.js";
 import placement from "../src/core/placement.js";
+import mock from "../src/core/mock.js";
 import state from "../src/core/state.js";
 
 export default {
   rng, music, topics, objectives, validate, diagnose, notation, staffEditor,
   audio, audioPiano, audioInput, midiInput, rhythmGrade, singGrade, srs, curriculum,
   analytics, storage, quizResume, persist, gist, labs, auralGen, content, session,
-  placement, state,
+  placement, mock, state,
 };

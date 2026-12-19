@@ -393,7 +393,7 @@ function buildSingle(topic, rng, length) {
 const api = {
   SESSION_LEN, DOMAINS, DEFAULT_RECIPE, HIGH_EFFORT_MS,
   allTopics, quizableTopics, auralTopics, gradeTopics, domainTopics,
-  scheduleUnits, cardKey, unitCard, answersOnStaff,
+  scheduleUnits, cardKey, unitCard, answersOnStaff, alternateAnswerKinds,
   orderPool, progressionOrder, assemble, build, buildByDomain,
   buildSingle, qSig, setWarn, isHighEffort, loadBalance,
 };

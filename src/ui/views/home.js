@@ -10,6 +10,7 @@
 import srs from "../../core/srs.js";
 import icons from "../icons.js";
 import dataView from "./data.js";
+import mockView from "./mock.js";
 
 function render(main, ctx) {
   const C = ctx.C;
@@ -117,7 +118,7 @@ function render(main, ctx) {
         <section class="home-section" aria-labelledby="home-next-heading">
           <div class="section-heading">
             <div><p class="eyebrow">Keep exploring</p><h2 id="home-next-heading">Your music desk</h2></div>
-            <p>Lessons, listening, reference and progress.</p>
+            <p>Lessons, listening, mock papers, reference and progress.</p>
           </div>
           <div id="home-cards" class="home-links"></div>
         </section>
@@ -155,20 +156,14 @@ function render(main, ctx) {
 
   function renderResumeBanner() {
     const area = view.querySelector("#resume-area");
+    const sitting = mockView.savedSitting(ctx);
+    if (area && sitting) area.appendChild(mockView.resumePanel(ctx, sitting, () => ctx.router.navigate("mock", { resume: true })));
     const saved = ctx.quizResume.load(ctx.resumeStore, ctx.now());
     if (!area || !saved || typeof saved.idx !== "number" || typeof saved.total !== "number") return;
-    const panel = C.el(`
-        <div class="why-box resume-box" role="note">
-          <p style="margin:0 0 8px"><strong>▶ Resume your session</strong></p>
-          <p style="margin:0 0 10px">${C.escapeHtml(saved.label || "Practice")} - ${C.escapeHtml(resumePosition(saved))}.</p>
-        </div>`);
-    const row = C.el(`<div style="display:flex;gap:10px;flex-wrap:wrap"></div>`);
-    row.appendChild(C.button("Resume", () => ctx.router.navigate("quiz", { resume: true })));
-    row.appendChild(C.button("Discard", () => {
-      ctx.quizResume.clear(ctx.resumeStore);
-      panel.remove();
-    }, { className: "ghost" }));
-    panel.appendChild(row);
+    const panel = C.resumeBox("Resume your session", `${C.escapeHtml(saved.label || "Practice")} - ${C.escapeHtml(resumePosition(saved))}.`, [
+      ["Resume", () => ctx.router.navigate("quiz", { resume: true })],
+      ["Discard", () => { ctx.quizResume.clear(ctx.resumeStore); panel.remove(); }, "ghost"],
+    ]);
     area.appendChild(panel);
   }
 
@@ -226,6 +221,7 @@ function render(main, ctx) {
   const cards = view.querySelector("#home-cards");
   [["learn", "Learn", "Lessons for every grade", "learn"],
     ["aural", "Aural", "Listening and singing", "aural"],
+    ["mock", "Mock paper", "Exam conditions, marked at the end", "mock"],
     ["reference", "Reference", "Quick lookup tables", "reference"],
     ["progress", "Progress", "Mastery and weak areas", "progress"]].forEach(([icon, title, sub, tab]) => {
     const c = C.cardButton(`${icons.appIconHtml(icon)}<span class="home-link-copy"><h3>${title}</h3><span>${sub}</span></span><span class="home-link-arrow" aria-hidden="true">→</span>`,

@@ -2,6 +2,17 @@
 
 ## Unreleased
 
+- Mock papers for Grades 1-5, opened from Home. A paper takes two questions
+  from each section of the grade (rhythm, pitch, keys, intervals, chords,
+  terms and signs), mixing staff-writing and choice questions, and ends with
+  a set of questions on one printed extract. Choose a time limit or none.
+  Answers are chosen, then handed in, with no marking and no going back
+  until the paper is handed in, at the end, early, or when time runs out.
+  The review gives the mark overall and by section, every answer with its
+  explanation, and a link to the lesson and practice for each lost mark.
+  A reload carries on at the next question, and past papers can be
+  reviewed or sat again. Mock results are stored on their own and never
+  count as practice.
 - Each of Grades 1-5 has a new topic of question sets on one printed
   extract: a melody at Grades 1-3, a passage for a named orchestral
   instrument at Grades 4 and 5. A set asks five questions in turn, read off
