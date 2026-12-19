@@ -38,6 +38,23 @@ describe("music - note <-> MIDI", () => {
     expect(M.prettyAccidentals('<span style="color:#Ebb">Absolute Cbefore</span>'))
       .toBe('<span style="color:#Ebb">Absolute Cbefore</span>');
     expect(M.prettyAccidentals("B♭ and A")).toBe("B♭ and A");
+    expect(M.prettyAccidentals("Bb Eb,Ab")).toBe("B♭ E♭,A♭");
+  });
+});
+
+describe("music - MIDI note names", () => {
+  it("midiToName spells sharps by default and flats on request", () => {
+    expect(M.midiToName(60)).toBe("C4");
+    expect(M.midiToName(70)).toBe("A♯4");
+    expect(M.midiToName(70, true)).toBe("B♭4");
+    expect(M.midiToName(null)).toBe("–");
+  });
+
+  it("keyUsesFlats reads minor keys through their relative major", () => {
+    expect(M.keyUsesFlats("D", "minor")).toBe(true);
+    expect(M.keyUsesFlats("D", "major")).toBe(false);
+    expect(M.keyUsesFlats("F", "major")).toBe(true);
+    expect(M.keyUsesFlats("B", "minor")).toBe(false);
   });
 });
 

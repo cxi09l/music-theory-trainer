@@ -54,13 +54,6 @@
     return out;
   }
 
-  function topicStats(srsMap, topic) {
-    const map = srsMap || {};
-    const cards = (topic && topic.objectives || []).map((objective) => map[objective.id]).filter(Boolean);
-    if (!cards.length && topic && map[topic.id]) cards.push(map[topic.id]);
-    return cardStats(srs().aggregate(cards));
-  }
-
   function objectiveCard(srsMap, objective) {
     const map = srsMap || {};
     return map[objective.id] || map[objective.topicId];
@@ -294,7 +287,6 @@
     WEAKNESS_THRESHOLD,
     cardStats,
     objectiveUnits,
-    topicStats,
     objectiveCard,
     objectiveProgress,
     topicProgress,

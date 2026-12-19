@@ -25,8 +25,7 @@
   }
 
   function noteName(midi) {
-    const ai = global.MTT.audioInput;
-    return ai && ai.midiToName ? ai.midiToName(midi) : "MIDI note " + midi;
+    return global.MTT.music.midiToName(midi);
   }
 
   function create(options) {

@@ -586,12 +586,7 @@
         "perfect 12th", "minor 13th", "major 13th", "minor 14th", "major 14th",
         "double octave",
       ];
-      const NOTE_NAMES = ["C", "C♯", "D", "D♯", "E", "F", "F♯", "G", "G♯", "A", "A♯", "B"];
-
-      function midiLabel(midi) {
-        const pc = midi % 12, oct = Math.floor(midi / 12) - 1;
-        return NOTE_NAMES[pc] + oct;
-      }
+      const midiLabel = global.MTT.music.midiToName;
 
       const card = C.el(`<div class="card"></div>`);
       card.appendChild(C.el(`<h3 style="margin-top:0">Pick two notes</h3>`));

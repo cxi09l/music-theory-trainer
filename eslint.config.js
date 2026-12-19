@@ -1,4 +1,7 @@
+import esX from "eslint-plugin-es-x";
 import globals from "globals";
+
+const SHIPPED = ["src/**/*.js", "sw.js"];
 
 /**
  * Flat ESLint config. The app source in `src/` is authored as classic browser
@@ -36,6 +39,16 @@ export default [
       ecmaVersion: 2022,
       sourceType: "script",
       globals: globals.serviceworker,
+    },
+  },
+  // Shipped code runs untranspiled on Safari/iPadOS 15: ES2021 minus regex
+  // lookbehind (Safari 16.4+).
+  {
+    ...esX.configs["flat/restrict-to-es2021"],
+    files: SHIPPED,
+    rules: {
+      ...esX.configs["flat/restrict-to-es2021"].rules,
+      "es-x/no-regexp-lookbehind-assertions": "error",
     },
   },
   {
