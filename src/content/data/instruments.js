@@ -81,9 +81,14 @@ INSTRUMENTS.forEach((i) => { i.lvl = gradeOf.get(i.name) ?? Infinity; });
 // Sounding ranges in ordinary orchestral writing, [lowest, highest] as
 // [note, octave]. Each top is the conservative usual limit rather than the
 // furthest a virtuoso reaches; the B♭ trumpet's is its written F♯3-C6 a
-// major 2nd lower. Sources are in FACT-CHECK.md.
+// major 2nd lower, and the clarinet's is the B♭ clarinet's. Sources are in
+// FACT-CHECK.md.
 const SOUNDING_RANGES = {
   violin: [["G", 3], ["E", 7]],
+  viola: [["C", 3], ["G", 5]],
+  cello: [["C", 2], ["A", 5]],
+  clarinet: [["D", 3], ["G", 6]],
+  horn: [["B", 1], ["F", 5]],
   flute: [["C", 4], ["C", 7]],
   oboe: [["B♭", 3], ["G", 6]],
   trumpet: [["E", 3], ["B♭", 5]],

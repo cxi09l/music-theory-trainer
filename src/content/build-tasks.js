@@ -121,10 +121,14 @@ const keyEntries = ({ majorKeys, minorKeys }) => [
 ];
 const GRADE_KEYS = Object.fromEntries(Object.entries(SCOPE).map(([grade, scope]) => [grade, { all: keyEntries(scope), added: keyEntries(scope.added) }]));
 // A key of the grade, weighted toward the keys the grade adds (see pickAdded).
-function pickGradeKey(rng, grade) {
-  const { key, mode } = pickAdded(rng, GRADE_KEYS[grade].all, GRADE_KEYS[grade].added);
+// `keep` narrows both lists to the keys a question can use.
+function pickGradeKey(rng, grade, keep = () => true) {
+  const { all, added } = GRADE_KEYS[grade];
+  const { key, mode } = pickAdded(rng, all.filter(keep), added.filter(keep));
   return { key, mode, label: `${keyName(key)} ${mode}` };
 }
+
+const pickGradeMinor = (rng, grade) => pickGradeKey(rng, grade, ({ mode }) => mode === "minor").key;
 
 function buildTonicTriadQuestion(rng, grade) {
   const { key, mode, label } = pickGradeKey(rng, grade);
@@ -186,7 +190,7 @@ function buildIntervalQ(rng, low, high, context) {
 // "Raise the 7th to make <root> harmonic minor" - the natural minor scale is
 // shown with only its 7th degree editable.
 function buildHarmonicSeventhQuestion(rng) {
-  const root = pick(rng, SCOPE[3].minorKeys);
+  const root = pickGradeMinor(rng, 3);
   const natural = M.scale(root, "naturalMinor");
   const target = M.scale(root, "harmonicMinor");
   return buildQ({
@@ -222,7 +226,7 @@ function buildDominantSeventhQuestion(rng, keys) {
   });
 }
 
-const api = { EDITOR_RANGE, inRange, buildQ, rhythmBuildQ, buildNoteQuestion, pickKeyAndMode, pickScopeKey, pickGradeKey, scopeChords, KEY_FORMS, buildTonicTriadQuestion,
+const api = { EDITOR_RANGE, inRange, buildQ, rhythmBuildQ, buildNoteQuestion, pickScopeKey, pickGradeKey, pickGradeMinor, scopeChords, KEY_FORMS, buildTonicTriadQuestion,
   intervalAboveTonic, buildIntervalAboveQuestion, buildIntervalQ, buildHarmonicSeventhQuestion,
   buildDominantSeventhQuestion };
 

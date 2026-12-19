@@ -19,7 +19,7 @@ import instrumentData from "../data/instruments.js";
 import notationGen from "./notation.js";
 
 const { pick, pickAdded, staffBlock, keyName, aOrAn, cap, stepInKey, keyPitches, keyWalk } = helpers;
-const { buildQ, pickKeyAndMode, pickGradeKey, scopeChords } = buildTasks;
+const { buildQ, pickGradeKey, scopeChords } = buildTasks;
 const { composeBar, flatten } = rhythmBuild;
 const { ENHARM, LEDGER_NOTES, READ_RANGES } = notationData;
 const { ledgerPlace, ledgerExplanation, BLACK_KEY_SKIPS } = notationGen;
@@ -42,16 +42,15 @@ function centreOn(notes, clef) {
 // --- Write the key signature ---------------------------------------------
 
 // Each grade asks for what it adds: Grade 3 its keys in treble and bass,
-// Grade 4 its new keys or any key in the alto clef, Grade 5 its new keys or
-// any key in the tenor clef.
+// Grade 4 any of its keys in the alto clef or its new keys in the others,
+// Grade 5 the same with the tenor clef. Keys lean toward the new ones.
 function keySignatureBuildQuestion(rng, grade) {
-  const scope = SCOPE[grade];
-  const newClef = grade > 3 ? scope.added.clefs[0] : null;
-  let keys = scope, clefs = scope.clefs;
-  if (newClef && rng.bool()) clefs = [newClef];
-  else if (newClef) { keys = scope.added; clefs = scope.clefs.filter((c) => c !== newClef); }
-  const { key, mode, label } = pickKeyAndMode(rng, keys.majorKeys.filter((k) => k !== "C"), keys.minorKeys.filter((k) => k !== "A"));
-  const clef = pick(rng, clefs);
+  const { clefs, added } = SCOPE[grade];
+  const newClef = grade > 3 ? added.clefs[0] : null;
+  const clef = newClef && rng.bool() ? newClef : pick(rng, clefs.filter((c) => c !== newClef));
+  const onlyAdded = newClef && clef !== newClef;
+  const { key, mode, label } = pickGradeKey(rng, grade, (k) => M.keySignature(k.key, k.mode).count !== 0
+    && (!onlyAdded || added[`${k.mode}Keys`].includes(k.key)));
   const sig = M.keySignature(key, mode);
   const target = N.keySignatureNotes(sig, clef);
   const order = (sig.type === "sharp" ? M.SHARP_ORDER : M.FLAT_ORDER).join(" ");
@@ -145,7 +144,7 @@ function rewritePairs(grade) {
 
 function rewriteMelodyQuestion(rng, grade) {
   const [from, to, shift] = pick(rng, rewritePairs(grade));
-  const { key, mode, label } = pickKeyAndMode(rng, SCOPE[grade].majorKeys, SCOPE[grade].minorKeys);
+  const { key, mode, label } = pickGradeKey(rng, grade);
   const melody = keyMelody(rng, key, mode, Math.round((N.middleLine(from) + N.middleLine(to) - shift) / 2));
   const target = melody.notes.map((n) => octaveShift(n, shift / 7));
   const source = melodySpec(from, melody.sig, melody, melody.notes);

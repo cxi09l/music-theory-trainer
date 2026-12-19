@@ -124,6 +124,10 @@ an answer.
 | Tenor trombone from E2 (without pedal notes); practical top F5, "more conservatively D5". | [Trombone](https://en.wikipedia.org/wiki/Trombone) |
 | Tuba F1 to C4 "easily accessible on any size of tuba". | [Tuba](https://en.wikipedia.org/wiki/Tuba) |
 | Double bass orchestral parts from E1 to G3. | [Double bass](https://en.wikipedia.org/wiki/Double_bass) |
+| Viola from C3; its range "lies mainly between C3 and G5" (the full compass reaches A6). | [Vienna Symphonic Library: Viola](https://www.vsl.co.at/academy/strings/viola) |
+| Cello C2 to A5, leaving out harmonics. | [Vienna Symphonic Library: Cello](https://www.vsl.co.at/academy/strings/cello) |
+| B♭ clarinet sounding D3 to B♭6, "to G6 in orchestral playing". | [Vienna Symphonic Library: Clarinet](https://www.vsl.co.at/academy/woodwinds/clarinet) |
+| Horn in F sounding B1 to F5. | [Vienna Symphonic Library: Horn in F](https://www.vsl.co.at/academy/brass/horn-f) |
 
 ---
 
