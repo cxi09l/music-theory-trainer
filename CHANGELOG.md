@@ -2,6 +2,21 @@
 
 ## Unreleased
 
+- Extract question sets now follow the music-in-context section grade by
+  grade: five parts at Grades 1-3 and ten at Grades 4 and 5, one per mark.
+  Parts mix four forms, in the proportions the sample papers use: a
+  statement about the extract to mark true or false, a sentence to complete,
+  one answer to choose, and a number to find (how many times a note or a
+  note value occurs, which bar holds a sign, how many quavers a note is
+  worth, how often the melody moves by a given interval). Grade 4 sets are
+  on a melody or an instrumental passage; Grade 5 sets on a passage or a
+  short piano piece on two staves, with questions on which hand plays a
+  note, the interval between the hands and which instrument could play a
+  phrase at the same pitch. A set never asks two parts about one thing, and
+  every key, metre, interval, term and sign it uses stays within the grade.
+  Fixed: a Grade 2 key question could offer a relative minor from beyond the
+  grade's keys.
+
 - Terms and signs sit at the grade whose specification list first names
   them, so each grade asks exactly its own list and those before it. Grade 1
   gains allegretto, cantabile, da capo, fine, pp, ff and the pause, and hands
