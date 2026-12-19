@@ -45,10 +45,10 @@ const { buildNoteQuestion, buildTonicTriadQuestion, buildIntervalAboveQuestion,
   buildHarmonicSeventhQuestion, buildDominantSeventhQuestion } = buildTasks;
 const { barlinesQuestion, beamingQuestion, completeBarQuestion, tupletBuildQuestion } = rhythmBuild;
 const { keySignatureBuildQuestion, rewriteMelodyQuestion, transposeMelodyQuestion, scaleBuildQuestion,
-  triadBuildQuestion, enharmonicBuildQuestion } = pitchBuild;
+  triadBuildQuestion, enharmonicBuildQuestion, ledgerBuildQuestion, accidentalBuildQuestion, chromaticBuildQuestion } = pitchBuild;
 const SCOPE = curriculum.WRITTEN_SCOPE;
 const { SIGNS } = signsData;
-const { readNotesQuestion, altoClefQuestion, enharmonicQuestion, octaveTransposeQuestion,
+const { readNotesQuestion, ledgerReadQuestion, accidentalReadQuestion, altoClefQuestion, enharmonicQuestion, octaveTransposeQuestion,
   fourClefQuestion, clefRewriteQuestion, transposeInstrumentQuestion,
   transposeIntervalQuestion } = notationGenerators;
 const { VALUE_PAIRS_DEMI, noteValueQuestion, timeClassifyQuestion, dottedPairQuestion,
@@ -85,13 +85,15 @@ const grades = [
     grade: 1, title: "Grade 1", role: "practice",
     topics: [
       {
-        id: "g1-notes", title: "Reading notes (treble & bass)",
+        id: "g1-notes", title: "Reading notes & accidentals",
         why: "The two staves are one system split around middle C - learn the landmark lines and you can read either clef without counting up from the bottom every time.",
-        what: "<p>Treble lines are <b>E G B D F</b>, spaces <b>F A C E</b>; bass lines are <b>G B D F A</b>, spaces <b>A C E G</b>. Middle C sits one ledger line below the treble staff and one above the bass.</p><p class=\"muted\" style=\"font-size:.9em\"><b>Why those squiggles?</b> Both clefs are stylised letters that medieval scribes wrote on a line to fix its pitch. The treble clef is an ornate <b>G</b> - its curl circles the line that is G; the bass clef is an <b>F</b> - its two dots sit either side of the F line. So each clef literally points at the note it names.</p>",
+        what: "<p>Treble lines are <b>E G B D F</b>, spaces <b>F A C E</b>; bass lines are <b>G B D F A</b>, spaces <b>A C E G</b>. Middle C sits one ledger line below the treble staff and one above the bass.</p><p class=\"muted\" style=\"font-size:.9em\"><b>Why those squiggles?</b> Both clefs are stylised letters that medieval scribes wrote on a line to fix its pitch. The treble clef is an ornate <b>G</b> - its curl circles the line that is G; the bass clef is an <b>F</b> - its two dots sit either side of the F line. So each clef literally points at the note it names.</p><p>A <b>sharp</b> (♯) raises a note a semitone and a <b>flat</b> (♭) lowers it. Either one holds for the rest of the bar on its own line or space, and a <b>natural</b> (♮) cancels it. The bar line clears them all.</p>",
         questions: QM([
           Q("notation.note.construct", "Construct notes on the staff", "notation", "construct", 1, buildNoteQuestion),
           Q("notation.note.read", "Read notes in treble and bass clef", "notation", "recognise", 1, readNotesQuestion),
-        ], (rng) => rng.bool(0.3) ? 0 : 1),
+          Q("notation.accidentals.read", "Read sharps, flats and naturals through a bar", "notation", "recognise", 1, accidentalReadQuestion),
+          Q("notation.accidentals.construct", "Write and cancel sharps and flats", "notation", "construct", 1, accidentalBuildQuestion),
+        ], [20, 45, 20, 15]),
       },
       {
         id: "g1-rhythm", title: "Note values, tones & semitones",
@@ -185,6 +187,15 @@ const grades = [
         questions: Q("rhythm.note-values.g2", "Relate Grade 2 note values and rests", "rhythm", "calculate", 2, dottedPairQuestion),
       },
       {
+        id: "g2-ledger-lines", title: "Ledger lines",
+        why: "Five lines cover only about an octave and a half, so the staff is extended one short line at a time. Ledger lines keep the same line-space pattern as the staff, so the letter names keep running in order.",
+        what: "<p>A <b>ledger line</b> is a short extra line for a note above or below the staff. Read it by counting on from the nearest staff line: lines go up or down two letters at a time (treble below: E, C, A; treble above: F, A, C). Grade 2 goes up to two ledger lines either side.</p>",
+        questions: QM([
+          Q("notation.ledger-lines.read.g2", "Read notes up to two ledger lines from the staff", "notation", "recognise", 2, (rng) => ledgerReadQuestion(rng, 2)),
+          Q("notation.ledger-lines.construct.g2", "Write notes up to two ledger lines from the staff", "notation", "construct", 2, (rng) => ledgerBuildQuestion(rng, 2)),
+        ], [60, 40]),
+      },
+      {
         id: "g2-triad", title: "Tonic triads, major & minor",
         why: "Lower the 3rd of a major triad by a semitone and you have a minor triad: the root and 5th stay put and only the 3rd changes. That one note is the whole difference between the two chords.",
         history: "<i>Major</i> and <i>minor</i> are Latin for 'greater' and 'lesser': the major 3rd is the larger of the two 3rds.",
@@ -251,15 +262,17 @@ const grades = [
         ], (rng) => rng.bool(0.3) ? 0 : 1),
       },
       {
-        id: "g3-notation", title: "Demisemiquavers & octave transposition",
+        id: "g3-notation", title: "Demisemiquavers, ledger lines & octave transposition",
         why: "Note values halve without end, so the demisemiquaver is just the next rung down. An octave line exists because notes far above or below the staff need stacks of ledger lines that are slow to read; moving the line an octave keeps every letter name and changes only the register.",
         history: "<i>Demisemiquaver</i> stacks two 'halves' onto quaver: <i>demi</i> and <i>semi</i> both mean half, so it is half of half a quaver. <i>8va</i> abbreviates Italian <i>ottava</i>, 'octave'.",
-        what: "<p>A <b>demisemiquaver</b> is half a semiquaver: two of them fill one semiquaver, 32 fill a semibreve. The halving just continues. <b>Octave transposition</b> rewrites a melody an octave higher or lower; because an octave is the 'same note' higher, every letter name and interval is kept - only the octave number changes, which is how a part hops between treble and bass clef without ledger-line pile-ups.</p>",
+        what: "<p>A <b>demisemiquaver</b> is half a semiquaver: two of them fill one semiquaver, 32 fill a semibreve. The halving just continues. <b>Octave transposition</b> rewrites a melody an octave higher or lower; because an octave is the 'same note' higher, every letter name and interval is kept - only the octave number changes, which is how a part hops between treble and bass clef without ledger-line pile-ups. Notes three or four <b>ledger lines</b> away are read the same way as nearer ones, counting on two letters per line from the staff.</p>",
         questions: QM([
           Q("rhythm.note-values.demisemiquaver", "Relate demisemiquaver values", "rhythm", "calculate", 3, (rng) => noteValueQuestion(rng, VALUE_PAIRS_DEMI)),
           Q("notation.transpose.octave", "Transpose notation by an octave", "notation", "calculate", 3, octaveTransposeQuestion),
           Q("notation.rewrite.octave.g3", "Rewrite a melody an octave away in the other clef", "notation", "transcribe", 3, (rng) => rewriteMelodyQuestion(rng, 3)),
-        ], (rng) => rng.int(0, 2)),
+          Q("notation.ledger-lines.read.g3", "Read notes three or four ledger lines from the staff", "notation", "recognise", 3, (rng) => ledgerReadQuestion(rng, 3)),
+          Q("notation.ledger-lines.construct.g3", "Write notes three or four ledger lines from the staff", "notation", "construct", 3, (rng) => ledgerBuildQuestion(rng, 3)),
+        ], [22, 22, 22, 19, 15]),
       },
       {
         id: "g3-terms", title: "Terms & signs",
@@ -354,7 +367,10 @@ const grades = [
         why: "Major and minor scales pick seven notes and skip the rest. The chromatic scale skips nothing: it walks all twelve semitones in the octave, the complete palette every other scale is carved from.",
         history: "<i>Chromatic</i> comes from Greek <i>chroma</i>, 'colour'. Ancient Greek theory used it as the name of one of its three kinds of tetrachord (a four-note scale segment).",
         what: "<p>A <b>chromatic scale</b> rises or falls entirely by <b>semitones</b>, so it sounds all twelve different pitches before repeating at the octave. The name is from Greek <i>chroma</i> (colour) - the extra notes 'colour' the plain diatonic scale. The seven notes of a major scale plus these five in-between notes make the full twelve.</p><p>Written out, a chromatic scale must move only by semitones, sound each pitch once before the octave, and use no letter name more than twice. One reliable spelling (the 'harmonic' chromatic scale) keeps the tonic and dominant letters once each and uses every other letter twice, the same way up and down: C D♭ D E♭ E F F♯ G A♭ A B♭ B C.</p>",
-        questions: Q("keys.scale.chromatic", "Recognise chromatic-scale spelling", "keys", "recognise", 4, chromaticScaleQuestion),
+        questions: QM([
+          Q("keys.scale.chromatic", "Recognise chromatic-scale spelling", "keys", "recognise", 4, chromaticScaleQuestion),
+          Q("keys.scale.chromatic.construct", "Write a chromatic scale", "keys", "construct", 4, chromaticBuildQuestion),
+        ], [60, 40]),
       },
       {
         id: "g4-terms", title: "Terms & signs",

@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- Grade 1 now covers sharps, flats and naturals: name a note whose accidental
+  carries through the bar, is cancelled by a natural or ends at the bar line,
+  and write a note with a sharp or flat or cancel one with a natural. Grades
+  2 and 3 read and write notes on ledger lines (up to two lines at Grade 2,
+  three or four at Grade 3), and Grade 4 writes a chromatic scale, accepting
+  any spelling that keeps the rules: every step a semitone, no letter name
+  more than twice, the same spelling at each end.
 - Pitches can now be written on the staff for more of the written syllabus.
   New drills ask you to write a key signature sign by sign (Grades 3-5, adding
   the alto clef at Grade 4 and the tenor at Grade 5), write a major scale

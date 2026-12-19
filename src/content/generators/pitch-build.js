@@ -16,11 +16,13 @@ import helpers from "../helpers.js";
 import rhythmBuild from "./rhythm-build.js";
 import notationData from "../data/notation.js";
 import instrumentData from "../data/instruments.js";
+import notationGen from "./notation.js";
 
 const { pick, staffBlock, keyName, aOrAn, cap, stepInKey } = helpers;
 const { buildQ, pickKeyAndMode } = buildTasks;
 const { composeBar, flatten } = rhythmBuild;
-const { ENHARM } = notationData;
+const { ENHARM, LEDGER_NOTES, READ_RANGES } = notationData;
+const { ledgerPlace, ledgerExplanation, BLACK_KEY_SKIPS } = notationGen;
 const { TRANSPOSERS } = instrumentData;
 const SCOPE = curriculum.WRITTEN_SCOPE;
 
@@ -275,6 +277,125 @@ function triadBuildQuestion(rng, grade) {
   });
 }
 
+// --- Ledger lines ----------------------------------------------------------
+
+// Room to overshoot the furthest ledger-line notes by a few steps.
+const LEDGER_RANGE = {
+  treble: { minMidi: M.noteToMidi("A2"), maxMidi: M.noteToMidi("C7") },
+  bass: { minMidi: M.noteToMidi("C1"), maxMidi: M.noteToMidi("E5") },
+};
+
+// Grade 2 writes notes up to two ledger lines from the staff, Grade 3 three
+// or four. Naming the side of the staff picks out one note: the only one of
+// its letter that needs ledger lines there, within four of them.
+function ledgerBuildQuestion(rng, grade) {
+  const clef = pick(rng, ["treble", "bass"]);
+  const [letter, octave] = pick(rng, LEDGER_NOTES[grade][clef]);
+  const target = [M.spelled(letter, 0, octave)];
+  const { side } = ledgerPlace(target[0], clef);
+  return buildQ({
+    clef,
+    prompt: `Write the note <b>${letter}</b> ${side} the <b>${clef} staff</b>, where it needs ledger lines. Move the notehead with ↑ ↓: ledger lines are added as it leaves the staff.`,
+    a11yText: `Write the note ${letter} ${side} the ${clef} staff, where it needs ledger lines, by moving the notehead with the up and down arrows.`,
+    columns: [[middleNote(clef, null)]],
+    editableCols: [0],
+    resizable: false,
+    range: LEDGER_RANGE[clef],
+    allowAccidentals: false,
+    target,
+    check: { check: "notes", target },
+    explanation: `${letter} ${side} the ${clef} staff is <b>${noteText(target[0])}</b>. ${ledgerExplanation(target[0], clef)}`
+      + staffBlock({ clef, notes: target }),
+    audio: () => audio.note(target[0]),
+  });
+}
+
+// --- Accidentals -----------------------------------------------------------
+
+const SIGN_NAME = { 1: "sharp", "-1": "flat" };
+
+// Grade 1: write a note with a sharp or flat, or cancel one with a natural.
+// The cancelling task is a bar of crotchets, so the earlier accidental is
+// still in force on the note to change.
+function accidentalBuildQuestion(rng) {
+  const clef = pick(rng, SCOPE[1].clefs);
+  const pool = READ_RANGES[clef];
+  const acc = pick(rng, [1, -1]);
+  const [letter, octave] = pick(rng, pool.filter(([l]) => !BLACK_KEY_SKIPS[acc].includes(l)));
+  const marked = M.spelled(letter, acc, octave);
+  const sign = SIGN_NAME[acc];
+  if (rng.bool()) {
+    return buildQ({
+      clef,
+      prompt: `Write <b>${M.spelledName(marked)}</b> on the <b>${clef} staff</b>, in any octave. Move the notehead with ↑ ↓ and add the ${sign} with its button (or Shift+${acc > 0 ? "↑" : "↓"}).`,
+      a11yText: `Write ${letter} ${sign} on the ${clef} staff, in any octave.`,
+      columns: [[middleNote(clef, null)]],
+      editableCols: [0],
+      resizable: false,
+      target: [marked],
+      ignoreOctave: true,
+      explanation: `A ${sign} goes just before the notehead, on the same line or space, and ${acc > 0 ? "raises" : "lowers"} the note by a semitone: <b>${M.spelledName(marked)}</b> is the black key just ${acc > 0 ? "above" : "below"} ${letter}.`
+        + staffBlock({ clef, notes: [marked] }),
+      audio: () => audio.note(marked),
+    });
+  }
+  const others = pool.filter(([l]) => l !== letter).map(([l, o]) => M.spelled(l, 0, o));
+  const plain = M.spelled(letter, 0, octave);
+  const notes = [marked, pick(rng, others), pick(rng, others)];
+  const target = notes.concat([plain]);
+  return buildQ({
+    clef,
+    timeSignature: "4/4",
+    rhythm: target.map(() => ({ duration: "q" })),
+    endBar: "final",
+    prompt: `Make the last note a plain <b>${letter}</b>, not ${M.spelledName(marked)}. Select it and use the ♮ button (or Shift+${acc > 0 ? "↓" : "↑"}).`,
+    a11yText: `In this bar the first note is ${letter} ${sign}. Make the last note a plain ${letter}, not ${letter} ${sign}.`,
+    columns: notes.concat([marked]).map((n) => [n]),
+    editableCols: [3],
+    target,
+    check: { check: "notes", target },
+    explanation: `The ${sign} on the first ${letter} lasts until the bar line, so the last ${letter} would be ${M.spelledName(marked)} too. A natural sign cancels it for that note and the rest of the bar.`
+      + staffBlock({ clef, timeSignature: "4/4", notes: target, accidentals: "bar", endBar: "final" }),
+    audio: () => audio.sequence(target),
+  });
+}
+
+// --- Chromatic scale -------------------------------------------------------
+
+// One spelling that keeps the rules: each letter twice except the 5th.
+const CHROMATIC_STEPS = [
+  [1, "perfect"], [2, "minor"], [2, "major"], [3, "minor"], [3, "major"], [4, "perfect"], [4, "augmented"],
+  [5, "perfect"], [6, "minor"], [6, "major"], [7, "minor"], [7, "major"], [8, "perfect"],
+];
+const CHROMATIC_TONICS = ["C", "D", "Eb", "E", "F", "G", "A", "Bb"];
+
+// Grade 4: a chromatic scale written from a given note, graded by its rules
+// rather than against one spelling. The notes are crotchets in one bar, so
+// accidentals carry and naturals show as they would on paper.
+function chromaticBuildQuestion(rng) {
+  const clef = pick(rng, ["treble", "bass"]);
+  const base = M.parseSpelled(pick(rng, CHROMATIC_TONICS), 4);
+  const up = centreOn(CHROMATIC_STEPS.map(([num, qual]) => M.transpose(base, num, qual)), clef);
+  const descending = rng.bool();
+  const example = descending ? up.slice().reverse() : up;
+  const tonic = example[0];
+  const way = descending ? "descending" : "ascending";
+  return buildQ({
+    clef,
+    rhythm: example.map(() => ({ duration: "q" })),
+    prompt: `Write a <b>chromatic scale</b> ${way} from <b>${M.spelledName(tonic)}</b>, one octave, in the ${clef} clef. The first note is given; set each of the others with ↑ ↓ and the accidental buttons (or Shift+↑ ↓).`,
+    a11yText: `Write a chromatic scale ${way} from ${M.spelledName(tonic, { unicode: false })}, one octave, in the ${clef} clef. The first note is given.`,
+    columns: example.map(() => [tonic]),
+    editableCols: example.map((_, i) => i).slice(1),
+    target: example,
+    check: { check: "chromatic", tonic, descending },
+    answerText: `for example ${example.map(M.spelledName).join(" ")}`,
+    explanation: `More than one spelling is right. Each note must be a semitone from the one before, no letter name may appear more than twice, and the top and bottom notes share one spelling. One way that works:`
+      + staffBlock({ clef, notes: example, accidentals: "bar" }),
+    audio: () => audio.sequence(example, 0.3, 0.34),
+  });
+}
+
 // --- Enharmonics -----------------------------------------------------------
 
 function enharmonicBuildQuestion(rng) {
@@ -287,6 +408,7 @@ function enharmonicBuildQuestion(rng) {
     a11yText: `Rewrite ${M.spelledName(given, { unicode: false })}${given.octave} as an enharmonic equivalent: the same pitch with a different letter name.`,
     columns: [[given]],
     editableCols: [0],
+    resizable: false,
     target: [others[0]],
     check: { check: "enharmonic", given },
     answerText: others.map(noteText).join(" or "),
@@ -298,7 +420,8 @@ function enharmonicBuildQuestion(rng) {
 
 const api = {
   keySignatureBuildQuestion, rewriteMelodyQuestion, transposeMelodyQuestion, scaleBuildQuestion,
-  triadBuildQuestion, enharmonicBuildQuestion, rewritePairs,
+  triadBuildQuestion, enharmonicBuildQuestion, ledgerBuildQuestion, accidentalBuildQuestion, chromaticBuildQuestion,
+  rewritePairs,
 };
 
 export default api;
