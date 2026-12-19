@@ -158,11 +158,10 @@ describe("curriculum manifest - implementation coverage", () => {
     }
   });
 
-  it("represents the four gaps from the previous topic-level audit", () => {
+  it("represents the gaps left from the previous topic-level audit", () => {
     const expected = [
       "notation.ledger-lines.g2",
       "notation.ledger-lines.g3",
-      "notation.clef-transposition.g4",
       "terminology.instruments.g4",
     ];
     for (const id of expected) {

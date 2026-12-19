@@ -2,6 +2,19 @@
 
 ## Unreleased
 
+- Pitches can now be written on the staff for more of the written syllabus.
+  New drills ask you to write a key signature sign by sign (Grades 3-5, adding
+  the alto clef at Grade 4 and the tenor at Grade 5), write a major scale
+  (Grade 1) or harmonic minor scale (Grade 2) with accidentals, rewrite a
+  melody an octave away in the other clef (Grade 3) or in and out of the alto
+  and tenor clefs (Grades 4 and 5), rewrite a melody for a transposing
+  instrument (Grade 5), write the tonic, subdominant and dominant triads in a
+  key (Grade 4) and chords in root position, first and second inversion
+  (Grade 5), place notes in the alto clef, and respell a note enharmonically
+  (Grade 4). When you check, each wrong note or sign is marked where it is,
+  with what it should be. The staff editor gains a key-signature tool (# and b
+  add a sign, the arrow keys move it), and in a key its arrow keys step onto
+  the key's sharps and flats.
 - Rhythm can now be written on the staff, not just chosen from a list. New
   drills ask you to add the bar lines to a melody (Grades 1-5, in the time
   signatures each grade adds), beam notes by the beat (simple time at Grade 1,

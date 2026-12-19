@@ -12,13 +12,16 @@ import helpers from "./helpers.js";
 import notationData from "./data/notation.js";
 
 const { pick, staffBlock, aOrAn, cap, diatonicShift, keyName } = helpers;
-const { READ_RANGES } = notationData;
+const { READ_RANGES, ALTO_NOTES } = notationData;
+const NOTE_POOLS = Object.assign({ alto: ALTO_NOTES }, READ_RANGES);
 const SCOPE = curriculum.WRITTEN_SCOPE;
 
 // Comfortable editable compass per clef (a little past the staff each way).
 const EDITOR_RANGE = {
   treble: { minMidi: M.noteToMidi("A3"), maxMidi: M.noteToMidi("C6") },
   bass: { minMidi: M.noteToMidi("C2"), maxMidi: M.noteToMidi("E4") },
+  alto: { minMidi: M.noteToMidi("B2"), maxMidi: M.noteToMidi("D5") },
+  tenor: { minMidi: M.noteToMidi("G2"), maxMidi: M.noteToMidi("B4") },
 };
 
 // A start note `steps` away from `target`, flipped to stay inside `range`.
@@ -52,8 +55,17 @@ function buildQ(spec) {
       allowAccidentals: spec.allowAccidentals !== false,
       liveValidate: spec.liveValidate !== false,
       target: spec.target,
-      answerText: spec.target.map((n) => M.spelledName(n) + n.octave).join(" "),
+      answerText: spec.answerText || spec.target.map((n) => M.spelledName(n) + n.octave).join(" "),
       label: spec.a11yText || spec.prompt,
+      keySignature: spec.keySignature || null,
+      rhythm: spec.rhythm,
+      timeSignature: spec.timeSignature,
+      beams: spec.beams,
+      barlines: spec.barlines,
+      endBar: spec.endBar,
+      tools: spec.tools,
+      check: spec.check,
+      piano: spec.piano,
     },
   };
 }
@@ -88,6 +100,7 @@ function rhythmBuildQ(spec) {
       tuplet: spec.tuplet,
       endBar: "final",
       check: spec.check,
+      piano: false,
       answerText: spec.answerText,
       label: spec.a11yText || spec.prompt,
     },
@@ -97,7 +110,7 @@ function rhythmBuildQ(spec) {
 // "Build the note X on the <clef> staff." Exact letter, any octave.
 function buildNoteQuestion(rng, clef) {
   const c = clef || pick(rng, SCOPE[1].clefs);
-  const [letter, octave] = pick(rng, READ_RANGES[c]);
+  const [letter, octave] = pick(rng, NOTE_POOLS[c]);
   const target = [M.spelled(letter, 0, octave)];
   const start = [seedNote(target[0], pick(rng, [-3, -2, 2, 3]), EDITOR_RANGE[c])];
   return buildQ({
@@ -213,7 +226,7 @@ function buildDominantSeventhQuestion(rng, keys) {
   });
 }
 
-const api = { EDITOR_RANGE, rhythmBuildQ, buildNoteQuestion, pickKeyAndMode, pickScopeKey, buildTonicTriadQuestion,
+const api = { EDITOR_RANGE, buildQ, rhythmBuildQ, buildNoteQuestion, pickKeyAndMode, pickScopeKey, buildTonicTriadQuestion,
   buildIntervalAboveQuestion, buildIntervalQ, buildHarmonicSeventhQuestion,
   buildDominantSeventhQuestion };
 

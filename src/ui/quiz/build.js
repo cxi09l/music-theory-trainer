@@ -10,7 +10,7 @@
  * Default export: the registered mode.
  */
 import staffEditor from "../../staff-editor.js";
-import rhythmModel from "../../rhythm-model.js";
+import staffCheck from "../../staff-check.js";
 import answerModes from "./answer-modes.js";
 import pianoCapture from "./piano-capture.js";
 
@@ -20,7 +20,7 @@ const { pianoInput } = pianoCapture;
 // an interactive staff instead of choosing from a list.
 // `onResult(correct, detail)` is called when they press "Check answer". With
 // task.liveValidate on, each note outside the target set is flagged red as it
-// is placed. A rhythm task (task.check) is graded by rhythm-model.js, which
+// is placed. A task with a `check` spec is graded by staff-check.js, which
 // marks where each error is. Returns a teardown that destroys the editor.
 function renderBuildTask(view, q, C, ctx, onResult) {
   const task = q.buildTask;
@@ -45,12 +45,13 @@ function renderBuildTask(view, q, C, ctx, onResult) {
     durations: task.durations,
     tuplet: task.tuplet,
     endBar: task.endBar,
+    signature: task.signature,
     onChange: task.liveValidate
       ? function (notes) { editor.setValidity(SE.slotValidity(notes, task.target, gradeOpts)); }
       : null,
   });
   panel.appendChild(editor.el);
-  const stopPiano = task.check ? function () {} : buildFromPiano(panel, editor, task, C, ctx);
+  const stopPiano = task.piano === false ? function () {} : buildFromPiano(panel, editor, task, C, ctx);
 
   const actionRow = C.el(`<div class="build-actions"></div>`);
   const checkBtn = C.button("Check answer", function () {
@@ -58,7 +59,7 @@ function renderBuildTask(view, q, C, ctx, onResult) {
       onResult(SE.grade(editor.getNotes(), task.target, gradeOpts), null);
       return;
     }
-    const result = rhythmModel.check(task.check, editor.getModel());
+    const result = staffCheck.check(task.check, editor.getModel());
     editor.setMarks(result.correct ? null : result.marks, result.message);
     onResult(result.correct, result.message || null);
   });

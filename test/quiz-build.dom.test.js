@@ -158,7 +158,7 @@ describe("DOM - rhythm build tasks", () => {
   const task = {
     clef: "treble", timeSignature: "2/4", editableCols: [], allowAccidentals: false, liveValidate: false,
     columns: [[C4], [C4], [C4], [C4]], rhythm: [{ duration: "q" }, { duration: "q" }, { duration: "h" }, { duration: "h" }],
-    barlines: [], beams: [], tuplets: [], tools: ["barline"], check: { check: "barlines" }, answerText: "bar lines",
+    barlines: [], beams: [], tuplets: [], tools: ["barline"], check: { check: "barlines" }, answerText: "bar lines", piano: false,
   };
   const slotAt = (main, i) => main.querySelectorAll(".note-slot")[i];
   const press = (el, k) => el.dispatchEvent(new KeyboardEvent("keydown", { key: k, bubbles: true }));
@@ -181,8 +181,42 @@ describe("DOM - rhythm build tasks", () => {
     expect(main.querySelector(".reveal").classList.contains("good")).toBe(true);
   });
 
-  it("offers no piano for a rhythm task", () => {
+  it("offers no piano when the task turns it off", () => {
     const main = renderBuild(instance, task);
     expect(main.querySelector(".build-piano")).toBeNull();
+  });
+});
+
+describe("DOM - pitch build tasks", () => {
+  const press = (el, k) => el.dispatchEvent(new KeyboardEvent("keydown", { key: k, bubbles: true }));
+  const N = globalThis.MTT.notation;
+
+  it("grades a written key signature sign by sign", () => {
+    const target = N.keySignatureNotes(M.keySignature("D", "major"), "treble");
+    const task = {
+      clef: "treble", columns: [], editableCols: [], tools: ["keysig"], liveValidate: false,
+      check: { check: "signature", target, label: "D major" }, answerText: "2 sharps: F♯, C♯",
+    };
+    const main = renderBuild(instance, task);
+    press(main.querySelector(".staff"), "#");
+    checkBtn(main).click();
+    const reveal = main.querySelector(".reveal");
+    expect(reveal.classList.contains("good")).toBe(false);
+    expect(reveal.textContent).toMatch(/D major has 2 sharps: F♯, C♯/);
+    expect(main.querySelectorAll(".rhythm-marks .validity-mark").length).toBeGreaterThan(0);
+  });
+
+  it("accepts the signature at its standard places", () => {
+    const target = N.keySignatureNotes(M.keySignature("F", "major"), "bass");
+    const task = {
+      clef: "bass", columns: [], editableCols: [], tools: ["keysig"], liveValidate: false,
+      check: { check: "signature", target, label: "F major" }, answerText: "1 flat: B♭",
+    };
+    const main = renderBuild(instance, task);
+    press(main.querySelector(".staff"), "b");
+    const sign = () => main.querySelector(".key-sign-slot");
+    for (let i = 0; i < 2; i++) press(sign(), "ArrowDown");
+    checkBtn(main).click();
+    expect(main.querySelector(".reveal").classList.contains("good")).toBe(true);
   });
 });

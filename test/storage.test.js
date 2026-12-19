@@ -13,7 +13,7 @@ function fakeStore() {
 }
 
 const legacyV1 = {
-  boxes: { "g1-notes": 3, "g4-triads": 1 },
+  boxes: { "g1-notes": 3, "g4-degree-names": 1 },
   lastSeen: { "g1-notes": 500 },
   streak: 5, bestStreak: 7, daysPracticed: 9, totalAnswered: 42,
   settings: { sound: false, grade: 2 },
@@ -41,8 +41,8 @@ describe("storage - legacy migration (no progress lost)", () => {
     expect(s.srs["notation.note.construct"].box).toBe(0);
     expect(srs.evidence(s.srs["notation.note.read"])).toBe(0.5);
     expect(srs.isConfirmed(s.srs["notation.note.read"])).toBe(false);
-    expect(s.srs["harmony.primary-triads.function"].box).toBe(1);
-    expect(s.srs["harmony.primary-triads.function"].dueAt).toBe(null);
+    expect(s.srs["keys.scale-degree.names"].box).toBe(1);
+    expect(s.srs["keys.scale-degree.names"].dueAt).toBe(null);
     expect(s.boxes).toBeUndefined(); // legacy shape gone
   });
 
