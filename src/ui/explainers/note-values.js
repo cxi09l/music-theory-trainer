@@ -29,7 +29,7 @@ function build(host, env) {
   const SHORT_LABELS = ["Semibreve", "Minim ×2", "Crotchet ×4", "Quaver ×8", "Semiquaver ×16"];
 
   const card = C.el(`<div class="card"></div>`);
-  card.appendChild(C.el(`<h3 style="margin-top:0">Note value tree — click a row to hear it</h3>`));
+  card.appendChild(C.el(`<h2 class="card-title">Note value tree — click a row to hear it</h2>`));
   const tree = C.el(`<div class="note-tree" role="group" aria-label="Note value tree"></div>`);
 
   rows.forEach(({ cls, count, label, step, dur }, ri) => {
@@ -53,7 +53,7 @@ function build(host, env) {
 
   // Dotted notes supplement
   const dotCard = C.el(`<div class="card"></div>`);
-  dotCard.appendChild(C.el(`<h3 style="margin-top:0">Dotted notes: adding half again</h3>`));
+  dotCard.appendChild(C.el(`<h2 class="card-title">Dotted notes: adding half again</h2>`));
   dotCard.appendChild(C.el(`<p class="muted" style="font-size:.9rem">A dot after a note adds <b>half its value</b>. A dotted crotchet (1½ beats) pairs naturally with a quaver (½ beat) to fill 2 beats. In <b>compound time</b> (6/8, 9/8, 12/8) the beat is a dotted crotchet throughout.</p>`));
 
   const dotTree = C.el(`<div class="note-tree"></div>`);

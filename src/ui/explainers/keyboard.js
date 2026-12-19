@@ -31,7 +31,7 @@ function build(host, env) {
   const midiLabel = music.midiToName;
 
   const card = C.el(`<div class="card"></div>`);
-  card.appendChild(C.el(`<h3 style="margin-top:0">Pick two notes</h3>`));
+  card.appendChild(C.el(`<h2 class="card-title">Pick two notes</h2>`));
 
   const keyboard = keyboardWidget.create({ label: "Two-octave keyboard for exploring intervals", onPress: pickMidi });
   const keyEls = keyboard.keys();
@@ -96,7 +96,7 @@ function build(host, env) {
 
   // Build the interval on a staff (the notation counterpart of the keyboard).
   const buildCard = C.el(`<div class="card"></div>`);
-  buildCard.appendChild(C.el(`<h3 style="margin-top:0">Now build it on the staff</h3>`));
+  buildCard.appendChild(C.el(`<h2 class="card-title">Now build it on the staff</h2>`));
   buildCard.appendChild(C.el(`<p class="muted" style="font-size:.9rem">Move either notehead with the arrow keys (Shift+↑ ↓ for sharps and flats). The interval is named as you build it - the spelling matters, so C–E♯ and C–F are told apart.</p>`));
   const ivCaption = C.el(`<div class="iv-display muted" aria-live="polite"></div>`);
   const ivEditor = SE.create({

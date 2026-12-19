@@ -1,0 +1,131 @@
+// @vitest-environment jsdom
+import { describe, it, expect, beforeAll } from "vitest";
+import fs from "node:fs";
+import path from "node:path";
+import axe from "axe-core";
+import answerModes from "../src/ui/quiz/answer-modes.js";
+import { fakeStore } from "./app-harness.js";
+
+const { app, midiInput, quizResume, content, rng, diagnose } = globalThis.MTT;
+
+// jsdom cannot run these, so they need a real browser:
+// - color-contrast: jsdom does no layout or painting.
+// - label-content-name-mismatch: detects icon ligatures through <canvas>.
+const RULES_OFF = { "color-contrast": { enabled: false }, "label-content-name-mismatch": { enabled: false } };
+
+const html = fs.readFileSync(path.join(__dirname, "..", "index.html"), "utf8");
+const page = html.slice(html.indexOf(">", html.indexOf("<html")) + 1, html.indexOf("</html>"));
+
+let inst;
+function boot() {
+  document.documentElement.innerHTML = page;
+  document.documentElement.lang = /<html lang="([^"]+)"/.exec(html)[1];
+  localStorage.removeItem(quizResume.KEY);
+  window.location.hash = "";
+  inst = app.boot({
+    document, seed: "axe", now: () => 1700000000000, midi: midiInput.create({ navigator: {} }),
+    storage: fakeStore({ state: { stateVersion: 2, srs: {}, settings: { grade: 4, gradeChosen: true } } }),
+  });
+}
+
+// Due, weak and strong objectives, misses and a repeated misconception: the
+// cards home, learn and progress only show to a learner with history.
+function giveHistory() {
+  const store = inst.store;
+  const [slip] = Object.keys(diagnose.MISCONCEPTIONS);
+  const topics = [...content.grades.slice(0, 4), ...content.auralGrades.slice(0, 2)].flatMap((g) => g.topics);
+  topics.forEach((topic, i) => {
+    for (const objective of topic.objectives || []) {
+      for (let n = 0; n < 4; n++) store.recordAnswer(objective.id, { correct: i % 3 !== 0, now: 1700000000000 - (i + n) * 86400000 });
+    }
+    if (i % 3 === 0) {
+      store.recordMiss({ topicId: topic.id, topicTitle: topic.title, grade: 1, prompt: "Name this note", yourAnswer: "D", correctAnswer: "C", misconceptions: [slip] });
+    }
+  });
+}
+
+async function violations() {
+  const result = await axe.run(document, { rules: RULES_OFF });
+  return result.violations.map((v) => `${v.id}: ${v.help}\n  ` + v.nodes.map((n) => n.html.slice(0, 160)).join("\n  "));
+}
+
+const writtenTopics = content.grades.flatMap((g) => g.topics);
+const auralTopics = content.auralGrades.flatMap((g) => g.topics);
+
+const routes = [
+  ...["home", "learn", "aural", "explore", "play", "progress", "placement", "reference", "data"].map((name) => [name]),
+  ...writtenTopics.map((t) => ["learn", t.id]),
+  ...auralTopics.map((t) => ["aural", t.id]),
+  ...content.explainers.map((e) => ["explore", e.id]),
+  ...content.reference.map((s) => ["reference", s.id]),
+];
+
+// One question for each way of answering, and for each shape of staff-writing
+// task, so a new answer mode or build-task option is swept without listing it.
+function sampleQuestions() {
+  const samples = new Map();
+  for (const topic of [...writtenTopics, ...auralTopics]) {
+    for (const objective of topic.objectives || []) {
+      const q = topic.questions.forObjective(objective.id, rng.create("axe"));
+      if (!q) continue;
+      const shape = answerModes.forQuestion(q).id + (q.buildTask ? " " + Object.keys(q.buildTask).sort().join(",") : "");
+      if (!samples.has(shape)) samples.set(shape, { name: `${answerModes.forQuestion(q).id}: ${objective.id}`, topic, q });
+    }
+  }
+  return [...samples.values()];
+}
+
+const sweepRoute = async (_, name, arg) => {
+  inst.router.navigate(name, arg);
+  expect(await violations()).toEqual([]);
+};
+const routeCases = (list) => list.map(([name, arg]) => [arg ? `${name}/${arg}` : name, name, arg]);
+
+describe("axe rule sweep - new learner", () => {
+  beforeAll(boot);
+
+  it.each(routeCases(routes))("%s", sweepRoute);
+
+  it.each(sampleQuestions().map((s) => [s.name, s]))("quiz %s, before and after the reveal", async (_, { topic, q }) => {
+    inst.router.navigate("quiz", { single: Object.assign({}, topic, { questions: () => q }) });
+    expect(await violations()).toEqual([]);
+    const idk = document.querySelector(".idk-btn");
+    if (idk) {
+      idk.click();
+      expect(await violations()).toEqual([]);
+    }
+  });
+});
+
+describe("axe rule sweep - returning learner", () => {
+  beforeAll(() => { boot(); giveHistory(); });
+
+  it.each(routeCases(["home", "learn", "aural", "progress", "data"].map((name) => [name])))("%s", sweepRoute);
+
+  it("the end-of-session summary", async () => {
+    inst.router.navigate("quiz");
+    for (let guard = 0; guard < 40 && !/Nice work/.test(document.getElementById("main").textContent); guard++) {
+      const answer = document.querySelector(".choice:not(:disabled), .idk-btn:not(:disabled), .mic-self-report button:not(:disabled)");
+      if (!answer) break;
+      answer.click();
+      [...document.querySelectorAll("#main .btn")].pop().click();
+    }
+    expect(document.getElementById("main").textContent).toMatch(/Nice work/);
+    expect(await violations()).toEqual([]);
+  });
+
+  it("with the settings and library menus open", async () => {
+    inst.router.navigate("home");
+    document.getElementById("settings-toggle").click();
+    document.getElementById("library-toggle").click();
+    expect(await violations()).toEqual([]);
+  });
+
+  it("with an explainer open in a modal", async () => {
+    inst.router.navigate("learn", writtenTopics[0].id);
+    document.querySelector(".dig-deeper").click();
+    expect(document.querySelector(".explainer-modal-overlay")).not.toBeNull();
+    expect(await violations()).toEqual([]);
+    document.querySelector(".explainer-modal-close").click();
+  });
+});

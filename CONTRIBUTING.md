@@ -33,6 +33,9 @@ over `file://`.
 - **Keep it accessible.** Any prompt that includes notation must also set
   `a11yText` (a plain-text alternative). New interactive controls must be real
   `<button>`/`<select>` elements (or carry proper roles + keyboard handlers).
+  Headings step down one level at a time: a card title directly under a view's
+  `<h1>` is an `<h2 class="card-title">`, which keeps the smaller card size. The
+  axe sweep in `test/axe-sweep.dom.test.js` fails on a skipped level.
 - **No backend, no heavy dependencies.** Everything runs locally and offline.
   The exceptions are vendored, unmodified, in `src/vendor/`: the piano sound
   engine, and VexFlow for staff notation, which loads only when a staff is first

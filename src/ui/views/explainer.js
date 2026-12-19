@@ -53,7 +53,7 @@ function render(main, ctx, arg) {
     const icon = icons.iconHtml(e.id);
     const hasLab = labsApi.forExplainer(e.id).length > 0;
     const badge = hasLab ? `<span class="pill outline">lab</span>` : "";
-    grid.appendChild(C.cardButton(`<div class="topic-head">${icon}<h3>${e.title}</h3>${badge}</div><div class="why">${e.blurb}</div>`, () => ctx.router.navigate("explore", e.id)));
+    grid.appendChild(C.cardButton(`<div class="topic-head">${icon}<h2 class="card-title">${e.title}</h2>${badge}</div><div class="why">${e.blurb}</div>`, () => ctx.router.navigate("explore", e.id)));
   });
   view.appendChild(grid);
 

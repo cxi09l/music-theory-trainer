@@ -31,7 +31,7 @@ function build(host, env) {
   const CLEF_LABELS = ["Treble", "Bass", "Alto", "Tenor"];
 
   const card = C.el(`<div class="card"></div>`);
-  card.appendChild(C.el(`<h3 style="margin-top:0">Same note, four clefs</h3>`));
+  card.appendChild(C.el(`<h2 class="card-title">Same note, four clefs</h2>`));
 
   const picker = C.el(`<div class="clef-note-picker" role="group" aria-label="Choose a note"></div>`);
   card.appendChild(picker);
@@ -78,7 +78,7 @@ function build(host, env) {
   // Where the shapes came from: each clef is a stylised letter sitting on
   // the line of the note it names.
   const originCard = C.el(`<div class="card"></div>`);
-  originCard.appendChild(C.el(`<h3 style="margin-top:0">The shapes are stylised letters</h3>`));
+  originCard.appendChild(C.el(`<h2 class="card-title">The shapes are stylised letters</h2>`));
   originCard.appendChild(C.el(`<p class="muted" style="font-size:.9rem">Medieval scribes fixed pitch by writing a plain letter on one staff line. Over centuries those letters hardened into today's clef symbols - and each one still names a note by sitting on its line. The note shown in each staff below is exactly the letter the clef came from.</p>`));
   const origins = [
     { letter: "G", clef: "treble", note: M.spelled("G", 0, 4), cap: "Treble clef: an ornate <b>G</b>, its curl circling the <b>G</b> line" },

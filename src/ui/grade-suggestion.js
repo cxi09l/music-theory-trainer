@@ -26,8 +26,8 @@ function card(ctx, opts) {
 
   const title = s.direction === "up" ? `Ready for Grade ${s.grade}?` : `Step back to Grade ${s.grade}?`;
   const el = C.el(`<div class="card grade-suggestion">`
-    + `<h3></h3><p class="muted"></p><div class="grade-suggestion-actions"></div></div>`);
-  el.querySelector("h3").textContent = title;
+    + `<h2 class="card-title"></h2><p class="muted"></p><div class="grade-suggestion-actions"></div></div>`);
+  el.querySelector("h2").textContent = title;
   el.querySelector("p").textContent = s.reason + " Your grade sets what daily practice leads with; you can change it any time.";
   const actions = el.querySelector(".grade-suggestion-actions");
 

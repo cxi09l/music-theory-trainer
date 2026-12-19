@@ -39,7 +39,7 @@ describe("grade suggestion", () => {
   it("offers to move up at the end of a session, and switches only when accepted", () => {
     playSession(inst);
     const card = document.querySelector(".grade-suggestion");
-    expect(card.querySelector("h3").textContent).toBe("Ready for Grade 5?");
+    expect(card.querySelector("h2").textContent).toBe("Ready for Grade 5?");
     expect(inst.store.settings().grade).toBe(2);
 
     buttonByText(/Switch to Grade 5/).click();
@@ -58,7 +58,7 @@ describe("grade suggestion", () => {
     expect(document.querySelector(".grade-suggestion")).toBeNull();
 
     inst.router.navigate("progress");
-    expect(document.querySelector(".grade-suggestion h3").textContent).toBe("Ready for Grade 5?");
+    expect(document.querySelector(".grade-suggestion h2").textContent).toBe("Ready for Grade 5?");
     buttonByText(/Switch to Grade 5/).click();
     expect(inst.store.settings().grade).toBe(5);
     expect(inst.store.settings().gradeSuggestionDismissed).toBeNull();

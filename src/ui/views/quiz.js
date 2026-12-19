@@ -504,7 +504,7 @@ function render(main, ctx, arg) {
     // Per-topic breakdown closes the loop: where you were strong / shaky.
     const rows = Object.values(tally).sort((a, b) => a.grade - b.grade || a.title.localeCompare(b.title));
     if (rows.length) {
-      const card = C.el(`<div class="card"><h3 style="margin-top:0">By topic</h3></div>`);
+      const card = C.el(`<div class="card"><h2 class="card-title">By topic</h2></div>`);
       const list = C.el(`<div class="breakdown"></div>`);
       rows.forEach((r) => {
         const all = r.correct === r.total;

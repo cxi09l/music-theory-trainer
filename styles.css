@@ -247,6 +247,9 @@ main { max-width: var(--maxw); margin: 0 auto; padding: clamp(18px, 3.5vw, 40px)
 .topic .why { color: var(--ink-soft); font-size: .92rem; }
 .topic-head { display: flex; align-items: center; gap: 10px; }
 .topic-head h3 { margin: 6px 0; }
+/* An h2 where the outline needs one, sized like the h3 card titles beside it. */
+.card-title { margin-top: 0; font-size: 1.17em; }
+.topic-head .card-title { margin: 6px 0; }
 .topic-head .pill { margin-left: auto; }
 .as-button { font: inherit; color: inherit; text-align: left; width: 100%; display: block; cursor: pointer; }
 

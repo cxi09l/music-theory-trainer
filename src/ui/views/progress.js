@@ -58,7 +58,7 @@ function render(main, ctx) {
 
   // Per-grade mastery bars, up to the current grade.
   const maxGrade = st.settings.grade || 4;
-  const card = C.el(`<div class="card"><h3 style="margin-top:0">By grade</h3></div>`);
+  const card = C.el(`<div class="card"><h2 class="card-title">By grade</h2></div>`);
   for (let g = 1; g <= maxGrade; g++) {
     const m = est.grades[g];
     if (!m) continue;
@@ -82,7 +82,7 @@ function render(main, ctx) {
   // its own pace, not gated behind the chosen theory grade.
   const auralSeen = Object.values(auralGm).some((m) => m.attempted > 0);
   if (auralSeen) {
-    const auralCard = C.el(`<div class="card"><h3 style="margin-top:0">Aural, by grade</h3></div>`);
+    const auralCard = C.el(`<div class="card"><h2 class="card-title">Aural, by grade</h2></div>`);
     for (let g = 1; g <= 8; g++) {
       const m = auralGm[g];
       if (!m) continue;
@@ -106,7 +106,7 @@ function render(main, ctx) {
   const allTopics = ctx.topics.list(ctx.content, { quizable: true });
   const weak = A.weakAreas(srsMap, allTopics, 5);
   if (weak.length) {
-    const fc = C.el(`<div class="card focus-card"><h3 style="margin-top:0">Focus areas</h3><p class="muted" style="margin-top:0">Your weakest skills - tap to practise the related topic.</p></div>`);
+    const fc = C.el(`<div class="card focus-card"><h2 class="card-title">Focus areas</h2><p class="muted" style="margin-top:0">Your weakest skills - tap to practise the related topic.</p></div>`);
     const row = C.el(`<div class="focus-chips"></div>`);
     weak.forEach((w) => {
       const topic = allTopics.find((t) => t.id === w.topicId);
@@ -130,7 +130,7 @@ function render(main, ctx) {
 
   const patterns = ctx.diagnose.patterns(st.misconceptionLog);
   if (patterns.length) {
-    const pc = C.el(`<div class="card patterns-card"><h3 style="margin-top:0">Patterns in your mistakes</h3><p class="muted" style="margin-top:0">Slips that keep coming back, and the rule that fixes each.</p></div>`);
+    const pc = C.el(`<div class="card patterns-card"><h2 class="card-title">Patterns in your mistakes</h2><p class="muted" style="margin-top:0">Slips that keep coming back, and the rule that fixes each.</p></div>`);
     patterns.forEach((p) => {
       const row = C.el(`
           <div class="miss-row">
@@ -154,7 +154,7 @@ function render(main, ctx) {
   // wrong rather than just an aggregate accuracy number.
   const misses = st.misses || [];
   if (misses.length) {
-    const mc = C.el(`<div class="card misses-card"><h3 style="margin-top:0">Recent misses</h3><p class="muted" style="margin-top:0">Questions you got wrong recently - worth another look.</p></div>`);
+    const mc = C.el(`<div class="card misses-card"><h2 class="card-title">Recent misses</h2><p class="muted" style="margin-top:0">Questions you got wrong recently - worth another look.</p></div>`);
     const list = C.el(`<div class="miss-list"></div>`);
     misses.forEach((m) => {
       list.appendChild(C.el(`
