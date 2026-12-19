@@ -2,9 +2,8 @@
 
 ## Unreleased
 
-- The sampled piano in aural tasks comes from the FluidR3 GM soundfont, whose
-  MIT licence is documented in `THIRD_PARTY_NOTICES.md`, so it sounds a little
-  different. It replaces a piano soundfont whose licence could not be confirmed.
+- The sampled piano in aural tasks uses the FluidR3 GM soundfont, so it sounds a
+  little different. Its MIT licence is documented in `THIRD_PARTY_NOTICES.md`.
 - Aural metre and modulation tasks follow the practical specification. Grades 1
   and 2 always offer exactly two time and three time. Grades 4-6 drill the metre
   as its own question after a clapped rhythm (two, three or four time), and the

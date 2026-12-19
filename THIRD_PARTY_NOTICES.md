@@ -30,9 +30,10 @@ Public License v3.0 text is included in `LICENSE`.
 
 The local file is byte-for-byte identical to the pinned upstream file. It is a
 WebAudioFont conversion of the acoustic grand piano (program 0) from the Fluid
-(R3) General MIDI SoundFont. The upstream WebAudioFont data README links the
-FluidR3 licence for its FluidR3-derived presets. Both layers are covered by the
-MIT License.
+(R3) General MIDI SoundFont. The upstream WebAudioFont data README points to
+the licence file linked above for its FluidR3-derived presets, which carries
+the original Fluid (R3) release statement quoted below. Both layers are covered
+by the MIT License.
 
 ### Fluid (R3) SoundFont
 
