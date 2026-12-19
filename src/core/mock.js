@@ -121,13 +121,14 @@ const TOPICS = Object.freeze({
       "rhythm.note-values.breve", "rhythm.note-values.double-dotted"],
   },
   ornament: { parts: ["ornament"], families: ["terminology.ornaments.sound"] },
+  cadence: { parts: ["cadence"], families: ["harmony.cadence.identify", "harmony.cadence.choose-chords"] },
   instrument: {
     parts: ["instrument"],
     families: ["terminology.instruments.passage", "terminology.instruments.percussion", "terminology.instruments-voices"],
   },
 });
 const CONTEXT_PARTS = Object.freeze(["curve", "value", "values", "highest", "lowest", "rhythm", "hand",
-  "count-pitch", "interval-count"]);
+  "count-pitch", "interval-count", "phrase", "repeat", "halves"]);
 
 const topicByFamily = new Map();
 const topicByPart = new Map();
