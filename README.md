@@ -102,7 +102,7 @@ rendering only in `notation.js`, the audio engine only in `audio.js`, and the cu
 only in `src/content/`. The quiz engine is content-agnostic - growing `src/content/` grows
 the app with no changes elsewhere. The content files share pieces with each other through
 one internal namespace, `MTT.contentParts` (buckets `helpers`, `data`, `generators`,
-`curriculum`, `reference`); only `content/index.js` publishes `MTT.content`. 
+`curriculum`, `reference`); only `content/index.js` publishes `MTT.content`.
 
 The practice loop (`ui/views/quiz.js`) is likewise
 agnostic about how a question is answered: it asks the answer-mode registry
