@@ -198,3 +198,34 @@ describe("notation - every generated staff draws", () => {
     }
   });
 });
+
+describe("notation - ornaments, grace notes, marks and bar accidentals", () => {
+  const glyphs = (host) => [...host.querySelectorAll("text")].map((t) => t.textContent.codePointAt(0));
+  const FLAT = 0xe260, NATURAL = 0xe261;
+
+  it("describes signs by how they look, not by name", () => {
+    const text = N.describe({ clef: "treble", notes: [
+      timed("C", 0, 5, { ornament: "lowerMordent" }), timed("D", 0, 5, { grace: { note: sp("C", 0, 5), slash: true } }),
+      timed("E", 0, 5, { mark: true }),
+    ] });
+    expect(text).toBe("Treble clef. Notes: C5 with a short zigzag with a vertical stroke above, "
+      + "small grace note C5 with a stroke through its stem, then D5, E5 (marked).");
+  });
+
+  it("draws ornament signs, grace notes and marks", () => {
+    const { count } = draw({ clef: "treble", notes: [
+      timed("C", 0, 5, { ornament: "trill" }), timed("C", 0, 5, { ornament: "turn", mark: true }),
+      timed("C", 0, 5, { grace: { note: sp("B", 0, 4), slash: true } }),
+    ] });
+    expect(count(".vf-ornament")).toBe(2);
+    expect(count(".vf-annotation")).toBe(1);
+    expect(count(".vf-stavenote")).toBe(4); // the grace note is a stave note too
+  });
+
+  it("'bar' carries an accidental to the bar line and cancels it with a natural", () => {
+    const { host } = draw({ clef: "treble", accidentals: "bar", barlines: [2], notes: [
+      sp("E", -1, 4), sp("E", 0, 4), sp("E", 0, 4), sp("E", -1, 4), sp("E", -1, 4),
+    ] });
+    expect(glyphs(host).filter((g) => g === FLAT || g === NATURAL)).toEqual([FLAT, NATURAL, FLAT]);
+  });
+});

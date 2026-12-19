@@ -453,7 +453,7 @@
       id: "terminology.ornaments.g4",
       stage: 4,
       strand: "terminology",
-      objective: "Recognise ornament realisations",
+      objective: "Recognise ornament signs",
       requiredTaskForms: ["recognise"],
       implementations: [family("terminology.ornaments.sound", "recognise")],
       status: "implemented",

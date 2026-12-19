@@ -167,6 +167,17 @@
     notes.forEach(function (n) { queueNote(ctx, toMidi(n), t0, dur, 0.7); });
   }
 
+  // Overlapping groups of notes, each { at, beats, notes } in beats from the start.
+  function events(list, beatSec) {
+    beatSec = beatSec === undefined ? 0.5 : beatSec;
+    const ctx = ensure();
+    if (!ctx) return;
+    const t0 = ctx.currentTime + 0.04;
+    list.forEach(function (e) {
+      e.notes.forEach(function (n) { queueNote(ctx, toMidi(n), t0 + e.at * beatSec, e.beats * beatSec * 0.88, e.notes.length > 1 ? 0.7 : 1.0); });
+    });
+  }
+
   function cancel() {
     if (_ctx && _player) {
       try { _player.cancelQueue(_ctx); } catch { /* ignore */ }
@@ -184,6 +195,7 @@
     sequencePair: sequencePair,
     sequenceAt: sequenceAt,
     chord: chord,
+    events: events,
     cancel: cancel,
     unlock: unlock,
     isReady: isReady,

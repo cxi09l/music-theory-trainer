@@ -76,6 +76,7 @@
     sequenceAt: [2, 3],      // (notes, gain, step, dur)
     note: [1],               // (n, dur)
     chord: [1],              // (notes, dur)
+    events: [1],             // (list, beatSec)
   };
 
   // Run `fn` with every engine's timing methods temporarily scaled by `factor`,

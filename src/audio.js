@@ -252,6 +252,15 @@
     });
   }
 
+  // Overlapping groups of notes in one sound: each event is { at, beats, notes },
+  // timed in beats from the start, so a melody and its chords stay together.
+  function events(list, beatSec = 0.5) {
+    dispatch((p) => p.events(list, beatSec), (c) => {
+      const t0 = c.currentTime + 0.04;
+      list.forEach((e) => freqList(e.notes).forEach((f) => tone(f, t0 + e.at * beatSec, e.beats * beatSec * 0.88, e.notes.length > 1 ? 0.18 : 0.25)));
+    });
+  }
+
   // freqSequence and freqChord use raw frequencies for physics demos (harmonic
   // series, monochord) where exact Hz matters more than timbre — keep synthesis.
   function freqSequence(freqs, step = 0.5, dur = 0.5) {
@@ -332,7 +341,7 @@
   }
 
   const api = {
-    note, key, sequence, sequenceRhythm, sequencePair, sequenceAt, chord, freqSequence, freqChord, replay,
+    note, key, sequence, sequenceRhythm, sequencePair, sequenceAt, chord, events, freqSequence, freqChord, replay,
     after, cancel, setEnabled, isEnabled, ensure, unlock, isAvailable, ready, onLoadingChange,
   };
 
