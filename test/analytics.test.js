@@ -115,6 +115,51 @@ describe("analytics - objective-level weak areas", () => {
   });
 });
 
+describe("analytics - curriculum topic progress", () => {
+  const topic = {
+    id: "broad-topic",
+    title: "Broad topic",
+    objectives: [
+      { id: "broad.one", title: "First skill" },
+      { id: "broad.two", title: "Second skill" },
+    ],
+  };
+
+  it("does not treat one legacy topic card as mastery of every objective", () => {
+    const progress = analytics.topicProgress({ [topic.id]: masteredCard() }, topic, 10);
+    expect(progress.status).toBe("in-progress");
+    expect(progress.secure).toBe(0);
+    expect(progress.legacy).toBe(true);
+  });
+
+  it("only calls a broad topic secure when every objective is confirmed", () => {
+    const progress = analytics.topicProgress({
+      "broad.one": masteredCard(),
+      "broad.two": masteredCard(),
+    }, topic, 10);
+    expect(progress.status).toBe("secure");
+    expect(progress.label).toBe("2 of 2 skills secure");
+  });
+
+  it("names the specific weak objective instead of labelling the whole topic mastered", () => {
+    const weak = Object.assign({}, shakyCard(), { dueAt: 1000 });
+    const progress = analytics.topicProgress({
+      "broad.one": masteredCard(),
+      "broad.two": weak,
+    }, topic, 10);
+    expect(progress.status).toBe("needs-work");
+    expect(progress.focus.title).toBe("Second skill");
+  });
+
+  it("surfaces due objective evidence before weakness", () => {
+    const due = Object.assign({}, shakyCard(), { dueAt: 0 });
+    const progress = analytics.topicProgress({ "broad.one": due }, topic, 10);
+    expect(progress.status).toBe("due");
+    expect(progress.due).toBe(1);
+    expect(progress.focus.title).toBe("First skill");
+  });
+});
+
 describe("analytics - confidence-weighted accuracy", () => {
   it("gives self-reported answers less weight in aggregate accuracy", () => {
     const measuredMiss = srs.update(srs.defaultCard(), { correct: false, now: 0 });

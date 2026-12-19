@@ -1,4 +1,4 @@
-const REVIEW_DATE = "2026-07-31";
+const REVIEW_DATE = "2026-08-03";
 
 export const CURRICULUM_TASK_FORMS = Object.freeze([
   "recognise",

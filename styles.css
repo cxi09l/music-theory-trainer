@@ -424,6 +424,7 @@ main { max-width: var(--maxw); margin: 0 auto; padding: clamp(18px, 3.5vw, 40px)
 .seq-score.ok   { color: var(--good); }
 .seq-score.part { color: var(--accent); }
 .seq-score.bad  { color: var(--bad); }
+.seq-feedback { margin: 4px 0 0; font-size: .88rem; }
 
 /* Tap-the-pulse and clap-back panels. */
 .pulse-tap-row .btn { flex: 1 1 140px; padding: 16px 12px; font-size: 1.05rem; }
@@ -1398,7 +1399,7 @@ nav.tabs > button, .library-toggle {
 .page-heading h1 { font-size: clamp(3.2rem, 6vw, 4.6rem); }
 .page-heading > p:last-child { margin: 16px 0 0; color: var(--ink-soft); }
 .grade-rail {
-  display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 0;
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(72px, 1fr)); gap: 0;
   margin-bottom: 34px; overflow: hidden;
   background: var(--paper); border: 1px solid var(--line); border-radius: 12px;
 }
@@ -1415,21 +1416,88 @@ nav.tabs > button, .library-toggle {
 .grade-rail-button.on { background: var(--accent-soft); color: var(--accent); }
 .grade-rail-button.on::after { content: ""; position: absolute; left: 18%; right: 18%; bottom: 0; height: 3px; border-radius: 3px 3px 0 0; background: var(--accent); }
 .learn-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); align-items: stretch; }
-.learn-card.card { display: flex; flex-direction: column; min-height: 236px; margin: 0; padding: 20px; }
-.learn-card .topic-head { align-items: flex-start; }
-.learn-card .topic-head h3 { flex: 1; margin: 4px 0; font-size: 1rem; }
-.learn-card .why {
-  display: -webkit-box; margin-top: 14px; overflow: hidden;
-  -webkit-box-orient: vertical; -webkit-line-clamp: 3;
-  line-clamp: 3; line-height: 1.55;
+/* The curriculum opens like a rehearsal plan: one clear cue, then the score. */
+.curriculum-dashboard { display: grid; gap: 42px; }
+.curriculum-cue {
+  position: relative; isolation: isolate; overflow: hidden;
+  display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; gap: 24px;
+  min-height: 210px; padding: clamp(24px, 5vw, 42px);
+  color: var(--bg); background: var(--ink); border-radius: 14px;
 }
-.topic-foot {
-  display: flex; align-items: center; justify-content: space-between;
-  margin-top: auto; padding-top: 17px; color: var(--ink-faint); font-size: .76rem; font-weight: 650;
+.curriculum-cue::before {
+  content: ""; position: absolute; z-index: -1; left: 44%; right: -4%; top: calc(50% - 24px); height: 49px;
+  color: currentColor; opacity: .12;
+  background: repeating-linear-gradient(to bottom, currentColor 0 1px, transparent 1px 12px);
 }
-.learn-card:hover .topic-foot { color: var(--accent); }
-.learn-card .topic-foot span:last-child { transition: transform .14s; }
-.learn-card:hover .topic-foot span:last-child { transform: translateX(3px); }
+.curriculum-cue::after {
+  content: ""; position: absolute; z-index: -1; right: 14%; top: calc(50% + 2px);
+  width: 22px; height: 15px; border-radius: 50%; background: currentColor; opacity: .18;
+  transform: rotate(-14deg);
+}
+.curriculum-cue .eyebrow { color: color-mix(in srgb, var(--bg) 68%, transparent); }
+.curriculum-cue h2 { max-width: 680px; margin-top: 8px; font-family: var(--font-display); font-size: clamp(2rem, 4.2vw, 3.25rem); letter-spacing: -.035em; }
+.curriculum-cue-reason { max-width: 620px; margin: 16px 0 0; font-size: 1rem; }
+.curriculum-cue-meta { margin: 9px 0 0; color: color-mix(in srgb, var(--bg) 70%, transparent); font: 600 .72rem/1.4 var(--font-utility); text-transform: uppercase; letter-spacing: .05em; }
+.curriculum-cue .btn { min-width: 150px; background: var(--paper); color: var(--ink); }
+
+.curriculum-priorities, .curriculum-browser { display: grid; gap: 18px; }
+.curriculum-priority-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+.curriculum-priority-grid > section { min-width: 0; background: var(--paper); border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; }
+.curriculum-priority-grid h3 { padding: 15px 17px; border-bottom: 1px solid var(--line); font-size: .88rem; }
+.curriculum-priority-list { display: grid; }
+.curriculum-priority-item {
+  display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 12px;
+  width: 100%; padding: 13px 16px; border: 0; border-bottom: 1px solid var(--line);
+  color: var(--ink); background: transparent; text-align: left; font: inherit; cursor: pointer;
+}
+.curriculum-priority-item:last-child { border-bottom: 0; }
+.curriculum-priority-item:hover { background: var(--hover); }
+.curriculum-priority-item > span:first-child { display: grid; gap: 2px; min-width: 0; }
+.curriculum-priority-item b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: .84rem; }
+.curriculum-priority-item small { overflow: hidden; color: var(--ink-soft); text-overflow: ellipsis; white-space: nowrap; font-size: .71rem; }
+.curriculum-priority-item > span:last-child { color: var(--ink-faint); font: 600 .67rem var(--font-utility); text-transform: uppercase; white-space: nowrap; }
+.curriculum-priority-empty { margin: 0; padding: 16px; color: var(--ink-soft); font-size: .8rem; }
+
+.curriculum-browser-heading { align-items: end; }
+.curriculum-search { display: grid; gap: 5px; width: min(300px, 100%); color: var(--ink-soft); font: 650 .68rem var(--font-utility); text-transform: uppercase; letter-spacing: .05em; }
+.curriculum-search input {
+  width: 100%; padding: 10px 12px; border: 1px solid var(--line-strong); border-radius: var(--radius-sm);
+  color: var(--ink); background: var(--paper); font: 400 .9rem var(--font-body); text-transform: none; letter-spacing: normal;
+}
+.curriculum-strands { display: flex; flex-wrap: wrap; gap: 7px; margin: -17px 0 10px; }
+.curriculum-strand-button {
+  padding: 7px 10px; border: 1px solid var(--line); border-radius: var(--radius-sm);
+  color: var(--ink-soft); background: var(--paper); font: 600 .74rem var(--font-body); cursor: pointer;
+}
+.curriculum-strand-button:hover { border-color: var(--line-strong); color: var(--ink); }
+.curriculum-strand-button.on { border-color: color-mix(in srgb, var(--accent) 35%, var(--line)); color: var(--accent); background: var(--accent-soft); }
+.curriculum-results { min-height: 260px; }
+.curriculum-grid { align-items: stretch; }
+.curriculum-topic-card.card { display: flex; flex-direction: column; min-height: 298px; margin: 0; padding: 20px; }
+.curriculum-topic-card .topic-head { align-items: flex-start; }
+.curriculum-topic-card .topic-head h3 { flex: 1; margin: 4px 0; font-size: 1rem; }
+.curriculum-topic-card .why {
+  display: -webkit-box; margin-top: 12px; overflow: hidden;
+  -webkit-box-orient: vertical; -webkit-line-clamp: 3; line-clamp: 3; line-height: 1.5;
+}
+.curriculum-card-meta { display: flex; flex-wrap: wrap; gap: 6px 12px; margin-top: 11px; color: var(--ink-faint); font: 600 .66rem var(--font-utility); text-transform: uppercase; letter-spacing: .04em; }
+.curriculum-objective-progress { margin-top: 15px; padding: 9px 10px; border-left: 3px solid var(--line-strong); color: var(--ink-soft); background: var(--surface-2); font-size: .75rem; line-height: 1.4; }
+.curriculum-progress { flex: 0 0 auto; margin-top: 2px; white-space: nowrap; }
+.curriculum-progress.status-due { border-color: color-mix(in srgb, var(--accent) 40%, var(--line)); color: var(--accent); background: var(--accent-soft); }
+.curriculum-progress.status-needs-work { border-color: color-mix(in srgb, var(--bad) 32%, var(--line)); color: var(--bad); background: var(--bad-soft); }
+.curriculum-progress.status-secure { border-color: color-mix(in srgb, var(--good) 35%, var(--line)); color: var(--good); background: var(--good-soft); }
+.curriculum-card-actions { display: flex; flex-wrap: wrap; gap: 7px; margin-top: auto; padding-top: 17px; }
+.curriculum-card-action.btn {
+  min-height: 34px; padding: 7px 11px; border-color: var(--line-strong);
+  color: var(--ink-soft); background: transparent; font-size: .75rem;
+}
+.curriculum-card-action.btn:hover { border-color: var(--accent); color: var(--accent); background: var(--accent-soft); }
+.curriculum-card-action.btn.primary { border-color: var(--accent); color: var(--btn-fg); background: var(--accent); }
+.curriculum-card-action.btn.primary:hover { filter: brightness(1.08); }
+.curriculum-empty { text-align: center; padding: 36px; }
+.curriculum-empty p { margin-bottom: 0; color: var(--ink-soft); }
+.curriculum-activity-key { display: flex; flex-wrap: wrap; gap: 8px 20px; padding: 14px 0; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); color: var(--ink-soft); font-size: .72rem; }
+.curriculum-activity-key b { color: var(--ink); }
 
 @media (max-width: 900px) {
   .brand-sub, .level-chip { display: none; }
@@ -1443,6 +1511,9 @@ nav.tabs > button, .library-toggle {
   .home-hero { padding-top: 34px; }
   .home-hero-copy h1 { max-width: 560px; }
   .onboarding-shell { padding: 34px 0; gap: 38px; }
+  .curriculum-cue { grid-template-columns: 1fr; align-items: start; }
+  .curriculum-cue-action { justify-self: start; }
+  .curriculum-priority-grid { grid-template-columns: 1fr; }
 }
 
 @media (max-width: 600px) {
@@ -1503,11 +1574,19 @@ nav.tabs > button, .library-toggle {
   .page-heading { padding: 4px 0 22px; }
   .page-heading h1 { font-size: 3.2rem; }
   .grade-rail {
-    grid-template-columns: repeat(8, 58px); overflow-x: auto; margin: 0 -4px 26px;
+    grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: 58px; overflow-x: auto; margin: 0 -4px 26px;
     scroll-snap-type: x proximity;
   }
   .grade-rail-button { min-height: 60px; scroll-snap-align: start; }
-  .learn-card.card { min-height: 218px; }
+  .curriculum-dashboard { gap: 32px; }
+  .curriculum-cue { min-height: 0; padding: 24px 20px; }
+  .curriculum-cue::before { left: 25%; }
+  .curriculum-cue .btn { width: 100%; }
+  .curriculum-browser-heading { align-items: stretch; }
+  .curriculum-search { width: 100%; }
+  .curriculum-strands { flex-wrap: nowrap; overflow-x: auto; margin: -13px -4px 6px; padding: 4px; }
+  .curriculum-strand-button { flex: 0 0 auto; }
+  .curriculum-topic-card.card { min-height: 260px; }
 }
 
 @media (max-width: 410px) {

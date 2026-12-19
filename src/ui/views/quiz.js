@@ -26,6 +26,24 @@
   // is rewarded rather than scored identically to singing nothing.
   const PASS_FRACTION = 0.8;
 
+  function SG() { return global.MTT.singGrade; }
+
+  const NO_TAKE_TEXT = {
+    silent: "No singing detected. Check the microphone and sing a little louder.",
+    unclear: "Heard sound but no steady pitch. Sing each note on a clear \"la\", closer to the mic.",
+    short: "Only caught part of the phrase. Sing every note, then pause.",
+  };
+  const TIMING_CELL = {
+    ok: { cls: "match", label: "✓" },
+    long: { cls: "miss", label: "long" },
+    short: { cls: "miss", label: "short" },
+  };
+  // The last note's length is not judged, so its cell stays blank.
+  const UNTIMED_CELL = { cls: "exp", label: "–" };
+  // Below this combined score a failed take is shown as a clear miss rather
+  // than a partial one.
+  const PARTIAL_SCORE_MIN = 0.3;
+
   // A recovery-oriented message for a getUserMedia failure, keyed on the DOM
   // exception name so the user is told what to actually do.
   function micErrorMessage(err) {
@@ -180,12 +198,9 @@
   //
   // If not set (sight-singing): a plain "Start singing" button opens the mic.
   //
-  // Segmentation always returns exactly targets.length notes:
-  //   1. Detect natural note boundaries by pitch jumps > 1.5 semitones.
-  //   2. Too many groups → merge the adjacent pair with the smallest pitch gap
-  //      (most likely the same note with a brief glide).
-  //   3. Too few groups → split the longest group at its midpoint.
-  // This respects actual note durations rather than assuming equal lengths.
+  // Segmentation and scoring live in MTT.singGrade. When task.durations is set
+  // (echo and memory tasks, where the phrase was heard), rhythm is graded
+  // alongside pitch; sight-singing tasks are graded on pitch only.
   //
   // task.targets = [{midi, name, staffHtml}, ...]
   function renderMicSequence(view, q, C, ctx, onResult) {
@@ -267,57 +282,7 @@
       startBtn.classList.remove("mic-singing");
       startBtn.textContent = "🎤 Done";
       statusEl.textContent = "";
-      showResult(forceSegmentNotes(readings, N));
-    }
-
-    // Segment a buffer of {midi, clarity} readings into exactly n notes.
-    // Phase 1 — natural boundaries: split on pitch jumps > 1.5 semitones.
-    // Phase 2 — adjust count:
-    //   Too many → merge adjacent pair with smallest pitch gap (same note / glide).
-    //   Too few  → split longest group at midpoint.
-    function forceSegmentNotes(rds, n) {
-      const clear = rds.filter(function (r) { return r.midi != null && r.clarity >= MIN_CLARITY; });
-      if (clear.length < n) return null;
-
-      function groupMedian(g) {
-        const s = g.map(function (r) { return r.midi; }).sort(function (a, b) { return a - b; });
-        return s[Math.floor(s.length / 2)];
-      }
-
-      // Phase 1: split on pitch jumps.
-      const groups = [];
-      let grp = [clear[0]];
-      for (let i = 1; i < clear.length; i++) {
-        if (Math.abs(clear[i].midi - grp[grp.length - 1].midi) > 1.5) {
-          groups.push(grp);
-          grp = [];
-        }
-        grp.push(clear[i]);
-      }
-      groups.push(grp);
-
-      // Phase 2a: merge down to n.
-      while (groups.length > n) {
-        let minGap = Infinity, minIdx = 0;
-        for (let i = 0; i < groups.length - 1; i++) {
-          const gap = Math.abs(groupMedian(groups[i]) - groupMedian(groups[i + 1]));
-          if (gap < minGap) { minGap = gap; minIdx = i; }
-        }
-        groups.splice(minIdx, 2, groups[minIdx].concat(groups[minIdx + 1]));
-      }
-
-      // Phase 2b: split up to n.
-      while (groups.length < n) {
-        let maxLen = 0, maxIdx = 0;
-        for (let i = 0; i < groups.length; i++) {
-          if (groups[i].length > maxLen) { maxLen = groups[i].length; maxIdx = i; }
-        }
-        const g = groups[maxIdx];
-        const mid = Math.floor(g.length / 2);
-        groups.splice(maxIdx, 1, g.slice(0, mid), g.slice(mid));
-      }
-
-      return groups.map(groupMedian);
+      showResult(SG().segment(readings, N, { hopMs: POLL_MS, minClarity: MIN_CLARITY }));
     }
 
     function noteLabel(midi) {
@@ -325,40 +290,15 @@
       return inp ? inp.midiToName(midi, task.useFlats) : String(midi);
     }
 
-    // Compare two MIDI notes ignoring octave. Uses circular pitch-class distance
-    // so B (11) vs C (0) gives 1, not 11. The per-task tolerance is honoured so
-    // higher grades (0.5 semitone) are actually graded more strictly than lower
-    // ones (1.0) rather than everything grading like Grade 1.
     const tolerance = task.toleranceSemitones != null ? task.toleranceSemitones : 1;
-    function pcDistance(detMidi, expMidi) {
-      const det = ((detMidi % 12) + 12) % 12;
-      const exp = ((expMidi % 12) + 12) % 12;
-      const diff = Math.abs(det - exp);
-      return Math.min(diff, 12 - diff);
-    }
-    function pcMatch(detMidi, expMidi) {
-      return pcDistance(detMidi, expMidi) <= tolerance;
-    }
 
-    function showResult(detected) {
-      const expected = targets.map(function (t) { return t.midi; });
-
-      let exact = 0;
-      if (detected) {
-        for (let i = 0; i < expected.length; i++) {
-          if (detected[i] != null && pcMatch(detected[i], expected[i])) exact++;
-        }
-      }
-
-      let intMatch = 0;
-      const intTotal = expected.length - 1;
-      if (detected) {
-        for (let i = 0; i < Math.min(detected.length, expected.length) - 1; i++) {
-          const ds = detected[i + 1] - detected[i];
-          const es = expected[i + 1] - expected[i];
-          if (Math.sign(ds) === Math.sign(es) && Math.abs(Math.abs(ds) - Math.abs(es)) <= 1) intMatch++;
-        }
-      }
+    function showResult(seg) {
+      const detected = seg.notes;
+      const g = SG().grade(detected, {
+        midis: targets.map(function (t) { return t.midi; }),
+        durations: task.durations,
+        tolerance: tolerance,
+      }, { passFraction: PASS_FRACTION });
 
       let html = `<div class="seq-compare">`;
       html += `<div class="seq-row"><span class="seq-row-label">Expected</span>`;
@@ -367,36 +307,43 @@
         if (i < targets.length - 1) html += `<span class="seq-arrow">→</span>`;
       });
       html += `</div><div class="seq-row"><span class="seq-row-label">You sang</span>`;
+      const noTakeText = detected ? null : NO_TAKE_TEXT[seg.reason];
       if (!detected) {
-        html += `<span class="muted" style="font-style:italic">not enough detected — try again</span>`;
+        html += `<span class="muted" style="font-style:italic">${noTakeText}</span>`;
       } else {
-        detected.forEach(function (midi, i) {
-          // Exact = spot on; close = within the grading tolerance but not exact
-          // (e.g. a semitone off), so leniency reads as "nearly", not "correct";
-          // miss = outside tolerance.
-          let cls = "miss";
-          if (expected[i] != null) {
-            const dist = pcDistance(midi, expected[i]);
-            cls = dist === 0 ? "match" : dist <= tolerance ? "close" : "miss";
-          }
-          html += `<span class="seq-note ${cls}">${noteLabel(midi)}</span>`;
+        detected.forEach(function (note, i) {
+          html += `<span class="seq-note ${g.perNote[i].pitch}">${noteLabel(note.midi)}</span>`;
           if (i < detected.length - 1) html += `<span class="seq-arrow">→</span>`;
         });
       }
-      html += `</div></div>`;
+      html += `</div>`;
+      if (detected && g.rhythm) {
+        html += `<div class="seq-row seq-rhythm-row"><span class="seq-row-label">Rhythm</span>`;
+        g.perNote.forEach(function (p, i) {
+          const cell = TIMING_CELL[p.timing] || UNTIMED_CELL;
+          html += `<span class="seq-note ${cell.cls}">${cell.label}</span>`;
+          if (i < g.perNote.length - 1) html += `<span class="seq-arrow">→</span>`;
+        });
+        html += `</div>`;
+      }
+      html += `</div>`;
 
       // Plain-text score summary, reused both in the panel and (on a wrong
-      // result) in the question's reveal feedback - see notesScoreText below.
-      let noteScoreText = "";
-      let intScoreText = "";
+      // result) in the question's reveal feedback.
+      const summaryParts = [];
       if (detected) {
-        const allGoodScore = exact === expected.length;
-        noteScoreText = allGoodScore ? `All ${expected.length} notes correct` : `${exact} of ${expected.length} notes matched`;
-        intScoreText = intTotal > 0 ? `${intMatch}/${intTotal} intervals correct` : "";
-        const sep = intScoreText ? " · " : "";
-        html += `<p class="seq-score ${allGoodScore ? "ok" : exact > 0 ? "part" : "bad"}">${noteScoreText}${sep}${intScoreText}</p>`;
+        const n = g.pitch.total;
+        summaryParts.push(g.pitch.matched === n ? `All ${n} notes correct` : `${g.pitch.matched} of ${n} notes matched`);
+        if (g.intervals.total > 0) summaryParts.push(`${g.intervals.matched}/${g.intervals.total} intervals correct`);
+        if (g.rhythm) summaryParts.push(`${g.rhythm.matched}/${g.rhythm.total} note lengths in time`);
+        let cls = "bad";
+        if (g.pass) cls = "ok";
+        else if (g.combined > PARTIAL_SCORE_MIN) cls = "part";
+        html += `<p class="seq-score ${cls}">${summaryParts.join(" · ")}</p>`;
+        html += `<p class="seq-feedback">${g.feedback}</p>`;
         const tolText = tolerance < 1 ? `within ±${tolerance} of a semitone` : `within ±${tolerance} semitone`;
-        html += `<p class="muted" style="font-size:.8em;margin:.3em 0 0">Graded ${tolText}, ignoring octave.</p>`;
+        const rhythmText = g.rhythm ? "; rhythm judged relative to your own tempo" : "";
+        html += `<p class="muted" style="font-size:.8em;margin:.3em 0 0">Pitch graded ${tolText}, ignoring octave${rhythmText}.</p>`;
       }
 
       resultEl.innerHTML = html;
@@ -404,14 +351,10 @@
 
       // Graded credit: near-success earns the same "correct" the mastery model
       // records for a perfect take, so a 4-of-5 attempt promotes rather than
-      // being punished like singing nothing. The final note must land (it anchors
-      // the phrase) and enough of the phrase must match. `quality` (0..1) is the
-      // proportion matched, passed on so the scheduler can grade proportionally.
-      const frac = expected.length ? exact / expected.length : 0;
-      const finalCorrect = !!(detected && detected[expected.length - 1] != null
-        && pcMatch(detected[expected.length - 1], expected[expected.length - 1]));
-      const pass = !!(detected && frac >= PASS_FRACTION && finalCorrect);
-      const quality = detected ? frac : 0;
+      // being punished like singing nothing.
+      const pass = g.pass;
+      let scoreDetail = null;
+      if (!pass) scoreDetail = detected ? summaryParts.join(", ") + ". " + g.feedback : noTakeText;
       const actRow = C.el(`<div class="seq-btn-row"></div>`);
       actRow.appendChild(C.button("↺ Try again", function () {
         resultEl.hidden = true;
@@ -430,10 +373,9 @@
         stopMic();
         // Report the actual match result, not an automatic "correct" — the reveal
         // step compares this against q.answer to grade the question. On a wrong
-        // result also pass the note/interval score so the reveal can explain
+        // result also pass the component scores so the reveal can explain
         // *why* it was wrong instead of echoing the self-report sentinel answer.
-        const scoreDetail = pass ? null : [noteScoreText, intScoreText].filter(Boolean).join(", ");
-        onResult(pass ? q.answer : q.choices.find(function (c) { return c !== q.answer; }), scoreDetail, quality);
+        onResult(pass ? q.answer : q.choices.find(function (c) { return c !== q.answer; }), scoreDetail, g.quality);
       }, { className: pass ? "" : "ghost" }));
       panel.appendChild(actRow);
     }
@@ -546,7 +488,7 @@
   // are scored the learner sees an overall result and a single "Score it" button
   // that advances the quiz with the combined outcome.
   //
-  // Each phrase descriptor: { targets, audioFn, autoPlayAndRespondMs,
+  // Each phrase descriptor: { targets, durations, audioFn, autoPlayAndRespondMs,
   //   toleranceSemitones, useFlats, revealStaffHtml }
   function renderMultiEcho(view, q, C, ctx, onResult) {
     const phrases = q.micTask.phrases;
@@ -586,6 +528,7 @@
           targets: phrase.targets,
           autoPlayAndRespondMs: phrase.autoPlayAndRespondMs,
           toleranceSemitones: phrase.toleranceSemitones,
+          durations: phrase.durations,
           useFlats: phrase.useFlats,
           revealStaffHtml: phrase.revealStaffHtml,
         },
@@ -658,6 +601,7 @@
     const grader = global.MTT && global.MTT.rhythmGrade;
     const beatMs = task.beatMs;
     const playMs = beatMs * task.totalBeats;
+    const gradeAccents = task.gradeAccents !== false;
 
     let taps = [];
     let accents = [];
@@ -684,7 +628,7 @@
     beatBtn.disabled = true;
     accentBtn.disabled = true;
     tapRow.appendChild(beatBtn);
-    tapRow.appendChild(accentBtn);
+    if (gradeAccents) tapRow.appendChild(accentBtn);
 
     function detachKeys() {
       if (keyHandler) { document.removeEventListener("keydown", keyHandler); keyHandler = null; }
@@ -713,14 +657,17 @@
       taps = []; accents = []; finished = false; capturing = true;
       countEl.textContent = "Taps: 0";
       resultEl.hidden = true;
-      beatBtn.disabled = false; accentBtn.disabled = false;
-      statusEl.textContent = "Tap every beat, and press ◆ / A on the first beat of each bar.";
+      beatBtn.disabled = false;
+      if (gradeAccents) accentBtn.disabled = false;
+      statusEl.textContent = gradeAccents
+        ? "Tap every beat, and press ◆ / A on the first beat of each bar."
+        : "Tap every beat and keep the gaps even.";
       t0 = nowMs();
       try { task.playFn(); } catch { /* ignore */ }
       keyHandler = function (e) {
         if (e.repeat) return;
         if (e.code === "Space" || e.key === " ") { e.preventDefault(); registerTap(false); }
-        else if (e.key === "a" || e.key === "A") { e.preventDefault(); registerTap(true); }
+        else if (gradeAccents && (e.key === "a" || e.key === "A")) { e.preventDefault(); registerTap(true); }
       };
       document.addEventListener("keydown", keyHandler);
       endTimer = global.setTimeout(finishAttempt, playMs + 500);
@@ -734,7 +681,12 @@
       startBtn.disabled = false;
       startBtn.textContent = "▶ Play again & tap";
       statusEl.textContent = "";
-      showResult(grader ? grader.gradeTaps({ taps: taps, accents: accents, targetBeatMs: beatMs, beatsPerBar: task.beatsPerBar }) : null);
+      showResult(grader ? grader.gradeTaps({
+        taps: taps,
+        accents: gradeAccents ? accents : null,
+        targetBeatMs: beatMs,
+        beatsPerBar: gradeAccents ? task.beatsPerBar : null,
+      }) : null);
     }
 
     function pct(x) { return Math.round((x || 0) * 100); }

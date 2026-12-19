@@ -92,7 +92,7 @@
     g7SightSing: SIGHT_SING_78,
     g8SightSing: SIGHT_SING_78,
     // Initial Grade echo: a single-bar tonic-mediant phrase, the simplest possible.
-    initEcho: { keys: ["C"], mode: "major", range: { above: 2, below: 0 }, bars: 1, beatsPerBar: 2, rhythmPalette: [[1, 1]], maxLeap: 2, startsOn: ["tonic", "mediant"], endsOn: "free" },
+    initEcho: { keys: ["C"], mode: "major", range: { above: 2, below: 0 }, bars: 1, beatsPerBar: 4, rhythmPalette: [[1, 1, 1, 1], [2, 1, 1]], maxLeap: 2, startsOn: ["tonic", "mediant"], endsOn: "free" },
   };
 
   // Notation helpers — render a treble-clef staff snippet inline in a prompt.
@@ -280,6 +280,12 @@
     3: [[1, 1, 1], [2, 1], [1, 2], [0.5, 0.5, 1, 1], [1.5, 0.5, 1]],
     4: [[1, 1, 1, 1], [2, 1, 1], [1, 1, 2], [0.5, 0.5, 1, 1, 1], [2, 0.5, 0.5, 1]],
   };
+  const CLAP_RHYTHM_PATTERNS_68 = [
+    [0.5, 0.5, 0.5, 0.5, 0.5, 0.5],
+    [1, 0.5, 1, 0.5],
+    [1.5, 0.5, 0.5, 0.5],
+    [0.5, 1, 1.5],
+  ];
 
   function patternLabel(beatsPerBar, pattern) {
     return `<b>${beatsPerBar}/4</b>: ${patternGlyphs(pattern)}`;
@@ -309,6 +315,19 @@
     return vel;
   }
 
+  function compoundRhythmAccents(durations) {
+    const velocities = [];
+    let beatPos = 0;
+    durations.forEach(function (duration) {
+      const inBar = ((beatPos % 3) + 3) % 3;
+      if (inBar < 1e-6) velocities.push(1.0);
+      else if (Math.abs(inBar - 1.5) < 1e-6) velocities.push(0.66);
+      else velocities.push(0.4);
+      beatPos += duration;
+    });
+    return velocities;
+  }
+
   // Milliseconds a rhythmic phrase sounds for, plus a small buffer, used to
   // time when the mic opens for a clap-back response.
   function echoRespondMs(durations, beatSec) {
@@ -319,12 +338,13 @@
   // micTask payload for a tap-the-pulse interaction (quiz.js type "pulse"). The
   // pulse plays via `playFn`; quiz.js captures taps and grades stability, tempo,
   // and downbeat accents through MTT.rhythmGrade.gradeTaps.
-  function buildPulseMicTask(beatsPerBar, bars, beatSec, notes, velocities) {
+  function buildPulseMicTask(beatsPerBar, bars, beatSec, notes, velocities, gradeAccents) {
     return {
       type: "pulse",
       beatsPerBar: beatsPerBar,
       totalBeats: beatsPerBar * bars,
       beatMs: beatSec * 1000,
+      gradeAccents: gradeAccents !== false,
       playFn: function () { audio().sequence(notes, beatSec, 0.12, velocities); },
     };
   }
@@ -338,6 +358,7 @@
     return {
       type: "clap",
       beatsPerBar: beatsPerBar,
+      bars: durations.reduce(function (sum, duration) { return sum + duration; }, 0) / beatsPerBar,
       targetIOIs: durations.slice(0, -1).map(function (d) { return d * beatSec * 1000; }),
       autoPlayAndRespondMs: echoRespondMs(durations, beatSec),
     };
@@ -367,19 +388,27 @@
   // Test 1A (the exam's actual task): tap the pulse. A steady pulse plays and
   // the learner taps every beat, accenting the first beat of each bar. Graded on
   // tempo stability, tempo accuracy, and accent placement (no mic needed).
-  function g1PulseTapQuestion(rng) {
-    const beats = pick(rng, [2, 3]);
+  function pulseTapQuestion(rng, beatOptions, gradeAccents) {
+    const beats = pick(rng, beatOptions);
     const bars = 4;
     const beatSec = 0.6;
     const { notes, velocities } = meterNotes(beats, bars);
+    const count = beats === 2 ? "ONE two" : (beats === 3 ? "ONE two three" : "ONE two THREE four");
+    const accentsRequired = gradeAccents !== false;
     return {
-      prompt: `Tap along with the pulse: a steady <strong>tap on every beat</strong>, and a firmer <strong>accent tap on the first beat of each bar</strong>. Keep the gaps even.`,
-      micTask: buildPulseMicTask(beats, bars, beatSec, notes, velocities),
+      prompt: accentsRequired
+        ? `Tap along with the pulse: a steady <strong>tap on every beat</strong>, and a firmer <strong>accent tap on the first beat of each bar</strong>. Keep the gaps even.`
+        : `Tap along with the <strong>steady pulse</strong>. Tap every beat and keep the gaps even.`,
+      micTask: buildPulseMicTask(beats, bars, beatSec, notes, velocities, accentsRequired),
       choices: ["I tapped the pulse", "I lost the pulse"],
       answer: "I tapped the pulse",
-      explanation: `That pulse was in <b>${beats}/4</b>: ${beats} beats per bar, with the accent on beat 1. Feeling the pulse and marking the downbeat is the foundation of every aural test: "ONE two" for 2, "ONE two three" for 3.`,
+      explanation: accentsRequired
+        ? `That pulse was in <b>${beats}/4</b>: ${beats} beats per bar, with the accent on beat 1. Feel the pulse and mark the downbeat as "${count}".`
+        : `Keep each tap evenly spaced as the music continues. The played passage was in <b>${beats}/4</b>, counted "${count}".`,
     };
   }
+  function g1PulseTapQuestion(rng) { return pulseTapQuestion(rng, [2, 3]); }
+  function g3PulseTapQuestion(rng) { return pulseTapQuestion(rng, [2, 3, 4]); }
 
   // Test 1C: Spot where the pitch change is (beginning or end).
   // Play a phrase, then its one-note variant, each with its own rhythm.
@@ -407,7 +436,6 @@
     };
   }
   function g1SpotChangeQuestion(rng) { return spotChangeQuestion(rng, "g1Change"); }
-  function g3SpotChangeQuestion(rng) { return spotChangeQuestion(rng, "g3Change"); }
 
   // Test 1D: Identify dynamics (loud / quiet).
   function g1DynamicsQuestion(rng) {
@@ -473,7 +501,8 @@
   function multiEchoMelodyQuestion(rng, specKey, copy) {
     const beatSec = 0.55;
     const phrases = [];
-    for (let i = 0; i < ECHO_PHRASE_COUNT; i++) {
+    const phraseCount = copy.phraseCount || ECHO_PHRASE_COUNT;
+    for (let i = 0; i < phraseCount; i++) {
       // Each melody is generated from the shared RNG so the sequence is
       // deterministic for the same seed.
       const m = auralGen().generateMelody(rng, MELODY_SPECS[specKey]);
@@ -482,6 +511,8 @@
       phrases.push((function (notes, durations, uf) {
         return {
           targets: makeSequenceTargets(notes, uf),
+          durations: durations,
+          durationBeats: durations.reduce(function (sum, duration) { return sum + duration; }, 0),
           audioFn: function () { audio().sequenceRhythm(notes, durations, beatSec); },
           autoPlayAndRespondMs: echoRespondMs(durations, beatSec),
           toleranceSemitones: copy.tolerance != null ? copy.tolerance : 1.0,
@@ -514,9 +545,9 @@
   // Grade 2 generators
   // =========================================================================
 
-  // Test 2C: Identify pitch vs rhythm change AND beginning vs end.
-  function g2ChangeTypeQuestion(rng) {
-    const m = auralGen().generateMelody(rng, MELODY_SPECS.g1Change);
+  // Tests 2C and 3C: identify a pitch or rhythm change.
+  function changeTypeQuestion(rng, specKey) {
+    const m = auralGen().generateMelody(rng, MELODY_SPECS[specKey]);
     const c = auralGen().generateChange(rng, m, { allowRhythm: true });
     const isPitch = c.kind === "pitch";
     const ans = isPitch ? "A pitch (note) change" : "A rhythm change";
@@ -530,6 +561,8 @@
         : `The change was in the <b>rhythm</b> — near the ${c.position}, one note became ${c.longer ? "longer" : "shorter"} the second time. Listen for whether a note is held longer or cut shorter, not whether it's higher or lower.`,
     };
   }
+  function g2ChangeTypeQuestion(rng) { return changeTypeQuestion(rng, "g1Change"); }
+  function g3ChangeTypeQuestion(rng) { return changeTypeQuestion(rng, "g3Change"); }
 
   // Tempo question: is the piece speeding up, slowing down, or staying the same?
   function g2TempoQuestion(rng) {
@@ -652,6 +685,7 @@
         type: "sequence",
         useFlats: useFlats,
         targets: makeSequenceTargets(m.notes, useFlats),
+        durations: m.durations,
         autoPlayAndRespondMs: autoPlayAndRespondMs,
         toleranceSemitones: 1.0,
         revealStaffHtml: sequenceStaff(m.notes),
@@ -1133,6 +1167,7 @@
         type: "sequence",
         useFlats: useFlats,
         targets: makeSequenceTargets(target, useFlats),
+        durations: m.durations,
         autoPlayAndRespondMs: echoRespondMs(m.durations, MULTI_BEAT),
         toleranceSemitones: gradeLabel === "Grade 7" ? 0.5 : 1.0,
         revealStaffHtml: sequenceStaff(target),
@@ -1155,6 +1190,7 @@
         type: "sequence",
         useFlats: useFlats,
         targets: makeSequenceTargets(bottom, useFlats),
+        durations: m.durations,
         autoPlayAndRespondMs: echoRespondMs(m.durations, MULTI_BEAT),
         toleranceSemitones: 0.5,
         revealStaffHtml: sequenceStaff(bottom),
@@ -1252,6 +1288,28 @@
       choices: choices(rng, opt.label, options.map((o) => o.label), 4),
       answer: opt.label,
       explanation: `That was in <b>${opt.sig}</b> time — ${opt.note}. The tell for 6/8 is the triple subdivision: you can count "1-and-a, 2-and-a" against just two main pulses.`,
+    };
+  }
+
+  function g7RhythmTimeSigQuestion(rng) {
+    const isCompound = rng.int(0, 3) === 3;
+    const beatsPerBar = isCompound ? 3 : pick(rng, [2, 3, 4]);
+    const patterns = isCompound ? CLAP_RHYTHM_PATTERNS_68 : CLAP_RHYTHM_PATTERNS[beatsPerBar];
+    const pattern = pick(rng, patterns);
+    const durations = pattern.concat(pattern);
+    const notes = durations.map(function () { return MIDI.E4; });
+    const velocities = isCompound ? compoundRhythmAccents(durations) : rhythmAccents(durations, beatsPerBar);
+    const signature = isCompound ? "6/8" : `${beatsPerBar}/4`;
+    const label = `<b>${signature}</b>: ${patternGlyphs(pattern)}`;
+    const distractors = patterns.filter(function (candidate) { return candidate !== pattern; })
+      .map(function (candidate) { return `<b>${signature}</b>: ${patternGlyphs(candidate)}`; });
+    return {
+      prompt: `Listen to this two-bar rhythm in <strong>${signature}</strong>, then clap it back. No mic? Pick the notation you heard instead.`,
+      audio: function () { audio().sequenceRhythm(notes, durations, 0.5, velocities); },
+      micTask: Object.assign(buildClapMicTask(durations, 0.5, beatsPerBar), { metre: signature }),
+      choices: choices(rng, label, distractors, 3),
+      answer: label,
+      explanation: `That was in <b>${signature}</b>. Reproduce the long and short notes while keeping the bar grouping clear.`,
     };
   }
 
@@ -1497,35 +1555,43 @@
   // =========================================================================
 
   // Initial Test A: clap the pulse. Reuses the Grade 1 tap-the-pulse interaction.
-  function g0PulseClapQuestion(rng) { return g1PulseTapQuestion(rng); }
+  function g0PulseClapQuestion(rng) { return pulseTapQuestion(rng, [2, 3], false); }
 
-  // Initial Test B: echo a one-bar rhythm by clapping it back (2/4, simple
-  // patterns). Match-the-notation is the mic-unavailable fallback.
+  // Initial Test B practice: echo one of the two required phrases at a time.
+  // Each phrase is two bars in three or four time.
   function g0EchoClapQuestion(rng) {
-    const beatsPerBar = 2;
+    const beatsPerBar = pick(rng, [3, 4]);
     const beatSec = 0.6;
     const patterns = CLAP_RHYTHM_PATTERNS[beatsPerBar];
-    const pattern = pick(rng, patterns);
-    const notes = pattern.map(function () { return MIDI.E4; });
-    const durations = pattern.slice();
+    const firstBar = pick(rng, patterns);
+    const secondBar = pick(rng, patterns);
+    const durations = firstBar.concat(secondBar);
+    const notes = durations.map(function () { return MIDI.E4; });
     const velocities = rhythmAccents(durations, beatsPerBar);
-    const ans = patternLabel(beatsPerBar, pattern);
-    const distractors = patterns.filter(function (p) { return p !== pattern; }).map(function (p) { return patternLabel(beatsPerBar, p); });
+    const twoBarLabel = function (one, two) {
+      return `<b>${beatsPerBar}/4</b>: ${patternGlyphs(one)} &nbsp;|&nbsp; ${patternGlyphs(two)}`;
+    };
+    const ans = twoBarLabel(firstBar, secondBar);
+    const distractors = patterns.flatMap(function (one) {
+      return patterns.map(function (two) { return twoBarLabel(one, two); });
+    });
     return {
-      prompt: `Listen to this one-bar rhythm in 2 time, then <strong>clap it back</strong>. No mic? Pick the pattern you heard instead.`,
+      prompt: `Listen to this two-bar rhythm in ${beatsPerBar} time, then <strong>clap it back</strong>. No mic? Pick the pattern you heard instead.`,
       audio: function () { audio().sequenceRhythm(notes, durations, beatSec, velocities); },
       micTask: buildClapMicTask(durations, beatSec, beatsPerBar),
       choices: choices(rng, ans, distractors, 3),
       answer: ans,
-      explanation: `That rhythm was ${patternGlyphs(pattern)} in ${beatsPerBar}/4. Clap the long and short notes exactly as you heard them, feeling the accent on beat 1.`,
+      explanation: `That rhythm was ${patternGlyphs(firstBar)} | ${patternGlyphs(secondBar)} in ${beatsPerBar}/4. Clap the long and short notes exactly as you heard them, feeling the start of each bar.`,
     };
   }
 
-  // Initial Test C: sing back three one-bar tonic-mediant echoes.
+  // Initial Test C: sing back two one-bar tonic-mediant echoes.
   function g0EchoSingQuestion(rng) {
     return multiEchoMelodyQuestion(rng, "initEcho", {
-      prompt: `Listen to each short phrase, then <strong>sing it back immediately</strong>. Three one-bar phrases in turn; the notes stay hidden until you're done.`,
-      explanation: `Initial Grade echo singing: the examiner plays three short one-bar phrases (moving between the first and third notes of C major) and you sing each one straight back. Match the shape: up, down, or the same.`,
+      phraseCount: 2,
+      prompt: `Listen to each short phrase, then <strong>sing it back immediately</strong>. Two one-bar phrases in turn; the notes stay hidden until you're done.`,
+      choices: ["I sang both phrases", "I couldn't match one or both"],
+      explanation: `Initial Grade echo singing: the examiner plays two short one-bar phrases (moving between the first and third notes of C major) and you sing each one straight back. Match the shape: up, down, or the same.`,
     });
   }
 
@@ -1546,23 +1612,23 @@
         {
           id: "g0-aural-pulse",
           title: "Aural: clap the pulse",
-          why: "In the Initial Grade aural test you clap the steady pulse of a piece the examiner plays, giving a stronger clap on the first beat of each bar. This is the very first listening skill.",
-          what: "<p>Find the <b>steady beat</b> you could march or walk to, and tap it evenly. Give the <b>first beat of each bar</b> a firmer tap, where the music feels heaviest.</p>",
+          why: "In the Initial Grade aural test you clap the steady pulse of a piece the examiner plays. This is the very first listening skill.",
+          what: "<p>Find the <b>steady beat</b> you could march or walk to, join in as soon as you can, and keep every tap evenly spaced.</p>",
           questions: Q("aural-rhythm.pulse.perform.g0", "Clap a steady pulse", "aural-rhythm", "perform", 0, g0PulseClapQuestion),
           tags: ["aural"],
         },
         {
           id: "g0-aural-clap",
           title: "Aural: echo-clap rhythms",
-          why: "In the Initial Grade aural test the examiner claps a short one-bar rhythm and you clap it straight back, the first step towards reading and reproducing rhythm.",
-          what: "<p>Listen to the pattern of <b>long and short</b> claps, then copy it exactly. Keep the same speed, and put a little weight on the first clap of the bar.</p>",
-          questions: Q("aural-rhythm.echo.perform.g0", "Clap back a one-bar rhythm", "aural-rhythm", "perform", 0, g0EchoClapQuestion),
+          why: "In the Initial Grade aural test the examiner plays two short two-bar rhythms in turn and you clap each one straight back, the first step towards hearing and reproducing rhythm.",
+          what: "<p>This drill practises one phrase at a time. Listen to the pattern of <b>long and short</b> claps, then copy it exactly. Keep the same speed, and put a little weight on the first clap of the bar.</p>",
+          questions: Q("aural-rhythm.echo.perform.g0", "Clap back a two-bar rhythm", "aural-rhythm", "perform", 0, g0EchoClapQuestion),
           tags: ["aural"],
         },
         {
           id: "g0-aural-sing",
           title: "Aural: echo singing",
-          why: "In the Initial Grade aural test the examiner sings or plays three very short phrases in turn and you sing each one back. The phrases move between the first and third notes of the scale.",
+          why: "In the Initial Grade aural test the examiner sings or plays two very short phrases in turn and you sing each one back. The phrases move between the first and third notes of the scale.",
           what: "<p>Listen for whether the second note is <b>higher, lower, or the same</b> as the first, then sing it back on 'lah'. The phrases are one bar long and stay close to the starting note.</p>",
           questions: Q("aural-pitch.echo.perform.g0", "Sing back tonic-mediant phrases", "aural-pitch", "perform", 0, g0EchoSingQuestion),
           tags: ["aural"],
@@ -1595,7 +1661,7 @@
           id: "g1-aural-change",
           title: "Aural: spot the change",
           why: "In the Grade 1 aural test the examiner plays a two-bar phrase twice; the second time one note is different. You say whether the change was at the beginning or the end.",
-          what: "<p>Listen to the whole phrase the first time, then on the second playing focus on whether the <b>first</b> note sounds different or the <b>last</b> note. The change is always a single step (up or down).</p><p class=\"muted\" style=\"font-size:.9em\">Tip: hum along with the first phrase to lock it in memory, then compare as you listen to the repeat.</p>",
+          what: "<p>Listen to the whole phrase the first time, then compare the <b>opening</b> and <b>closing</b> groups of notes on the second playing. The change is always a single step (up or down).</p><p class=\"muted\" style=\"font-size:.9em\">Tip: hum along with the first phrase to lock it in memory, then compare as you listen to the repeat.</p>",
           questions: Q("aural-pitch.change-location.g1", "Locate a changed pitch", "aural-pitch", "recognise", 1, g1SpotChangeQuestion),
           tags: ["aural"],
         },
@@ -1644,10 +1710,14 @@
         },
         {
           id: "g2-aural-tempo",
-          title: "Aural: tempo changes",
-          why: "Grade 2 Test D adds tempo to the list of features you can be asked about. You should be able to hear whether the speed is steady, speeding up (accelerando), or slowing down (ritardando).",
-          what: "<p><b>Accelerando</b> (accel.): gradually getting faster. <b>Ritardando</b> (rit.) or rallentando (rall.): gradually slowing down. A <b>steady</b> tempo maintains the same speed throughout.</p>",
-          questions: Q("aural-features.tempo.g2", "Identify tempo and tempo change", "aural-features", "recognise", 2, g2TempoQuestion),
+          title: "Aural: dynamics, articulation & tempo",
+          why: "Grade 2 Test D asks about two features: dynamics or articulation, followed by tempo. You should be able to hear loudness, smooth or detached playing, and whether the speed changes.",
+          what: "<p><b>Dynamics:</b> loud, quiet, or changing gradually. <b>Articulation:</b> smooth and joined, or short and detached. <b>Tempo:</b> steady, speeding up (accelerando), or slowing down (ritardando).</p>",
+          questions: QM([
+            Q("aural-features.dynamics.g2", "Identify dynamics and dynamic change", "aural-features", "recognise", 2, g1DynamicsQuestion),
+            Q("aural-features.articulation.g2", "Identify articulation", "aural-features", "recognise", 2, g1ArticulationQuestion),
+            Q("aural-features.tempo.g2", "Identify tempo and tempo change", "aural-features", "recognise", 2, g2TempoQuestion),
+          ], (rng) => rng.int(0, 2)),
           tags: ["aural"],
         },
         {
@@ -1668,7 +1738,10 @@
           title: "Aural: 2, 3, or 4 beats per bar",
           why: "Grade 3 adds 4-time to the 2-time and 3-time from Grades 1-2. The challenge is quickly distinguishing all three: the march of 2, the waltz of 3, and the broad stride of 4.",
           what: "<p>In 4/4, there are two 'groups' of two within each bar: a strong-weak-strong-weak pattern. Compare: 2/4 = march (ONE two), 3/4 = waltz (ONE two three), 4/4 = strong stride (ONE two THREE four). Compound time (6/8) doesn't appear until much later.</p>",
-          questions: Q("aural-rhythm.metre.identify.g3", "Identify two, three and four time", "aural-rhythm", "recognise", 3, g3TimeSigQuestion),
+          questions: QM([
+            Q("aural-rhythm.pulse.perform.g3", "Tap a steady pulse with downbeats", "aural-rhythm", "perform", 3, g3PulseTapQuestion),
+            Q("aural-rhythm.metre.identify.g3", "Identify two, three and four time", "aural-rhythm", "recognise", 3, g3TimeSigQuestion),
+          ], (rng) => rng.bool() ? 0 : 1),
           tags: ["aural"],
         },
         {
@@ -1680,17 +1753,24 @@
           tags: ["aural"],
         },
         {
+          id: "g3-aural-change",
+          title: "Aural: spot the change in a longer phrase",
+          why: "Grade 3 Test C extends the change task to a phrase of up to four bars in a major or minor key. You identify and describe a changed pitch or rhythm.",
+          what: "<p>Hold the first playing's shape and rhythm in memory, then compare the second playing in sections. Decide whether a note moved higher or lower, or whether a note became longer or shorter. In the practical task you may describe, sing, or clap the change.</p>",
+          questions: Q("aural-pitch.change-type.g3", "Identify a change in a longer phrase", "aural-pitch", "recognise", 3, g3ChangeTypeQuestion),
+          tags: ["aural"],
+        },
+        {
           id: "g3-aural-features",
           title: "Aural: musical features",
           why: "Grade 3 Test D continues asking about dynamics, tempo, and articulation — now with tonality added. Developing quick recognition of all these saves thinking time in the exam.",
           what: "<p>Focus on one element at a time as you listen. On a first hearing you might catch dynamics and articulation; a second play can confirm tonality and tempo.</p>",
           questions: QM([
-            Q("aural-rhythm.metre.identify.g3", "Identify two, three and four time", "aural-rhythm", "recognise", 3, g3TimeSigQuestion),
-            Q("aural-pitch.change-location.g3", "Locate a change in a longer phrase", "aural-pitch", "recognise", 3, g3SpotChangeQuestion),
             Q("aural-features.tonality.g3", "Distinguish major and minor tonality", "aural-features", "recognise", 3, g3TonalityQuestion),
             Q("aural-features.dynamics.g3", "Identify dynamics", "aural-features", "recognise", 3, g1DynamicsQuestion),
             Q("aural-features.articulation.g3", "Identify articulation", "aural-features", "recognise", 3, g1ArticulationQuestion),
-          ], (rng) => rng.int(0, 4)),
+            Q("aural-features.tempo.g3", "Identify tempo and tempo change", "aural-features", "recognise", 3, g2TempoQuestion),
+          ], (rng) => rng.int(0, 3)),
           tags: ["aural"],
         },
         {
@@ -1709,7 +1789,7 @@
         {
           id: "g4-aural-time",
           title: "Aural: time signature & rhythm",
-          why: "Grade 4 Test C (part 2) asks you to clap back the rhythm (not just the pulse) and then identify the time signature. Distinguishing pulse from rhythm is the key skill. Since typing can't grade a clap, this app instead asks you to pick the notated pattern that matches what you heard.",
+          why: "Grade 4 Test C (part 2) asks you to clap back the rhythm, not just the pulse, and then identify the time. This drill grades your clap when a microphone is available and offers a notation match otherwise.",
           what: "<p>The <b>pulse</b> is the steady beat underlying the music. The <b>rhythm</b> is the actual pattern of long and short notes as written — a mix of note values, not just an even beat. Compare the played rhythm against each notated option before choosing.</p>",
           questions: Q("aural-rhythm.clap-metre.perform.g4", "Clap back rhythm and identify metre", "aural-rhythm", "perform", 4, g4RhythmTimeSigQuestion),
           tags: ["aural"],
@@ -1730,8 +1810,9 @@
           questions: QM([
             Q("aural-features.articulation.g4", "Identify articulation", "aural-features", "recognise", 4, g1ArticulationQuestion),
             Q("aural-features.dynamics.g4", "Identify dynamics", "aural-features", "recognise", 4, g1DynamicsQuestion),
+            Q("aural-features.tempo.g4", "Identify tempo and tempo change", "aural-features", "recognise", 4, g2TempoQuestion),
             Q("aural-features.tonality.g4", "Identify tonality", "aural-features", "recognise", 4, g3TonalityQuestion),
-          ], (rng) => rng.int(0, 2)),
+          ], (rng) => rng.int(0, 3)),
           tags: ["aural"],
         },
         {
@@ -1781,7 +1862,8 @@
             Q("aural-features.tonality.g5", "Identify tonality", "aural-features", "recognise", 5, g3TonalityQuestion),
             Q("aural-features.dynamics.g5", "Identify dynamics", "aural-features", "recognise", 5, g1DynamicsQuestion),
             Q("aural-features.articulation.g5", "Identify articulation", "aural-features", "recognise", 5, g1ArticulationQuestion),
-          ], (rng) => rng.int(0, 3)),
+            Q("aural-features.tempo.g5", "Identify tempo and tempo change", "aural-features", "recognise", 5, g2TempoQuestion),
+          ], (rng) => rng.int(0, 4)),
           tags: ["aural"],
         },
         {
@@ -1871,7 +1953,10 @@
           title: "Aural: time signature (inc. 6/8)",
           why: "Grade 7 finally adds compound time (6/8) to the time-signature options — the first appearance of 6/8 in the aural test.",
           what: "<p>6/8 has two main beats, each divided into three quavers — a lilting, swinging feel, quite different from the even subdivision of 2/4 or 4/4. Count two slow beats, not six fast ones.</p>",
-          questions: Q("aural-rhythm.metre-six-eight.g7", "Distinguish simple metre and 6/8", "aural-rhythm", "recognise", 7, g7TimeSigQuestion),
+          questions: QM([
+            Q("aural-rhythm.clap-metre.perform.g7", "Clap back rhythm in simple or compound metre", "aural-rhythm", "perform", 7, g7RhythmTimeSigQuestion),
+            Q("aural-rhythm.metre-six-eight.g7", "Distinguish simple metre and 6/8", "aural-rhythm", "recognise", 7, g7TimeSigQuestion),
+          ], (rng) => rng.bool() ? 0 : 1),
           tags: ["aural"],
         },
         {

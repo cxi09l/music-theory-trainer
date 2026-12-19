@@ -90,14 +90,15 @@ describe("DOM - boot & navigation", () => {
     expect(document.querySelector("#main h1").textContent).toMatch(/Aural/);
   });
 
-  it("shows the current grade first on the Aural tab", () => {
+  it("opens the current grade in the Aural curriculum", () => {
     instance.router.navigate("aural");
-    const headings = [...document.querySelectorAll("#main h2")]
-      .map((h) => h.textContent.replace(/\s+/g, " ").trim());
-    expect(headings[0]).toMatch(new RegExp(`^Grade ${RETURNING.settings.grade}`));
+    expect(document.querySelector(".curriculum-results .learn-grade-heading h2").textContent)
+      .toBe(`Grade ${RETURNING.settings.grade}`);
+    expect(document.querySelector(`[data-curriculum-grade="${RETURNING.settings.grade}"]`).getAttribute("aria-pressed"))
+      .toBe("true");
   });
 
-  it("shows per-topic aural accuracy chips from SRS data", () => {
+  it("shows objective-level aural progress from SRS data", () => {
     const auralSeeded = {
       stateVersion: 2,
       totalAnswered: 4,
@@ -110,13 +111,13 @@ describe("DOM - boot & navigation", () => {
     scaffold();
     const inst = app.boot({ document, storage: fakeStore(auralSeeded), now: () => NOW, seed: "aural-chip" });
     inst.router.navigate("aural");
-    const chips = [...document.querySelectorAll("#main .aural-acc-chip")].map((c) => c.textContent.trim());
-    const timeSigCard = [...document.querySelectorAll("#main .card.topic")]
+    const chips = [...document.querySelectorAll("#main .curriculum-progress")].map((c) => c.textContent.trim());
+    const timeSigCard = [...document.querySelectorAll("#main .curriculum-topic-card")]
       .find((c) => /time signature & rhythm/i.test(c.textContent));
-    expect(chips).toContain("75%");
+    expect(chips).toContain("1 skill due");
     expect(chips).toContain("New");
     expect(timeSigCard).toBeTruthy();
-    expect(timeSigCard.querySelector(".aural-acc-chip").textContent.trim()).toBe("75%");
+    expect(timeSigCard.querySelector(".curriculum-progress").textContent.trim()).toBe("1 skill due");
   });
 });
 
@@ -1020,56 +1021,61 @@ describe("DOM - clap-back falls back to match-the-notation without a mic", () =>
   });
 });
 
+// Drive one sung take: feed `readingMidis` as sung pitches then trailing
+// silence, click "Score it", and report the reveal verdict plus the recorded
+// SRS card. Widely-spaced targets keep note segmentation deterministic.
+async function singTake(readingMidis, { topicId = "g4-aural-sight-sing", task } = {}) {
+  scaffold();
+  sessionStorage.clear();
+  const inst = app.boot({ document, storage: fakeStore(RETURNING), now: () => NOW, seed: "sing-grade" });
+  const topic = inst.ctx.content.auralGrades.flatMap((ag) => ag.topics)
+    .find((t) => t.id === topicId);
+  const base = topic.questions(globalThis.MTT.rng.create("sightsing-fixed"));
+  const targets = [
+    { midi: 60, name: "C4" }, { midi: 64, name: "E4" }, { midi: 67, name: "G4" },
+    { midi: 71, name: "B4" }, { midi: 74, name: "D5" },
+  ];
+  const fixedQuestion = Object.assign({}, base, {
+    micTask: Object.assign({}, base.micTask, { targets, toleranceSemitones: 1.0 }, task),
+  });
+  const fixedTopic = Object.assign({}, topic, { questions: () => fixedQuestion });
+
+  const ai = globalThis.MTT.audioInput;
+  const realIsAvailable = ai.isAvailable;
+  const realStart = ai.startPitchDetection;
+  let capturedCallback = null;
+  ai.isAvailable = () => true;
+  ai.startPitchDetection = async (cb) => { capturedCallback = cb; return () => {}; };
+  try {
+    inst.router.navigate("quiz", { single: fixedTopic });
+    document.querySelector(".mic-start-btn").click();
+    await new Promise((r) => setTimeout(r, 0)); // let the mic open (beginListening)
+    expect(capturedCallback).toBeTruthy();
+    readingMidis.forEach((m) => capturedCallback({ midi: m, cents: 0, clarity: m == null ? 0.2 : 0.9 }));
+    for (let i = 0; i < 18; i++) capturedCallback({ midi: null, cents: 0, clarity: 0 });
+
+    const result = document.querySelector(".mic-seq-result");
+    const rhythmCells = [...result.querySelectorAll(".seq-rhythm-row .seq-note")].map((n) => n.textContent);
+    const feedback = result.querySelector(".seq-feedback")?.textContent;
+    const scoreBtn = [...document.querySelectorAll(".seq-btn-row button")]
+      .find((b) => /Score it/.test(b.textContent));
+    expect(scoreBtn).toBeTruthy();
+    scoreBtn.click();
+
+    return {
+      rhythmCells,
+      feedback,
+      revealText: document.querySelector(".reveal").textContent,
+      card: inst.store.srsMap()[fixedQuestion.meta.objectiveId],
+    };
+  } finally {
+    ai.isAvailable = realIsAvailable;
+    ai.startPitchDetection = realStart;
+  }
+}
+
 describe("DOM - graded singing credit (issue #47)", () => {
   afterEach(() => { vi.useRealTimers(); });
-
-  // Drive one sight-sing take: feed `readingMidis` as sung pitches then trailing
-  // silence, click "Score it", and report the reveal verdict plus the recorded
-  // SRS card. Widely-spaced targets keep note segmentation deterministic.
-  async function sightSingTake(readingMidis) {
-    scaffold();
-    sessionStorage.clear();
-    const inst = app.boot({ document, storage: fakeStore(RETURNING), now: () => NOW, seed: "sing-grade" });
-    const topic = inst.ctx.content.auralGrades.flatMap((ag) => ag.topics)
-      .find((t) => t.id === "g4-aural-sight-sing");
-    const base = topic.questions(globalThis.MTT.rng.create("sightsing-fixed"));
-    const targets = [
-      { midi: 60, name: "C4" }, { midi: 64, name: "E4" }, { midi: 67, name: "G4" },
-      { midi: 71, name: "B4" }, { midi: 74, name: "D5" },
-    ];
-    const fixedQuestion = Object.assign({}, base, {
-      micTask: Object.assign({}, base.micTask, { targets, toleranceSemitones: 1.0 }),
-    });
-    const fixedTopic = Object.assign({}, topic, { questions: () => fixedQuestion });
-
-    const ai = globalThis.MTT.audioInput;
-    const realIsAvailable = ai.isAvailable;
-    const realStart = ai.startPitchDetection;
-    let capturedCallback = null;
-    ai.isAvailable = () => true;
-    ai.startPitchDetection = async (cb) => { capturedCallback = cb; return () => {}; };
-    try {
-      inst.router.navigate("quiz", { single: fixedTopic });
-      document.querySelector(".mic-start-btn").click();
-      await new Promise((r) => setTimeout(r, 0)); // let the mic open (beginListening)
-      expect(capturedCallback).toBeTruthy();
-      readingMidis.forEach((m) => capturedCallback({ midi: m, cents: 0, clarity: 0.9 }));
-      for (let i = 0; i < 18; i++) capturedCallback({ midi: null, cents: 0, clarity: 0 });
-
-      const scoreBtn = [...document.querySelectorAll(".seq-btn-row button")]
-        .find((b) => /Score it/.test(b.textContent));
-      expect(scoreBtn).toBeTruthy();
-      scoreBtn.click();
-
-      return {
-        revealText: document.querySelector(".reveal").textContent,
-        card: inst.store.srsMap()[fixedQuestion.meta.objectiveId],
-      };
-    } finally {
-      ai.isAvailable = realIsAvailable;
-      ai.startPitchDetection = realStart;
-    }
-  }
 
   it("a 4-of-5 take is credited as correct, unlike a take that matches nothing", async () => {
     // Four target pitches sung, one (the middle) off, final note landing.
@@ -1078,8 +1084,8 @@ describe("DOM - graded singing credit (issue #47)", () => {
     ];
     const none = new Array(20).fill(69); // one off-key pitch throughout: 0 of 5
 
-    const good = await sightSingTake(four);
-    const bad = await sightSingTake(none);
+    const good = await singTake(four);
+    const bad = await singTake(none);
 
     expect(good.revealText).toMatch(/Correct/);
     expect(good.card.correct).toBe(1);
@@ -1095,51 +1101,139 @@ describe("DOM - graded singing credit (issue #47)", () => {
     const closeFinal = [
       60, 60, 60, 60, 64, 64, 64, 64, 67, 67, 67, 67, 71, 71, 71, 71, 75, 75, 75, 75,
     ];
-    await sightSingTake(closeFinal);
+    await singTake(closeFinal);
     const sung = [...document.querySelectorAll(".mic-seq-result .seq-note.close")];
     expect(sung.length).toBeGreaterThanOrEqual(1);
   });
 });
 
-describe("DOM - Learn cards show mastery chips (issue #54)", () => {
-  it("shows an accuracy chip for a practised topic and 'New' for an unpractised one", () => {
+describe("DOM - rhythm-aware singing grade (issue #73)", () => {
+  // Five pitches sung with one unclear frame between notes; `beats` sets each
+  // note's length at 6 frames per beat.
+  function phrase(beats) {
+    const pitches = [60, 64, 67, 71, 74];
+    return pitches.flatMap((m, i) => [...Array(beats[i] * 6 - 1).fill(m), null]);
+  }
+  const durations = [2, 1, 1, 2, 2];
+
+  // The plain start path, so the take is fed straight after opening the mic.
+  const rhythmTake = (beats) => singTake(phrase(beats), {
+    topicId: "g4-aural-memory",
+    task: { durations, autoPlayAndRespondMs: undefined },
+  });
+
+  it("credits right pitches in the right rhythm and shows a separate rhythm row", async () => {
+    const res = await rhythmTake(durations);
+    expect(res.rhythmCells).toEqual(["✓", "✓", "✓", "✓", "–"]);
+    expect(res.feedback).toBe("Pitch and rhythm matched.");
+    expect(res.revealText).toMatch(/Correct/);
+    expect(res.card.correct).toBe(1);
+  });
+
+  it("does not credit right pitches sung in the wrong rhythm", async () => {
+    const res = await rhythmTake([1, 1, 1, 1, 1]);
+    expect(res.rhythmCells.some((c) => c === "long" || c === "short")).toBe(true);
+    expect(res.feedback).toMatch(/^Pitch shape matched;/);
+    expect(res.revealText).toMatch(/Not quite/);
+    expect(res.revealText).toMatch(/note lengths in time/);
+    expect(res.card.correct).toBe(0);
+  });
+});
+
+describe("DOM - focused curriculum dashboard", () => {
+  it("shows objective-level progress for a practised topic and 'New' for an unpractised one", () => {
     const seeded = {
-      stateVersion: 2,
+      stateVersion: 3,
       totalAnswered: 8,
       settings: { grade: 4, gradeChosen: true, sound: true, mode: "daily", theme: "system" },
       srs: {
-        // 6 of 8 correct => 75% accuracy chip.
-        "g1-notes": { box: 3, seen: 8, correct: 6, streak: 1, lapses: 2, avgMs: 1200, lastSeen: 0, dueAt: 0 },
+        "notation.note.read": { box: 3, seen: 8, correct: 6, streak: 1, lapses: 2, avgMs: 1200, lastSeen: 0, dueAt: NOW + 1000 },
       },
     };
     scaffold();
     const inst = app.boot({ document, storage: fakeStore(seeded), now: () => NOW, seed: "learn-chip" });
     inst.router.navigate("learn");
-    document.querySelector('[data-learn-grade="1"]').click();
-    const chips = [...document.querySelectorAll("#main .learn-acc-chip")].map((c) => c.textContent.trim());
-    expect(chips).toContain("75%");
+    document.querySelector('[data-curriculum-grade="1"]').click();
+    const chips = [...document.querySelectorAll("#main .curriculum-progress")].map((c) => c.textContent.trim());
+    expect(chips).toContain("1 of 2 skills started");
     expect(chips).toContain("New");
   });
 
-  it("gives a 'coming next' topic its own badge, not an always-New mastery chip", () => {
+  it("gives a 'coming next' topic its own badge", () => {
     instance.router.navigate("learn");
-    document.querySelector('[data-learn-grade="6"]').click();
+    document.querySelector('[data-curriculum-grade="6"]').click();
     const comingNextCard = [...document.querySelectorAll("#main .card.topic")]
-      .find((c) => /coming next/.test(c.textContent));
+      .find((c) => /coming next/i.test(c.textContent));
     expect(comingNextCard).toBeTruthy();
-    expect(comingNextCard.querySelector(".learn-acc-chip")).toBeNull();
+    expect(comingNextCard.querySelector(".curriculum-progress").textContent).toMatch(/Coming next/);
   });
 
   it("shows one grade at a time without changing the learner's target grade", () => {
     instance.router.navigate("learn");
     expect(document.querySelector(".learn-grade-heading h2").textContent).toBe("Grade 4");
     expect(document.querySelectorAll(".learn-grid").length).toBe(1);
-    expect(document.querySelector('[data-learn-grade="4"]').getAttribute("aria-pressed")).toBe("true");
+    expect(document.querySelector('[data-curriculum-grade="4"]').getAttribute("aria-pressed")).toBe("true");
 
-    document.querySelector('[data-learn-grade="2"]').click();
+    document.querySelector('[data-curriculum-grade="2"]').click();
     expect(document.querySelector(".learn-grade-heading h2").textContent).toBe("Grade 2");
-    expect(document.querySelector('[data-learn-grade="2"]').getAttribute("aria-pressed")).toBe("true");
+    expect(document.querySelector('[data-curriculum-grade="2"]').getAttribute("aria-pressed")).toBe("true");
     expect(instance.store.settings().grade).toBe(4);
+  });
+
+  it("searches collapsed grades without changing the target grade", () => {
+    instance.router.navigate("learn");
+    const search = document.querySelector(".curriculum-search input");
+    search.value = "augmented 6th";
+    search.dispatchEvent(new Event("input", { bubbles: true }));
+    expect(document.querySelector(".curriculum-results .learn-grade-heading h2").textContent).toBe("Search results");
+    expect(document.querySelector(".curriculum-grid").textContent).toMatch(/Augmented 6th chords/);
+    expect(document.querySelector(".curriculum-grid").textContent).toMatch(/Grade 8/);
+    expect(instance.store.settings().grade).toBe(4);
+  });
+
+  it("offers subject-specific strand filters and an explicit activity key", () => {
+    instance.router.navigate("aural");
+    const filters = [...document.querySelectorAll(".curriculum-strand-button")].map((button) => button.textContent);
+    expect(filters).toContain("Pulse & rhythm");
+    expect(filters).toContain("Pitch & memory");
+    expect(filters).toContain("Singing from notation");
+    expect(filters).toContain("Harmony & tonality");
+    expect(filters).toContain("Musical features");
+    expect(document.querySelector(".curriculum-activity-key").textContent).toMatch(/Lesson.*Practice.*Lab.*Simulation/s);
+  });
+
+  it("offers separate lesson and practice routes from a theory card", () => {
+    instance.router.navigate("learn");
+    let card = document.querySelector('[data-curriculum-topic="g4-intervals"]');
+    expect(card.tagName).toBe("ARTICLE");
+    expect([...card.querySelectorAll(".curriculum-card-action")].map((button) => button.textContent))
+      .toEqual(["Lesson", "Practice", "Lab"]);
+
+    card.querySelector('[aria-label^="Lesson:"]').click();
+    expect(instance.router.getCurrent()).toBe("learn");
+    expect(instance.router.getParam()).toBe("g4-intervals");
+
+    instance.router.navigate("learn");
+    card = document.querySelector('[data-curriculum-topic="g4-intervals"]');
+    card.querySelector('[aria-label^="Practice:"]').click();
+    expect(instance.router.getCurrent()).toBe("quiz");
+  });
+
+  it("opens a topic lab directly from its curriculum card", () => {
+    instance.router.navigate("learn");
+    const card = document.querySelector('[data-curriculum-topic="g4-intervals"]');
+    card.querySelector('[aria-label^="Lab:"]').click();
+    expect(document.querySelector(".explainer-modal-panel .music-lab")).toBeTruthy();
+    expect(document.querySelector(".explainer-modal-panel h2").textContent).toMatch(/cents/i);
+  });
+
+  it("offers a direct practice action on listening cards", () => {
+    instance.router.navigate("aural");
+    const card = document.querySelector('[data-curriculum-topic="g4-aural-time"]');
+    expect([...card.querySelectorAll(".curriculum-card-action")].map((button) => button.textContent))
+      .toEqual(["Practice"]);
+    card.querySelector(".curriculum-card-action").click();
+    expect(instance.router.getCurrent()).toBe("quiz");
   });
 });
 

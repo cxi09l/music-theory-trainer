@@ -26,6 +26,7 @@ src("staff-editor.js");
 src("audio.js");
 src("audio-input.js");
 src("rhythm-grade.js");
+src("sing-grade.js");
 src("core/srs.js");
 src("core/analytics.js");
 src("core/storage.js");
@@ -44,6 +45,7 @@ src("core/state.js");
 if (typeof document !== "undefined") {
   src("ui/icons.js");
   src("ui/components.js");
+  src("ui/curriculum-dashboard.js");
   src("ui/lab-visuals.js");
   src("ui/lab.js");
   src("ui/router.js");
