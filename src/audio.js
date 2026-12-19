@@ -100,7 +100,7 @@
   }
 
   function pianoEngine() {
-    if (!enabled || pianoFailed) return null;
+    if (!enabled || pianoFailed || !isAvailable()) return null;
     const p = global.MTT && global.MTT.audioPiano;
     if (!p) return null;
     if (p.preload) p.preload();

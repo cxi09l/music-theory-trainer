@@ -24,6 +24,7 @@ src("core/diagnose.js");
 src("notation.js");
 src("staff-editor.js");
 src("audio.js");
+src("audio-piano.js");
 src("audio-input.js");
 src("midi-input.js");
 src("rhythm-grade.js");

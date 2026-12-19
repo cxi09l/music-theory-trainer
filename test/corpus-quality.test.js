@@ -1,6 +1,7 @@
 import { describe, it, expect } from "vitest";
+import { families, plain, soundOf, SPELLING_IS_THE_SKILL } from "./choice-checks.js";
 
-const { content, rng, music } = globalThis.MTT;
+const { content, rng } = globalThis.MTT;
 
 const SAMPLES = 400;
 const MIN_DISTINCT = 10;
@@ -20,19 +21,6 @@ const SMALL_POOLS = {
   "harmony.figured-bass.suspensions": "the three standard suspensions, asked both ways",
 };
 
-// Objectives where a same-sounding distractor is a spelling the learner must
-// reject: the staff or the interval fixes the letter name.
-const SPELLING_IS_THE_SKILL = new Set([
-  "keys.identify.g5",
-  "notation.transpose.interval",
-]);
-
-function families(grades) {
-  return grades.flatMap((g) => g.topics
-    .filter((t) => typeof t.questions === "function")
-    .flatMap((t) => (t.objectives || []).map((o) => ({ id: o.id, taskKind: o.taskKind, topic: t }))));
-}
-
 const written = families(content.grades);
 const all = written.concat(families(content.auralGrades || []));
 
@@ -51,14 +39,6 @@ const chosen = all.filter((f) => f.taskKind !== "perform"
 
 function distinctItems(family) {
   return new Set(sample(family).map((q) => q.prompt + "\u0000" + q.answer)).size;
-}
-
-const plain = (s) => s.replace(/<[^>]*>/g, "").replace(/\s+/g, " ").trim().toLowerCase();
-
-const NOTE_NAME = /^([A-G](?:♯|♭|𝄪|𝄫)?)(?: (major|minor))?$/u;
-function soundOf(choice) {
-  const m = NOTE_NAME.exec(choice);
-  return m && (music.spelledToMidi(music.parseSpelled(m[1])) % 12) + (m[2] || "");
 }
 
 describe("corpus quality - pool depth", () => {

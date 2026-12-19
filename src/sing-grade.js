@@ -334,7 +334,21 @@
     };
   }
 
-  const api = { segment: segment, grade: grade, DEFAULTS: DEFAULTS, DEFAULT_TOLERANCE: DEFAULT_TOLERANCE };
+  // Credit for a multi-phrase echo: enough phrases correct, and the last one
+  // among them, since a sequence that falls apart at the end has not landed.
+  //   results   one { correct, quality } per phrase, in order
+  function gradePhrases(results, opts) {
+    const n = results.length;
+    if (!n) return { correct: 0, pass: false, quality: 0 };
+    const correct = results.filter(function (r) { return r.correct; }).length;
+    return {
+      correct: correct,
+      pass: correct / n >= opt(opts, "passFraction") && results[n - 1].correct,
+      quality: results.reduce(function (s, r) { return s + r.quality; }, 0) / n,
+    };
+  }
+
+  const api = { segment: segment, grade: grade, gradePhrases: gradePhrases, DEFAULTS: DEFAULTS, DEFAULT_TOLERANCE: DEFAULT_TOLERANCE };
 
   global.MTT = global.MTT || {};
   global.MTT.singGrade = api;

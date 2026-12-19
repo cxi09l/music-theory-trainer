@@ -221,3 +221,38 @@ describe("singGrade.grade", () => {
     expect(g.rhythm).toBe(null);
   });
 });
+
+describe("interval tolerance", () => {
+  const sing = (midis) => SG.grade(midis.map((midi, i) => ({ midi, onsetMs: i * 500 })), { midis: [60, 64] });
+
+  it("credits an interval sung under three-quarters of a semitone out", () => {
+    expect(sing([60, 63.3]).intervals.matched).toBe(1);
+  });
+
+  it("does not credit a minor third sung for a major one", () => {
+    expect(sing([60, 63]).intervals.matched).toBe(0);
+  });
+});
+
+describe("gradePhrases", () => {
+  const phrases = (...correct) => correct.map((c) => ({ correct: c, quality: c ? 1 : 0 }));
+
+  it("passes when enough phrases are correct, including the last", () => {
+    const r = SG.gradePhrases(phrases(true, false, true, true, true));
+    expect(r.correct).toBe(4);
+    expect(r.pass).toBe(true);
+    expect(r.quality).toBeCloseTo(0.8);
+  });
+
+  it("fails when the last phrase is wrong, however many others are right", () => {
+    expect(SG.gradePhrases(phrases(true, true, true, true, false)).pass).toBe(false);
+  });
+
+  it("fails when too few phrases are correct", () => {
+    expect(SG.gradePhrases(phrases(true, false, false, true, true)).pass).toBe(false);
+  });
+
+  it("fails an empty take", () => {
+    expect(SG.gradePhrases([]).pass).toBe(false);
+  });
+});

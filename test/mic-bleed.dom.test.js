@@ -46,6 +46,7 @@ const ai = globalThis.MTT.audioInput;
 const real = { isAvailable: ai.isAvailable, pitch: ai.startPitchDetection, onset: ai.startOnsetDetection };
 
 beforeEach(() => {
+  globalThis.AudioContext = class {};
   globalThis.MTT.audioPiano = piano;
   piano.cancelled = 0;
   mic = { onPitch: null, onFrame: null, stopped: 0 };
@@ -62,6 +63,7 @@ afterEach(() => {
   ai.startOnsetDetection = real.onset;
   audio.cancel();
   delete globalThis.MTT.audioPiano;
+  delete globalThis.AudioContext;
 });
 
 async function boot(midi) {

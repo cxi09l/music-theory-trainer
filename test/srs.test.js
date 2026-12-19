@@ -221,6 +221,13 @@ describe("srs - priority & weakness ordering", () => {
     expect(srs.priority(weak, now)).toBeGreaterThan(srs.priority(strong, now));
   });
 
+  it("at equal box, the less accurate card outranks the more accurate one", () => {
+    const card = (earned, dueAt) => ({ box: 2, seen: 4, correct: earned, evidence: 4, earned, lastSeen: 0, dueAt });
+    const now = 10 * DAY;
+    expect(srs.priority(card(1, DAY), now)).toBeGreaterThan(srs.priority(card(3, DAY), now));
+    expect(srs.priority(card(1, 20 * DAY), now)).toBeGreaterThan(srs.priority(card(3, 20 * DAY), now));
+  });
+
   it("weakness is higher for low accuracy / low box", () => {
     let good = srs.defaultCard();
     for (let i = 0; i < 4; i++) good = srs.update(good, { correct: true, now: i });

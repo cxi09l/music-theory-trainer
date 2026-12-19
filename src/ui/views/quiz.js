@@ -27,6 +27,7 @@
   const PASS_FRACTION = 0.8;
 
   function SG() { return global.MTT.singGrade; }
+  function RG() { return global.MTT.rhythmGrade; }
 
   function exactMidi(midi, cents) { return midi + (cents || 0) / 100; }
 
@@ -631,13 +632,8 @@
           }));
         } else {
           // All phrases done — show summary and final "Score it".
-          const correct = phraseResults.filter(function (r) { return r.correct; }).length;
+          const { correct, pass, quality } = SG().gradePhrases(phraseResults, { passFraction: PASS_FRACTION });
           const allGood = correct === N;
-          // Graded credit across phrases: enough of them correct (with the last
-          // one landing) counts, rather than demanding every phrase be perfect.
-          const lastCorrect = phraseResults.length === N && phraseResults[N - 1].correct;
-          const pass = N > 0 && (correct / N) >= PASS_FRACTION && lastCorrect;
-          const quality = phraseResults.reduce(function (s, r) { return s + r.quality; }, 0) / N;
           panel.appendChild(C.el(
             `<p class="seq-score ${allGood ? "ok" : correct > 0 ? "part" : "bad"}">${correct} of ${N} phrases correct</p>`
           ));
@@ -756,7 +752,6 @@
   // task = { type:"pulse", beatMs, totalBeats, beatsPerBar, playFn }
   function renderPulseTap(view, q, C, ctx, onResult) {
     const task = q.micTask;
-    const grader = global.MTT && global.MTT.rhythmGrade;
     const beatMs = task.beatMs;
     const playMs = beatMs * task.totalBeats;
     const gradeAccents = task.gradeAccents !== false;
@@ -862,19 +857,18 @@
       startBtn.disabled = false;
       startBtn.textContent = "▶ Play again & tap";
       statusEl.textContent = "";
-      showResult(grader ? grader.gradeTaps({
+      showResult(RG().gradeTaps({
         taps: taps,
         accents: gradeAccents ? accentsWithTouch(accents, velocities) : null,
         targetBeatMs: beatMs,
         startMs: SEQUENCE_LEAD_MS,
         beatsPerBar: gradeAccents ? task.beatsPerBar : null,
-      }) : null);
+      }));
     }
 
     function pct(x) { return Math.round((x || 0) * 100); }
 
     function showResult(res) {
-      if (!res) { onResult(q.answer); return; }
       const rows = [`<div class="seq-row"><span class="seq-row-label">Steadiness</span><span class="seq-note ${res.ok.stability ? "match" : "miss"}">${pct(res.tempoStability)}%</span></div>`];
       if (res.tempoAccuracy != null) rows.push(`<div class="seq-row"><span class="seq-row-label">Tempo</span><span class="seq-note ${res.ok.tempo ? "match" : "miss"}">${pct(res.tempoAccuracy)}%</span></div>`);
       if (res.accent != null) rows.push(`<div class="seq-row"><span class="seq-row-label">Strong beat</span><span class="seq-note ${res.ok.accent ? "match" : "miss"}">${pct(res.accent)}%</span></div>`);
@@ -910,7 +904,7 @@
   // Piano taps take their strong-beat marking from touch; taps from the
   // buttons or keyboard keep their explicit marking.
   function accentsWithTouch(accents, velocities) {
-    const strong = global.MTT.rhythmGrade.strongByVelocity(velocities);
+    const strong = RG().strongByVelocity(velocities);
     return accents.map(function (a, i) { return velocities[i] == null ? a : strong[i]; });
   }
 
@@ -925,7 +919,6 @@
   function renderClap(view, q, C, ctx, onResult, lockPlayback) {
     const task = q.micTask;
     const ai = global.MTT && global.MTT.audioInput;
-    const grader = global.MTT && global.MTT.rhythmGrade;
 
     const SILENCE_MS = 900;       // trailing silence that ends the take
     const MAX_LISTEN_MS = 12000;  // hard cap so an open mic can't stay live forever
@@ -1010,7 +1003,7 @@
             cancelPiano = null;
             btn.disabled = false;
             statusEl.textContent = "";
-            showResult(grader ? grader.gradeClap(task.targetIOIs, take.onsets) : null);
+            showResult(RG().gradeClap(task.targetIOIs, take.onsets));
           },
         });
       }, { className: "ghost" });
@@ -1056,8 +1049,8 @@
       pulseDot.classList.remove("clap-pulse-hit");
       statusEl.textContent = "";
       const hopMs = ai.ONSET_HOP_MS || 16;
-      const onsets = grader ? grader.detectOnsets(frames, { hopMs: hopMs }) : [];
-      showResult(grader ? grader.gradeClap(task.targetIOIs, onsets) : null);
+      const onsets = RG().detectOnsets(frames, { hopMs: hopMs });
+      showResult(RG().gradeClap(task.targetIOIs, onsets));
     }
 
     async function beginListening() {
@@ -1105,7 +1098,6 @@
     });
 
     function showResult(res) {
-      if (!res) { onResult(q.answer); return; }
       let html = `<p class="seq-score ${res.pass ? "ok" : res.matched > 0 ? "part" : "bad"}">${res.feedback}</p>`;
       if (res.total > 0) {
         html += `<p class="muted" style="font-size:.8em">${res.matched} of ${res.total} inter-clap gaps in time · ${res.detectedOnsets} claps detected.</p>`;

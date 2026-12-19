@@ -12,6 +12,7 @@ const fakePiano = {
   cancel() {},
 };
 
+const realPiano = globalThis.MTT.audioPiano;
 const loading = [];
 const unsubscribe = audio.onLoadingChange((on) => loading.push(on));
 
@@ -21,6 +22,7 @@ beforeEach(() => {
   played = [];
   loading.length = 0;
   globalThis.MTT.audioPiano = fakePiano;
+  globalThis.AudioContext = class {};
   audio.setEnabled(true);
 });
 
@@ -31,7 +33,8 @@ afterEach(() => {
 
 afterAll(() => {
   unsubscribe();
-  delete globalThis.MTT.audioPiano;
+  globalThis.MTT.audioPiano = realPiano;
+  delete globalThis.AudioContext;
 });
 
 describe("sound notifications", () => {
@@ -84,6 +87,12 @@ describe("audio waits for the sampled piano", () => {
     ready = true;
     await vi.advanceTimersByTimeAsync(150);
     expect(played).toEqual([[[48, 55], [64], [43, 50]]]);
+  });
+
+  it("does not wait for the piano where there is no Web Audio to play it", async () => {
+    delete globalThis.AudioContext;
+    await expect(audio.ready()).resolves.toBe(true);
+    expect(loading).toEqual([]);
   });
 
   it("plays straight away once the piano is ready", () => {
