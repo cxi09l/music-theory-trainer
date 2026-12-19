@@ -72,13 +72,19 @@ index.html ── loads, in order:
 ├── src/core/persist.js    durable: persist()+IndexedDB+linked file      MTT.persist
 ├── src/core/gist.js       optional private GitHub Gist sync             MTT.gist
 ├── src/labs.js            deterministic music-lab models + evidence     MTT.labs
-├── src/content/           the curriculum (Grades 1-8), split by kind    MTT.content
+├── src/content/           written and aural curricula, split by kind    MTT.content
 │   ├── helpers.js         Q/QM objective wiring; rng-threaded choice, staff, a11y helpers
 │   ├── data/*.js          pure data tables (clef ranges, metres, terms, signs, instruments, chords)
 │   ├── build-tasks.js     constructed-answer (interactive staff) task authoring
 │   ├── generators/*.js    question generators, one file per strand
-│   ├── curriculum.js      the topic tree (prose + Q wiring), explainer index + links
+│   ├── curriculum.js      the written topic tree (prose + Q wiring), explainer index + links
 │   ├── reference.js       Reference tab look-up tables
+│   ├── aural/             the aural curriculum (Initial Grade to Grade 8)
+│   │   ├── melody-engine.js  seeded, spec-constrained melody generator   MTT.auralGen
+│   │   ├── data.js        melody specs, sung-pitch tolerance, clap-back rhythms
+│   │   ├── helpers.js     playback routing, mic-task targets, click tracks, choices
+│   │   ├── generators/*.js  question generators, one file per aural strand
+│   │   └── curriculum.js  the aural topic tree
 │   └── index.js           assembles and publishes MTT.content
 ├── src/core/session.js    session assembly (filter, order, validate)    MTT.session
 ├── src/core/placement.js  adaptive onboarding placement diagnostic      MTT.placement

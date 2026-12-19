@@ -1,12 +1,11 @@
-/* aural-generators.js - a seeded, spec-constrained melodic stimulus engine.
+/* content/aural/melody-engine.js - a seeded, spec-constrained melodic stimulus
+ * engine.
  *
- * The aural trainer's echo, memory and spot-the-change tasks were originally
- * drawn from tiny hand-written phrase banks (4-7 items, all rooted on C, all
- * isochronous). Learners memorise such a bank long before the skill is trained.
- * This module replaces the banks with generated stimuli: seeded RNG in, a
- * schema-valid melody out, constrained by a per-grade spec that mirrors the
- * exam-board requirements (key set, mode, range in scale degrees, rhythm palette,
- * maximum leap, start/end anchoring).
+ * The aural tasks that sing, compare or describe a phrase draw it from here
+ * rather than from a fixed bank, which learners would memorise long before
+ * the skill is trained: seeded RNG in, a schema-valid melody out, constrained
+ * by a per-grade spec that mirrors the exam-board requirements (key set, mode, range in scale
+ * degrees, rhythm palette, maximum leap, start/end anchoring).
  *
  * Everything is threaded through the passed rng, so validate-content and the
  * generator tests keep their determinism guarantees.
@@ -227,10 +226,10 @@
   // Build a genuinely independent companion line for a generated melody: a
   // first-species-style counterpoint where every note forms a consonance with
   // the melody, the companion stays diatonic, and parallel perfect 5ths/octaves
-  // are forbidden (so the two lines are not the locked parallel thirds the old
-  // `thirdBelow` produced). `direction` places it below (default) or above.
-  // `maxRange` (semitones) keeps the whole line within that span wherever a
-  // consonant, in-key note allows it.
+  // are forbidden (so the two lines are not locked in parallel thirds).
+  // `direction` places it below (default) or above. `maxRange` (semitones)
+  // keeps the whole line within that span wherever a consonant, in-key note
+  // allows it.
   function generateCompanion(rng, melody, opts) {
     opts = opts || {};
     const below = opts.direction !== "above";

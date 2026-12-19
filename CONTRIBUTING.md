@@ -38,9 +38,13 @@ files in `src/` directly as classic scripts.
 
 ## Adding a practice topic
 
-Topics live in `src/content/curriculum.js`; their question generators live in
-`src/content/generators/<strand>.js` (one file per strand, matching the strand
-of the objective), and pure data tables in `src/content/data/`. The engine
+Written topics live in `src/content/curriculum.js`; their question generators
+live in `src/content/generators/<strand>.js` (one file per strand, matching the
+strand of the objective), and pure data tables in `src/content/data/`. Aural
+topics follow the same layout under `src/content/aural/`: the topic tree in
+`curriculum.js`, generators in `generators/<strand>.js` (`rhythm`, `pitch`,
+`harmony`, `features` for the `aural-*` strands), and shared tables and helpers
+in `data.js` and `helpers.js`. The engine
 (`session`, `srs`, the UI) is content-agnostic: add a topic with a `questions`
 generator and it is automatically picked up into daily practice for its grade
 and below.

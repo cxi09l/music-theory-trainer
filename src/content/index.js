@@ -1,5 +1,5 @@
-/* content/index.js - assembles the curriculum, explainers, reference and
- * authoring helpers into the public surface.
+/* content/index.js - assembles the written and aural curricula, explainers,
+ * reference and authoring helpers into the public surface.
  *
  * Public surface: global `MTT.content`.
  */
@@ -12,10 +12,10 @@
     buildIntervalAboveQuestion, buildHarmonicSeventhQuestion, buildDominantSeventhQuestion } = P.helpers;
   const { TERMS, SIGNS } = P.data;
   const { synonyms } = P.generators;
-  const { grades, explainers } = P.curriculum;
+  const { grades, auralGrades, explainers } = P.curriculum;
   const { reference } = P.reference;
 
-  grades.forEach((grade) => O.attach(grade.topics));
+  grades.concat(auralGrades).forEach((grade) => O.attach(grade.topics));
 
   const api = {
     grades, explainers, reference,
@@ -25,6 +25,7 @@
       buildHarmonicSeventhQuestion, buildDominantSeventhQuestion,
       terms: Object.freeze(TERMS), signs: Object.freeze(SIGNS), synonyms,
     },
+    auralGrades,
   };
 
   global.MTT = global.MTT || {};

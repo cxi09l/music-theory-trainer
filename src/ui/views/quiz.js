@@ -31,7 +31,7 @@
   const SLOW_REPLAY_FACTOR = 1.5;
 
   // Argument indices (per method) that carry a timing value in seconds/beats -
-  // step, dur, or beatSec - rather than a note list or gain. aural-content.js
+  // step, dur, or beatSec - rather than a note list or gain. Aural content
   // resolves the audio engine live at call time (`global.MTT.audio` or
   // `global.MTT.audioPiano`), so wrapping these methods on both engines for the
   // duration of one playback call is enough to stretch a fixed q.audio()
