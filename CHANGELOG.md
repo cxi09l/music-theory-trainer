@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+- Staff notation is drawn by VexFlow (vendored, loaded on the first staff).
+  Chords containing a second put the two notes either side of the stem and
+  stagger their accidentals, so inverted seventh chords read correctly. A staff
+  can now show a time signature, note and rest durations, dots, ties, beams,
+  tuplets, bar lines, two voices on one stave, a braced grand staff and figured
+  bass, and its text alternative states the rhythm. The staff editor keeps its
+  keys and buttons, and a chord can gain a note (click a line or space, or the +
+  button) or lose one (Delete or the ✕ button). Grade 1 adds a notated question:
+  choose the note or rest that completes the bar. Grade 4 and 5 sight-singing and
+  memory staves show their sharps and flats, spelled in the key.
 - Aural metre and modulation tasks follow the practical specification. Grades 1
   and 2 always offer exactly two time and three time. Grades 4-6 drill the metre
   as its own question after a clapped rhythm (two, three or four time), and the
