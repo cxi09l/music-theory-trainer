@@ -10,7 +10,7 @@
   "use strict";
 
   function build(host, env) {
-    const { C, M, N, A, playBtn, controls, lessonCard } = env;
+    const { C, M, N, A, playBtn, lessonCard } = env;
     host.appendChild(lessonCard(`
         <p><b>Why four clefs?</b> A clef fixes one line of the staff to a known pitch. Move the clef and middle C moves with it. The treble and bass clefs are fixed (G clef and F clef); the alto and tenor are both C clefs that anchor middle C on different lines.</p>
         <p><b>Middle C is the anchor.</b> It appears on a ledger line below the treble staff, a ledger line above the bass staff, the middle (3rd) line of the alto staff, and the 4th line of the tenor staff. Pick any note below and see where it sits in all four clefs at once.</p>`));
