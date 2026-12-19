@@ -106,6 +106,27 @@ Claims removed because no source supported them:
 
 ---
 
+## Instrument ranges
+
+`SOUNDING_RANGES` in `src/content/data/instruments.js` backs the extract
+question on which instrument could play a phrase at the same pitch. A choice
+counts as wrong only when the phrase runs more than a whole tone past that
+instrument's limit, so a source's slightly wider or narrower edge never flips
+an answer.
+
+| Range (sounding) | Source |
+|---|---|
+| Violin G3 to E7 (E7 "may be considered a practical limit"). | [Violin](https://en.wikipedia.org/wiki/Violin) |
+| Flute C4 to C7. | [Western concert flute](https://en.wikipedia.org/wiki/Western_concert_flute) |
+| Oboe B♭3 to about G6. | [Oboe](https://en.wikipedia.org/wiki/Oboe) |
+| Trumpet written F♯3 to C6; the B♭ trumpet sounds a whole step lower. | [Trumpet](https://en.wikipedia.org/wiki/Trumpet) |
+| Bassoon from B♭1; writing "rarely calls for notes above C5". | [Bassoon](https://en.wikipedia.org/wiki/Bassoon) |
+| Tenor trombone from E2 (without pedal notes); practical top F5, "more conservatively D5". | [Trombone](https://en.wikipedia.org/wiki/Trombone) |
+| Tuba F1 to C4 "easily accessible on any size of tuba". | [Tuba](https://en.wikipedia.org/wiki/Tuba) |
+| Double bass orchestral parts from E1 to G3. | [Double bass](https://en.wikipedia.org/wiki/Double_bass) |
+
+---
+
 ## Layer 1 - what the automated test guards
 
 `test/facts.test.js` reads the live data off `MTT.content.reference` / `MTT.music`
