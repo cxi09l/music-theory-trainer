@@ -310,7 +310,7 @@ describe("content generators - property/smoke tests", () => {
 
   it("g6-chords: supertonic 7th is only ever root position (7) or first inversion (6/5)", () => {
     const topic = topics.find((t) => t.id === "g6-chords");
-    const allowed = new Set(["ii7 (root position)", "ii7b (first inversion)", "7", "6/5"]);
+    const allowed = new Set(["ii7 (root position)", "ii7b (first inversion)", "iiø7 (root position)", "iiø7b (first inversion)", "7", "6/5"]);
     const r = rng.create("g6-supertonic");
     let sawSupertonic = false;
     let sawDominant = false;
@@ -329,6 +329,8 @@ describe("content generators - property/smoke tests", () => {
   });
 
   it("g6-modulation: the tell-tale accidental and pivot function match the target key", () => {
+    const ascii = (name) => name.replace("♭", "b").replace("♯", "#");
+    const relativeMinorName = (key) => music.spelledName(music.parseSpelled(music.relativeMinorOf(key)));
     const topic = content.grades.find((g) => g.grade === 6).topics.find((t) => t.id === "g6-modulation");
     expect(topic).toBeTruthy();
     const r = rng.create("g6-modulation");
@@ -339,11 +341,11 @@ describe("content generators - property/smoke tests", () => {
       const home = q.prompt.match(/in <b>([A-G][♯♭]?) major<\/b>|from <b>([A-G][♯♭]?) major<\/b>/);
       if (/introduces the note <b>/.test(q.prompt)) {
         sawAccidental = true;
-        const key = home[1];
+        const key = ascii(home[1]);
         const sc = music.scale(key, "major");
         const dom = music.spelledName(sc[4]) + " major";
         const sub = music.spelledName(sc[3]) + " major";
-        const rel = music.relativeMinorOf(key) + " minor";
+        const rel = relativeMinorName(key) + " minor";
         const acc = q.prompt.match(/introduces the note <b>([^<]+)<\/b>/)[1];
         const shift = (n, by) => music.spelledName(music.spelled(n.letter, n.accidental + by, n.octave));
         const expected =
@@ -354,11 +356,11 @@ describe("content generators - property/smoke tests", () => {
         expect(acc).toBe(expected);
       } else if (/as the pivot/.test(q.prompt)) {
         sawPivot = true;
-        const key = home[2];
+        const key = ascii(home[2]);
         const sc = music.scale(key, "major");
         const dom = music.spelledName(sc[4]) + " major";
         const sub = music.spelledName(sc[3]) + " major";
-        const rel = music.relativeMinorOf(key) + " minor";
+        const rel = relativeMinorName(key) + " minor";
         const target = q.prompt.match(/to <b>([^<]+)<\/b> \(/)[1];
         const expected =
           target === dom ? "IV (subdominant)" :

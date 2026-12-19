@@ -11,7 +11,7 @@
   const M = global.MTT.music;
   const audio = () => global.MTT.audio;
   const P = global.MTT.contentParts;
-  const { pick, staffBlock, aOrAn, cap, diatonicShift } = P.helpers;
+  const { pick, staffBlock, aOrAn, cap, diatonicShift, keyName } = P.helpers;
   const { READ_RANGES } = P.data;
   const SCOPE = global.MTT.curriculum.WRITTEN_SCOPE;
 
@@ -83,22 +83,28 @@
   // Every key in either list is equally likely.
   function pickKeyAndMode(rng, majors, minors = []) {
     const minor = minors.length > 0 && rng.bool(minors.length / (majors.length + minors.length));
-    return { key: pick(rng, minor ? minors : majors), mode: minor ? "minor" : "major" };
+    const key = pick(rng, minor ? minors : majors);
+    const mode = minor ? "minor" : "major";
+    return { key, mode, label: `${keyName(key)} ${mode}` };
+  }
+
+  function pickScopeKey(rng, grade) {
+    return pickKeyAndMode(rng, SCOPE[grade].majorKeys, SCOPE[grade].minorKeys);
   }
 
   function buildTonicTriadQuestion(rng, keys, minorKeys = []) {
-    const { key, mode } = pickKeyAndMode(rng, keys, minorKeys);
+    const { key, mode, label } = pickKeyAndMode(rng, keys, minorKeys);
     const target = M.triad(key, mode, 1);
     const start = M.chordTriad(M.spelled("C", 0, 4), "major");
     return buildQ({
-      prompt: `Build the <b>tonic triad</b> of <b>${key} ${mode}</b> - the key note with a 3rd and a 5th stacked above it.`,
-      a11yText: `Build the tonic triad of ${key} ${mode}. Three noteheads are stacked in one column; move each with the arrows to make the root, third and fifth.`,
+      prompt: `Build the <b>tonic triad</b> of <b>${label}</b> - the key note with a 3rd and a 5th stacked above it.`,
+      a11yText: `Build the tonic triad of ${label}. Three noteheads are stacked in one column; move each with the arrows to make the root, third and fifth.`,
       columns: [start],
       editableCols: [0],
       target,
       spelling: "exact",
       ignoreOctave: true,
-      explanation: `The tonic triad of ${key} ${mode} is <b>${target.map((n) => M.spelledName(n)).join(" - ")}</b>.` + staffBlock({ clef: "treble", notes: [target] }),
+      explanation: `The tonic triad of ${label} is <b>${target.map((n) => M.spelledName(n)).join(" - ")}</b>.` + staffBlock({ clef: "treble", notes: [target] }),
       audio: () => audio().chord(target),
     });
   }
@@ -171,7 +177,7 @@
     });
   }
 
-  const api = { EDITOR_RANGE, buildNoteQuestion, pickKeyAndMode, buildTonicTriadQuestion,
+  const api = { EDITOR_RANGE, buildNoteQuestion, pickKeyAndMode, pickScopeKey, buildTonicTriadQuestion,
     buildIntervalAboveQuestion, buildIntervalQ, buildHarmonicSeventhQuestion,
     buildDominantSeventhQuestion };
 

@@ -12,7 +12,8 @@
   const audio = () => global.MTT.audio;
   const P = global.MTT.contentParts;
   const { pick, choices, tieredChoices, taggedChoices, staffBlock, kbBlock, a11y, keyName, aOrAn,
-    EDITOR_RANGE, buildIntervalQ } = P.helpers;
+    EDITOR_RANGE, buildIntervalQ, pickKeyAndMode, pickScopeKey } = P.helpers;
+  const inKey = (q, key, mode) => Object.assign(q, { meta: { ...q.meta, key, mode } });
   const SCOPE = global.MTT.curriculum.WRITTEN_SCOPE;
 
   function intervalContrast(iv) {
@@ -73,28 +74,28 @@
     return { choices: list, answer, meta: { type: "intervalNumber", number, semitones, distractors } };
   }
 
-  function intervalNumberQuestion(rng, roots) {
-    const root = pick(rng, roots);
-    const sc = M.scale(root, "major");
+  // Minor keys use the harmonic form.
+  function intervalNumberQuestion(rng, majors, minors = []) {
+    const { key, mode } = pickKeyAndMode(rng, majors, minors);
+    const sc = M.scale(key, mode === "minor" ? "harmonicMinor" : "major");
     const top = pick(rng, sc.slice(1));
     const iv = M.interval(sc[0], top);
     const correct = M.ordinal(iv.number);
     const spec = { clef: "treble", notes: [sc[0], top] };
-    return {
+    return inKey({
       prompt: `What is the <b>interval number</b> from <b>${M.spelledName(sc[0])}</b> up to <b>${M.spelledName(top)}</b>? (count the letter names)` + staffBlock(spec),
       a11yText: a11y(`Interval number from ${M.spelledName(sc[0], { unicode: false })} up to ${M.spelledName(top, { unicode: false })}.`, spec),
       ...intervalNumberChoices(rng, iv.number, M.spelledToMidi(top) - M.spelledToMidi(sc[0])),
       explanation: `Counting ${M.spelledName(sc[0])} as 1, up to ${M.spelledName(top)} is ${iv.number} letter names - ${correct === "octave" || correct === "unison" ? "an " + correct : "a " + correct}. The number counts letter names; sharps and flats change the <i>quality</i>, not the number.`,
       audio: () => audio().sequence([sc[0], top]),
-    };
+    }, key, mode);
   }
 
   function intervalQuestion(rng) {
-    const roots = ["C", "D", "E", "F", "G", "A"];
-    const root = pick(rng, roots);
-    const sc = M.scale(root, rng.bool() ? "major" : "naturalMinor");
+    const { key, mode } = pickScopeKey(rng, 3);
+    const sc = M.scale(key, mode === "minor" ? "naturalMinor" : "major");
     const top = pick(rng, sc.slice(1));
-    return nameIntervalQuestion(sc[0], top, choices(rng, M.interval(sc[0], top).name, INTERVAL_NAME_POOL));
+    return inKey(nameIntervalQuestion(sc[0], top, choices(rng, M.interval(sc[0], top).name, INTERVAL_NAME_POOL)), key, mode);
   }
   function nameIntervalQuestion(low, high, offered, note = "") {
     const iv = M.interval(low, high);
@@ -129,7 +130,7 @@
       for (let j = i + 1; j < i + 7; j++) {
         let [low, high] = [sc[i], sc[j]];
         while (M.spelledToMidi(high) > EDITOR_RANGE.treble.maxMidi) [low, high] = [octaveDown(low), octaveDown(high)];
-        G4_INTERVALS.push({ low, high, iv: M.interval(low, high), context: `${keyName(key)} ${formLabel}` });
+        G4_INTERVALS.push({ low, high, iv: M.interval(low, high), context: `${keyName(key)} ${formLabel}`, key, mode });
       }
     }
   })));
@@ -143,13 +144,13 @@
   const sameNumber = (iv) => G4_INTERVAL_POOL.filter((n) => n.endsWith(" " + M.ordinal(iv.number)));
 
   function g4IntervalQuestion(rng) {
-    const { low, high, iv, context } = g4DiatonicInterval(rng);
-    return nameIntervalQuestion(low, high, tieredChoices(rng, iv.name, [sameNumber(iv), G4_INTERVAL_POOL]), ` Both notes belong to ${context}.`);
+    const { low, high, iv, context, key, mode } = g4DiatonicInterval(rng);
+    return inKey(nameIntervalQuestion(low, high, tieredChoices(rng, iv.name, [sameNumber(iv), G4_INTERVAL_POOL]), ` Both notes belong to ${context}.`), key, mode);
   }
 
   function buildG4IntervalQuestion(rng) {
-    const { low, high, context } = g4DiatonicInterval(rng);
-    return buildIntervalQ(rng, low, high, context);
+    const { low, high, context, key, mode } = g4DiatonicInterval(rng);
+    return inKey(buildIntervalQ(rng, low, high, context), key, mode);
   }
 
   // Full interval identification including augmented/diminished, from natural-ish

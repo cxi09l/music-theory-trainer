@@ -12,26 +12,28 @@
   const audio = () => global.MTT.audio;
   const P = global.MTT.contentParts;
   const { pick, choices, tieredChoices, taggedChoices, staffBlock, a11y, keyName, aOrAn, cap,
-    noteList, stack, placeFrom, TREBLE_CHORD_FLOOR, resolving, stepInKey } = P.helpers;
+    noteList, stack, placeFrom, TREBLE_CHORD_FLOOR, resolving, stepInKey, pickScopeKey } = P.helpers;
+  const SCOPE = global.MTT.curriculum.WRITTEN_SCOPE;
   const { CADENCES, FIGURED, SUSPENSIONS, DIATONIC_SEVENTHS, CHROMATIC_CHORDS, AUG_SIXTHS } = P.data;
 
-  const TRIAD_KEYS = ["C", "G", "D", "F", "Bb", "A", "Eb"];
   const DEGREE_FN = { 1: "tonic", 4: "subdominant", 5: "dominant" };
   const ROMAN = { 1: "I", 2: "ii", 4: "IV", 5: "V", 6: "vi" };
   function triadFunctionQuestion(rng) {
-    const key = pick(rng, TRIAD_KEYS);
+    const { key, mode, label: k } = pickScopeKey(rng, 4);
+    const roman = (d) => M.romanNumeral(key, mode, d);
     const degree = pick(rng, [1, 4, 5]);
-    const notes = M.triad(key, "major", degree, 0);
+    const notes = M.triad(key, mode, degree, 0);
     const correct = DEGREE_FN[degree];
     const names = notes.map((n) => M.spelledName(n)).join("-");
-    const all = [1, 4, 5].map((d) => `${ROMAN[d]} ${DEGREE_FN[d]} ${M.triad(key, "major", d, 0).map((n) => M.spelledName(n)).join("-")}`).join(", ");
+    const all = [1, 4, 5].map((d) => `${roman(d)} ${DEGREE_FN[d]} ${noteList(M.triad(key, mode, d, 0))}`).join(", ");
     const spec = { clef: "treble", notes: [notes] };
     return {
-      prompt: `In <b>${key} major</b>, which triad is this?` + staffBlock(spec),
-      a11yText: a11y(`In ${key} major, name this triad by function.`, spec),
+      prompt: `In <b>${k}</b>, which triad is this?` + staffBlock(spec),
+      a11yText: a11y(`In ${k}, name this triad by function.`, spec),
       choices: choices(rng, correct, ["tonic", "subdominant", "dominant"]),
       answer: correct,
-      explanation: `This is <b>${names}</b> on degree ${degree} - the <b>${correct}</b> triad (chord ${ROMAN[degree]}). The primary triads of ${key} major are ${all}.`,
+      explanation: `This is <b>${names}</b> on degree ${degree} - the <b>${correct}</b> triad (chord ${roman(degree)}). The primary triads of ${k} are ${all}.`
+        + (mode === "minor" ? " The dominant takes the raised 7th of the harmonic minor, which makes it a major chord." : ""),
       audio: () => audio().chord(notes),
     };
   }
@@ -58,29 +60,29 @@
   }
 
   // Chord identification by Roman numeral + inversion, degrees I/ii/IV/V.
-  const G5_CHORD_KEYS = ["C", "G", "D", "F", "Bb", "A", "Eb"];
   const INV_SUFFIX = ["", ", first inversion", ", second inversion"];
   function chordIdQuestion(rng) {
-    const key = pick(rng, G5_CHORD_KEYS);
+    const { key, mode, label: k } = pickScopeKey(rng, 5);
+    const roman = Object.fromEntries([1, 2, 4, 5].map((d) => [d, M.romanNumeral(key, mode, d)]));
     const degree = pick(rng, [1, 2, 4, 5]);
     const inv = pick(rng, [0, 1, 2]);
-    const notes = M.triad(key, "major", degree, inv);
-    const correct = ROMAN[degree] + INV_SUFFIX[inv];
+    const notes = M.triad(key, mode, degree, inv);
+    const correct = roman[degree] + INV_SUFFIX[inv];
     const distractors = [];
-    [1, 2, 4, 5].forEach((d) => [0, 1, 2].forEach((iv) => distractors.push(ROMAN[d] + INV_SUFFIX[iv])));
-    const spec = { clef: "treble", keySignature: M.keySignature(key, "major"), notes: [notes] };
+    [1, 2, 4, 5].forEach((d) => [0, 1, 2].forEach((iv) => distractors.push(roman[d] + INV_SUFFIX[iv])));
+    const spec = { clef: "treble", keySignature: M.keySignature(key, mode), notes: [notes] };
     const bass = M.spelledName(notes[0]);
     const bassDegree = ((degree - 1 + [0, 2, 4][inv]) % 7) + 1;
-    const tagged = [[ROMAN[degree] + INV_SUFFIX[(inv + 1) % 3], "inversion-bass"]];
-    if (inv > 0 && ROMAN[bassDegree] && distractors.includes(ROMAN[bassDegree])) tagged.unshift([ROMAN[bassDegree], "root-vs-bass"]);
+    const tagged = [[roman[degree] + INV_SUFFIX[(inv + 1) % 3], "inversion-bass"]];
+    if (inv > 0 && roman[bassDegree] && distractors.includes(roman[bassDegree])) tagged.unshift([roman[bassDegree], "root-vs-bass"]);
     const { choices: list, distractors: tags } = taggedChoices(rng, correct, tagged, distractors);
     return {
-      prompt: `In <b>${key} major</b>, name this chord by Roman numeral and inversion.` + staffBlock(spec),
-      a11yText: a11y(`In ${key} major, name this chord by Roman numeral and inversion.`, spec),
+      prompt: `In <b>${k}</b>, name this chord by Roman numeral and inversion.` + staffBlock(spec),
+      a11yText: a11y(`In ${k}, name this chord by Roman numeral and inversion.`, spec),
       choices: list,
       answer: correct,
-      meta: { type: "chordId", numeral: ROMAN[degree], inversion: inv, bassNumeral: ROMAN[bassDegree] || null, distractors: tags },
-      explanation: `It is the triad on degree ${degree} (<b>${ROMAN[degree]}</b>) with <b>${bass}</b> in the bass - so <b>${correct}</b>.`,
+      meta: { type: "chordId", numeral: roman[degree], inversion: inv, bassNumeral: roman[bassDegree] || null, distractors: tags },
+      explanation: `It is the triad on degree ${degree} (<b>${roman[degree]}</b>) with <b>${bass}</b> in the bass - so <b>${correct}</b>.`,
       audio: () => audio().chord(notes),
     };
   }
@@ -190,76 +192,58 @@
   const V7_LABELS = ["V7", "V7b (first inversion)", "V7c (second inversion)", "V7d (third inversion)"];
   const SEVENTH_FIGURES = ["7", "6/5", "4/3", "4/2"];
   const CHORD_MEMBER = ["root", "3rd", "5th", "7th"];
-  const FIGURE_KEYS = { major: ["C", "G", "D", "F", "Bb"], minor: ["A", "E", "D", "G", "C"] };
   function dominant7thQuestion(rng) {
-    const key = pick(rng, FIGURE_KEYS.major);
+    const { label } = pickScopeKey(rng, 6);
     const inv = pick(rng, [0, 1, 2, 3]);
     const labels = V7_LABELS;
     const figures = SEVENTH_FIGURES;
     const correct = labels[inv];
     return {
-      prompt: `In <b>${key} major</b>, a dominant 7th chord is shown with figured bass <b>${figures[inv]}</b>. Which inversion is it?`,
+      prompt: `In <b>${label}</b>, a dominant 7th chord is shown with figured bass <b>${figures[inv]}</b>. Which inversion is it?`,
       choices: choices(rng, correct, labels),
       answer: correct,
       explanation: `The figure <b>${figures[inv]}</b> on a dominant 7th means <b>${correct}</b>. V7 has four notes, so it has four positions (root, 1st, 2nd, 3rd inversion).`,
     };
   }
 
-  // Diatonic 7th chord on a scale degree, as four ascending spelled notes, with
-  // the same inversion handling as M.triad.
-  function diatonicSeventh(key, mode, degree, inversion = 0) {
-    const sc = M.scale(key, mode === "minor" ? "harmonicMinor" : "major");
-    const at = (k) => {
-      const n = sc[k % 7];
-      return M.spelled(n.letter, n.accidental, n.octave + Math.floor(k / 7));
-    };
-    const idx = degree - 1;
-    const notes = [at(idx), at(idx + 2), at(idx + 4), at(idx + 6)];
-    for (let i = 0; i < inversion; i++) {
-      const low = notes.shift();
-      notes.push(M.spelled(low.letter, low.accidental, low.octave + 1));
-    }
-    return notes;
-  }
-
   // Supertonic 7th (ii7): Grade 6 covers root position (figure 7) and first
   // inversion (figure 6/5) only.
   function supertonic7thQuestion(rng) {
-    const key = pick(rng, FIGURE_KEYS.major);
+    const { key, mode, label: k } = pickScopeKey(rng, 6);
+    const ii7 = mode === "minor" ? "iiø7" : "ii7";
     const inv = pick(rng, [0, 1]);
     const figures = ["7", "6/5"];
-    const labels = ["ii7 (root position)", "ii7b (first inversion)"];
-    const positionPool = ["ii7 (root position)", "ii7b (first inversion)", "ii7c (second inversion)", "ii7d (third inversion)"];
+    const positionPool = [`${ii7} (root position)`, `${ii7}b (first inversion)`, `${ii7}c (second inversion)`, `${ii7}d (third inversion)`];
+    const labels = positionPool.slice(0, 2);
     const figurePool = SEVENTH_FIGURES;
-    const notes = diatonicSeventh(key, "major", 2, inv);
-    const spec = { clef: "treble", keySignature: M.keySignature(key, "major"), notes: [notes] };
+    const notes = M.seventh(key, mode, 2, inv);
+    const spec = { clef: "treble", keySignature: M.keySignature(key, mode), notes: [notes] };
     const bass = M.spelledName(notes[0]);
     if (rng.bool()) {
       return {
-        prompt: `In <b>${key} major</b>, this supertonic 7th chord (ii7) is figured <b>${figures[inv]}</b>. Which position is it?` + staffBlock(spec),
-        a11yText: a11y(`In ${key} major, a supertonic 7th chord figured ${figures[inv]}.`, spec),
+        prompt: `In <b>${k}</b>, this supertonic 7th chord (${ii7}) is figured <b>${figures[inv]}</b>. Which position is it?` + staffBlock(spec),
+        a11yText: a11y(`In ${k}, a supertonic 7th chord figured ${figures[inv]}.`, spec),
         choices: choices(rng, labels[inv], positionPool),
         answer: labels[inv],
-        explanation: `The figure <b>${figures[inv]}</b> on a supertonic 7th means <b>${labels[inv]}</b>, with <b>${bass}</b> in the bass. ii7 adds a minor 7th above the supertonic triad and usually leads to V; at Grade 6 it is met in root position (7) and first inversion (6/5).`,
+        explanation: `The figure <b>${figures[inv]}</b> on a supertonic 7th means <b>${labels[inv]}</b>, with <b>${bass}</b> in the bass. ${ii7} adds a minor 7th above the supertonic triad and usually leads to V; at Grade 6 it is met in root position (7) and first inversion (6/5).`,
         audio: () => audio().chord(notes),
       };
     }
     return {
-      prompt: `In <b>${key} major</b>, what is the figured bass of this supertonic 7th (<b>${labels[inv]}</b>)?` + staffBlock(spec),
-      a11yText: a11y(`In ${key} major, name the figured bass of a supertonic 7th in ${inv === 0 ? "root position" : "first inversion"}.`, spec),
+      prompt: `In <b>${k}</b>, what is the figured bass of this supertonic 7th (<b>${labels[inv]}</b>)?` + staffBlock(spec),
+      a11yText: a11y(`In ${k}, name the figured bass of a supertonic 7th in ${inv === 0 ? "root position" : "first inversion"}.`, spec),
       choices: choices(rng, figures[inv], figurePool),
       answer: figures[inv],
-      explanation: `A ${labels[inv]} is figured <b>${figures[inv]}</b>: the figures count the intervals above the bass note <b>${bass}</b>. ii7 most often precedes V.`,
+      explanation: `A ${labels[inv]} is figured <b>${figures[inv]}</b>: the figures count the intervals above the bass note <b>${bass}</b>. ${ii7} most often precedes V.`,
       audio: () => audio().chord(notes),
     };
   }
 
   // Dominant 7th read from the notes on the stave rather than from its figure.
   function dominant7thNotationQuestion(rng) {
-    const mode = rng.bool(0.6) ? "major" : "minor";
-    const key = pick(rng, FIGURE_KEYS[mode]);
+    const { key, mode } = pickScopeKey(rng, 6);
     const inv = rng.int(0, 3);
-    const notes = diatonicSeventh(key, mode, 5, inv);
+    const notes = M.seventh(key, mode, 5, inv);
     const spec = { clef: "treble", keySignature: M.keySignature(key, mode), notes: [notes] };
     const k = `${keyName(key)} ${mode}`;
     return {
@@ -298,7 +282,7 @@
   function figuredChordsIn(key, mode) {
     const sig = M.keySignature(key, mode);
     return FIGURED_CHORDS[mode].flatMap(([degree, roman]) => Array.from({ length: roman.endsWith("7") ? 4 : 3 }, (_, inv) => {
-      const notes = roman.endsWith("7") ? diatonicSeventh(key, mode, degree, inv) : M.triad(key, mode, degree, inv);
+      const notes = roman.endsWith("7") ? M.seventh(key, mode, degree, inv) : M.triad(key, mode, degree, inv);
       return { notes, inv, label: roman + POSITION_LETTER[inv], roman, figure: figureFor(notes, inv, sig) };
     }));
   }
@@ -306,8 +290,7 @@
   // Grade 7: a bass note and its figure, in a key, name the chord - the step
   // before realising a figured bass in four parts.
   function figuredBassInKeyQuestion(rng) {
-    const mode = rng.bool(0.6) ? "major" : "minor";
-    const key = pick(rng, FIGURE_KEYS[mode]);
+    const { key, mode } = pickScopeKey(rng, 7);
     const all = figuredChordsIn(key, mode);
     const c = pick(rng, all);
     const sig = M.keySignature(key, mode);
@@ -332,7 +315,13 @@
   // Principles of modulation: reading a move to a closely related key from its
   // tell-tale new accidental, naming the closely related keys, and reading a
   // pivot chord's function in the new key.
-  const MOD_KEYS = ["C", "G", "D", "F", "Bb"];
+  // Home keys whose dominant, subdominant and their relative minors are all
+  // keys in scope.
+  const MOD_KEYS = SCOPE[6].majorKeys.filter((home) => {
+    const sc = M.scale(home, "major");
+    const [sub, dom] = [sc[3], sc[4]].map((n) => M.spelledName(n, { unicode: false }));
+    return [sub, dom].every((k) => SCOPE[6].majorKeys.includes(k) && SCOPE[6].minorKeys.includes(M.relativeMinorOf(k)));
+  });
   // Related-key choices led by the dominant for the subdominant and vice versa.
   function relatedKeyChoices(rng, answer, dominant, subdominant, pool) {
     const mirror = { [dominant]: subdominant, [subdominant]: dominant }[answer];
@@ -341,11 +330,13 @@
   }
 
   function modulationQuestion(rng) {
-    const home = pick(rng, MOD_KEYS);
-    const sc = M.scale(home, "major");
+    const homeKey = pick(rng, MOD_KEYS);
+    const sc = M.scale(homeKey, "major");
+    const domKey = M.spelledName(sc[4], { unicode: false });
+    const home = keyName(homeKey);
     const dom = M.spelledName(sc[4]);
     const sub = M.spelledName(sc[3]);
-    const rel = M.relativeMinorOf(home);
+    const rel = keyName(M.relativeMinorOf(homeKey));
     const shift = (n, by) => M.spelledName(M.spelled(n.letter, n.accidental + by, n.octave));
     const toDom = shift(sc[3], +1);   // raised 4th: leading note of the dominant
     const toSub = shift(sc[6], -1);   // flattened 7th: signals the subdominant
@@ -373,7 +364,7 @@
         { q: "relative minor", key: `${rel} minor` },
       ];
       const r = pick(rng, rels);
-      const pool = [`${dom} major`, `${sub} major`, `${rel} minor`, `${home} major`, `${M.relativeMinorOf(dom)} minor`];
+      const pool = [`${dom} major`, `${sub} major`, `${rel} minor`, `${home} major`, `${keyName(M.relativeMinorOf(domKey))} minor`];
       return {
         prompt: `Which key is the <b>${r.q}</b> of <b>${home} major</b>?`,
         ...relatedKeyChoices(rng, r.key, `${dom} major`, `${sub} major`, pool),
@@ -422,7 +413,6 @@
     { name: "changing note", chords: [1, 4], melody: ["7:q 8:8* 6:8", "7:h"] },
   ];
   const BEATS = { h: 2, q: 1, 8: 0.5 };
-  const HARMONY_KEYS = { major: ["C", "G", "D", "A", "F", "Bb", "Eb"], minor: ["A", "E", "B", "D", "G", "C", "F"] };
   const BASS_CHORD_FLOOR = M.spelled("F", 0, 2);
 
   function parseBar(bar, scaleNote) {
@@ -438,7 +428,9 @@
 
   function nonChordToneQuestion(rng) {
     const d = pick(rng, DECORATIONS);
-    const key = pick(rng, HARMONY_KEYS.major);
+    // Major keys only: the fragments' degrees are spelled from the key
+    // signature, which in a minor key would leave the leading note unraised.
+    const key = pick(rng, SCOPE[6].majorKeys);
     const sig = M.keySignature(key, "major");
     const tonic = M.parseSpelled(key, 4);
     const scaleNote = (deg) => stepInKey(tonic, deg, sig);
@@ -504,17 +496,17 @@
     };
   }
   const SECONDARY_SEVENTHS = DIATONIC_SEVENTHS.filter((d) => d.degree !== 5);
-  const SECONDARY_SEVENTH_KEYS = ["C", "G", "D", "F", "Bb"];
+  // Major keys only: DIATONIC_SEVENTHS gives each degree's quality in major.
   function secondarySeventhQuestion(rng) {
-    const key = pick(rng, SECONDARY_SEVENTH_KEYS);
+    const key = pick(rng, SCOPE[7].majorKeys);
     const d = pick(rng, SECONDARY_SEVENTHS);
     const form = rng.int(0, 2);
     if (form === 0) {
-      const notes = diatonicSeventh(key, "major", d.degree, 0);
+      const notes = M.seventh(key, "major", d.degree, 0);
       const spec = { clef: "treble", keySignature: M.keySignature(key, "major"), notes: [notes] };
       return {
-        prompt: `In <b>${key} major</b>, name this diatonic 7th chord by Roman numeral.` + staffBlock(spec),
-        a11yText: a11y(`In ${key} major, name this root-position diatonic 7th chord by Roman numeral.`, spec),
+        prompt: `In <b>${keyName(key)} major</b>, name this diatonic 7th chord by Roman numeral.` + staffBlock(spec),
+        a11yText: a11y(`In ${keyName(key)} major, name this root-position diatonic 7th chord by Roman numeral.`, spec),
         choices: choices(rng, d.label, DIATONIC_SEVENTHS.map((x) => x.label)),
         answer: d.label,
         explanation: `Built on degree ${d.degree} (the ${d.degName}), this is <b>${d.label}</b> - ${d.make}.`,
@@ -577,7 +569,7 @@
     const lead = M.transpose(tonic, 7, "major");
     const flat2 = M.transpose(tonic, 2, "minor");
     const n6bass = M.transpose(flat2, 3, "major");
-    const [dom, sup] = [diatonicSeventh(key, mode, 5), diatonicSeventh(key, mode, 2)];
+    const [dom, sup] = [M.seventh(key, mode, 5), M.seventh(key, mode, 2)];
     const name = M.spelledName;
     const chord = (title, label, notes, how, extra) =>
       Object.assign({ name: title, called: `the ${title} (${label})`, label, notes, how, why: about(CHROMATIC_CHORDS, title).why }, extra);
@@ -594,8 +586,7 @@
   }
 
   function chromaticChordQuestion(rng) {
-    const mode = rng.bool(0.6) ? "minor" : "major";
-    const key = pick(rng, HARMONY_KEYS[mode]);
+    const { key, mode } = pickScopeKey(rng, 7);
     const chords = chromaticChordsIn(key, mode);
     const c = pick(rng, chords);
     const k = `${keyName(key)} ${mode}`;
@@ -624,8 +615,7 @@
   }
 
   function augmentedSixthQuestion(rng) {
-    const mode = rng.bool(0.6) ? "minor" : "major";
-    const key = pick(rng, HARMONY_KEYS[mode]);
+    const { key, mode } = pickScopeKey(rng, 8);
     const chords = augmentedSixthsIn(key);
     const c = pick(rng, chords);
     const notes = placeFrom(c.notes, TREBLE_CHORD_FLOOR);
@@ -656,7 +646,7 @@
   }
 
   function secondaryDominantQuestion(rng) {
-    const key = pick(rng, HARMONY_KEYS.major);
+    const key = pick(rng, SCOPE[8].majorKeys);
     const chords = secondaryDominantsIn(key);
     const c = pick(rng, chords);
     const k = `${keyName(key)} major`;
