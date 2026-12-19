@@ -541,7 +541,7 @@
         ctx.persistStatus = await persist.init();
         const best = await persist.readBest(store.get());
         if (best && store.hydrate(best)) afterAdopt();
-        else if (router.getCurrent() === "home") router.refresh(); // reflect persist status in UI
+        else if (router.getCurrent() === "home") global.MTT.ui.views.home.paintSaveStatus(main, ctx);
       } catch { /* persistence is best-effort */ }
       reconciled = true;
       syncQuietly();

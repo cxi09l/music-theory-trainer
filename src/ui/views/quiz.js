@@ -1072,15 +1072,17 @@
     const stopPiano = buildFromPiano(panel, editor, task, C, ctx);
 
     const actionRow = C.el(`<div class="build-actions"></div>`);
-    actionRow.appendChild(C.button("Check answer", function () {
+    const checkBtn = C.button("Check answer", function () {
       onResult(SE.grade(editor.getNotes(), task.target, gradeOpts));
-    }));
+    });
+    actionRow.appendChild(checkBtn);
     panel.appendChild(actionRow);
     view.appendChild(panel);
     editor.focusFirst();
 
     return function () {
       stopPiano();
+      checkBtn.disabled = true;
       try { editor.destroy(); } catch { /* ok */ }
     };
   }
@@ -1142,7 +1144,13 @@
     box.appendChild(hint);
     box.appendChild(piano.host);
     panel.appendChild(box);
-    return function () { if (unsubscribe) unsubscribe(); };
+    return function () {
+      if (unsubscribe) unsubscribe();
+      unsubscribe = null;
+      box.querySelectorAll("button").forEach((b) => { b.disabled = true; });
+      piano.host.hidden = true;
+      hint.hidden = true;
+    };
   }
 
   // Dispatches to the appropriate mic handler based on task type.
@@ -1603,7 +1611,8 @@
         const micStaff = (q.micTask && q.micTask.revealStaffHtml)
           ? `<div class="why-line">Here's what it was:${q.micTask.revealStaffHtml}</div>` : "";
         const cls = correct ? "good" : kind === "wrong" ? "bad" : "idk";
-        const revealEl = C.el(`<div class="reveal ${cls}" role="status">${verdict}${diagLine}${why}${micStaff}</div>`);
+        // Not a live region: C.announce below speaks the verdict once.
+        const revealEl = C.el(`<div class="reveal ${cls}">${verdict}${diagLine}${why}${micStaff}</div>`);
         // Dig deeper: prefer the matching "Why" explainer, otherwise fall back to
         // the topic's Learn page when this is a drillable theory topic.
         const dig = makeDigDeeperButton(topic, "Dig deeper");

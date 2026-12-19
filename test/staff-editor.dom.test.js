@@ -157,6 +157,15 @@ describe("staffEditor - adding and removing notes", () => {
     document.body.appendChild(ed.el);
     return ed;
   }
+  // Maps client coordinates 1:1 onto the SVG's viewBox and finds the top
+  // staff line, which is the stave's first path.
+  function stageAt() {
+    const svg = ed.el.querySelector("svg");
+    const vb = svg.getAttribute("viewBox").split(" ").map(Number);
+    svg.getBoundingClientRect = () => ({ left: 0, top: 0, width: vb[2], height: vb[3] });
+    const topY = Math.floor(Number(/^M[\d.]+ ([\d.]+)/.exec(ed.el.querySelector(".vf-stave path").getAttribute("d"))[1]));
+    return { stage: ed.el.querySelector(".staff-editor-stage"), topY };
+  }
   const button = (label) => ed.el.querySelector(`button[aria-label="${label}"]`);
   const names = () => ed.getNotes().map((n) => M.spelledName(n, { unicode: false }) + n.octave);
 
@@ -204,17 +213,56 @@ describe("staffEditor - adding and removing notes", () => {
 
   it("adds a note where the staff is clicked, and selects one that is already there", () => {
     mount({ columns: [[C4]] });
-    const svg = ed.el.querySelector("svg");
-    const vb = svg.getAttribute("viewBox").split(" ").map(Number);
-    svg.getBoundingClientRect = () => ({ left: 0, top: 0, width: vb[2], height: vb[3] });
-    const stage = ed.el.querySelector(".staff-editor-stage");
-    // The stave's first path is its top line (F5); B4 is two spaces lower.
-    const topY = Math.floor(Number(/^M[\d.]+ ([\d.]+)/.exec(ed.el.querySelector(".vf-stave path").getAttribute("d"))[1]));
+    const { stage, topY } = stageAt();
+    // B4 is two spaces below the top line (F5).
     const click = (y) => stage.dispatchEvent(new MouseEvent("click", { bubbles: true, clientX: 40, clientY: y }));
     click(topY + 20);
     expect(names()).toEqual(["C4", "B4"]);
     click(topY + 20);
     expect(names()).toEqual(["C4", "B4"]);
+  });
+
+  it("selects the nearest note on a touch a step off, where a mouse click adds one", () => {
+    mount({ columns: [[note("E", 0, 4)]] });
+    const { stage, topY } = stageAt();
+    // Each step is half a space (5 units); F4 is seven steps below the top line (F5).
+    const f4 = topY + 7 * 5;
+    const tap = (pointerType) => {
+      const down = new MouseEvent("pointerdown", { bubbles: true });
+      Object.defineProperty(down, "pointerType", { value: pointerType });
+      stage.dispatchEvent(down);
+      stage.dispatchEvent(new MouseEvent("click", { bubbles: true, clientX: 40, clientY: f4 }));
+    };
+    tap("touch");
+    expect(names()).toEqual(["E4"]);
+    tap("mouse");
+    expect(names()).toEqual(["E4", "F4"]);
+  });
+
+  it("marks a wrong note with a ✗ and its label, and announces the selected note's verdict", () => {
+    mount({ columns: [[C4], [note("E", 0, 4)]], editableCols: [0, 1] });
+    ed.focusFirst();
+    ed.setValidity(["error", "ok"]);
+    expect(ed.el.querySelectorAll(".validity-mark").length).toBe(1);
+    expect(ed.el.querySelector('.note-slot[data-col="0"]').getAttribute("aria-label")).toBe("C4 (not in the answer)");
+    expect(ed.el.querySelector('.note-slot[data-col="1"]').getAttribute("aria-label")).toBe("E4 (fits the answer)");
+    expect(ed.el.querySelector("[aria-live]").textContent).toBe("C4, not in the answer");
+    ed.setValidity(null);
+    expect(ed.el.querySelectorAll(".validity-mark").length).toBe(0);
+    expect(ed.el.querySelector('.note-slot[data-col="0"]').getAttribute("aria-label")).toBe("C4");
+  });
+
+  it("freezes on destroy: notes, controls and piano input stop editing", () => {
+    mount({ columns: [[C4]] });
+    ed.destroy();
+    const slot = ed.el.querySelector(".note-slot");
+    expect(slot.getAttribute("tabindex")).toBe("-1");
+    key(slot, "ArrowUp");
+    ed.play([67]);
+    ed.toggle(64);
+    expect(names()).toEqual(["C4"]);
+    expect([...ed.el.querySelectorAll(".staff-editor-btn")].every((b) => b.disabled)).toBe(true);
+    expect(onChange).not.toHaveBeenCalled();
   });
 });
 
