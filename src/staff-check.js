@@ -14,6 +14,9 @@
  *                                   spelt with another letter
  *   "signature"  { target, label } a key signature's signs, in order, each on
  *                                   its standard line or space
+ *   "gap"        { col }           one bar whose only open question is the
+ *                                   value of the note at `col`: the bar's
+ *                                   total is graded, and marked on that note
  *   "chromatic"  { tonic, descending } a chromatic scale over an octave in
  *                                   any spelling that keeps the rules: every
  *                                   step a semitone, no letter name more than
@@ -118,7 +121,14 @@ function checkChromatic(model, spec) {
   return result(marks, `${wrong} note${wrong === 1 ? " needs" : "s need"} changing. Every step must be a semitone, no letter name may be used more than twice, and the scale must end on the same spelling it starts on.`);
 }
 
-const CHECKS = { chromatic: checkChromatic, notes: checkNotes, chord: checkChord, enharmonic: checkEnharmonic, signature: checkSignature };
+function checkGap(model, spec) {
+  const totals = RM.checkBarTotals(model);
+  const marks = marksOf();
+  if (!totals.correct) marks.columns[spec.col] = totals.message.replace(/^A bar/, "the bar").replace(/\.$/, "");
+  return result(marks, totals.message);
+}
+
+const CHECKS = { gap: checkGap, chromatic: checkChromatic, notes: checkNotes, chord: checkChord, enharmonic: checkEnharmonic, signature: checkSignature };
 
 function check(spec, model) {
   if (CHECKS[spec.check]) return CHECKS[spec.check](model, spec);

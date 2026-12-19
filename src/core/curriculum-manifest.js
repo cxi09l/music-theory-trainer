@@ -477,9 +477,11 @@ const MANIFEST = Object.freeze([
     objective: "Relate demisemiquaver note and rest values",
     requiredTaskForms: ["calculate", "construct"],
     prerequisiteIds: ["rhythm.note-values.g2"],
-    implementations: [family("rhythm.note-values.demisemiquaver", "calculate")],
-    status: "partial",
-    trackingIssue: 70,
+    implementations: [
+      family("rhythm.note-values.demisemiquaver", "calculate"),
+      family("rhythm.note-values.construct.g3", "construct"),
+    ],
+    status: "implemented",
   }),
   objective({
     id: "notation.octave-transposition.g3",
@@ -601,9 +603,9 @@ const MANIFEST = Object.freeze([
     implementations: [
       family("rhythm.note-values.breve", "calculate"),
       family("rhythm.note-values.double-dotted", "calculate"),
+      family("rhythm.note-values.construct.g4", "construct"),
     ],
-    status: "partial",
-    trackingIssue: 70,
+    status: "implemented",
   }),
   objective({
     id: "rhythm.duplets.g4",
