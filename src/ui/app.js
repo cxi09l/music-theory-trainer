@@ -237,7 +237,7 @@
       const status = doc.getElementById("midi-status");
       if (!row || !toggle || !status || !midi.isAvailable()) return;
       row.hidden = false;
-      let lastNote = null;
+      let lastPlayed = [];
 
       const render = () => {
         const connected = midi.isConnected();
@@ -246,11 +246,11 @@
         status.hidden = !connected;
         if (!connected) return;
         const names = midi.inputs().map((i) => i.name);
-        const heard = lastNote == null ? "" : " · last note " + global.MTT.audioInput.midiToName(lastNote);
+        const heard = lastPlayed.length ? " · " + lastPlayed.map((n) => global.MTT.audioInput.midiToName(n)).join(" ") : "";
         status.textContent = (names.length ? names.join(", ") : "No MIDI inputs found") + heard;
       };
       midi.subscribe((e) => {
-        if (e.type === "noteon") lastNote = e.midi;
+        if (e.type === "noteon") lastPlayed = midi.held();
         if (e.type === "noteon" || e.type === "inputs") render();
       });
 

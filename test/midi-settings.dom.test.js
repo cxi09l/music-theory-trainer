@@ -36,7 +36,7 @@ describe("settings: MIDI keyboard", () => {
     expect($("midi-row").hidden).toBe(true);
   });
 
-  it("connects on request, names the input and shows the last note played", async () => {
+  it("connects on request, names the input and shows the notes played", async () => {
     const { midi, port } = fakeMidi();
     const { store } = app.boot({ document, storage: fakeStore(), midi, seed: "s" });
     expect($("midi-row").hidden).toBe(false);
@@ -49,7 +49,12 @@ describe("settings: MIDI keyboard", () => {
     expect($("midi-status").textContent).toBe("ATX4 Bluetooth");
 
     port.onmidimessage({ data: Uint8Array.from([0x90, 61, 70]), timeStamp: 5 });
-    expect($("midi-status").textContent).toBe("ATX4 Bluetooth · last note C♯4");
+    expect($("midi-status").textContent).toBe("ATX4 Bluetooth · C♯4");
+    port.onmidimessage({ data: Uint8Array.from([0x90, 65, 70]), timeStamp: 6 });
+    port.onmidimessage({ data: Uint8Array.from([0x90, 68, 70]), timeStamp: 7 });
+    expect($("midi-status").textContent).toBe("ATX4 Bluetooth · C♯4 F4 G♯4");
+    [61, 65, 68].forEach((n, i) => port.onmidimessage({ data: Uint8Array.from([0x80, n, 0]), timeStamp: 8 + i }));
+    expect($("midi-status").textContent).toBe("ATX4 Bluetooth · C♯4 F4 G♯4");
   });
 
   it("reconnects at start-up when the learner connected last time", async () => {
