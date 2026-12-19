@@ -1,7 +1,4 @@
 import { describe, it, expect, beforeAll, afterAll } from "vitest";
-import { createRequire } from "node:module";
-
-const require = createRequire(import.meta.url);
 const PRESET = "_tone_0000_FluidR3_GM_sf2_file";
 
 const created = [];
@@ -20,11 +17,11 @@ function FakePlayer() {
 }
 
 let piano;
-beforeAll(() => {
+beforeAll(async () => {
   globalThis.AudioContext = FakeContext;
   globalThis.WebAudioFontPlayer = FakePlayer;
   globalThis[PRESET] = { zones: [{}, {}, {}] };
-  piano = require("../src/audio-piano.js");
+  piano = (await import("../src/audio-piano.js")).default;
 });
 
 afterAll(() => {

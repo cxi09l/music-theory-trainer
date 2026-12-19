@@ -7,55 +7,53 @@
  * map via core/analytics.js and the miss and misconception logs in
  * core/state.js - nothing is sent anywhere.
  *
- * Public surface: global `MTT.ui.views.progress`.
+ * Default export: the module's API object.
  */
-(function (global) {
-  "use strict";
 
-  function pct(x) { return Math.round((x || 0) * 100); }
+function pct(x) { return Math.round((x || 0) * 100); }
 
-  function render(main, ctx) {
-    const C = ctx.C;
-    const store = ctx.store;
-    const A = ctx.analytics;
-    const topics = ctx.session.quizableTopics(ctx.content);
-    const auralTopics = ctx.session.auralTopics(ctx.content);
-    const srsMap = store.srsMap();
-    const st = store.get();
+function render(main, ctx) {
+  const C = ctx.C;
+  const store = ctx.store;
+  const A = ctx.analytics;
+  const topics = ctx.session.quizableTopics(ctx.content);
+  const auralTopics = ctx.session.auralTopics(ctx.content);
+  const srsMap = store.srsMap();
+  const st = store.get();
 
-    const view = C.el(`<div class="view"><h1 tabindex="-1">Your progress</h1></div>`);
-    main.appendChild(view);
+  const view = C.el(`<div class="view"><h1 tabindex="-1">Your progress</h1></div>`);
+  main.appendChild(view);
 
-    const overall = A.overall(srsMap);
-    if (!overall.evidence) {
-      view.appendChild(C.el(`<div class="card"><p class="muted" style="margin:0">No data yet. Once you've answered a few questions, this shows your estimated level, accuracy by grade, and the topics worth more practice.</p></div>`));
-      view.appendChild(C.button("Start practising", () => ctx.router.navigate("quiz")));
-      return;
-    }
+  const overall = A.overall(srsMap);
+  if (!overall.evidence) {
+    view.appendChild(C.el(`<div class="card"><p class="muted" style="margin:0">No data yet. Once you've answered a few questions, this shows your estimated level, accuracy by grade, and the topics worth more practice.</p></div>`));
+    view.appendChild(C.button("Start practising", () => ctx.router.navigate("quiz")));
+    return;
+  }
 
-    const est = A.estimatedLevel(srsMap, topics);
-    const auralGm = A.gradeMastery(srsMap, auralTopics);
-    const acc = overall.accuracy == null ? "—" : pct(overall.accuracy) + "%";
+  const est = A.estimatedLevel(srsMap, topics);
+  const auralGm = A.gradeMastery(srsMap, auralTopics);
+  const acc = overall.accuracy == null ? "—" : pct(overall.accuracy) + "%";
 
-    view.appendChild(C.el(`
+  view.appendChild(C.el(`
       <div class="stats-row">
         <div class="stat"><div class="stat-num">${est.level ? "Lvl " + est.level : est.label}</div><div class="stat-lbl">estimated level</div></div>
         <div class="stat"><div class="stat-num">${acc}</div><div class="stat-lbl">overall accuracy</div></div>
         <div class="stat"><div class="stat-num">🔥 ${C.escapeHtml(st.streak)}</div><div class="stat-lbl">day streak</div></div>
         <div class="stat"><div class="stat-num">${C.escapeHtml(st.totalAnswered || 0)}</div><div class="stat-lbl">answered</div></div>
       </div>`));
-    view.appendChild(C.el(`<p class="muted" style="margin:-8px 0 18px">${est.detail}</p>`));
+  view.appendChild(C.el(`<p class="muted" style="margin:-8px 0 18px">${est.detail}</p>`));
 
-    // Per-grade mastery bars, up to the current grade.
-    const maxGrade = st.settings.grade || 4;
-    const card = C.el(`<div class="card"><h3 style="margin-top:0">By grade</h3></div>`);
-    for (let g = 1; g <= maxGrade; g++) {
-      const m = est.grades[g];
-      if (!m) continue;
-      const started = m.attempted > 0;
-      const mastery = started ? pct(m.mastery) : 0;
-      const detail = started ? `${m.secure}/${m.total} curriculum objectives demonstrated · ${mastery}% mastery` : "not started";
-      const row = C.el(`
+  // Per-grade mastery bars, up to the current grade.
+  const maxGrade = st.settings.grade || 4;
+  const card = C.el(`<div class="card"><h3 style="margin-top:0">By grade</h3></div>`);
+  for (let g = 1; g <= maxGrade; g++) {
+    const m = est.grades[g];
+    if (!m) continue;
+    const started = m.attempted > 0;
+    const mastery = started ? pct(m.mastery) : 0;
+    const detail = started ? `${m.secure}/${m.total} curriculum objectives demonstrated · ${mastery}% mastery` : "not started";
+    const row = C.el(`
         <div class="grade-row">
           <div class="grade-row-head">
             <span class="grade-row-name">Grade ${g}</span>
@@ -63,23 +61,23 @@
           </div>
           <div class="bar" role="img" aria-label="Grade ${g} mastery ${mastery}%"><div class="bar-fill" style="width:${mastery}%"></div></div>
         </div>`);
-      card.appendChild(row);
-    }
-    view.appendChild(card);
+    card.appendChild(row);
+  }
+  view.appendChild(card);
 
-    // Aural mastery, by grade - kept separate from the written-theory bars
-    // above since aural (listening/singing) is a distinct exam component with
-    // its own pace, not gated behind the chosen theory grade.
-    const auralSeen = Object.values(auralGm).some((m) => m.attempted > 0);
-    if (auralSeen) {
-      const auralCard = C.el(`<div class="card"><h3 style="margin-top:0">Aural, by grade</h3></div>`);
-      for (let g = 1; g <= 8; g++) {
-        const m = auralGm[g];
-        if (!m) continue;
-        const started = m.attempted > 0;
-        const mastery = started ? pct(m.mastery) : 0;
-        const detail = started ? `${m.seen}/${m.total} objectives demonstrated · ${mastery}% mastery` : "not started";
-        const row = C.el(`
+  // Aural mastery, by grade - kept separate from the written-theory bars
+  // above since aural (listening/singing) is a distinct exam component with
+  // its own pace, not gated behind the chosen theory grade.
+  const auralSeen = Object.values(auralGm).some((m) => m.attempted > 0);
+  if (auralSeen) {
+    const auralCard = C.el(`<div class="card"><h3 style="margin-top:0">Aural, by grade</h3></div>`);
+    for (let g = 1; g <= 8; g++) {
+      const m = auralGm[g];
+      if (!m) continue;
+      const started = m.attempted > 0;
+      const mastery = started ? pct(m.mastery) : 0;
+      const detail = started ? `${m.seen}/${m.total} objectives demonstrated · ${mastery}% mastery` : "not started";
+      const row = C.el(`
           <div class="grade-row">
             <div class="grade-row-head">
               <span class="grade-row-name">Grade ${g}</span>
@@ -87,85 +85,80 @@
             </div>
             <div class="bar" role="img" aria-label="Grade ${g} aural mastery ${mastery}%"><div class="bar-fill" style="width:${mastery}%"></div></div>
           </div>`);
-        auralCard.appendChild(row);
-      }
-      view.appendChild(auralCard);
+      auralCard.appendChild(row);
     }
+    view.appendChild(auralCard);
+  }
 
-    // Weakest objectives, with one-tap practice of their parent topic.
-    const allTopics = ctx.topics.list(ctx.content, { quizable: true });
-    const weak = A.weakAreas(srsMap, allTopics, 5);
-    if (weak.length) {
-      const fc = C.el(`<div class="card focus-card"><h3 style="margin-top:0">Focus areas</h3><p class="muted" style="margin-top:0">Your weakest skills - tap to practise the related topic.</p></div>`);
-      const row = C.el(`<div class="focus-chips"></div>`);
-      weak.forEach((w) => {
-        const topic = allTopics.find((t) => t.id === w.topicId);
-        const chip = document.createElement("button");
-        chip.type = "button";
-        chip.className = "focus-chip";
-        const a = w.accuracy == null ? "" : ` · ${pct(w.accuracy)}%`;
-        chip.innerHTML = `${w.title} <span class="muted">(G${w.grade}${a})</span>`;
-        chip.setAttribute("aria-label", `Practise ${w.title}, Grade ${w.grade}`);
-        chip.addEventListener("click", () => ctx.router.navigate("quiz", {
-          single: Object.assign({}, topic, {
-            scheduledObjectiveId: w.id,
-            scheduledObjective: (topic.objectives || []).find((objective) => objective.id === w.id),
-          }),
-        }));
-        row.appendChild(chip);
-      });
-      fc.appendChild(row);
-      view.appendChild(fc);
-    }
+  // Weakest objectives, with one-tap practice of their parent topic.
+  const allTopics = ctx.topics.list(ctx.content, { quizable: true });
+  const weak = A.weakAreas(srsMap, allTopics, 5);
+  if (weak.length) {
+    const fc = C.el(`<div class="card focus-card"><h3 style="margin-top:0">Focus areas</h3><p class="muted" style="margin-top:0">Your weakest skills - tap to practise the related topic.</p></div>`);
+    const row = C.el(`<div class="focus-chips"></div>`);
+    weak.forEach((w) => {
+      const topic = allTopics.find((t) => t.id === w.topicId);
+      const chip = document.createElement("button");
+      chip.type = "button";
+      chip.className = "focus-chip";
+      const a = w.accuracy == null ? "" : ` · ${pct(w.accuracy)}%`;
+      chip.innerHTML = `${w.title} <span class="muted">(G${w.grade}${a})</span>`;
+      chip.setAttribute("aria-label", `Practise ${w.title}, Grade ${w.grade}`);
+      chip.addEventListener("click", () => ctx.router.navigate("quiz", {
+        single: Object.assign({}, topic, {
+          scheduledObjectiveId: w.id,
+          scheduledObjective: (topic.objectives || []).find((objective) => objective.id === w.id),
+        }),
+      }));
+      row.appendChild(chip);
+    });
+    fc.appendChild(row);
+    view.appendChild(fc);
+  }
 
-    const patterns = ctx.diagnose.patterns(st.misconceptionLog);
-    if (patterns.length) {
-      const pc = C.el(`<div class="card patterns-card"><h3 style="margin-top:0">Patterns in your mistakes</h3><p class="muted" style="margin-top:0">Slips that keep coming back, and the rule that fixes each.</p></div>`);
-      patterns.forEach((p) => {
-        const row = C.el(`
+  const patterns = ctx.diagnose.patterns(st.misconceptionLog);
+  if (patterns.length) {
+    const pc = C.el(`<div class="card patterns-card"><h3 style="margin-top:0">Patterns in your mistakes</h3><p class="muted" style="margin-top:0">Slips that keep coming back, and the rule that fixes each.</p></div>`);
+    patterns.forEach((p) => {
+      const row = C.el(`
           <div class="miss-row">
             <div class="miss-row-head"><span><b>${C.escapeHtml(p.label)}</b> · ${p.count} times recently</span></div>
             <p class="miss-answers">${p.rule}</p>
           </div>`);
-        const topic = allTopics.find((t) => (t.objectives || []).some((o) => o.id === p.objectiveId));
-        if (topic) {
-          const objective = topic.objectives.find((o) => o.id === p.objectiveId);
-          row.appendChild(C.button(`Practise ${objective.title}`, () => ctx.router.navigate("quiz", {
-            single: Object.assign({}, topic, { scheduledObjectiveId: objective.id, scheduledObjective: objective }),
-          }), { className: "ghost" }));
-        }
-        pc.appendChild(row);
-      });
-      view.appendChild(pc);
-    }
+      const topic = allTopics.find((t) => (t.objectives || []).some((o) => o.id === p.objectiveId));
+      if (topic) {
+        const objective = topic.objectives.find((o) => o.id === p.objectiveId);
+        row.appendChild(C.button(`Practise ${objective.title}`, () => ctx.router.navigate("quiz", {
+          single: Object.assign({}, topic, { scheduledObjectiveId: objective.id, scheduledObjective: objective }),
+        }), { className: "ghost" }));
+      }
+      pc.appendChild(row);
+    });
+    view.appendChild(pc);
+  }
 
-    // Recent misses: a small bounded review list (core/state.js recordMiss),
-    // newest first, so the learner can go back over exactly what they got
-    // wrong rather than just an aggregate accuracy number.
-    const misses = st.misses || [];
-    if (misses.length) {
-      const mc = C.el(`<div class="card misses-card"><h3 style="margin-top:0">Recent misses</h3><p class="muted" style="margin-top:0">Questions you got wrong recently - worth another look.</p></div>`);
-      const list = C.el(`<div class="miss-list"></div>`);
-      misses.forEach((m) => {
-        list.appendChild(C.el(`
+  // Recent misses: a small bounded review list (core/state.js recordMiss),
+  // newest first, so the learner can go back over exactly what they got
+  // wrong rather than just an aggregate accuracy number.
+  const misses = st.misses || [];
+  if (misses.length) {
+    const mc = C.el(`<div class="card misses-card"><h3 style="margin-top:0">Recent misses</h3><p class="muted" style="margin-top:0">Questions you got wrong recently - worth another look.</p></div>`);
+    const list = C.el(`<div class="miss-list"></div>`);
+    misses.forEach((m) => {
+      list.appendChild(C.el(`
           <div class="miss-row">
             <div class="miss-row-head"><span>Grade ${C.escapeHtml(m.grade)} · ${C.escapeHtml(m.objectiveTitle || m.topicTitle)}</span></div>
             <p class="miss-prompt">${C.escapeHtml(m.prompt)}</p>
             <p class="miss-answers">You said: <b>${C.escapeHtml(m.yourAnswer)}</b> · Correct: <b>${C.escapeHtml(m.correctAnswer)}</b></p>
           </div>`));
-      });
-      mc.appendChild(list);
-      view.appendChild(mc);
-    }
-
-    view.appendChild(C.button("Back home", () => ctx.router.navigate("home"), { className: "ghost" }));
+    });
+    mc.appendChild(list);
+    view.appendChild(mc);
   }
 
-  const api = { render };
+  view.appendChild(C.button("Back home", () => ctx.router.navigate("home"), { className: "ghost" }));
+}
 
-  global.MTT = global.MTT || {};
-  global.MTT.ui = global.MTT.ui || {};
-  global.MTT.ui.views = global.MTT.ui.views || {};
-  global.MTT.ui.views.progress = api;
-  if (typeof module !== "undefined" && module.exports) module.exports = api;
-})(typeof globalThis !== "undefined" ? globalThis : this);
+const api = { render };
+
+export default api;

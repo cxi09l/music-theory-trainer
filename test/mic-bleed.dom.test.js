@@ -2,6 +2,7 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 
 import { bootApp, connectedPiano, openQuestion as openWith, buttonByText } from "./app-harness.js";
+import { standIn } from "./stand-in.js";
 
 const { audio } = globalThis.MTT;
 
@@ -15,12 +16,13 @@ const replayButtons = () => [...document.querySelectorAll(".audio-btn")];
 const piano = { cancelled: 0, preload() {}, isReady: () => true, note() {}, sequence() {}, sequenceRhythm() {}, events() {}, cancel() { this.cancelled++; } };
 
 let mic;
+let restorePiano;
 const ai = globalThis.MTT.audioInput;
 const real = { isAvailable: ai.isAvailable, pitch: ai.startPitchDetection, onset: ai.startOnsetDetection };
 
 beforeEach(() => {
   globalThis.AudioContext = class {};
-  globalThis.MTT.audioPiano = piano;
+  restorePiano = standIn(globalThis.MTT.audioPiano, piano);
   piano.cancelled = 0;
   mic = { onPitch: null, onFrame: null, stopped: 0 };
   ai.isAvailable = () => true;
@@ -35,7 +37,7 @@ afterEach(() => {
   ai.startPitchDetection = real.pitch;
   ai.startOnsetDetection = real.onset;
   audio.cancel();
-  delete globalThis.MTT.audioPiano;
+  restorePiano();
   delete globalThis.AudioContext;
 });
 

@@ -35,35 +35,29 @@
  *              not correct
  *   revealHtml(q)       extra HTML at the end of the reveal
  *
- * Public surface: global `MTT.ui.answerModes`.
+ * Default export: the module's API object.
  */
-(function (global) {
-  "use strict";
 
-  const modes = [];
+const modes = [];
 
-  function register(mode) {
-    modes.push(mode);
-    modes.sort(function (a, b) { return a.rank - b.rank; });
-    return mode;
-  }
+function register(mode) {
+  modes.push(mode);
+  modes.sort(function (a, b) { return a.rank - b.rank; });
+  return mode;
+}
 
-  function forQuestion(q) {
-    return modes.find(function (mode) { return mode.claims(q); }) || null;
-  }
+function forQuestion(q) {
+  return modes.find(function (mode) { return mode.claims(q); }) || null;
+}
 
-  function byId(id) {
-    return modes.find(function (mode) { return mode.id === id; }) || null;
-  }
+function byId(id) {
+  return modes.find(function (mode) { return mode.id === id; }) || null;
+}
 
-  function stripTags(html) {
-    return String(html).replace(/<[^>]*>/g, "").replace(/\s+/g, " ").trim();
-  }
+function stripTags(html) {
+  return String(html).replace(/<[^>]*>/g, "").replace(/\s+/g, " ").trim();
+}
 
-  const api = { register, forQuestion, byId, stripTags };
+const api = { register, forQuestion, byId, stripTags };
 
-  global.MTT = global.MTT || {};
-  global.MTT.ui = global.MTT.ui || {};
-  global.MTT.ui.answerModes = api;
-  if (typeof module !== "undefined" && module.exports) module.exports = api;
-})(typeof globalThis !== "undefined" ? globalThis : this);
+export default api;

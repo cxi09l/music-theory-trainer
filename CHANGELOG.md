@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Motif can no longer be opened straight from a file on disk: open it from the
+  hosted site, or serve a downloaded copy with a local web server (`npm start`
+  in the project folder). Browsers won't run the app's code from a file, so a
+  page opened that way shows a short note saying this instead of the app.
 - A wrong answer now names the slip that probably caused it, for many more
   question types: note values and dots, which number of a time signature is
   which, simple and compound time, relative and parallel minor keys, reading a

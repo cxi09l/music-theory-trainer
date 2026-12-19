@@ -162,6 +162,11 @@ nav.tabs button.active { color: var(--ink); font-weight: 600; box-shadow: inset 
 main { max-width: var(--maxw); margin: 0 auto; padding: clamp(18px, 3.5vw, 40px) clamp(16px, 5vw, 40px) 96px; }
 .view { animation: fade .22s ease; }
 @keyframes fade { from { opacity: 0; transform: translateY(5px); } to { opacity: 1; transform: none; } }
+/* index.html's message for a page whose modules never load (e.g. opened from
+   file://). Boot replaces it; the delay keeps it unseen while a normal load is
+   still fetching modules. */
+.boot-fallback { animation: boot-fallback-in .2s ease 2s both; }
+@keyframes boot-fallback-in { from { opacity: 0; } to { opacity: 1; } }
 
 .card {
   background: var(--paper); border: 1px solid var(--line);

@@ -17,531 +17,537 @@
  * 1-9 select a choice, and focus moves to the feedback then the Next button.
  * Rendering each question is guarded so one bad item can never kill the session.
  *
- * Public surface: global `MTT.ui.views.quiz`.
+ * Default export: the module's API object.
  */
-(function (global) {
-  "use strict";
+import audio from "../../audio.js";
+import audioPiano from "../../audio-piano.js";
+import srs from "../../core/srs.js";
+import labs from "../../labs.js";
+import labApi from "../lab.js";
+import modes from "../quiz/answer-modes.js";
+import takes from "../quiz/takes.js";
+import "../quiz/choice.js";
+import "../quiz/build.js";
+import "../quiz/mic-sequence.js";
+import "../quiz/multi-echo.js";
+import "../quiz/pulse-tap.js";
+import "../quiz/clap.js";
+import explainerView from "./explainer.js";
 
-  function modes() { return global.MTT.ui.answerModes; }
-  function silence(ctx) { return global.MTT.ui.takes.silence(ctx); }
+function silence(ctx) { return takes.silence(ctx); }
 
-  // --- Slower replay ---------------------------------------------------------
+// --- Slower replay ---------------------------------------------------------
 
-  // Factor by which a "Replay slower" press stretches note timing.
-  const SLOW_REPLAY_FACTOR = 1.5;
+// Factor by which a "Replay slower" press stretches note timing.
+const SLOW_REPLAY_FACTOR = 1.5;
 
-  // Argument indices (per method) that carry a timing value in seconds/beats -
-  // step, dur, or beatSec - rather than a note list or gain. Aural content
-  // resolves the audio engine live at call time (`global.MTT.audio` or
-  // `global.MTT.audioPiano`), so wrapping these methods on both engines for the
-  // duration of one playback call is enough to stretch a fixed q.audio()
-  // closure's timing without either engine or the closure itself knowing about
-  // "slow" mode.
-  const TIMING_ARG_INDICES = {
-    sequence: [1, 2],        // (notes, step, dur, velocities)
-    sequenceRhythm: [2],     // (notes, durations, beatSec, velocities)
-    sequencePair: [2, 3],    // (notes1, notes2, step, dur)
-    sequenceAt: [2, 3],      // (notes, gain, step, dur)
-    note: [1],               // (n, dur)
-    chord: [1],              // (notes, dur)
-    events: [1],             // (list, beatSec)
-  };
+// Argument indices (per method) that carry a timing value in seconds/beats -
+// step, dur, or beatSec - rather than a note list or gain. Aural content
+// calls the engines through their API objects at call time (audio.js or
+// audio-piano.js), so wrapping these methods on both engines for the
+// duration of one playback call is enough to stretch a fixed q.audio()
+// closure's timing without either engine or the closure itself knowing about
+// "slow" mode.
+const TIMING_ARG_INDICES = {
+  sequence: [1, 2],        // (notes, step, dur, velocities)
+  sequenceRhythm: [2],     // (notes, durations, beatSec, velocities)
+  sequencePair: [2, 3],    // (notes1, notes2, step, dur)
+  sequenceAt: [2, 3],      // (notes, gain, step, dur)
+  note: [1],               // (n, dur)
+  chord: [1],              // (notes, dur)
+  events: [1],             // (list, beatSec)
+};
 
-  // Run `fn` with every engine's timing methods temporarily scaled by `factor`,
-  // then restore the originals - even if fn throws. A phase scheduled with
-  // after() fires once the originals are back, so its delay is stretched and the
-  // phase itself re-enters stretched mode when it runs.
-  function withStretchedAudio(factor, fn) {
-    const engines = [global.MTT && global.MTT.audio, global.MTT && global.MTT.audioPiano].filter(Boolean);
-    const restores = [];
-    engines.forEach(function (engine) {
-      if (typeof engine.after === "function") {
-        const origAfter = engine.after;
-        engine.after = function (phase, ms) {
-          return origAfter.call(engine, function () { withStretchedAudio(factor, phase); }, ms * factor);
-        };
-        restores.push(function () { engine.after = origAfter; });
-      }
-      Object.keys(TIMING_ARG_INDICES).forEach(function (name) {
-        const orig = engine[name];
-        if (typeof orig !== "function") return;
-        engine[name] = function (...args) {
-          TIMING_ARG_INDICES[name].forEach(function (i) {
-            if (typeof args[i] === "number") args[i] = args[i] * factor;
-          });
-          return orig.apply(engine, args);
-        };
-        restores.push(function () { engine[name] = orig; });
-      });
+// Run `fn` with every engine's timing methods temporarily scaled by `factor`,
+// then restore the originals - even if fn throws. A phase scheduled with
+// after() fires once the originals are back, so its delay is stretched and the
+// phase itself re-enters stretched mode when it runs.
+function withStretchedAudio(factor, fn) {
+  const engines = [audio, audioPiano].filter(Boolean);
+  const restores = [];
+  engines.forEach(function (engine) {
+    if (typeof engine.after === "function") {
+      const origAfter = engine.after;
+      engine.after = function (phase, ms) {
+        return origAfter.call(engine, function () { withStretchedAudio(factor, phase); }, ms * factor);
+      };
+      restores.push(function () { engine.after = origAfter; });
+    }
+    Object.keys(TIMING_ARG_INDICES).forEach(function (name) {
+      const orig = engine[name];
+      if (typeof orig !== "function") return;
+      engine[name] = function (...args) {
+        TIMING_ARG_INDICES[name].forEach(function (i) {
+          if (typeof args[i] === "number") args[i] = args[i] * factor;
+        });
+        return orig.apply(engine, args);
+      };
+      restores.push(function () { engine[name] = orig; });
     });
-    try { fn(); } finally { restores.forEach(function (r) { r(); }); }
+  });
+  try { fn(); } finally { restores.forEach(function (r) { r(); }); }
+}
+
+// --- Resume support ---------------------------------------------------
+
+// A resumable snapshot needs at least these to rebuild the session and pick
+// up where the learner left off; anything else missing/malformed just means
+// no lower-grade or single-topic context, which build()/buildSingle() handle.
+function isValidSnapshot(s) {
+  return !!(s && typeof s === "object"
+    && typeof s.seed === "number"
+    && typeof s.idx === "number"
+    && typeof s.score === "number"
+    && s.settings && typeof s.settings === "object");
+}
+
+const LESSON_VIEW = { written: "learn", aural: "aural" };
+
+function findTopicById(ctx, id) {
+  return ctx.topics.find(ctx.content, id, { quizable: true });
+}
+
+// --- Main render ----------------------------------------------------------
+
+function render(main, ctx, arg) {
+  const C = ctx.C;
+  const saved = (arg && arg.resume) ? ctx.quizResume.load(ctx.resumeStore, ctx.now()) : null;
+  const resuming = isValidSnapshot(saved);
+
+  let single = null;
+  if (resuming && saved.singleId) {
+    single = findTopicById(ctx, saved.singleId);
+    if (!single) {
+      // The saved topic no longer exists (e.g. content changed) - the
+      // snapshot can't be honoured, so drop it and start a fresh session.
+      ctx.quizResume.clear(ctx.resumeStore);
+      return render(main, ctx, {});
+    }
+  } else if (!resuming) {
+    single = arg && arg.single;
   }
 
-  // --- Resume support ---------------------------------------------------
+  const settings = resuming ? saved.settings : ctx.store.settings();
+  const seed = resuming ? saved.seed : (ctx.seed != null ? ctx.seed : undefined);
+  const rng = ctx.rng.create(seed);
+  const now = resuming ? saved.now : ctx.now();
 
-  // A resumable snapshot needs at least these to rebuild the session and pick
-  // up where the learner left off; anything else missing/malformed just means
-  // no lower-grade or single-topic context, which build()/buildSingle() handle.
-  function isValidSnapshot(s) {
-    return !!(s && typeof s === "object"
-      && typeof s.seed === "number"
-      && typeof s.idx === "number"
-      && typeof s.score === "number"
-      && s.settings && typeof s.settings === "object");
+  const sessionLength = settings.sessionLength || ctx.session.SESSION_LEN;
+  // Frozen at session start (or restored from the snapshot) so answers
+  // recorded mid-session - which update the live SRS map immediately - can't
+  // change topic selection if the session is rebuilt here on resume.
+  const srsSnapshot = resuming ? (saved.srsMap || {}) : JSON.parse(JSON.stringify(ctx.store.srsMap()));
+  const session = single
+    ? ctx.session.buildSingle(Object.assign({}, single), rng, sessionLength)
+    : ctx.session.build({ content: ctx.content, settings, srsMap: srsSnapshot, rng, now, length: sessionLength });
+
+  function playQuestionAudio(q, slower) {
+    silence(ctx);
+    if (slower) withStretchedAudio(SLOW_REPLAY_FACTOR, function () { safe(q.audio); });
+    else safe(q.audio);
   }
 
-  const LESSON_VIEW = { written: "learn", aural: "aural" };
-
-  function findTopicById(ctx, id) {
-    return ctx.topics.find(ctx.content, id, { quizable: true });
+  function findLesson(topicId) {
+    const found = ctx.topics.locate(ctx.content, topicId);
+    return found ? { view: LESSON_VIEW[found.curriculum], lesson: found.topic } : null;
   }
 
-  // --- Main render ----------------------------------------------------------
-
-  function render(main, ctx, arg) {
-    const C = ctx.C;
-    const saved = (arg && arg.resume) ? ctx.quizResume.load(ctx.resumeStore, ctx.now()) : null;
-    const resuming = isValidSnapshot(saved);
-
-    let single = null;
-    if (resuming && saved.singleId) {
-      single = findTopicById(ctx, saved.singleId);
-      if (!single) {
-        // The saved topic no longer exists (e.g. content changed) - the
-        // snapshot can't be honoured, so drop it and start a fresh session.
-        ctx.quizResume.clear(ctx.resumeStore);
-        return render(main, ctx, {});
-      }
-    } else if (!resuming) {
-      single = arg && arg.single;
-    }
-
-    const settings = resuming ? saved.settings : ctx.store.settings();
-    const seed = resuming ? saved.seed : (ctx.seed != null ? ctx.seed : undefined);
-    const rng = ctx.rng.create(seed);
-    const now = resuming ? saved.now : ctx.now();
-
-    const sessionLength = settings.sessionLength || ctx.session.SESSION_LEN;
-    // Frozen at session start (or restored from the snapshot) so answers
-    // recorded mid-session - which update the live SRS map immediately - can't
-    // change topic selection if the session is rebuilt here on resume.
-    const srsSnapshot = resuming ? (saved.srsMap || {}) : JSON.parse(JSON.stringify(ctx.store.srsMap()));
-    const session = single
-      ? ctx.session.buildSingle(Object.assign({}, single), rng, sessionLength)
-      : ctx.session.build({ content: ctx.content, settings, srsMap: srsSnapshot, rng, now, length: sessionLength });
-
-    function playQuestionAudio(q, slower) {
-      silence(ctx);
-      if (slower) withStretchedAudio(SLOW_REPLAY_FACTOR, function () { safe(q.audio); });
-      else safe(q.audio);
-    }
-
-    function findLesson(topicId) {
-      const found = ctx.topics.locate(ctx.content, topicId);
-      return found ? { view: LESSON_VIEW[found.curriculum], lesson: found.topic } : null;
-    }
-
-    // A button that opens the topic's "Why" explainer in a modal, falling back
-    // to its lesson page. Returns null if the topic has neither.
-    function makeDigDeeperButton(topic, label) {
-      if (topic.explainer) {
-        const ex = (ctx.content.explainers || []).find((e) => e.id === topic.explainer);
-        if (ex) {
-          const lab = topic.lab && global.MTT.labs.byId(topic.lab);
-          const btn = document.createElement("button");
-          btn.type = "button";
-          btn.className = "dig-deeper";
-          btn.innerHTML = `${lab ? "Try lab: " + lab.title : label + ": " + ex.title} <span aria-hidden="true">→</span>`;
-          btn.addEventListener("click", () => {
-            const m = ctx.C.openExplainerModal(btn);
-            if (lab) {
-              m.body.appendChild(global.MTT.ui.lab.render(lab, ctx));
-              return;
-            }
-            const modalCtx = Object.assign({}, ctx, {
-              router: Object.assign({}, ctx.router, {
-                navigate: function (view, arg) {
-                  m.close();
-                  if (view !== "explore" || arg) ctx.router.navigate(view, arg);
-                },
-              }),
-            });
-            global.MTT.ui.views.explainer.render(m.body, modalCtx, topic.explainer);
-          });
-          return btn;
-        }
-      }
-      const found = findLesson(topic.id);
-      if (found) {
-        const { view, lesson } = found;
+  // A button that opens the topic's "Why" explainer in a modal, falling back
+  // to its lesson page. Returns null if the topic has neither.
+  function makeDigDeeperButton(topic, label) {
+    if (topic.explainer) {
+      const ex = (ctx.content.explainers || []).find((e) => e.id === topic.explainer);
+      if (ex) {
+        const lab = topic.lab && labs.byId(topic.lab);
         const btn = document.createElement("button");
         btn.type = "button";
         btn.className = "dig-deeper";
-        btn.innerHTML = `${label}: ${lesson.title} <span aria-hidden="true">→</span>`;
-        btn.addEventListener("click", () => ctx.router.navigate(view, lesson.id));
+        btn.innerHTML = `${lab ? "Try lab: " + lab.title : label + ": " + ex.title} <span aria-hidden="true">→</span>`;
+        btn.addEventListener("click", () => {
+          const m = ctx.C.openExplainerModal(btn);
+          if (lab) {
+            m.body.appendChild(labApi.render(lab, ctx));
+            return;
+          }
+          const modalCtx = Object.assign({}, ctx, {
+            router: Object.assign({}, ctx.router, {
+              navigate: function (view, arg) {
+                m.close();
+                if (view !== "explore" || arg) ctx.router.navigate(view, arg);
+              },
+            }),
+          });
+          explainerView.render(m.body, modalCtx, topic.explainer);
+        });
         return btn;
       }
-      return null;
     }
+    const found = findLesson(topic.id);
+    if (found) {
+      const { view, lesson } = found;
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "dig-deeper";
+      btn.innerHTML = `${label}: ${lesson.title} <span aria-hidden="true">→</span>`;
+      btn.addEventListener("click", () => ctx.router.navigate(view, lesson.id));
+      return btn;
+    }
+    return null;
+  }
 
-    if (!session.length) {
-      if (resuming) ctx.quizResume.clear(ctx.resumeStore);
-      main.appendChild(C.el(`
+  if (!session.length) {
+    if (resuming) ctx.quizResume.clear(ctx.resumeStore);
+    main.appendChild(C.el(`
         <div class="view center card">
           <div style="font-size:2rem" aria-hidden="true">🎼</div>
           <h1>No drills for Grade ${settings.grade} yet</h1>
           <p class="muted">Practice questions for this grade are still being authored. Try a lower grade, or explore the lessons.</p>
         </div>`));
-      const back = C.button("Browse lessons", () => ctx.router.navigate("learn"), { className: "" });
-      main.querySelector(".view").appendChild(back);
-      return;
-    }
+    const back = C.button("Browse lessons", () => ctx.router.navigate("learn"), { className: "" });
+    main.querySelector(".view").appendChild(back);
+    return;
+  }
 
-    const sessionLabel = single ? single.title : `Grade ${settings.grade} ${settings.mode === "path" ? "learning path" : "daily mix"}`;
+  const sessionLabel = single ? single.title : `Grade ${settings.grade} ${settings.mode === "path" ? "learning path" : "daily mix"}`;
 
-    let idx = resuming ? Math.min(Math.max(0, saved.idx | 0), session.length) : 0;
-    let score = resuming ? Math.max(0, saved.score | 0) : 0;
-    let questionStart = ctx.now();
-    let activeStopMic = null; // teardown for the current question's mic, if any
-    let activeKeyHandler = null; // document keydown listener for number-key answers
-    // True while there's a live, resumable session to protect - cleared once
-    // finish() runs (it clears the resume snapshot itself), so the leaving cue
-    // never fires for a completed session's summary screen.
-    let sessionLive = true;
-    const tally = (resuming && saved.tally && typeof saved.tally === "object") ? Object.assign({}, saved.tally) : {};
+  let idx = resuming ? Math.min(Math.max(0, saved.idx | 0), session.length) : 0;
+  let score = resuming ? Math.max(0, saved.score | 0) : 0;
+  let questionStart = ctx.now();
+  let activeStopMic = null; // teardown for the current question's mic, if any
+  let activeKeyHandler = null; // document keydown listener for number-key answers
+  // True while there's a live, resumable session to protect - cleared once
+  // finish() runs (it clears the resume snapshot itself), so the leaving cue
+  // never fires for a completed session's summary screen.
+  let sessionLive = true;
+  const tally = (resuming && saved.tally && typeof saved.tally === "object") ? Object.assign({}, saved.tally) : {};
 
-    // A small toast confirming the interrupted session is safe to resume -
-    // shown on navigating away mid-quiz, since the resume mechanism (issue
-    // #14) otherwise protects silently and the learner has no way to know.
-    // Appended to the document body (not `main`) because the router clears
-    // `main` immediately after this view's teardown runs.
-    function showLeavingSavedCue() {
-      const doc = global.document;
-      if (!doc || !doc.body) return;
-      const toast = doc.createElement("div");
-      toast.className = "session-saved-toast";
-      toast.setAttribute("role", "status");
-      toast.textContent = "✓ Progress saved — resume from Home within a day.";
-      doc.body.appendChild(toast);
-      global.setTimeout(function () {
-        if (toast.parentNode) toast.parentNode.removeChild(toast);
-      }, 4000);
-    }
+  // A small toast confirming the interrupted session is safe to resume -
+  // shown on navigating away mid-quiz, since the resume mechanism (issue
+  // #14) otherwise protects silently and the learner has no way to know.
+  // Appended to the document body (not `main`) because the router clears
+  // `main` immediately after this view's teardown runs.
+  function showLeavingSavedCue() {
+    const doc = globalThis.document;
+    if (!doc || !doc.body) return;
+    const toast = doc.createElement("div");
+    toast.className = "session-saved-toast";
+    toast.setAttribute("role", "status");
+    toast.textContent = "✓ Progress saved — resume from Home within a day.";
+    doc.body.appendChild(toast);
+    globalThis.setTimeout(function () {
+      if (toast.parentNode) toast.parentNode.removeChild(toast);
+    }, 4000);
+  }
 
-    function detachKeyHandler() {
-      if (activeKeyHandler) { document.removeEventListener("keydown", activeKeyHandler); activeKeyHandler = null; }
-    }
+  function detachKeyHandler() {
+    if (activeKeyHandler) { document.removeEventListener("keydown", activeKeyHandler); activeKeyHandler = null; }
+  }
 
-    // Saved at the start of each question and again as soon as an answer is
-    // recorded, pointing past it, so a reload during the reveal can't ask and
-    // record the same question twice.
-    let savedIdx = -1;
-    function persistProgress(atIdx) {
-      if (atIdx === savedIdx) return;
-      savedIdx = atIdx;
-      ctx.quizResume.save({
-        v: 1,
-        savedAt: ctx.now(),
-        seed: rng.seed,
-        singleId: single ? single.id : null,
-        settings: { grade: settings.grade, mode: settings.mode, sessionLength },
-        srsMap: single ? null : srsSnapshot,
-        now,
-        idx: atIdx,
-        score,
-        tally,
-        label: sessionLabel,
-        total: session.length,
-      }, ctx.resumeStore);
-    }
+  // Saved at the start of each question and again as soon as an answer is
+  // recorded, pointing past it, so a reload during the reveal can't ask and
+  // record the same question twice.
+  let savedIdx = -1;
+  function persistProgress(atIdx) {
+    if (atIdx === savedIdx) return;
+    savedIdx = atIdx;
+    ctx.quizResume.save({
+      v: 1,
+      savedAt: ctx.now(),
+      seed: rng.seed,
+      singleId: single ? single.id : null,
+      settings: { grade: settings.grade, mode: settings.mode, sessionLength },
+      srsMap: single ? null : srsSnapshot,
+      now,
+      idx: atIdx,
+      score,
+      tally,
+      label: sessionLabel,
+      total: session.length,
+    }, ctx.resumeStore);
+  }
 
-    nextQuestion();
+  nextQuestion();
 
-    // Router calls this before navigating away: stop any open mic, remove the
-    // document-level key listener so it can't outlive the view, and (for a
-    // still-live session) reassure the learner their place was saved.
-    return function teardown() {
-      if (activeStopMic) { try { activeStopMic(); } catch { /* ok */ } activeStopMic = null; }
-      detachKeyHandler();
-      if (sessionLive) showLeavingSavedCue();
-    };
+  // Router calls this before navigating away: stop any open mic, remove the
+  // document-level key listener so it can't outlive the view, and (for a
+  // still-live session) reassure the learner their place was saved.
+  return function teardown() {
+    if (activeStopMic) { try { activeStopMic(); } catch { /* ok */ } activeStopMic = null; }
+    detachKeyHandler();
+    if (sessionLive) showLeavingSavedCue();
+  };
 
-    function nextQuestion() {
-      if (idx >= session.length) return finish();
-      persistProgress(idx);
-      detachKeyHandler();
-      C.clear(main);
-      const { topic, q } = session[idx];
-      const mode = modes().forQuestion(q);
-      let answered = false;
-      let newTopicBanner = null;
-      questionStart = ctx.now();
-      let stopMic = null; // cleanup function for mic sessions
+  function nextQuestion() {
+    if (idx >= session.length) return finish();
+    persistProgress(idx);
+    detachKeyHandler();
+    C.clear(main);
+    const { topic, q } = session[idx];
+    const mode = modes.forQuestion(q);
+    let answered = false;
+    let newTopicBanner = null;
+    questionStart = ctx.now();
+    let stopMic = null; // cleanup function for mic sessions
 
-      const view = C.el(`<div class="view"></div>`);
+    const view = C.el(`<div class="view"></div>`);
 
-      const dots = session.map((_, i) =>
-        `<span class="${i < idx ? "done" : i === idx ? "now" : ""}"></span>`).join("");
-      view.appendChild(C.el(
-        `<div class="progress-row" role="img" aria-label="Question ${idx + 1} of ${session.length}">`
-        + `<div class="progress-dots" aria-hidden="true">${dots}</div>`
-        + `<span class="progress-count">${idx + 1} / ${session.length}</span></div>`));
-      const gradeName = topic.grade === 0 ? "Initial Grade" : `Grade ${topic.grade}`;
-      view.appendChild(C.el(`<div class="topic-label">${gradeName} · ${topic.title}</div>`));
+    const dots = session.map((_, i) =>
+      `<span class="${i < idx ? "done" : i === idx ? "now" : ""}"></span>`).join("");
+    view.appendChild(C.el(
+      `<div class="progress-row" role="img" aria-label="Question ${idx + 1} of ${session.length}">`
+      + `<div class="progress-dots" aria-hidden="true">${dots}</div>`
+      + `<span class="progress-count">${idx + 1} / ${session.length}</span></div>`));
+    const gradeName = topic.grade === 0 ? "Initial Grade" : `Grade ${topic.grade}`;
+    view.appendChild(C.el(`<div class="topic-label">${gradeName} · ${topic.title}</div>`));
 
-      // First-ever exposure to this topic (no recorded attempts yet): a bare
-      // exam-style question is demoralising as an introduction, so show a
-      // primer above it. Repeat exposures (card already has attempts) skip
-      // this so the pretesting effect isn't lost.
-      if (global.MTT.srs.evidence(ctx.store.cardFor(q.meta.objectiveId)) === 0) {
-        newTopicBanner = C.el(`
+    // First-ever exposure to this topic (no recorded attempts yet): a bare
+    // exam-style question is demoralising as an introduction, so show a
+    // primer above it. Repeat exposures (card already has attempts) skip
+    // this so the pretesting effect isn't lost.
+    if (srs.evidence(ctx.store.cardFor(q.meta.objectiveId)) === 0) {
+      newTopicBanner = C.el(`
           <div class="why-box new-topic-banner" role="note">
             <p style="margin:0 0 8px"><strong>New topic</strong>${topic.why ? " — " + topic.why : ""}</p>
           </div>`);
-        const bannerRow = C.el(`<div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center"></div>`);
-        const lessonBtn = makeDigDeeperButton(topic, "Read the lesson first");
-        if (lessonBtn) bannerRow.appendChild(lessonBtn);
-        bannerRow.appendChild(C.button("Dismiss", () => { if (newTopicBanner) newTopicBanner.remove(); newTopicBanner = null; }, { className: "ghost" }));
-        newTopicBanner.appendChild(bannerRow);
-        view.appendChild(newTopicBanner);
-      }
+      const bannerRow = C.el(`<div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center"></div>`);
+      const lessonBtn = makeDigDeeperButton(topic, "Read the lesson first");
+      if (lessonBtn) bannerRow.appendChild(lessonBtn);
+      bannerRow.appendChild(C.button("Dismiss", () => { if (newTopicBanner) newTopicBanner.remove(); newTopicBanner = null; }, { className: "ghost" }));
+      newTopicBanner.appendChild(bannerRow);
+      view.appendChild(newTopicBanner);
+    }
 
-      const prompt = C.el(`<div class="quiz-prompt"></div>`);
-      try {
-        prompt.innerHTML = q.prompt;
-      } catch {
-        // Bad prompt markup: skip this question rather than break the session.
-        idx++;
-        return nextQuestion();
-      }
-      // Screen-reader text alternative for notation-bearing prompts.
-      if (q.a11yText) {
-        prompt.setAttribute("aria-label", q.a11yText);
-        prompt.setAttribute("role", "group");
-      }
-      view.appendChild(prompt);
+    const prompt = C.el(`<div class="quiz-prompt"></div>`);
+    try {
+      prompt.innerHTML = q.prompt;
+    } catch {
+      // Bad prompt markup: skip this question rather than break the session.
+      idx++;
+      return nextQuestion();
+    }
+    // Screen-reader text alternative for notation-bearing prompts.
+    if (q.a11yText) {
+      prompt.setAttribute("aria-label", q.a11yText);
+      prompt.setAttribute("role", "group");
+    }
+    view.appendChild(prompt);
 
-      const replayButtons = [];
-      if (q.audio) {
-        const ab = C.playButton("Hear it", () => playQuestionAudio(q));
-        ab.setAttribute("aria-label", "Replay the sound for this question");
-        view.appendChild(ab);
-        replayButtons.push(ab);
-        if (mode.slowReplay) {
-          const slowBtn = C.playButton("Replay slower", () => playQuestionAudio(q, true));
-          slowBtn.setAttribute("aria-label", "Replay the sound more slowly");
-          slowBtn.style.marginLeft = "8px";
-          view.appendChild(slowBtn);
-          replayButtons.push(slowBtn);
-        }
-        if (ctx.audio.isEnabled()) {
+    const replayButtons = [];
+    if (q.audio) {
+      const ab = C.playButton("Hear it", () => playQuestionAudio(q));
+      ab.setAttribute("aria-label", "Replay the sound for this question");
+      view.appendChild(ab);
+      replayButtons.push(ab);
+      if (mode.slowReplay) {
+        const slowBtn = C.playButton("Replay slower", () => playQuestionAudio(q, true));
+        slowBtn.setAttribute("aria-label", "Replay the sound more slowly");
+        slowBtn.style.marginLeft = "8px";
+        view.appendChild(slowBtn);
+        replayButtons.push(slowBtn);
+      }
+      if (ctx.audio.isEnabled()) {
+        playQuestionAudio(q);
+      } else {
+        // Sound is off — this is a listening task, so say so and offer one-tap
+        // enable rather than leaving a silent, unusable question.
+        const notice = C.el(`<div class="sound-off-note" role="status" style="margin-top:10px;font-size:.9em"></div>`);
+        notice.appendChild(C.el(`<span class="muted">🔇 Sound is off — this is a listening task. </span>`));
+        notice.appendChild(C.button("Turn sound on", () => {
+          ctx.audio.setEnabled(true);
+          ctx.store.setSetting("sound", true);
+          ctx.audio.unlock();
+          notice.remove();
           playQuestionAudio(q);
-        } else {
-          // Sound is off — this is a listening task, so say so and offer one-tap
-          // enable rather than leaving a silent, unusable question.
-          const notice = C.el(`<div class="sound-off-note" role="status" style="margin-top:10px;font-size:.9em"></div>`);
-          notice.appendChild(C.el(`<span class="muted">🔇 Sound is off — this is a listening task. </span>`));
-          notice.appendChild(C.button("Turn sound on", () => {
-            ctx.audio.setEnabled(true);
-            ctx.store.setSetting("sound", true);
-            ctx.audio.unlock();
-            notice.remove();
-            playQuestionAudio(q);
-          }, { className: "ghost" }));
-          view.appendChild(notice);
-        }
-      }
-
-      const answer = mode.mount(view, q, C, ctx, reveal, function (locked) {
-        replayButtons.forEach(function (b) { b.disabled = locked; });
-      });
-      if (answer.stop) {
-        stopMic = answer.stop;
-        activeStopMic = stopMic;
-      }
-      const choiceButtons = answer.choiceButtons;
-      const idkBtn = answer.idkBtn;
-
-      main.appendChild(view);
-
-      // Move focus to the question so keyboard/screen-reader users land on the
-      // new content each time (the prior focus target was just cleared away).
-      prompt.setAttribute("tabindex", "-1");
-      C.focus(prompt);
-
-      // Keyboard shortcuts: 1-9 pick a choice while unanswered (only for standard
-      // choice questions). The listener lives on `document`, not the view element,
-      // because focus is rarely on the view — a listener there would never fire.
-      function onKeydown(e) {
-        if (answered) return;
-        if (e.target && /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) return;
-        const n = parseInt(e.key, 10);
-        if (n >= 1 && n <= choiceButtons.length) {
-          e.preventDefault();
-          const btn = choiceButtons[n - 1];
-          reveal(btn._choice === q.answer ? "correct" : "wrong", btn);
-        }
-      }
-      if (mode.numberKeys) {
-        activeKeyHandler = onKeydown;
-        document.addEventListener("keydown", onKeydown);
-      }
-
-      function reveal(kind, pickedBtn, scoreDetail, quality) {
-        if (answered) return;
-        answered = true;
-        if (newTopicBanner) { newTopicBanner.remove(); newTopicBanner = null; }
-        detachKeyHandler();
-        if (stopMic) { try { stopMic(); } catch { /* ok */ } stopMic = null; activeStopMic = null; }
-        const correct = kind === "correct";
-        if (correct) score++;
-        const responseMs = ctx.now() - questionStart;
-        // `quality` (sung takes) grades a partial attempt; `choices` feeds the
-        // guess guard so a lucky answer on a two-way question is treated warily.
-        const answerRecord = { correct, responseMs, now: ctx.now() };
-        if (mode.countsChoices && q.choices) answerRecord.choices = q.choices.length;
-        if (typeof quality === "number") answerRecord.quality = quality;
-        if (mode.unscoredConfidence != null && typeof quality !== "number") answerRecord.confidence = mode.unscoredConfidence;
-        ctx.store.recordAnswer(q.meta.objectiveId, answerRecord);
-
-        // Log a miss for the Progress view's "recent misses" review list.
-        const diag = kind === "wrong" ? safeDiagnose(q, pickedBtn ? pickedBtn._choice : null) : null;
-        let diagHtml = diag ? diag.html : "";
-        if (!correct) {
-          const yourAnswer = mode.yourAnswer(kind, pickedBtn, scoreDetail);
-          const correctAnswerText = mode.correctAnswer(q);
-          const counts = ctx.store.recordMiss({
-            topicId: topic.id,
-            topicTitle: topic.title,
-            objectiveId: q.meta.objectiveId,
-            objectiveTitle: (topic.objectives || []).find((objective) => objective.id === q.meta.objectiveId)?.title || topic.title,
-            grade: topic.grade,
-            prompt: stripTags(q.prompt) || "(notation-based question)",
-            yourAnswer,
-            correctAnswer: correctAnswerText,
-            at: ctx.now(),
-            misconceptions: diag ? diag.ids : [],
-          });
-          if (diag) {
-            const repeated = diag.ids.map((id) => ctx.diagnose.repeatNote(id, counts[id])).filter(Boolean);
-            if (repeated.length) diagHtml += `<p class="diag-repeat">${repeated.join(" ")}</p>`;
-          }
-        }
-
-        const t = tally[topic.id] || (tally[topic.id] = { title: topic.title, grade: topic.grade, correct: 0, total: 0 });
-        t.total++;
-        if (correct) t.correct++;
-        persistProgress(idx + 1);
-
-        choiceButtons.forEach((c) => {
-          c.disabled = true;
-          if (c._choice === q.answer) c.classList.add("correct");
-          else if (c === pickedBtn) c.classList.add("wrong");
-        });
-        if (idkBtn) idkBtn.disabled = true;
-
-        const verdict = correct
-          ? `<span class="ok">✓ Correct</span>`
-          : mode.verdict(kind, q, scoreDetail);
-        const why = q.explanation ? `<div class="why-line">${q.explanation}</div>` : "";
-        const diagLine = diagHtml ? `<div class="why-line diag-line">${diagHtml}</div>` : "";
-        const modeExtra = mode.revealHtml(q);
-        const cls = correct ? "good" : kind === "wrong" ? "bad" : "idk";
-        // Not a live region: C.announce below speaks the verdict once.
-        const revealEl = C.el(`<div class="reveal ${cls}">${verdict}${diagLine}${why}${modeExtra}</div>`);
-        // Dig deeper: prefer the matching "Why" explainer, otherwise fall back to
-        // the topic's Learn page when this is a drillable theory topic.
-        const dig = makeDigDeeperButton(topic, "Dig deeper");
-        if (dig) revealEl.appendChild(dig);
-        view.appendChild(revealEl);
-
-        C.announce(
-          (correct
-            ? "Correct. "
-            : mode.missAnnouncement(q, scoreDetail))
-          + (q.explanation ? stripTags(q.explanation) : ""),
-        );
-
-        const last = idx === session.length - 1;
-        const next = C.button(last ? "Finish" : "Next", () => { idx++; nextQuestion(); });
-        next.style.marginTop = "16px";
-        view.appendChild(next);
-        C.focus(next);
+        }, { className: "ghost" }));
+        view.appendChild(notice);
       }
     }
 
-    function finish() {
-      sessionLive = false; // nothing left to protect - the leaving cue would be noise here
-      ctx.quizResume.clear(ctx.resumeStore);
-      // Any completed session of a few questions counts toward the daily streak,
-      // aural and single-topic ones included — recordSessionDay is idempotent per
-      // day, so it can't be farmed by replaying.
-      const first = session.length >= 5 && ctx.store.recordSessionDay(ctx.now());
-      C.clear(main);
-      const st = ctx.store.get();
-      const streakLine = `🔥 ${C.escapeHtml(st.streak)}-day streak` + (first ? " (counted today)" : "");
+    const answer = mode.mount(view, q, C, ctx, reveal, function (locked) {
+      replayButtons.forEach(function (b) { b.disabled = locked; });
+    });
+    if (answer.stop) {
+      stopMic = answer.stop;
+      activeStopMic = stopMic;
+    }
+    const choiceButtons = answer.choiceButtons;
+    const idkBtn = answer.idkBtn;
 
-      const view = C.el(`<div class="view"></div>`);
-      view.appendChild(C.el(`
+    main.appendChild(view);
+
+    // Move focus to the question so keyboard/screen-reader users land on the
+    // new content each time (the prior focus target was just cleared away).
+    prompt.setAttribute("tabindex", "-1");
+    C.focus(prompt);
+
+    // Keyboard shortcuts: 1-9 pick a choice while unanswered (only for standard
+    // choice questions). The listener lives on `document`, not the view element,
+    // because focus is rarely on the view — a listener there would never fire.
+    function onKeydown(e) {
+      if (answered) return;
+      if (e.target && /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) return;
+      const n = parseInt(e.key, 10);
+      if (n >= 1 && n <= choiceButtons.length) {
+        e.preventDefault();
+        const btn = choiceButtons[n - 1];
+        reveal(btn._choice === q.answer ? "correct" : "wrong", btn);
+      }
+    }
+    if (mode.numberKeys) {
+      activeKeyHandler = onKeydown;
+      document.addEventListener("keydown", onKeydown);
+    }
+
+    function reveal(kind, pickedBtn, scoreDetail, quality) {
+      if (answered) return;
+      answered = true;
+      if (newTopicBanner) { newTopicBanner.remove(); newTopicBanner = null; }
+      detachKeyHandler();
+      if (stopMic) { try { stopMic(); } catch { /* ok */ } stopMic = null; activeStopMic = null; }
+      const correct = kind === "correct";
+      if (correct) score++;
+      const responseMs = ctx.now() - questionStart;
+      // `quality` (sung takes) grades a partial attempt; `choices` feeds the
+      // guess guard so a lucky answer on a two-way question is treated warily.
+      const answerRecord = { correct, responseMs, now: ctx.now() };
+      if (mode.countsChoices && q.choices) answerRecord.choices = q.choices.length;
+      if (typeof quality === "number") answerRecord.quality = quality;
+      if (mode.unscoredConfidence != null && typeof quality !== "number") answerRecord.confidence = mode.unscoredConfidence;
+      ctx.store.recordAnswer(q.meta.objectiveId, answerRecord);
+
+      // Log a miss for the Progress view's "recent misses" review list.
+      const diag = kind === "wrong" ? safeDiagnose(q, pickedBtn ? pickedBtn._choice : null) : null;
+      let diagHtml = diag ? diag.html : "";
+      if (!correct) {
+        const yourAnswer = mode.yourAnswer(kind, pickedBtn, scoreDetail);
+        const correctAnswerText = mode.correctAnswer(q);
+        const counts = ctx.store.recordMiss({
+          topicId: topic.id,
+          topicTitle: topic.title,
+          objectiveId: q.meta.objectiveId,
+          objectiveTitle: (topic.objectives || []).find((objective) => objective.id === q.meta.objectiveId)?.title || topic.title,
+          grade: topic.grade,
+          prompt: stripTags(q.prompt) || "(notation-based question)",
+          yourAnswer,
+          correctAnswer: correctAnswerText,
+          at: ctx.now(),
+          misconceptions: diag ? diag.ids : [],
+        });
+        if (diag) {
+          const repeated = diag.ids.map((id) => ctx.diagnose.repeatNote(id, counts[id])).filter(Boolean);
+          if (repeated.length) diagHtml += `<p class="diag-repeat">${repeated.join(" ")}</p>`;
+        }
+      }
+
+      const t = tally[topic.id] || (tally[topic.id] = { title: topic.title, grade: topic.grade, correct: 0, total: 0 });
+      t.total++;
+      if (correct) t.correct++;
+      persistProgress(idx + 1);
+
+      choiceButtons.forEach((c) => {
+        c.disabled = true;
+        if (c._choice === q.answer) c.classList.add("correct");
+        else if (c === pickedBtn) c.classList.add("wrong");
+      });
+      if (idkBtn) idkBtn.disabled = true;
+
+      const verdict = correct
+        ? `<span class="ok">✓ Correct</span>`
+        : mode.verdict(kind, q, scoreDetail);
+      const why = q.explanation ? `<div class="why-line">${q.explanation}</div>` : "";
+      const diagLine = diagHtml ? `<div class="why-line diag-line">${diagHtml}</div>` : "";
+      const modeExtra = mode.revealHtml(q);
+      const cls = correct ? "good" : kind === "wrong" ? "bad" : "idk";
+      // Not a live region: C.announce below speaks the verdict once.
+      const revealEl = C.el(`<div class="reveal ${cls}">${verdict}${diagLine}${why}${modeExtra}</div>`);
+      // Dig deeper: prefer the matching "Why" explainer, otherwise fall back to
+      // the topic's Learn page when this is a drillable theory topic.
+      const dig = makeDigDeeperButton(topic, "Dig deeper");
+      if (dig) revealEl.appendChild(dig);
+      view.appendChild(revealEl);
+
+      C.announce(
+        (correct
+          ? "Correct. "
+          : mode.missAnnouncement(q, scoreDetail))
+        + (q.explanation ? stripTags(q.explanation) : ""),
+      );
+
+      const last = idx === session.length - 1;
+      const next = C.button(last ? "Finish" : "Next", () => { idx++; nextQuestion(); });
+      next.style.marginTop = "16px";
+      view.appendChild(next);
+      C.focus(next);
+    }
+  }
+
+  function finish() {
+    sessionLive = false; // nothing left to protect - the leaving cue would be noise here
+    ctx.quizResume.clear(ctx.resumeStore);
+    // Any completed session of a few questions counts toward the daily streak,
+    // aural and single-topic ones included — recordSessionDay is idempotent per
+    // day, so it can't be farmed by replaying.
+    const first = session.length >= 5 && ctx.store.recordSessionDay(ctx.now());
+    C.clear(main);
+    const st = ctx.store.get();
+    const streakLine = `🔥 ${C.escapeHtml(st.streak)}-day streak` + (first ? " (counted today)" : "");
+
+    const view = C.el(`<div class="view"></div>`);
+    view.appendChild(C.el(`
         <div class="card finish-card">
           <div class="finish-score"><b>${score}</b><span>/ ${session.length}</span></div>
           <h1 style="margin:6px 0 2px">Nice work</h1>
           <p class="muted" style="margin:0">${streakLine}</p>
         </div>`));
 
-      // Per-topic breakdown closes the loop: where you were strong / shaky.
-      const rows = Object.values(tally).sort((a, b) => a.grade - b.grade || a.title.localeCompare(b.title));
-      if (rows.length) {
-        const card = C.el(`<div class="card"><h3 style="margin-top:0">By topic</h3></div>`);
-        const list = C.el(`<div class="breakdown"></div>`);
-        rows.forEach((r) => {
-          const all = r.correct === r.total;
-          const mark = all ? "✓" : r.correct === 0 ? "✗" : "•";
-          const cls = all ? "ok" : r.correct === 0 ? "bad" : "part";
-          const item = C.el(`<div class="breakdown-row ${cls}">`
-            + `<span class="breakdown-mark" aria-hidden="true">${mark}</span>`
-            + `<span class="breakdown-title">${r.title}</span>`
-            + `<span class="breakdown-score">${r.correct}/${r.total}</span></div>`);
-          list.appendChild(item);
-        });
-        card.appendChild(list);
-        // Point weak topics at their next practice.
-        const weak = rows.filter((r) => r.correct < r.total);
-        if (weak.length) {
-          card.appendChild(C.el(`<p class="muted" style="font-size:.86rem;margin:12px 0 0">Those came back into the rotation - they'll resurface sooner in your next session.</p>`));
-        }
-        view.appendChild(card);
+    // Per-topic breakdown closes the loop: where you were strong / shaky.
+    const rows = Object.values(tally).sort((a, b) => a.grade - b.grade || a.title.localeCompare(b.title));
+    if (rows.length) {
+      const card = C.el(`<div class="card"><h3 style="margin-top:0">By topic</h3></div>`);
+      const list = C.el(`<div class="breakdown"></div>`);
+      rows.forEach((r) => {
+        const all = r.correct === r.total;
+        const mark = all ? "✓" : r.correct === 0 ? "✗" : "•";
+        const cls = all ? "ok" : r.correct === 0 ? "bad" : "part";
+        const item = C.el(`<div class="breakdown-row ${cls}">`
+          + `<span class="breakdown-mark" aria-hidden="true">${mark}</span>`
+          + `<span class="breakdown-title">${r.title}</span>`
+          + `<span class="breakdown-score">${r.correct}/${r.total}</span></div>`);
+        list.appendChild(item);
+      });
+      card.appendChild(list);
+      // Point weak topics at their next practice.
+      const weak = rows.filter((r) => r.correct < r.total);
+      if (weak.length) {
+        card.appendChild(C.el(`<p class="muted" style="font-size:.86rem;margin:12px 0 0">Those came back into the rotation - they'll resurface sooner in your next session.</p>`));
       }
-
-      const row = C.el(`<div style="display:flex;gap:10px;flex-wrap:wrap"></div>`);
-      row.appendChild(C.button("Practise again", () => render(main, ctx, single ? { single } : undefined)));
-      row.appendChild(C.button("Back home", () => ctx.router.navigate("home"), { className: "ghost" }));
-      view.appendChild(row);
-      main.appendChild(view);
-      C.announce(`Session complete. You scored ${score} out of ${session.length}.`, true);
+      view.appendChild(card);
     }
 
-    function safe(fn) {
-      try { fn(); } catch { /* audio/render failures must not break the quiz */ }
-    }
-    function safeDiagnose(q, picked) {
-      try { return ctx.diagnose.diagnose(q, picked); } catch { return null; }
-    }
-    function stripTags(html) {
-      return modes().stripTags(html);
-    }
+    const row = C.el(`<div style="display:flex;gap:10px;flex-wrap:wrap"></div>`);
+    row.appendChild(C.button("Practise again", () => render(main, ctx, single ? { single } : undefined)));
+    row.appendChild(C.button("Back home", () => ctx.router.navigate("home"), { className: "ghost" }));
+    view.appendChild(row);
+    main.appendChild(view);
+    C.announce(`Session complete. You scored ${score} out of ${session.length}.`, true);
   }
 
-  // The placement diagnostic asks build questions with the same staff panel.
-  function renderBuildTask(view, q, C, ctx, onResult) {
-    return modes().byId("build").render(view, q, C, ctx, onResult);
+  function safe(fn) {
+    try { fn(); } catch { /* audio/render failures must not break the quiz */ }
   }
+  function safeDiagnose(q, picked) {
+    try { return ctx.diagnose.diagnose(q, picked); } catch { return null; }
+  }
+  function stripTags(html) {
+    return modes.stripTags(html);
+  }
+}
 
-  const api = { render, renderBuildTask };
+// The placement diagnostic asks build questions with the same staff panel.
+function renderBuildTask(view, q, C, ctx, onResult) {
+  return modes.byId("build").render(view, q, C, ctx, onResult);
+}
 
-  global.MTT = global.MTT || {};
-  global.MTT.ui = global.MTT.ui || {};
-  global.MTT.ui.views = global.MTT.ui.views || {};
-  global.MTT.ui.views.quiz = api;
-  if (typeof module !== "undefined" && module.exports) module.exports = api;
-})(typeof globalThis !== "undefined" ? globalThis : this);
+const api = { render, renderBuildTask };
+
+export default api;

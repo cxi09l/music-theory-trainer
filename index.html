@@ -93,113 +93,19 @@
     </div>
   </header>
 
-  <main id="main" tabindex="-1"></main>
+  <main id="main" tabindex="-1">
+    <div class="card boot-fallback">
+      <h1>Motif needs to be opened from a web address</h1>
+      <p>Browsers won't run Motif's code from a file opened straight from disk. Open the hosted site, <b>pinin4fjords.github.io/music-theory-trainer</b>, or serve this folder locally (<code>npm start</code>) and open the address it prints.</p>
+      <p class="muted">If you see this on the hosted site, reload the page; your browser may be blocking scripts.</p>
+    </div>
+  </main>
 
   <footer class="note">
     Motif · music theory practice (Grades 1–8) · progress is saved privately in your browser unless you connect another save method.<br>
     A personal project, shared as-is with <b>no warranty</b> - not affiliated with any exam board, not guaranteed correct. Use at your own risk.
   </footer>
 
-  <!--
-    Classic scripts (no ES modules) so the app runs over file:// with no build
-    step. Each attaches its API to a single global `MTT` namespace; load order
-    follows the module dependency graph. See README "Architecture".
-  -->
-  <script src="src/core/rng.js"></script>
-  <script src="src/music.js"></script>
-  <script src="src/core/topics.js"></script>
-  <script src="src/core/objectives.js"></script>
-  <script src="src/core/validate.js"></script>
-  <script src="src/core/diagnose.js"></script>
-  <script src="src/notation.js"></script>
-  <script src="src/staff-editor.js"></script>
-  <script src="src/audio.js"></script>
-  <script src="src/audio-piano.js"></script>
-  <script src="src/audio-input.js"></script>
-  <script src="src/midi-input.js"></script>
-  <script src="src/rhythm-grade.js"></script>
-  <script src="src/sing-grade.js"></script>
-  <script src="src/core/srs.js"></script>
-  <script src="src/core/curriculum-manifest.js"></script>
-  <script src="src/core/analytics.js"></script>
-  <script src="src/core/storage.js"></script>
-  <script src="src/core/quiz-resume.js"></script>
-  <script src="src/core/persist.js"></script>
-  <script src="src/core/gist.js"></script>
-  <script src="src/labs.js"></script>
-  <script src="src/content/helpers.js"></script>
-  <script src="src/content/data/notation.js"></script>
-  <script src="src/content/data/time-signatures.js"></script>
-  <script src="src/content/data/ornaments.js"></script>
-  <script src="src/content/data/terms.js"></script>
-  <script src="src/content/data/signs.js"></script>
-  <script src="src/content/data/instruments.js"></script>
-  <script src="src/content/data/chords.js"></script>
-  <script src="src/content/build-tasks.js"></script>
-  <script src="src/content/generators/notation.js"></script>
-  <script src="src/content/generators/rhythm.js"></script>
-  <script src="src/content/generators/keys.js"></script>
-  <script src="src/content/generators/intervals.js"></script>
-  <script src="src/content/generators/terminology.js"></script>
-  <script src="src/content/generators/harmony.js"></script>
-  <script src="src/content/curriculum.js"></script>
-  <script src="src/content/reference.js"></script>
-  <script src="src/content/aural/melody-engine.js"></script>
-  <script src="src/content/aural/data.js"></script>
-  <script src="src/content/aural/helpers.js"></script>
-  <script src="src/content/aural/generators/rhythm.js"></script>
-  <script src="src/content/aural/generators/pitch.js"></script>
-  <script src="src/content/aural/generators/harmony.js"></script>
-  <script src="src/content/aural/generators/features.js"></script>
-  <script src="src/content/aural/curriculum.js"></script>
-  <script src="src/content/index.js"></script>
-  <script src="src/core/session.js"></script>
-  <script src="src/core/placement.js"></script>
-  <script src="src/core/state.js"></script>
-  <script src="src/ui/icons.js"></script>
-  <script src="src/ui/components.js"></script>
-  <script src="src/ui/keyboard.js"></script>
-  <script src="src/ui/curriculum-dashboard.js"></script>
-  <script src="src/ui/lab-visuals.js"></script>
-  <script src="src/ui/lab.js"></script>
-  <script src="src/ui/router.js"></script>
-  <script src="src/ui/views/data.js"></script>
-  <script src="src/ui/views/home.js"></script>
-  <script src="src/ui/views/learn.js"></script>
-  <script src="src/ui/quiz/answer-modes.js"></script>
-  <script src="src/ui/quiz/piano-capture.js"></script>
-  <script src="src/ui/quiz/takes.js"></script>
-  <script src="src/ui/quiz/performed.js"></script>
-  <script src="src/ui/quiz/choice.js"></script>
-  <script src="src/ui/quiz/build.js"></script>
-  <script src="src/ui/quiz/mic-sequence.js"></script>
-  <script src="src/ui/quiz/multi-echo.js"></script>
-  <script src="src/ui/quiz/pulse-tap.js"></script>
-  <script src="src/ui/quiz/clap.js"></script>
-  <script src="src/ui/views/quiz.js"></script>
-  <script src="src/ui/views/placement.js"></script>
-  <script src="src/ui/explainers/registry.js"></script>
-  <script src="src/ui/explainers/circle-of-fifths.js"></script>
-  <script src="src/ui/explainers/temperament.js"></script>
-  <script src="src/ui/explainers/harmonic-series.js"></script>
-  <script src="src/ui/explainers/three-minors.js"></script>
-  <script src="src/ui/explainers/build-triads.js"></script>
-  <script src="src/ui/explainers/modes.js"></script>
-  <script src="src/ui/explainers/note-values.js"></script>
-  <script src="src/ui/explainers/four-clefs.js"></script>
-  <script src="src/ui/explainers/keyboard.js"></script>
-  <script src="src/ui/views/explainer.js"></script>
-  <script src="src/ui/views/playground.js"></script>
-  <script src="src/ui/views/progress.js"></script>
-  <script src="src/ui/views/reference.js"></script>
-  <script src="src/ui/views/aural.js"></script>
-  <script src="src/ui/app/header.js"></script>
-  <script src="src/ui/app/midi.js"></script>
-  <script src="src/ui/app/theme.js"></script>
-  <script src="src/ui/app/sync.js"></script>
-  <script src="src/ui/app/save-warning.js"></script>
-  <script src="src/ui/app/environment.js"></script>
-  <script src="src/ui/app.js"></script>
-  <script src="src/main.js"></script>
+  <script type="module" src="src/main.js"></script>
 </body>
 </html>

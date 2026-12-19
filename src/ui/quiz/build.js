@@ -2,158 +2,161 @@
  *
  * Answers a q.buildTask question by building the notes on an interactive
  * staff, placed with the mouse, the keyboard, or a piano. The placement
- * diagnostic reuses the staff panel through `MTT.ui.views.quiz.renderBuildTask`.
+ * diagnostic reuses the staff panel through `renderBuildTask` in ui/views/quiz.js.
  *
- * Registers answer mode "build" in `MTT.ui.answerModes`.
+ * Registers answer mode "build" in ui/quiz/answer-modes.js; ui/views/quiz.js
+ * imports this file so the registration runs.
+ *
+ * Default export: the registered mode.
  */
-(function (global) {
-  "use strict";
+import staffEditor from "../../staff-editor.js";
+import answerModes from "./answer-modes.js";
+import pianoCapture from "./piano-capture.js";
 
-  const { pianoInput } = global.MTT.ui.pianoCapture;
+const { pianoInput } = pianoCapture;
 
-  // Constructed-answer questions (q.buildTask): the learner builds the answer on
-  // an interactive staff instead of choosing from a list. `onResult(correct)` is
-  // called when they press "Check answer". With task.liveValidate on, each note
-  // outside the target set is flagged red as it is placed - the real-time
-  // feedback loop from issue #21. Returns a teardown that destroys the editor.
-  function renderBuildTask(view, q, C, ctx, onResult) {
-    const task = q.buildTask;
-    const SE = global.MTT.staffEditor;
-    const gradeOpts = { spelling: task.spelling, ignoreOctave: task.ignoreOctave, ordered: task.ordered };
+// Constructed-answer questions (q.buildTask): the learner builds the answer on
+// an interactive staff instead of choosing from a list. `onResult(correct)` is
+// called when they press "Check answer". With task.liveValidate on, each note
+// outside the target set is flagged red as it is placed - the real-time
+// feedback loop from issue #21. Returns a teardown that destroys the editor.
+function renderBuildTask(view, q, C, ctx, onResult) {
+  const task = q.buildTask;
+  const SE = staffEditor;
+  const gradeOpts = { spelling: task.spelling, ignoreOctave: task.ignoreOctave, ordered: task.ordered };
 
-    const panel = C.el(`<div class="build-panel"></div>`);
-    const editor = SE.create({
-      clef: task.clef,
-      keySignature: task.keySignature || null,
-      columns: task.columns,
-      editableCols: task.editableCols,
-      range: task.range,
-      allowAccidentals: task.allowAccidentals,
-      label: task.label,
-      onChange: task.liveValidate
-        ? function (notes) { editor.setValidity(SE.slotValidity(notes, task.target, gradeOpts)); }
-        : null,
-    });
-    panel.appendChild(editor.el);
-    const stopPiano = buildFromPiano(panel, editor, task, C, ctx);
-
-    const actionRow = C.el(`<div class="build-actions"></div>`);
-    const checkBtn = C.button("Check answer", function () {
-      onResult(SE.grade(editor.getNotes(), task.target, gradeOpts));
-    });
-    actionRow.appendChild(checkBtn);
-    panel.appendChild(actionRow);
-    view.appendChild(panel);
-    editor.focusFirst();
-
-    return function () {
-      stopPiano();
-      checkBtn.disabled = true;
-      try { editor.destroy(); } catch { /* ok */ }
-    };
-  }
-
-  // Notes struck within this window are one chord.
-  const CHORD_WINDOW_MS = 60;
-
-  // Lets a build task be answered by playing: on a connected MIDI keyboard,
-  // or on an on-screen keyboard behind a "Show piano" toggle. The piano gives
-  // only pitch; the learner still checks the spelling.
-  function buildFromPiano(panel, editor, task, C, ctx) {
-    const range = task.clef === "bass" ? { from: 36, to: 60 } : { from: 60, to: 84 };
-    const piano = pianoInput(ctx, C, range);
-    const box = C.el(`<div class="build-piano"></div>`);
-    const hint = C.el(`<p class="muted build-piano-hint"></p>`);
-    const respell = task.allowAccidentals === false ? "" : " The piano can't tell F♯ from G♭, so check each spelling (R or ⇄ respells).";
-    let unsubscribe = null;
-
-    if (piano.onScreen) {
-      hint.textContent = (editor.takesChord ? "Tap a key to add or remove that note." : "Tap a key to place the selected note.") + respell;
-      hint.hidden = true;
-      const toggleBtn = C.button("🎹 Show piano", function () {
-        const showing = !!unsubscribe;
-        if (!showing) {
-          unsubscribe = piano.source().subscribe(function (e) {
-            if (e.type !== "noteon") return;
-            if (editor.takesChord) editor.toggle(e.midi); else editor.play([e.midi]);
-          });
-        } else {
-          unsubscribe();
-          unsubscribe = null;
-        }
-        piano.host.hidden = showing;
-        hint.hidden = showing;
-        toggleBtn.textContent = showing ? "🎹 Show piano" : "🎹 Hide piano";
-        toggleBtn.setAttribute("aria-expanded", String(!showing));
-      }, { className: "ghost" });
-      toggleBtn.setAttribute("aria-expanded", "false");
-      box.appendChild(toggleBtn);
-    } else {
-      hint.textContent = (editor.takesChord ? "🎹 Play the chord on your piano, all notes together, to place it." : "🎹 Play a note on your piano to place it.") + respell;
-      const source = piano.source();
-      let struck = [];
-      let timer = null;
-      unsubscribe = source.subscribe(function (e) {
-        if (e.type !== "noteon") return;
-        struck.push(e.midi);
-        if (timer) return;
-        timer = global.setTimeout(function () {
-          timer = null;
-          const notes = editor.takesChord ? struck.concat(source.held()) : struck;
-          struck = [];
-          editor.play(notes);
-        }, CHORD_WINDOW_MS);
-      });
-      const stopSubscription = unsubscribe;
-      unsubscribe = function () { if (timer) global.clearTimeout(timer); stopSubscription(); };
-    }
-    box.appendChild(hint);
-    box.appendChild(piano.host);
-    panel.appendChild(box);
-    return function () {
-      if (unsubscribe) unsubscribe();
-      unsubscribe = null;
-      box.querySelectorAll("button").forEach((b) => { b.disabled = true; });
-      piano.host.hidden = true;
-      hint.hidden = true;
-    };
-  }
-
-  const mode = global.MTT.ui.answerModes.register({
-    id: "build",
-    rank: 10,
-    claims: function (q) { return !!q.buildTask; },
-    render: renderBuildTask,
-    mount: function (view, q, C, ctx, reveal) {
-      const stop = renderBuildTask(view, q, C, ctx, function (correct) {
-        reveal(correct ? "correct" : "wrong", null);
-      });
-      const idkBtn = document.createElement("button");
-      idkBtn.className = "idk-btn";
-      idkBtn.type = "button";
-      idkBtn.textContent = "I don't know - show me";
-      idkBtn.addEventListener("click", () => reveal("idk", null));
-      view.appendChild(idkBtn);
-      return { stop, choiceButtons: [], idkBtn };
-    },
-    slowReplay: false,
-    numberKeys: false,
-    countsChoices: false,
-    unscoredConfidence: null,
-    yourAnswer: function (kind) {
-      return kind === "idk" ? "(said I don't know)" : "(built the wrong notes)";
-    },
-    correctAnswer: function (q) {
-      return q.buildTask.answerText || "(constructed on the staff)";
-    },
-    verdict: function (kind) {
-      return kind === "wrong"
-        ? `<span class="no">✗ Not quite.</span>`
-        : `<span class="idk-label">Here's how it's built.</span>`;
-    },
-    missAnnouncement: function () { return "Not quite. "; },
-    revealHtml: function () { return ""; },
+  const panel = C.el(`<div class="build-panel"></div>`);
+  const editor = SE.create({
+    clef: task.clef,
+    keySignature: task.keySignature || null,
+    columns: task.columns,
+    editableCols: task.editableCols,
+    range: task.range,
+    allowAccidentals: task.allowAccidentals,
+    label: task.label,
+    onChange: task.liveValidate
+      ? function (notes) { editor.setValidity(SE.slotValidity(notes, task.target, gradeOpts)); }
+      : null,
   });
+  panel.appendChild(editor.el);
+  const stopPiano = buildFromPiano(panel, editor, task, C, ctx);
 
-  if (typeof module !== "undefined" && module.exports) module.exports = mode;
-})(typeof globalThis !== "undefined" ? globalThis : this);
+  const actionRow = C.el(`<div class="build-actions"></div>`);
+  const checkBtn = C.button("Check answer", function () {
+    onResult(SE.grade(editor.getNotes(), task.target, gradeOpts));
+  });
+  actionRow.appendChild(checkBtn);
+  panel.appendChild(actionRow);
+  view.appendChild(panel);
+  editor.focusFirst();
+
+  return function () {
+    stopPiano();
+    checkBtn.disabled = true;
+    try { editor.destroy(); } catch { /* ok */ }
+  };
+}
+
+// Notes struck within this window are one chord.
+const CHORD_WINDOW_MS = 60;
+
+// Lets a build task be answered by playing: on a connected MIDI keyboard,
+// or on an on-screen keyboard behind a "Show piano" toggle. The piano gives
+// only pitch; the learner still checks the spelling.
+function buildFromPiano(panel, editor, task, C, ctx) {
+  const range = task.clef === "bass" ? { from: 36, to: 60 } : { from: 60, to: 84 };
+  const piano = pianoInput(ctx, C, range);
+  const box = C.el(`<div class="build-piano"></div>`);
+  const hint = C.el(`<p class="muted build-piano-hint"></p>`);
+  const respell = task.allowAccidentals === false ? "" : " The piano can't tell F♯ from G♭, so check each spelling (R or ⇄ respells).";
+  let unsubscribe = null;
+
+  if (piano.onScreen) {
+    hint.textContent = (editor.takesChord ? "Tap a key to add or remove that note." : "Tap a key to place the selected note.") + respell;
+    hint.hidden = true;
+    const toggleBtn = C.button("🎹 Show piano", function () {
+      const showing = !!unsubscribe;
+      if (!showing) {
+        unsubscribe = piano.source().subscribe(function (e) {
+          if (e.type !== "noteon") return;
+          if (editor.takesChord) editor.toggle(e.midi); else editor.play([e.midi]);
+        });
+      } else {
+        unsubscribe();
+        unsubscribe = null;
+      }
+      piano.host.hidden = showing;
+      hint.hidden = showing;
+      toggleBtn.textContent = showing ? "🎹 Show piano" : "🎹 Hide piano";
+      toggleBtn.setAttribute("aria-expanded", String(!showing));
+    }, { className: "ghost" });
+    toggleBtn.setAttribute("aria-expanded", "false");
+    box.appendChild(toggleBtn);
+  } else {
+    hint.textContent = (editor.takesChord ? "🎹 Play the chord on your piano, all notes together, to place it." : "🎹 Play a note on your piano to place it.") + respell;
+    const source = piano.source();
+    let struck = [];
+    let timer = null;
+    unsubscribe = source.subscribe(function (e) {
+      if (e.type !== "noteon") return;
+      struck.push(e.midi);
+      if (timer) return;
+      timer = globalThis.setTimeout(function () {
+        timer = null;
+        const notes = editor.takesChord ? struck.concat(source.held()) : struck;
+        struck = [];
+        editor.play(notes);
+      }, CHORD_WINDOW_MS);
+    });
+    const stopSubscription = unsubscribe;
+    unsubscribe = function () { if (timer) globalThis.clearTimeout(timer); stopSubscription(); };
+  }
+  box.appendChild(hint);
+  box.appendChild(piano.host);
+  panel.appendChild(box);
+  return function () {
+    if (unsubscribe) unsubscribe();
+    unsubscribe = null;
+    box.querySelectorAll("button").forEach((b) => { b.disabled = true; });
+    piano.host.hidden = true;
+    hint.hidden = true;
+  };
+}
+
+const mode = answerModes.register({
+  id: "build",
+  rank: 10,
+  claims: function (q) { return !!q.buildTask; },
+  render: renderBuildTask,
+  mount: function (view, q, C, ctx, reveal) {
+    const stop = renderBuildTask(view, q, C, ctx, function (correct) {
+      reveal(correct ? "correct" : "wrong", null);
+    });
+    const idkBtn = document.createElement("button");
+    idkBtn.className = "idk-btn";
+    idkBtn.type = "button";
+    idkBtn.textContent = "I don't know - show me";
+    idkBtn.addEventListener("click", () => reveal("idk", null));
+    view.appendChild(idkBtn);
+    return { stop, choiceButtons: [], idkBtn };
+  },
+  slowReplay: false,
+  numberKeys: false,
+  countsChoices: false,
+  unscoredConfidence: null,
+  yourAnswer: function (kind) {
+    return kind === "idk" ? "(said I don't know)" : "(built the wrong notes)";
+  },
+  correctAnswer: function (q) {
+    return q.buildTask.answerText || "(constructed on the staff)";
+  },
+  verdict: function (kind) {
+    return kind === "wrong"
+      ? `<span class="no">✗ Not quite.</span>`
+      : `<span class="idk-label">Here's how it's built.</span>`;
+  },
+  missAnnouncement: function () { return "Not quite. "; },
+  revealHtml: function () { return ""; },
+});
+
+export default mode;

@@ -8,7 +8,7 @@
  * first hydrate, never at page load. `autoHydrate(root)` watches a container so
  * any view that inserts staff HTML gets drawn without its own hydrate call.
  *
- * Public surface: global `MTT.notation`.
+ * Default export: the module's API object.
  *   staffHTML(spec)        -> placeholder string (pure; safe in Node)
  *   glyph(name, opts)      -> inline Bravura sign as an HTML string (pure)
  *   glyphBeside(name)      -> the same, for a sign printed beside its name
@@ -65,709 +65,703 @@
  * (and wherever the font fails) the span shows its fallback text, the name
  * by default; `html.music-font` swaps the sign in.
  */
-(function (global) {
-  "use strict";
+import M from "./music.js";
 
-  const M = global.MTT.music;
+const VENDOR_SRC = "src/vendor/vexflow-bravura.js";
+const FONTS = ["Bravura", "Academico"];
+const SPACE = 10; // VexFlow's stave-line spacing in its own units
+const DISPLAY_SCALE = 1.2;
+const ACC_CODE = { "-2": "bb", "-1": "b", "0": "n", "1": "#", "2": "##" };
+const ACC_KEY = { "-2": "bb", "-1": "b", "0": "", "1": "#", "2": "##" };
+const SHARP_KEYS = ["C", "G", "D", "A", "E", "B", "F#", "C#"];
+const FLAT_KEYS = ["C", "F", "Bb", "Eb", "Ab", "Db", "Gb", "Cb"];
+const REST_KEY = { treble: "b/4", bass: "d/3", alto: "c/4", tenor: "a/3" };
+const TOP_LINE = { treble: M.spelled("F", 0, 5), bass: M.spelled("A", 0, 3), alto: M.spelled("G", 0, 4), tenor: M.spelled("E", 0, 4) };
+const DURATION_NAME = {
+  breve: "breve", w: "semibreve", h: "minim", q: "crotchet", 8: "quaver", 16: "semiquaver", 32: "demisemiquaver",
+};
 
-  const VENDOR_SRC = "src/vendor/vexflow-bravura.js";
-  const FONTS = ["Bravura", "Academico"];
-  const SPACE = 10; // VexFlow's stave-line spacing in its own units
-  const DISPLAY_SCALE = 1.2;
-  const ACC_CODE = { "-2": "bb", "-1": "b", "0": "n", "1": "#", "2": "##" };
-  const ACC_KEY = { "-2": "bb", "-1": "b", "0": "", "1": "#", "2": "##" };
-  const SHARP_KEYS = ["C", "G", "D", "A", "E", "B", "F#", "C#"];
-  const FLAT_KEYS = ["C", "F", "Bb", "Eb", "Ab", "Db", "Gb", "Cb"];
-  const REST_KEY = { treble: "b/4", bass: "d/3", alto: "c/4", tenor: "a/3" };
-  const TOP_LINE = { treble: M.spelled("F", 0, 5), bass: M.spelled("A", 0, 3), alto: M.spelled("G", 0, 4), tenor: M.spelled("E", 0, 4) };
-  const DURATION_NAME = {
-    breve: "breve", w: "semibreve", h: "minim", q: "crotchet", 8: "quaver", 16: "semiquaver", 32: "demisemiquaver",
+// `looks` describes the sign without naming it, so the text alternative of a
+// "which ornament is this?" prompt does not give the answer away.
+const ORNAMENT = {
+  trill: { code: "tr", looks: "the letters tr" },
+  upperMordent: { code: "mordent", looks: "a short zigzag" },
+  lowerMordent: { code: "mordentInverted", looks: "a short zigzag with a vertical stroke" },
+  turn: { code: "turn", looks: "a sideways S" },
+};
+
+// Articulation marks, also described by their look rather than their name.
+// A fermata sits above the note; the rest go on the notehead side.
+const ARTICULATION = {
+  staccato: { code: "a.", looks: "a dot" },
+  staccatissimo: { code: "av", looks: "a small wedge" },
+  tenuto: { code: "a-", looks: "a short line" },
+  accent: { code: "a>", looks: "a sideways wedge (>)" },
+  marcato: { code: "a^", looks: "an upright wedge (^)" },
+  fermata: { code: "a@a", looks: "an arc over a dot", above: true },
+};
+
+const BAR_STYLE = {
+  "repeat-begin": { type: "REPEAT_BEGIN", looks: "a thick then thin bar line with two dots after it" },
+  "repeat-end": { type: "REPEAT_END", looks: "a thin then thick bar line with two dots before it" },
+  double: { type: "DOUBLE", looks: "a double bar line" },
+  final: { type: "END", looks: "a thin then thick bar line" },
+};
+
+const TUPLET_NAME = { 2: "duplet", 3: "triplet", 4: "quadruplet", 5: "quintuplet", 6: "sextuplet", 7: "septuplet" };
+
+function asColumn(c) { return Array.isArray(c) ? c : [c]; }
+function columnsOf(list) { return (list || []).map(asColumn); }
+function voicesOf(spec) { return spec.voices ? spec.voices.map(columnsOf) : [columnsOf(spec.notes)]; }
+
+function escapeAttr(s) {
+  return String(s).replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+}
+
+// --- Text alternative (pure) ---------------------------------------------
+
+function noteName(n) { return M.spelledName(n, { unicode: false }) + n.octave; }
+
+function durationWord(head) {
+  return ["", "dotted ", "double-dotted "][head.dots || 0] + (DURATION_NAME[head.duration] || "crotchet");
+}
+
+function columnText(col, figures) {
+  const head = col[0];
+  let text;
+  if (head.gap) text = "a gap";
+  else if (head.rest) text = durationWord(head) + " rest";
+  else {
+    text = col.map(noteName).join(" and ");
+    if (head.duration) text += " " + durationWord(head);
+    if (head.grace) text = "small grace note " + noteName(head.grace.note) + (head.grace.slash ? " with a stroke through its stem" : "") + ", then " + text;
+    if (head.ornament) text += " with " + ORNAMENT[head.ornament].looks + " above";
+    if (head.articulation) text += " with " + ARTICULATION[head.articulation].looks;
+  }
+  if (head.text) text += " with the word " + head.text + " above";
+  if (head.dynamic) text += " marked " + head.dynamic;
+  if (head.mark) text += " (marked)";
+  if (head.tieToNext) text += " tied to the next";
+  if (figures && figures.length) text += " (figures " + figures.join(" ") + ")";
+  return text;
+}
+
+// Bar lines and tuplets belong to the first voice, figures to the lowest.
+function voiceText(columns, spec, first, lowest) {
+  const bars = new Set(first ? spec.barlines || [] : []);
+  const tupletCols = new Map();
+  (first ? spec.tuplets || [] : []).forEach(([a, b]) => {
+    const word = TUPLET_NAME[b - a + 1] || (b - a + 1) + "-note tuplet";
+    for (let i = a; i <= b; i++) tupletCols.set(i, word);
+  });
+  const items = [];
+  const styles = first ? spec.barStyles || {} : {};
+  if (first && spec.startBar) items.push(BAR_STYLE[spec.startBar].looks);
+  columns.forEach((col, i) => {
+    let t = columnText(col, lowest && spec.figures ? spec.figures[i] : null);
+    if (tupletCols.has(i)) t += " (" + tupletCols.get(i) + ")";
+    items.push(t);
+    if (i === columns.length - 1) return;
+    if (styles[i]) items.push(BAR_STYLE[styles[i]].looks);
+    else if (bars.has(i)) items.push("bar line");
+  });
+  if (first && spec.endBar) items.push(BAR_STYLE[spec.endBar].looks);
+  return items.join(", ");
+}
+
+const span = (a, b) => "notes " + (a + 1) + "-" + (b + 1);
+const isDynamicLetters = (text) => /^[pmfrsz]+$/.test(text);
+
+// "Treble clef, key signature 2 sharps. Notes: D4, F#4, A4."
+function describeStave(spec) {
+  const clef = spec.clef || "treble";
+  let head = clef.charAt(0).toUpperCase() + clef.slice(1) + " clef";
+  const sig = spec.keySignature;
+  if (sig && typeof sig.count === "number" && sig.count !== 0) {
+    const n = Math.abs(sig.count);
+    head += ", key signature " + n + " " + sig.type + (n > 1 ? "s" : "");
+  }
+  if (spec.timeSignature) head += ", time signature " + spec.timeSignature;
+  const parts = [head];
+  const voices = voicesOf(spec);
+  if (voices.length > 1) {
+    voices.forEach((v, i) => {
+      let which = "Voice " + (i + 1);
+      if (i === 0) which = "Upper voice";
+      else if (i === voices.length - 1) which = "Lower voice";
+      parts.push(which + ": " + voiceText(v, spec, i === 0, i === voices.length - 1));
+    });
+  } else if (voices[0].length) {
+    parts.push("Notes: " + voiceText(voices[0], spec, true, true));
+  }
+  if (spec.beams && spec.beams.length) {
+    parts.push("Beamed groups: " + spec.beams.map(([a, b]) => span(a, b)).join(", "));
+  }
+  spans(spec).forEach((s) => parts.push(s));
+  return parts.join(". ") + ".";
+}
+
+function spans(spec) {
+  const out = [];
+  (spec.slurs || []).forEach(([a, b]) => out.push("A curved line joins " + span(a, b)));
+  (spec.hairpins || []).forEach(([a, b, kind]) =>
+    out.push((kind === "dim" ? "A closing wedge (>)" : "An opening wedge (<)") + " under " + span(a, b)));
+  (spec.ottava || []).forEach(([a, b]) => out.push("8va and a dashed line over " + span(a, b)));
+  (spec.pedal || []).forEach(([a, b]) => out.push("Ped. and a bracket under " + span(a, b)));
+  (spec.voltas || []).forEach(([a, b, label, open]) =>
+    out.push("A " + (open ? "bracket open at its end" : "closed bracket") + " labelled " + label + " over " + span(a, b)));
+  return out;
+}
+
+function describe(spec) {
+  return M.spokenAccidentals(spec.staves ? describeStaves(spec) : describeStave(spec));
+}
+
+function describeStaves(spec) {
+  const kind = spec.brace ? "Grand staff" : spec.staves.length + " staves";
+  const names = ["Upper stave", "Lower stave"];
+  return kind + ". " + spec.staves.map((s, i) =>
+    (spec.staves.length === 2 ? names[i] : "Stave " + (i + 1)) + ": " + describeStave(s)).join(" ");
+}
+
+// --- Inline signs (pure) ------------------------------------------------
+
+// [SMuFL codepoint, drop, size]. Bravura is a scoring font: it registers
+// each sign against a staff whose bottom line is the baseline, so many signs
+// hang below it. `drop` is how far, in staff spaces, from the bBoxSW of
+// Bravura's metadata; one staff space is a quarter of the sign's em. A
+// dynamic's descender stays below the baseline, as text's does. Marks drawn
+// small for the staff take the full SIGN_EM, notes and tall signs a fraction.
+const SIGN_EM = 1.75;
+const NOTE = 0.72, ACC = 0.85, TALL = 0.5;
+const GLYPHS = {
+  breve: ["\uE1D0", 0.67, NOTE],
+  semibreve: ["\uE1D2", 0.55, NOTE],
+  minim: ["\uE1D3", 0.58, NOTE],
+  crotchet: ["\uE1D5", 0.56, NOTE],
+  quaver: ["\uE1D7", 0.55, NOTE],
+  semiquaver: ["\uE1D9", 0.55, NOTE],
+  demisemiquaver: ["\uE1DB", 0.55, NOTE],
+  "semibreve rest": ["\uE4E3", 0.54, NOTE],
+  "minim rest": ["\uE4E4", 0.01, NOTE],
+  "crotchet rest": ["\uE4E5", 1.5, NOTE],
+  "quaver rest": ["\uE4E6", 1, NOTE],
+  "semiquaver rest": ["\uE4E7", 2, NOTE],
+  "treble clef": ["\uE050", 2.63, TALL],
+  "bass clef": ["\uE062", 2.54, TALL],
+  "C clef": ["\uE05C", 2.02, TALL],
+  sharp: ["\uE262", 1.39, ACC],
+  flat: ["\uE260", 0.7, ACC],
+  natural: ["\uE261", 1.34, ACC],
+  "double sharp": ["\uE263", 0.5, ACC],
+  "double flat": ["\uE264", 0.7, ACC],
+  pianissimo: ["\uE52B", 0],
+  piano: ["\uE520", 0],
+  "mezzo-piano": ["\uE52C", 0],
+  "mezzo-forte": ["\uE52D", 0],
+  forte: ["\uE522", 0],
+  fortissimo: ["\uE52F", 0],
+  sforzando: ["\uE539", 0],
+  fortepiano: ["\uE534", 0],
+  "crescendo hairpin": ["\uE53E", 0],
+  "diminuendo hairpin": ["\uE53F", 0],
+  accent: ["\uE4A0", 0],
+  staccato: ["\uE4A2", 0],
+  tenuto: ["\uE4A4", 0],
+  staccatissimo: ["\uE4A6", 0.01],
+  marcato: ["\uE4AC", 0],
+  fermata: ["\uE4C0", 0.01],
+  trill: ["\uE566", 0.04],
+  turn: ["\uE567", 0],
+  "upper mordent": ["\uE56C", 0],
+  "lower mordent": ["\uE56D", 0.29],
+  acciaccatura: ["\uE560", 0.33, NOTE],
+  appoggiatura: ["\uE562", 0.32, NOTE],
+  segno: ["\uE047", 0.11, TALL],
+  coda: ["\uE048", 0.63, TALL],
+  "da capo": ["\uE046", 0.04, ACC],
+  "dal segno": ["\uE045", 0.04, ACC],
+  "start repeat": ["\uE040", 0, TALL],
+  "end repeat": ["\uE041", 0, TALL],
+  pedal: ["\uE650", 0.03, ACC],
+  "pedal release": ["\uE655", 0, ACC],
+  ottava: ["\uE511", 0.04, ACC],
+};
+const AUGMENTATION_DOT = "\uE1E7";
+const DOTTED = "dotted ";
+const DOTTABLE = new Set(Object.values(DURATION_NAME));
+
+function glyphNames() { return Object.keys(GLYPHS); }
+
+// `name` may carry a "dotted " prefix for note values and rests.
+// opts.fallback: text shown until the font is ready (default: the name).
+// opts.beside: the name is already printed next to the sign, so the sign is
+// hidden from screen readers and has no fallback of its own.
+function glyph(name, opts) {
+  const o = opts || {};
+  const dotted = name.startsWith(DOTTED);
+  const base = dotted ? name.slice(DOTTED.length) : name;
+  const entry = GLYPHS[base];
+  if (!entry || (dotted && !DOTTABLE.has(base.replace(/ rest$/, "")))) throw new Error("Unknown music glyph: " + name);
+  const [code, drop, size = 1] = entry;
+  const style = `vertical-align:${drop / 4}em;font-size:${+(SIGN_EM * size).toFixed(3)}em`;
+  const sign = `<span class="music-glyph-sign" aria-hidden="true" style="${style}">${code}${dotted ? AUGMENTATION_DOT : ""}</span>`;
+  if (o.beside) return `<span class="music-glyph" aria-hidden="true">${sign}</span>`;
+  const fallback = o.fallback === undefined ? name : o.fallback;
+  return `<span class="music-glyph" role="img" aria-label="${escapeAttr(name)}">${sign}`
+    + `<span class="music-glyph-fallback" aria-hidden="true">${escapeAttr(fallback)}</span></span>`;
+}
+
+function glyphBeside(name) { return glyph(name, { beside: true }); }
+
+// --- Placeholder (pure) --------------------------------------------------
+
+function staffHTML(spec) {
+  const label = escapeAttr(spec.label || describe(spec));
+  const json = escapeAttr(JSON.stringify(spec));
+  return `<div class="staff" role="img" aria-label="${label}" data-staff="${json}"></div>`;
+}
+
+// --- Loading -------------------------------------------------------------
+
+let _loading = null;
+let _ready = false;
+
+function isReady() { return _ready; }
+
+function injectVendor() {
+  return new Promise((resolve, reject) => {
+    const doc = globalThis.document;
+    if (!doc || !doc.head) { reject(new Error("No document to load VexFlow into")); return; }
+    const el = doc.createElement("script");
+    el.src = VENDOR_SRC;
+    el.onload = () => resolve();
+    el.onerror = () => reject(new Error("Could not load " + VENDOR_SRC));
+    doc.head.appendChild(el);
+  });
+}
+
+function load() {
+  if (_loading) return _loading;
+  _loading = (globalThis.VexFlow ? Promise.resolve() : injectVendor())
+    // The bundle registers both fonts from embedded data URIs on load;
+    // VexFlow.loadFonts would fetch second copies from a CDN.
+    .then(() => {
+      const fonts = globalThis.document && globalThis.document.fonts;
+      if (!fonts || !fonts.load) return; // jsdom: glyphs lay out from VexFlow's metrics
+      return Promise.all(FONTS.map((f) => fonts.load('16px "' + f + '"'))).catch(() => {});
+    })
+    .then(() => {
+      globalThis.VexFlow.setFonts(...FONTS);
+      _ready = true;
+      const root = globalThis.document && globalThis.document.documentElement;
+      if (root) root.classList.add("music-font");
+    });
+  _loading.catch(() => { _loading = null; });
+  return _loading;
+}
+
+// --- Drawing -------------------------------------------------------------
+
+function topLine(clef) { return M.diatonic(TOP_LINE[clef]); }
+
+function vfKey(n) { return n.letter.toLowerCase() + ACC_KEY[String(n.accidental)] + "/" + n.octave; }
+
+function vexKeySignature(sig) {
+  if (!sig || !sig.count) return null;
+  return sig.count > 0 ? SHARP_KEYS[sig.count] : FLAT_KEYS[-sig.count];
+}
+
+// "auto" judges each note on its own, printing an accidental wherever the
+// note departs from the key signature; "all" also prints accidentals the key
+// signature already supplies; "bar" follows engraving practice, where an
+// accidental lasts to the bar line, so a later note on the same line or space
+// needs a sign (a natural, say) only when it differs from the one in force.
+function accidentalTracker(sig, mode) {
+  let inForce = {};
+  return {
+    of(n) {
+      if (mode === "none") return null;
+      const keyAcc = M.keyAccidental(sig, n.letter);
+      if (mode === "all") return n.accidental === 0 && keyAcc === 0 ? null : ACC_CODE[String(n.accidental)];
+      if (mode !== "bar") return n.accidental === keyAcc ? null : ACC_CODE[String(n.accidental)];
+      const at = n.letter + n.octave;
+      const current = at in inForce ? inForce[at] : keyAcc;
+      inForce[at] = n.accidental;
+      return n.accidental === current ? null : ACC_CODE[String(n.accidental)];
+    },
+    newBar() { inForce = {}; },
   };
+}
 
-  // `looks` describes the sign without naming it, so the text alternative of a
-  // "which ornament is this?" prompt does not give the answer away.
-  const ORNAMENT = {
-    trill: { code: "tr", looks: "the letters tr" },
-    upperMordent: { code: "mordent", looks: "a short zigzag" },
-    lowerMordent: { code: "mordentInverted", looks: "a short zigzag with a vertical stroke" },
-    turn: { code: "turn", looks: "a sideways S" },
+function vexDuration(head) {
+  const d = head.duration === "breve" ? "1/2" : (head.duration || "q");
+  return d + "d".repeat(head.dots || 0);
+}
+
+function withDots(VF, note, head) {
+  for (let i = 0; i < (head.dots || 0); i++) VF.Dot.buildAndAttach([note], { all: true });
+  return note;
+}
+
+function graceGroup(VF, grace, clef, accidentals) {
+  const g = new VF.GraceNote({ keys: [vfKey(grace.note)], duration: "8", slash: !!grace.slash, clef });
+  const acc = accidentals.of(grace.note);
+  if (acc) g.addModifier(new VF.Accidental(acc), 0);
+  return new VF.GraceNoteGroup([g], true);
+}
+
+// `stem` is 1 (up) or -1 (down) for a voice sharing its stave, else null.
+function buildNote(VF, col, clef, accidentals, stem) {
+  const head = col[0];
+  const duration = vexDuration(head);
+  if (head.gap) return new VF.GhostNote({ duration });
+  if (head.rest) return withDots(VF, new VF.StaveNote({ keys: [REST_KEY[clef]], duration: duration + "r", clef }), head);
+  const opts = { keys: col.map(vfKey), duration, clef };
+  if (stem) opts.stemDirection = stem; else opts.autoStem = true;
+  const note = new VF.StaveNote(opts);
+  if (head.grace) note.addModifier(graceGroup(VF, head.grace, clef, accidentals), 0);
+  col.forEach((n, i) => {
+    const acc = accidentals.of(n);
+    if (acc) note.addModifier(new VF.Accidental(acc), i);
+  });
+  if (head.ornament) note.addModifier(new VF.Ornament(ORNAMENT[head.ornament].code), 0);
+  if (head.articulation) {
+    const art = ARTICULATION[head.articulation];
+    const below = !art.above && note.getStemDirection() === 1;
+    note.addModifier(new VF.Articulation(art.code).setPosition(below ? VF.Modifier.Position.BELOW : VF.Modifier.Position.ABOVE), 0);
+  }
+  if (head.text) {
+    note.addModifier(new VF.Annotation(head.text).setFont("Academico", 14, "normal", "italic")
+      .setVerticalJustification(VF.Annotation.VerticalJustify.TOP), 0);
+  }
+  if (head.dynamic) {
+    const letters = isDynamicLetters(head.dynamic);
+    note.addModifier(new VF.Annotation(head.dynamic).setFont("Academico", letters ? 16 : 14, letters ? "bold" : "normal", "italic")
+      .setVerticalJustification(VF.Annotation.VerticalJustify.BOTTOM), 0);
+  }
+  if (head.mark) {
+    note.addModifier(new VF.Annotation("*").setFont("Academico", 16, "bold")
+      .setVerticalJustification(VF.Annotation.VerticalJustify.TOP), 0);
+  }
+  return withDots(VF, note, head);
+}
+
+function timeSig(spec) {
+  const m = /^(\d+)\/(\d+)$/.exec(spec.timeSignature || "");
+  return m ? { numBeats: +m[1], beatValue: +m[2] } : { numBeats: 4, beatValue: 4 };
+}
+
+// Builds one stave's voices; `notes[v][c]` is the VexFlow note for column c.
+function buildStave(VF, spec) {
+  const clef = spec.clef || "treble";
+  const sig = spec.keySignature || null;
+  const mode = spec.accidentals || "auto";
+  const columns = voicesOf(spec);
+  const stemFor = (v) => (columns.length === 1 ? null : v === 0 ? 1 : -1);
+  const bars = new Set(spec.barlines || []);
+  const notes = columns.map((cols, v) => {
+    const accidentals = accidentalTracker(sig, mode);
+    return cols.map((col, c) => {
+      const note = buildNote(VF, col, clef, accidentals, stemFor(v));
+      if (v === 0 && bars.has(c)) accidentals.newBar();
+      return note;
+    });
+  });
+  const extras = [];
+
+  (spec.tuplets || []).forEach(([a, b, occupied]) => {
+    extras.push(new VF.Tuplet(notes[0].slice(a, b + 1), occupied ? { notesOccupied: occupied } : undefined));
+  });
+  (spec.beams || []).forEach(([a, b]) => extras.push(new VF.Beam(notes[0].slice(a, b + 1))));
+  columns.forEach((cols, v) => cols.forEach((col, c) => {
+    if (!col[0].tieToNext || !notes[v][c + 1]) return;
+    const count = Math.min(col.length, columns[v][c + 1].length);
+    const idx = Array.from({ length: count }, (_, i) => i);
+    extras.push(new VF.StaveTie({ firstNote: notes[v][c], lastNote: notes[v][c + 1], firstIndexes: idx, lastIndexes: idx }));
+  }));
+  const first = notes[0];
+  (spec.slurs || []).forEach(([a, b]) => {
+    const down = first[a].getStemDirection() === -1;
+    extras.push(new VF.Curve(first[a], first[b], down ? { invert: true } : {}));
+  });
+  (spec.hairpins || []).forEach(([a, b, kind]) => {
+    const pin = new VF.StaveHairpin({ firstNote: first[a], lastNote: first[b] },
+      kind === "dim" ? VF.StaveHairpin.type.DECRESC : VF.StaveHairpin.type.CRESC);
+    const inset = (c) => (columns[0][c][0].dynamic ? 16 : 0);
+    pin.setPosition(VF.Modifier.Position.BELOW)
+      .setRenderOptions({ height: 10, yShift: 0, leftShiftPx: inset(a), rightShiftPx: -inset(b) });
+    extras.push(pin);
+  });
+  (spec.ottava || []).forEach(([a, b]) => {
+    extras.push(new VF.TextBracket({ start: first[a], stop: first[b], text: "8", superscript: "va", position: VF.TextBracketPosition.TOP }));
+  });
+  (spec.pedal || []).forEach(([a, b]) => {
+    extras.push(new VF.PedalMarking([first[a], first[b]]).setType(VF.PedalMarking.type.MIXED));
+  });
+  const lowest = notes[notes.length - 1];
+  (spec.figures || []).forEach((figs, c) => {
+    if (!lowest[c] || !figs) return;
+    figs.forEach((f) => lowest[c].addModifier(new VF.Annotation(String(f)).setFont("Academico", 12)
+      .setVerticalJustification(VF.Annotation.VerticalJustify.BOTTOM), 0));
+  });
+
+  const ts = timeSig(spec);
+  const voices = notes.filter((list) => list.length).map((list, v) => {
+    const tickables = [];
+    list.forEach((n, c) => {
+      tickables.push(n);
+      if (v !== 0 || c >= list.length - 1) return;
+      const style = (spec.barStyles || {})[c];
+      if (style) tickables.push(new VF.BarNote(VF.BarlineType[BAR_STYLE[style].type]));
+      else if (bars.has(c)) tickables.push(new VF.BarNote());
+    });
+    return new VF.Voice(ts).setMode(VF.Voice.Mode.SOFT).addTickables(tickables);
+  });
+
+  // Vertical room: the highest and lowest pitch, in stave spaces from the top line.
+  let hi = 0, lo = 4;
+  columns.forEach((cols) => cols.forEach((col) => col.forEach((n) => {
+    if (col[0].rest || col[0].gap || !n.letter) return;
+    const steps = (topLine(clef) - M.diatonic(n)) / 2;
+    hi = Math.min(hi, steps);
+    lo = Math.max(lo, steps);
+  })));
+  const figureRows = Math.max(0, ...(spec.figures || []).map((f) => (f ? f.length : 0)));
+  const heads = columns.flatMap((cols) => cols.map((col) => col[0]));
+  const hasAbove = heads.some((h) => h.ornament || h.mark || h.text || h.articulation === "fermata")
+    || !!(spec.ottava || []).length || !!(spec.voltas || []).length;
+  const hasBelow = heads.some((h) => h.dynamic) || !!(spec.hairpins || []).length || !!(spec.pedal || []).length;
+  const signAbove = hasAbove ? 2.5 : 0;
+  const signBelow = hasBelow ? 3 : 0;
+  return {
+    spec, clef, sig, columns, notes, voices, extras,
+    above: Math.max(3.5, -hi + 3.5) + signAbove, below: Math.max(3.5, lo - 4 + 3.5) + figureRows * 1.6 + signBelow,
   };
+}
 
-  // Articulation marks, also described by their look rather than their name.
-  // A fermata sits above the note; the rest go on the notehead side.
-  const ARTICULATION = {
-    staccato: { code: "a.", looks: "a dot" },
-    staccatissimo: { code: "av", looks: "a small wedge" },
-    tenuto: { code: "a-", looks: "a short line" },
-    accent: { code: "a>", looks: "a sideways wedge (>)" },
-    marcato: { code: "a^", looks: "an upright wedge (^)" },
-    fermata: { code: "a@a", looks: "an arc over a dot", above: true },
-  };
+// Draws `spec` into `host` (replacing its content). Needs isReady().
+function render(host, spec) {
+  const VF = globalThis.VexFlow;
+  const specs = spec.staves || [spec];
+  const braced = !!(spec.staves && spec.brace);
+  const left = braced ? 26 : 4;
+  const built = specs.map((s) => buildStave(VF, s));
 
-  const BAR_STYLE = {
-    "repeat-begin": { type: "REPEAT_BEGIN", looks: "a thick then thin bar line with two dots after it" },
-    "repeat-end": { type: "REPEAT_END", looks: "a thin then thick bar line with two dots before it" },
-    double: { type: "DOUBLE", looks: "a double bar line" },
-    final: { type: "END", looks: "a thin then thick bar line" },
-  };
+  let y = 0;
+  const staves = built.map((b) => {
+    const top = y + (b.above - 4) * SPACE; // VexFlow puts the top line 4 spaces below the stave's y
+    const stave = new VF.Stave(left, top, 200);
+    if (b.spec.startBar) stave.setBegBarType(VF.BarlineType[BAR_STYLE[b.spec.startBar].type]);
+    if (b.spec.endBar) stave.setEndBarType(VF.BarlineType[BAR_STYLE[b.spec.endBar].type]);
+    stave.addClef(b.clef);
+    const key = vexKeySignature(b.sig);
+    if (key) stave.addKeySignature(key);
+    if (b.spec.timeSignature) stave.addTimeSignature(b.spec.timeSignature);
+    y += (b.above + 4 + b.below) * SPACE;
+    return stave;
+  });
+  const height = y;
 
-  const TUPLET_NAME = { 2: "duplet", 3: "triplet", 4: "quadruplet", 5: "quintuplet", 6: "sextuplet", 7: "septuplet" };
+  const allVoices = built.flatMap((b) => b.voices);
+  const formatter = new VF.Formatter();
+  built.forEach((b) => { if (b.voices.length) formatter.joinVoices(b.voices); });
+  const columnCount = Math.max(1, ...built.map((b) => Math.max(...b.columns.map((c) => c.length))));
+  const minWidth = allVoices.length ? formatter.preCalculateMinTotalWidth(allVoices) : 0;
+  const noteWidth = Math.max(minWidth * 1.25, columnCount * 34);
+  const startX = Math.max(...staves.map((s) => s.getNoteStartX()));
+  staves.forEach((s) => {
+    s.setNoteStartX(startX);
+    s.setWidth(startX - left + noteWidth + 18);
+  });
+  const width = left + staves[0].getWidth() + 4;
 
-  function asColumn(c) { return Array.isArray(c) ? c : [c]; }
-  function columnsOf(list) { return (list || []).map(asColumn); }
-  function voicesOf(spec) { return spec.voices ? spec.voices.map(columnsOf) : [columnsOf(spec.notes)]; }
-
-  function escapeAttr(s) {
-    return String(s).replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+  host.innerHTML = "";
+  const renderer = new VF.Renderer(host, VF.Renderer.Backends.SVG);
+  renderer.resize(width, height);
+  const ctx = renderer.getContext();
+  ctx.setFillStyle("currentColor");
+  ctx.setStrokeStyle("currentColor");
+  staves.forEach((s) => s.setContext(ctx).draw());
+  if (staves.length > 1) {
+    const types = braced ? ["brace", "singleLeft", "singleRight"] : ["singleLeft"];
+    types.forEach((t) => new VF.StaveConnector(staves[0], staves[staves.length - 1]).setType(t).setContext(ctx).draw());
   }
 
-  // --- Text alternative (pure) ---------------------------------------------
-
-  function noteName(n) { return M.spelledName(n, { unicode: false }) + n.octave; }
-
-  function durationWord(head) {
-    return ["", "dotted ", "double-dotted "][head.dots || 0] + (DURATION_NAME[head.duration] || "crotchet");
-  }
-
-  function columnText(col, figures) {
-    const head = col[0];
-    let text;
-    if (head.gap) text = "a gap";
-    else if (head.rest) text = durationWord(head) + " rest";
-    else {
-      text = col.map(noteName).join(" and ");
-      if (head.duration) text += " " + durationWord(head);
-      if (head.grace) text = "small grace note " + noteName(head.grace.note) + (head.grace.slash ? " with a stroke through its stem" : "") + ", then " + text;
-      if (head.ornament) text += " with " + ORNAMENT[head.ornament].looks + " above";
-      if (head.articulation) text += " with " + ARTICULATION[head.articulation].looks;
-    }
-    if (head.text) text += " with the word " + head.text + " above";
-    if (head.dynamic) text += " marked " + head.dynamic;
-    if (head.mark) text += " (marked)";
-    if (head.tieToNext) text += " tied to the next";
-    if (figures && figures.length) text += " (figures " + figures.join(" ") + ")";
-    return text;
-  }
-
-  // Bar lines and tuplets belong to the first voice, figures to the lowest.
-  function voiceText(columns, spec, first, lowest) {
-    const bars = new Set(first ? spec.barlines || [] : []);
-    const tupletCols = new Map();
-    (first ? spec.tuplets || [] : []).forEach(([a, b]) => {
-      const word = TUPLET_NAME[b - a + 1] || (b - a + 1) + "-note tuplet";
-      for (let i = a; i <= b; i++) tupletCols.set(i, word);
-    });
-    const items = [];
-    const styles = first ? spec.barStyles || {} : {};
-    if (first && spec.startBar) items.push(BAR_STYLE[spec.startBar].looks);
-    columns.forEach((col, i) => {
-      let t = columnText(col, lowest && spec.figures ? spec.figures[i] : null);
-      if (tupletCols.has(i)) t += " (" + tupletCols.get(i) + ")";
-      items.push(t);
-      if (i === columns.length - 1) return;
-      if (styles[i]) items.push(BAR_STYLE[styles[i]].looks);
-      else if (bars.has(i)) items.push("bar line");
-    });
-    if (first && spec.endBar) items.push(BAR_STYLE[spec.endBar].looks);
-    return items.join(", ");
-  }
-
-  const span = (a, b) => "notes " + (a + 1) + "-" + (b + 1);
-  const isDynamicLetters = (text) => /^[pmfrsz]+$/.test(text);
-
-  // "Treble clef, key signature 2 sharps. Notes: D4, F#4, A4."
-  function describeStave(spec) {
-    const clef = spec.clef || "treble";
-    let head = clef.charAt(0).toUpperCase() + clef.slice(1) + " clef";
-    const sig = spec.keySignature;
-    if (sig && typeof sig.count === "number" && sig.count !== 0) {
-      const n = Math.abs(sig.count);
-      head += ", key signature " + n + " " + sig.type + (n > 1 ? "s" : "");
-    }
-    if (spec.timeSignature) head += ", time signature " + spec.timeSignature;
-    const parts = [head];
-    const voices = voicesOf(spec);
-    if (voices.length > 1) {
-      voices.forEach((v, i) => {
-        let which = "Voice " + (i + 1);
-        if (i === 0) which = "Upper voice";
-        else if (i === voices.length - 1) which = "Lower voice";
-        parts.push(which + ": " + voiceText(v, spec, i === 0, i === voices.length - 1));
-      });
-    } else if (voices[0].length) {
-      parts.push("Notes: " + voiceText(voices[0], spec, true, true));
-    }
-    if (spec.beams && spec.beams.length) {
-      parts.push("Beamed groups: " + spec.beams.map(([a, b]) => span(a, b)).join(", "));
-    }
-    spans(spec).forEach((s) => parts.push(s));
-    return parts.join(". ") + ".";
-  }
-
-  function spans(spec) {
-    const out = [];
-    (spec.slurs || []).forEach(([a, b]) => out.push("A curved line joins " + span(a, b)));
-    (spec.hairpins || []).forEach(([a, b, kind]) =>
-      out.push((kind === "dim" ? "A closing wedge (>)" : "An opening wedge (<)") + " under " + span(a, b)));
-    (spec.ottava || []).forEach(([a, b]) => out.push("8va and a dashed line over " + span(a, b)));
-    (spec.pedal || []).forEach(([a, b]) => out.push("Ped. and a bracket under " + span(a, b)));
-    (spec.voltas || []).forEach(([a, b, label, open]) =>
-      out.push("A " + (open ? "bracket open at its end" : "closed bracket") + " labelled " + label + " over " + span(a, b)));
-    return out;
-  }
-
-  function describe(spec) {
-    return M.spokenAccidentals(spec.staves ? describeStaves(spec) : describeStave(spec));
-  }
-
-  function describeStaves(spec) {
-    const kind = spec.brace ? "Grand staff" : spec.staves.length + " staves";
-    const names = ["Upper stave", "Lower stave"];
-    return kind + ". " + spec.staves.map((s, i) =>
-      (spec.staves.length === 2 ? names[i] : "Stave " + (i + 1)) + ": " + describeStave(s)).join(" ");
-  }
-
-  // --- Inline signs (pure) ------------------------------------------------
-
-  // [SMuFL codepoint, drop, size]. Bravura is a scoring font: it registers
-  // each sign against a staff whose bottom line is the baseline, so many signs
-  // hang below it. `drop` is how far, in staff spaces, from the bBoxSW of
-  // Bravura's metadata; one staff space is a quarter of the sign's em. A
-  // dynamic's descender stays below the baseline, as text's does. Marks drawn
-  // small for the staff take the full SIGN_EM, notes and tall signs a fraction.
-  const SIGN_EM = 1.75;
-  const NOTE = 0.72, ACC = 0.85, TALL = 0.5;
-  const GLYPHS = {
-    breve: ["\uE1D0", 0.67, NOTE],
-    semibreve: ["\uE1D2", 0.55, NOTE],
-    minim: ["\uE1D3", 0.58, NOTE],
-    crotchet: ["\uE1D5", 0.56, NOTE],
-    quaver: ["\uE1D7", 0.55, NOTE],
-    semiquaver: ["\uE1D9", 0.55, NOTE],
-    demisemiquaver: ["\uE1DB", 0.55, NOTE],
-    "semibreve rest": ["\uE4E3", 0.54, NOTE],
-    "minim rest": ["\uE4E4", 0.01, NOTE],
-    "crotchet rest": ["\uE4E5", 1.5, NOTE],
-    "quaver rest": ["\uE4E6", 1, NOTE],
-    "semiquaver rest": ["\uE4E7", 2, NOTE],
-    "treble clef": ["\uE050", 2.63, TALL],
-    "bass clef": ["\uE062", 2.54, TALL],
-    "C clef": ["\uE05C", 2.02, TALL],
-    sharp: ["\uE262", 1.39, ACC],
-    flat: ["\uE260", 0.7, ACC],
-    natural: ["\uE261", 1.34, ACC],
-    "double sharp": ["\uE263", 0.5, ACC],
-    "double flat": ["\uE264", 0.7, ACC],
-    pianissimo: ["\uE52B", 0],
-    piano: ["\uE520", 0],
-    "mezzo-piano": ["\uE52C", 0],
-    "mezzo-forte": ["\uE52D", 0],
-    forte: ["\uE522", 0],
-    fortissimo: ["\uE52F", 0],
-    sforzando: ["\uE539", 0],
-    fortepiano: ["\uE534", 0],
-    "crescendo hairpin": ["\uE53E", 0],
-    "diminuendo hairpin": ["\uE53F", 0],
-    accent: ["\uE4A0", 0],
-    staccato: ["\uE4A2", 0],
-    tenuto: ["\uE4A4", 0],
-    staccatissimo: ["\uE4A6", 0.01],
-    marcato: ["\uE4AC", 0],
-    fermata: ["\uE4C0", 0.01],
-    trill: ["\uE566", 0.04],
-    turn: ["\uE567", 0],
-    "upper mordent": ["\uE56C", 0],
-    "lower mordent": ["\uE56D", 0.29],
-    acciaccatura: ["\uE560", 0.33, NOTE],
-    appoggiatura: ["\uE562", 0.32, NOTE],
-    segno: ["\uE047", 0.11, TALL],
-    coda: ["\uE048", 0.63, TALL],
-    "da capo": ["\uE046", 0.04, ACC],
-    "dal segno": ["\uE045", 0.04, ACC],
-    "start repeat": ["\uE040", 0, TALL],
-    "end repeat": ["\uE041", 0, TALL],
-    pedal: ["\uE650", 0.03, ACC],
-    "pedal release": ["\uE655", 0, ACC],
-    ottava: ["\uE511", 0.04, ACC],
-  };
-  const AUGMENTATION_DOT = "\uE1E7";
-  const DOTTED = "dotted ";
-  const DOTTABLE = new Set(Object.values(DURATION_NAME));
-
-  function glyphNames() { return Object.keys(GLYPHS); }
-
-  // `name` may carry a "dotted " prefix for note values and rests.
-  // opts.fallback: text shown until the font is ready (default: the name).
-  // opts.beside: the name is already printed next to the sign, so the sign is
-  // hidden from screen readers and has no fallback of its own.
-  function glyph(name, opts) {
-    const o = opts || {};
-    const dotted = name.startsWith(DOTTED);
-    const base = dotted ? name.slice(DOTTED.length) : name;
-    const entry = GLYPHS[base];
-    if (!entry || (dotted && !DOTTABLE.has(base.replace(/ rest$/, "")))) throw new Error("Unknown music glyph: " + name);
-    const [code, drop, size = 1] = entry;
-    const style = `vertical-align:${drop / 4}em;font-size:${+(SIGN_EM * size).toFixed(3)}em`;
-    const sign = `<span class="music-glyph-sign" aria-hidden="true" style="${style}">${code}${dotted ? AUGMENTATION_DOT : ""}</span>`;
-    if (o.beside) return `<span class="music-glyph" aria-hidden="true">${sign}</span>`;
-    const fallback = o.fallback === undefined ? name : o.fallback;
-    return `<span class="music-glyph" role="img" aria-label="${escapeAttr(name)}">${sign}`
-      + `<span class="music-glyph-fallback" aria-hidden="true">${escapeAttr(fallback)}</span></span>`;
-  }
-
-  function glyphBeside(name) { return glyph(name, { beside: true }); }
-
-  // --- Placeholder (pure) --------------------------------------------------
-
-  function staffHTML(spec) {
-    const label = escapeAttr(spec.label || describe(spec));
-    const json = escapeAttr(JSON.stringify(spec));
-    return `<div class="staff" role="img" aria-label="${label}" data-staff="${json}"></div>`;
-  }
-
-  // --- Loading -------------------------------------------------------------
-
-  let _loading = null;
-  let _ready = false;
-
-  function isReady() { return _ready; }
-
-  function injectVendor() {
-    return new Promise((resolve, reject) => {
-      const doc = global.document;
-      if (!doc || !doc.head) { reject(new Error("No document to load VexFlow into")); return; }
-      const el = doc.createElement("script");
-      el.src = VENDOR_SRC;
-      el.onload = () => resolve();
-      el.onerror = () => reject(new Error("Could not load " + VENDOR_SRC));
-      doc.head.appendChild(el);
-    });
-  }
-
-  function load() {
-    if (_loading) return _loading;
-    _loading = (global.VexFlow ? Promise.resolve() : injectVendor())
-      // The bundle registers both fonts from embedded data URIs on load;
-      // VexFlow.loadFonts would fetch second copies from a CDN.
-      .then(() => {
-        const fonts = global.document && global.document.fonts;
-        if (!fonts || !fonts.load) return; // jsdom: glyphs lay out from VexFlow's metrics
-        return Promise.all(FONTS.map((f) => fonts.load('16px "' + f + '"'))).catch(() => {});
-      })
-      .then(() => {
-        global.VexFlow.setFonts(...FONTS);
-        _ready = true;
-        const root = global.document && global.document.documentElement;
-        if (root) root.classList.add("music-font");
-      });
-    _loading.catch(() => { _loading = null; });
-    return _loading;
-  }
-
-  // --- Drawing -------------------------------------------------------------
-
-  function topLine(clef) { return M.diatonic(TOP_LINE[clef]); }
-
-  function vfKey(n) { return n.letter.toLowerCase() + ACC_KEY[String(n.accidental)] + "/" + n.octave; }
-
-  function vexKeySignature(sig) {
-    if (!sig || !sig.count) return null;
-    return sig.count > 0 ? SHARP_KEYS[sig.count] : FLAT_KEYS[-sig.count];
-  }
-
-  // "auto" judges each note on its own, printing an accidental wherever the
-  // note departs from the key signature; "all" also prints accidentals the key
-  // signature already supplies; "bar" follows engraving practice, where an
-  // accidental lasts to the bar line, so a later note on the same line or space
-  // needs a sign (a natural, say) only when it differs from the one in force.
-  function accidentalTracker(sig, mode) {
-    let inForce = {};
-    return {
-      of(n) {
-        if (mode === "none") return null;
-        const keyAcc = M.keyAccidental(sig, n.letter);
-        if (mode === "all") return n.accidental === 0 && keyAcc === 0 ? null : ACC_CODE[String(n.accidental)];
-        if (mode !== "bar") return n.accidental === keyAcc ? null : ACC_CODE[String(n.accidental)];
-        const at = n.letter + n.octave;
-        const current = at in inForce ? inForce[at] : keyAcc;
-        inForce[at] = n.accidental;
-        return n.accidental === current ? null : ACC_CODE[String(n.accidental)];
-      },
-      newBar() { inForce = {}; },
-    };
-  }
-
-  function vexDuration(head) {
-    const d = head.duration === "breve" ? "1/2" : (head.duration || "q");
-    return d + "d".repeat(head.dots || 0);
-  }
-
-  function withDots(VF, note, head) {
-    for (let i = 0; i < (head.dots || 0); i++) VF.Dot.buildAndAttach([note], { all: true });
-    return note;
-  }
-
-  function graceGroup(VF, grace, clef, accidentals) {
-    const g = new VF.GraceNote({ keys: [vfKey(grace.note)], duration: "8", slash: !!grace.slash, clef });
-    const acc = accidentals.of(grace.note);
-    if (acc) g.addModifier(new VF.Accidental(acc), 0);
-    return new VF.GraceNoteGroup([g], true);
-  }
-
-  // `stem` is 1 (up) or -1 (down) for a voice sharing its stave, else null.
-  function buildNote(VF, col, clef, accidentals, stem) {
-    const head = col[0];
-    const duration = vexDuration(head);
-    if (head.gap) return new VF.GhostNote({ duration });
-    if (head.rest) return withDots(VF, new VF.StaveNote({ keys: [REST_KEY[clef]], duration: duration + "r", clef }), head);
-    const opts = { keys: col.map(vfKey), duration, clef };
-    if (stem) opts.stemDirection = stem; else opts.autoStem = true;
-    const note = new VF.StaveNote(opts);
-    if (head.grace) note.addModifier(graceGroup(VF, head.grace, clef, accidentals), 0);
-    col.forEach((n, i) => {
-      const acc = accidentals.of(n);
-      if (acc) note.addModifier(new VF.Accidental(acc), i);
-    });
-    if (head.ornament) note.addModifier(new VF.Ornament(ORNAMENT[head.ornament].code), 0);
-    if (head.articulation) {
-      const art = ARTICULATION[head.articulation];
-      const below = !art.above && note.getStemDirection() === 1;
-      note.addModifier(new VF.Articulation(art.code).setPosition(below ? VF.Modifier.Position.BELOW : VF.Modifier.Position.ABOVE), 0);
-    }
-    if (head.text) {
-      note.addModifier(new VF.Annotation(head.text).setFont("Academico", 14, "normal", "italic")
-        .setVerticalJustification(VF.Annotation.VerticalJustify.TOP), 0);
-    }
-    if (head.dynamic) {
-      const letters = isDynamicLetters(head.dynamic);
-      note.addModifier(new VF.Annotation(head.dynamic).setFont("Academico", letters ? 16 : 14, letters ? "bold" : "normal", "italic")
-        .setVerticalJustification(VF.Annotation.VerticalJustify.BOTTOM), 0);
-    }
-    if (head.mark) {
-      note.addModifier(new VF.Annotation("*").setFont("Academico", 16, "bold")
-        .setVerticalJustification(VF.Annotation.VerticalJustify.TOP), 0);
-    }
-    return withDots(VF, note, head);
-  }
-
-  function timeSig(spec) {
-    const m = /^(\d+)\/(\d+)$/.exec(spec.timeSignature || "");
-    return m ? { numBeats: +m[1], beatValue: +m[2] } : { numBeats: 4, beatValue: 4 };
-  }
-
-  // Builds one stave's voices; `notes[v][c]` is the VexFlow note for column c.
-  function buildStave(VF, spec) {
-    const clef = spec.clef || "treble";
-    const sig = spec.keySignature || null;
-    const mode = spec.accidentals || "auto";
-    const columns = voicesOf(spec);
-    const stemFor = (v) => (columns.length === 1 ? null : v === 0 ? 1 : -1);
-    const bars = new Set(spec.barlines || []);
-    const notes = columns.map((cols, v) => {
-      const accidentals = accidentalTracker(sig, mode);
-      return cols.map((col, c) => {
-        const note = buildNote(VF, col, clef, accidentals, stemFor(v));
-        if (v === 0 && bars.has(c)) accidentals.newBar();
-        return note;
-      });
-    });
-    const extras = [];
-
-    (spec.tuplets || []).forEach(([a, b, occupied]) => {
-      extras.push(new VF.Tuplet(notes[0].slice(a, b + 1), occupied ? { notesOccupied: occupied } : undefined));
-    });
-    (spec.beams || []).forEach(([a, b]) => extras.push(new VF.Beam(notes[0].slice(a, b + 1))));
-    columns.forEach((cols, v) => cols.forEach((col, c) => {
-      if (!col[0].tieToNext || !notes[v][c + 1]) return;
-      const count = Math.min(col.length, columns[v][c + 1].length);
-      const idx = Array.from({ length: count }, (_, i) => i);
-      extras.push(new VF.StaveTie({ firstNote: notes[v][c], lastNote: notes[v][c + 1], firstIndexes: idx, lastIndexes: idx }));
-    }));
-    const first = notes[0];
-    (spec.slurs || []).forEach(([a, b]) => {
-      const down = first[a].getStemDirection() === -1;
-      extras.push(new VF.Curve(first[a], first[b], down ? { invert: true } : {}));
-    });
-    (spec.hairpins || []).forEach(([a, b, kind]) => {
-      const pin = new VF.StaveHairpin({ firstNote: first[a], lastNote: first[b] },
-        kind === "dim" ? VF.StaveHairpin.type.DECRESC : VF.StaveHairpin.type.CRESC);
-      const inset = (c) => (columns[0][c][0].dynamic ? 16 : 0);
-      pin.setPosition(VF.Modifier.Position.BELOW)
-        .setRenderOptions({ height: 10, yShift: 0, leftShiftPx: inset(a), rightShiftPx: -inset(b) });
-      extras.push(pin);
-    });
-    (spec.ottava || []).forEach(([a, b]) => {
-      extras.push(new VF.TextBracket({ start: first[a], stop: first[b], text: "8", superscript: "va", position: VF.TextBracketPosition.TOP }));
-    });
-    (spec.pedal || []).forEach(([a, b]) => {
-      extras.push(new VF.PedalMarking([first[a], first[b]]).setType(VF.PedalMarking.type.MIXED));
-    });
-    const lowest = notes[notes.length - 1];
-    (spec.figures || []).forEach((figs, c) => {
-      if (!lowest[c] || !figs) return;
-      figs.forEach((f) => lowest[c].addModifier(new VF.Annotation(String(f)).setFont("Academico", 12)
-        .setVerticalJustification(VF.Annotation.VerticalJustify.BOTTOM), 0));
-    });
-
-    const ts = timeSig(spec);
-    const voices = notes.filter((list) => list.length).map((list, v) => {
-      const tickables = [];
-      list.forEach((n, c) => {
-        tickables.push(n);
-        if (v !== 0 || c >= list.length - 1) return;
-        const style = (spec.barStyles || {})[c];
-        if (style) tickables.push(new VF.BarNote(VF.BarlineType[BAR_STYLE[style].type]));
-        else if (bars.has(c)) tickables.push(new VF.BarNote());
-      });
-      return new VF.Voice(ts).setMode(VF.Voice.Mode.SOFT).addTickables(tickables);
-    });
-
-    // Vertical room: the highest and lowest pitch, in stave spaces from the top line.
-    let hi = 0, lo = 4;
-    columns.forEach((cols) => cols.forEach((col) => col.forEach((n) => {
-      if (col[0].rest || col[0].gap || !n.letter) return;
-      const steps = (topLine(clef) - M.diatonic(n)) / 2;
-      hi = Math.min(hi, steps);
-      lo = Math.max(lo, steps);
-    })));
-    const figureRows = Math.max(0, ...(spec.figures || []).map((f) => (f ? f.length : 0)));
-    const heads = columns.flatMap((cols) => cols.map((col) => col[0]));
-    const hasAbove = heads.some((h) => h.ornament || h.mark || h.text || h.articulation === "fermata")
-      || !!(spec.ottava || []).length || !!(spec.voltas || []).length;
-    const hasBelow = heads.some((h) => h.dynamic) || !!(spec.hairpins || []).length || !!(spec.pedal || []).length;
-    const signAbove = hasAbove ? 2.5 : 0;
-    const signBelow = hasBelow ? 3 : 0;
-    return {
-      spec, clef, sig, columns, notes, voices, extras,
-      above: Math.max(3.5, -hi + 3.5) + signAbove, below: Math.max(3.5, lo - 4 + 3.5) + figureRows * 1.6 + signBelow,
-    };
-  }
-
-  // Draws `spec` into `host` (replacing its content). Needs isReady().
-  function render(host, spec) {
-    const VF = global.VexFlow;
-    const specs = spec.staves || [spec];
-    const braced = !!(spec.staves && spec.brace);
-    const left = braced ? 26 : 4;
-    const built = specs.map((s) => buildStave(VF, s));
-
-    let y = 0;
-    const staves = built.map((b) => {
-      const top = y + (b.above - 4) * SPACE; // VexFlow puts the top line 4 spaces below the stave's y
-      const stave = new VF.Stave(left, top, 200);
-      if (b.spec.startBar) stave.setBegBarType(VF.BarlineType[BAR_STYLE[b.spec.startBar].type]);
-      if (b.spec.endBar) stave.setEndBarType(VF.BarlineType[BAR_STYLE[b.spec.endBar].type]);
-      stave.addClef(b.clef);
-      const key = vexKeySignature(b.sig);
-      if (key) stave.addKeySignature(key);
-      if (b.spec.timeSignature) stave.addTimeSignature(b.spec.timeSignature);
-      y += (b.above + 4 + b.below) * SPACE;
-      return stave;
-    });
-    const height = y;
-
-    const allVoices = built.flatMap((b) => b.voices);
-    const formatter = new VF.Formatter();
-    built.forEach((b) => { if (b.voices.length) formatter.joinVoices(b.voices); });
-    const columnCount = Math.max(1, ...built.map((b) => Math.max(...b.columns.map((c) => c.length))));
-    const minWidth = allVoices.length ? formatter.preCalculateMinTotalWidth(allVoices) : 0;
-    const noteWidth = Math.max(minWidth * 1.25, columnCount * 34);
-    const startX = Math.max(...staves.map((s) => s.getNoteStartX()));
-    staves.forEach((s) => {
-      s.setNoteStartX(startX);
-      s.setWidth(startX - left + noteWidth + 18);
-    });
-    const width = left + staves[0].getWidth() + 4;
-
-    host.innerHTML = "";
-    const renderer = new VF.Renderer(host, VF.Renderer.Backends.SVG);
-    renderer.resize(width, height);
-    const ctx = renderer.getContext();
-    ctx.setFillStyle("currentColor");
-    ctx.setStrokeStyle("currentColor");
-    staves.forEach((s) => s.setContext(ctx).draw());
-    if (staves.length > 1) {
-      const types = braced ? ["brace", "singleLeft", "singleRight"] : ["singleLeft"];
-      types.forEach((t) => new VF.StaveConnector(staves[0], staves[staves.length - 1]).setType(t).setContext(ctx).draw());
-    }
-
-    if (allVoices.length) formatter.format(allVoices, noteWidth);
-    built.forEach((b, i) => {
-      b.voices.forEach((v) => v.draw(ctx, staves[i]));
-      b.extras.forEach((x) => x.setContext(ctx).draw());
-      b.notes.forEach((list, v) => list.forEach((n, c) => {
-        if (!b.columns[v][c][0].gap) return;
-        ctx.save();
-        ctx.setFont("Academico", 20, "bold");
-        ctx.fillText("?", n.getAbsoluteX() + 2, staves[i].getYForLine(2) + 7);
-        ctx.restore();
-      }));
-      drawVoltas(ctx, b, staves[i]);
-    });
-
-    const svg = host.querySelector("svg");
-    host.style.width = "";
-    host.style.height = "";
-    if (!host.getAttribute("style")) host.removeAttribute("style");
-    themeSvg(svg, width, height, spec.scale || 1);
-
-    const first = built[0], stave = staves[0];
-    const half = (stave.getYForLine(1) - stave.getYForLine(0)) / 2;
-    return {
-      svg, width, height,
-      heads: first.notes[0].map((n) => (n.noteHeads || []).map((h) => svg.querySelector("#vf-" + h.getAttribute("id")))),
-      columnX: first.notes[0].map((n) => n.getAbsoluteX()),
-      diatonicAt: (y) => topLine(first.clef) - Math.round((y - stave.getYForLine(0)) / half),
-      yForDiatonic: (d) => stave.getYForLine(0) + (topLine(first.clef) - d) * half,
-    };
-  }
-
-  // VexFlow's own Volta spans a whole stave; these span columns of one stave.
-  function drawVoltas(ctx, b, stave) {
-    const first = b.notes[0];
-    (b.spec.voltas || []).forEach(([a, z, label, open]) => {
-      const x0 = first[a].getAbsoluteX() - 10;
-      const x1 = z + 1 < first.length ? first[z + 1].getAbsoluteX() - 12 : stave.getX() + stave.getWidth();
-      const y = stave.getYForLine(0) - 2.2 * SPACE;
-      const hook = 1.4 * SPACE;
+  if (allVoices.length) formatter.format(allVoices, noteWidth);
+  built.forEach((b, i) => {
+    b.voices.forEach((v) => v.draw(ctx, staves[i]));
+    b.extras.forEach((x) => x.setContext(ctx).draw());
+    b.notes.forEach((list, v) => list.forEach((n, c) => {
+      if (!b.columns[v][c][0].gap) return;
       ctx.save();
-      ctx.beginPath();
-      ctx.moveTo(x0, y + hook);
-      ctx.lineTo(x0, y);
-      ctx.lineTo(x1, y);
-      if (!open) ctx.lineTo(x1, y + hook);
-      ctx.stroke();
-      ctx.setFont("Academico", 12, "bold");
-      ctx.fillText(label, x0 + 4, y + 11);
+      ctx.setFont("Academico", 20, "bold");
+      ctx.fillText("?", n.getAbsoluteX() + 2, staves[i].getYForLine(2) + 7);
       ctx.restore();
-    });
-  }
+    }));
+    drawVoltas(ctx, b, staves[i]);
+  });
 
-  // VexFlow hard-codes black on the root and stems and grey on ledger lines;
-  // the staff should take the surrounding text colour so both themes work.
-  const FIXED_INK = ["black", "#444"];
-  function themeSvg(svg, width, height, scale) {
-    [svg, ...svg.querySelectorAll("[fill], [stroke]")].forEach((e) => {
-      ["fill", "stroke"].forEach((a) => {
-        if (FIXED_INK.indexOf(e.getAttribute(a)) !== -1) e.setAttribute(a, "currentColor");
-      });
-    });
-    svg.removeAttribute("style");
-    svg.setAttribute("viewBox", `0 0 ${width} ${height}`);
-    svg.setAttribute("width", String(Math.round(width * DISPLAY_SCALE * scale)));
-    svg.setAttribute("height", String(Math.round(height * DISPLAY_SCALE * scale)));
-    svg.setAttribute("aria-hidden", "true");
-    svg.setAttribute("focusable", "false");
-  }
+  const svg = host.querySelector("svg");
+  host.style.width = "";
+  host.style.height = "";
+  if (!host.getAttribute("style")) host.removeAttribute("style");
+  themeSvg(svg, width, height, spec.scale || 1);
 
-  // --- Hydration -----------------------------------------------------------
-
-  function showFallback(el) {
-    el.setAttribute("data-rendered", "");
-    el.textContent = el.getAttribute("aria-label");
-    el.classList.add("staff-failed");
-  }
-
-  function drawPlaceholder(el) {
-    el.setAttribute("data-rendered", "");
-    try {
-      render(el, JSON.parse(el.getAttribute("data-staff")));
-    } catch (err) {
-      showFallback(el);
-      if (global.console) global.console.warn("Staff could not be drawn:", err);
-    }
-  }
-
-  function pending(root) {
-    const list = [];
-    if (root.matches && root.matches(".staff[data-staff]:not([data-rendered])")) list.push(root);
-    if (root.querySelectorAll) list.push(...root.querySelectorAll(".staff[data-staff]:not([data-rendered])"));
-    return list;
-  }
-
-  function hasGlyphs(root) {
-    return !!((root.matches && root.matches(".music-glyph")) || (root.querySelector && root.querySelector(".music-glyph")));
-  }
-
-  // One attempt: unlike a stave, a glyph is never marked done, so retrying
-  // after a failed load would inject the bundle again on every re-render.
-  let _glyphFontRequested = false;
-
-  function hydrate(root) {
-    if (root && !_ready && !_glyphFontRequested && hasGlyphs(root)) {
-      _glyphFontRequested = true;
-      load().catch(() => {});
-    }
-    const list = root ? pending(root) : [];
-    if (!list.length) return Promise.resolve();
-    if (_ready) {
-      list.forEach(drawPlaceholder);
-      return Promise.resolve();
-    }
-    return load().then(() => hydrate(root), () => pending(root).forEach(showFallback));
-  }
-
-  function autoHydrate(root) {
-    hydrate(root);
-    if (typeof global.MutationObserver !== "function") return null;
-    const obs = new global.MutationObserver(() => { hydrate(root); });
-    obs.observe(root, { childList: true, subtree: true });
-    return obs;
-  }
-
-  function staff(spec) {
-    const wrap = document.createElement("div");
-    wrap.innerHTML = staffHTML(spec);
-    const el = wrap.firstChild;
-    hydrate(el);
-    return el;
-  }
-
-  // Read-only one-octave piano keyboard (C4–C5) with specified MIDI keys lit.
-  // Uses the same CSS colour variables as the rest of the UI so it adapts to
-  // light/dark themes automatically.
-  function keyboardHTML(midiSet) {
-    const lit = new Set(midiSet);
-    const W = 22, WH = 66, BW = 14, BH = 40, PAD = 3;
-    // Eight white keys: C4 D4 E4 F4 G4 A4 B4 C5
-    const WHITE = [60, 62, 64, 65, 67, 69, 71, 72];
-    // Five black keys with their x-centre as a multiple of W from the left edge.
-    const BLACK = [
-      { midi: 61, xi: 0.65 },
-      { midi: 63, xi: 1.65 },
-      { midi: 66, xi: 3.65 },
-      { midi: 68, xi: 4.65 },
-      { midi: 70, xi: 5.65 },
-    ];
-    const W_TOTAL = 8 * W + 2 * PAD;
-    const H_TOTAL = WH + 2 * PAD;
-    const parts = [];
-
-    WHITE.forEach((midi, i) => {
-      const x = PAD + i * W;
-      const fill = lit.has(midi) ? "var(--accent)" : "var(--paper)";
-      parts.push(`<rect x="${x}" y="${PAD}" width="${W - 1}" height="${WH}" rx="2" `
-        + `fill="${fill}" stroke="var(--line-strong)" stroke-width="1"/>`);
-    });
-
-    BLACK.forEach(({ midi, xi }) => {
-      const x = Number((PAD + xi * W - BW / 2).toFixed(2));
-      const fill = lit.has(midi) ? "var(--accent)" : "var(--ink)";
-      parts.push(`<rect x="${x}" y="${PAD}" width="${BW}" height="${BH}" rx="2" fill="${fill}"/>`);
-    });
-
-    return `<svg class="piano-kb" viewBox="0 0 ${W_TOTAL} ${H_TOTAL}" `
-      + `width="${W_TOTAL}" height="${H_TOTAL}" style="max-width:100%;display:block" `
-      + `role="img" aria-hidden="true">`
-      + parts.join("") + `</svg>`;
-  }
-
-  const api = {
-    staff, staffHTML, glyph, glyphBeside, glyphNames, describe, hydrate, autoHydrate, load, isReady, render,
-    noteName, keyboardHTML, isDynamicLetters,
+  const first = built[0], stave = staves[0];
+  const half = (stave.getYForLine(1) - stave.getYForLine(0)) / 2;
+  return {
+    svg, width, height,
+    heads: first.notes[0].map((n) => (n.noteHeads || []).map((h) => svg.querySelector("#vf-" + h.getAttribute("id")))),
+    columnX: first.notes[0].map((n) => n.getAbsoluteX()),
+    diatonicAt: (y) => topLine(first.clef) - Math.round((y - stave.getYForLine(0)) / half),
+    yForDiatonic: (d) => stave.getYForLine(0) + (topLine(first.clef) - d) * half,
   };
+}
 
-  global.MTT = global.MTT || {};
-  global.MTT.notation = api;
-  if (typeof module !== "undefined" && module.exports) module.exports = api;
-})(typeof globalThis !== "undefined" ? globalThis : this);
+// VexFlow's own Volta spans a whole stave; these span columns of one stave.
+function drawVoltas(ctx, b, stave) {
+  const first = b.notes[0];
+  (b.spec.voltas || []).forEach(([a, z, label, open]) => {
+    const x0 = first[a].getAbsoluteX() - 10;
+    const x1 = z + 1 < first.length ? first[z + 1].getAbsoluteX() - 12 : stave.getX() + stave.getWidth();
+    const y = stave.getYForLine(0) - 2.2 * SPACE;
+    const hook = 1.4 * SPACE;
+    ctx.save();
+    ctx.beginPath();
+    ctx.moveTo(x0, y + hook);
+    ctx.lineTo(x0, y);
+    ctx.lineTo(x1, y);
+    if (!open) ctx.lineTo(x1, y + hook);
+    ctx.stroke();
+    ctx.setFont("Academico", 12, "bold");
+    ctx.fillText(label, x0 + 4, y + 11);
+    ctx.restore();
+  });
+}
+
+// VexFlow hard-codes black on the root and stems and grey on ledger lines;
+// the staff should take the surrounding text colour so both themes work.
+const FIXED_INK = ["black", "#444"];
+function themeSvg(svg, width, height, scale) {
+  [svg, ...svg.querySelectorAll("[fill], [stroke]")].forEach((e) => {
+    ["fill", "stroke"].forEach((a) => {
+      if (FIXED_INK.indexOf(e.getAttribute(a)) !== -1) e.setAttribute(a, "currentColor");
+    });
+  });
+  svg.removeAttribute("style");
+  svg.setAttribute("viewBox", `0 0 ${width} ${height}`);
+  svg.setAttribute("width", String(Math.round(width * DISPLAY_SCALE * scale)));
+  svg.setAttribute("height", String(Math.round(height * DISPLAY_SCALE * scale)));
+  svg.setAttribute("aria-hidden", "true");
+  svg.setAttribute("focusable", "false");
+}
+
+// --- Hydration -----------------------------------------------------------
+
+function showFallback(el) {
+  el.setAttribute("data-rendered", "");
+  el.textContent = el.getAttribute("aria-label");
+  el.classList.add("staff-failed");
+}
+
+function drawPlaceholder(el) {
+  el.setAttribute("data-rendered", "");
+  try {
+    render(el, JSON.parse(el.getAttribute("data-staff")));
+  } catch (err) {
+    showFallback(el);
+    if (globalThis.console) globalThis.console.warn("Staff could not be drawn:", err);
+  }
+}
+
+function pending(root) {
+  const list = [];
+  if (root.matches && root.matches(".staff[data-staff]:not([data-rendered])")) list.push(root);
+  if (root.querySelectorAll) list.push(...root.querySelectorAll(".staff[data-staff]:not([data-rendered])"));
+  return list;
+}
+
+function hasGlyphs(root) {
+  return !!((root.matches && root.matches(".music-glyph")) || (root.querySelector && root.querySelector(".music-glyph")));
+}
+
+// One attempt: unlike a stave, a glyph is never marked done, so retrying
+// after a failed load would inject the bundle again on every re-render.
+let _glyphFontRequested = false;
+
+function hydrate(root) {
+  if (root && !_ready && !_glyphFontRequested && hasGlyphs(root)) {
+    _glyphFontRequested = true;
+    load().catch(() => {});
+  }
+  const list = root ? pending(root) : [];
+  if (!list.length) return Promise.resolve();
+  if (_ready) {
+    list.forEach(drawPlaceholder);
+    return Promise.resolve();
+  }
+  return load().then(() => hydrate(root), () => pending(root).forEach(showFallback));
+}
+
+function autoHydrate(root) {
+  hydrate(root);
+  if (typeof globalThis.MutationObserver !== "function") return null;
+  const obs = new globalThis.MutationObserver(() => { hydrate(root); });
+  obs.observe(root, { childList: true, subtree: true });
+  return obs;
+}
+
+function staff(spec) {
+  const wrap = document.createElement("div");
+  wrap.innerHTML = staffHTML(spec);
+  const el = wrap.firstChild;
+  hydrate(el);
+  return el;
+}
+
+// Read-only one-octave piano keyboard (C4–C5) with specified MIDI keys lit.
+// Uses the same CSS colour variables as the rest of the UI so it adapts to
+// light/dark themes automatically.
+function keyboardHTML(midiSet) {
+  const lit = new Set(midiSet);
+  const W = 22, WH = 66, BW = 14, BH = 40, PAD = 3;
+  // Eight white keys: C4 D4 E4 F4 G4 A4 B4 C5
+  const WHITE = [60, 62, 64, 65, 67, 69, 71, 72];
+  // Five black keys with their x-centre as a multiple of W from the left edge.
+  const BLACK = [
+    { midi: 61, xi: 0.65 },
+    { midi: 63, xi: 1.65 },
+    { midi: 66, xi: 3.65 },
+    { midi: 68, xi: 4.65 },
+    { midi: 70, xi: 5.65 },
+  ];
+  const W_TOTAL = 8 * W + 2 * PAD;
+  const H_TOTAL = WH + 2 * PAD;
+  const parts = [];
+
+  WHITE.forEach((midi, i) => {
+    const x = PAD + i * W;
+    const fill = lit.has(midi) ? "var(--accent)" : "var(--paper)";
+    parts.push(`<rect x="${x}" y="${PAD}" width="${W - 1}" height="${WH}" rx="2" `
+      + `fill="${fill}" stroke="var(--line-strong)" stroke-width="1"/>`);
+  });
+
+  BLACK.forEach(({ midi, xi }) => {
+    const x = Number((PAD + xi * W - BW / 2).toFixed(2));
+    const fill = lit.has(midi) ? "var(--accent)" : "var(--ink)";
+    parts.push(`<rect x="${x}" y="${PAD}" width="${BW}" height="${BH}" rx="2" fill="${fill}"/>`);
+  });
+
+  return `<svg class="piano-kb" viewBox="0 0 ${W_TOTAL} ${H_TOTAL}" `
+    + `width="${W_TOTAL}" height="${H_TOTAL}" style="max-width:100%;display:block" `
+    + `role="img" aria-hidden="true">`
+    + parts.join("") + `</svg>`;
+}
+
+const api = {
+  staff, staffHTML, glyph, glyphBeside, glyphNames, describe, hydrate, autoHydrate, load, isReady, render,
+  noteName, keyboardHTML, isDynamicLetters,
+};
+
+export default api;

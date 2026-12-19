@@ -1,13 +1,12 @@
 import { describe, it, expect, vi } from "vitest";
 import { readFileSync, readdirSync, existsSync } from "node:fs";
-import { createRequire } from "node:module";
 import path from "node:path";
 import vm from "node:vm";
+import main from "../src/main.js";
 
 const root = path.join(__dirname, "..");
 const read = (p) => readFileSync(path.join(root, p), "utf8");
-const require = createRequire(import.meta.url);
-const { registerServiceWorker } = require(path.join(root, "src", "main.js"));
+const { registerServiceWorker } = main;
 
 const SCOPE = "https://example.test/app/";
 
