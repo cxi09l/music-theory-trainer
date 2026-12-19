@@ -54,7 +54,8 @@
  *   voltas?: Array<[number, number, string, boolean?]>,
  *   barStyles?: Object<number, string>, startBar?: string, endBar?: string,
  *   signature?: StaffNote[], signatureRoom?: number,
- *   tempo?: { duration: string, bpm: number }, multiRest?: number }} StaffSpec
+ *   tempo?: { duration: string, bpm: number }, multiRest?: number,
+ *   barNumber?: number }} StaffSpec
  * `voices` puts two voices on one stave (first stems up). `beams` ([first,
  * last] column indices, inclusive), `tuplets` ([first, last, notesOccupied?])
  * and `barlines` (a bar line after each listed column) index the first voice.
@@ -67,7 +68,8 @@
  * "repeat-end", "double" or "final". `signature` draws a key signature sign by
  * sign at the given places (a learner's attempt, right or wrong) in place of
  * `keySignature`, with room for at least `signatureRoom` signs. `tempo` prints
- * a metronome mark above the stave. `multiRest` fills an otherwise empty stave
+ * a metronome mark above the stave. `barNumber` prints the number of the
+ * stave's first bar above its start, for a system that continues a piece. `multiRest` fills an otherwise empty stave
  * with one rest lasting that many bars. A `timeSignature` of "C" or "C|"
  * draws the common-time or alla breve sign.
  *
@@ -598,6 +600,22 @@ function buildStave(VF, spec) {
   };
 }
 
+// Lays the voices out across `width`, or wider when they run past it, and
+// returns the width used. The formatter keeps every note's own minimum width
+// while spacing by duration, so a bar that mixes demisemiquavers with long
+// values can need more room than its minimum total suggests.
+function layOut(formatter, voices, width) {
+  if (!voices.length) return width;
+  formatter.format(voices, width);
+  const used = Math.max(...voices.flatMap((v) => v.getTickables()).map((t) => {
+    const tc = t.getTickContext();
+    return tc.getX() + tc.getWidth();
+  }));
+  if (used <= width) return width;
+  formatter.format(voices, used * 1.05);
+  return used * 1.05;
+}
+
 // Draws `spec` into `host` (replacing its content). Needs isReady().
 function render(host, spec) {
   const VF = globalThis.VexFlow;
@@ -617,6 +635,7 @@ function render(host, spec) {
     if (key) stave.addKeySignature(key);
     if (b.spec.timeSignature) stave.addTimeSignature(b.spec.timeSignature);
     if (b.spec.tempo) stave.setTempo(b.spec.tempo, 0);
+    if (b.spec.barNumber) stave.setMeasure(b.spec.barNumber);
     y += (b.above + 4 + b.below) * SPACE;
     return stave;
   });
@@ -628,7 +647,7 @@ function render(host, spec) {
   const columnCount = Math.max(1, ...built.map((b) => Math.max(...b.columns.map((c) => c.length))));
   const minWidth = allVoices.length ? formatter.preCalculateMinTotalWidth(allVoices) : 0;
   const restWidth = specs.some((s) => s.multiRest) ? 120 : 0;
-  const noteWidth = Math.max(minWidth * 1.25, columnCount * 34, restWidth);
+  const noteWidth = layOut(formatter, allVoices, Math.max(minWidth * 1.25, columnCount * 34, restWidth));
   const sigRoom = (b) => (b.spec.signature ? Math.max(b.spec.signature.length, b.spec.signatureRoom || 0) * SIG_STEP + 6 : 0);
   const sigX = staves.map((s) => s.getNoteStartX() + 4);
   const startX = Math.max(...staves.map((s, i) => s.getNoteStartX() + sigRoom(built[i])));
@@ -654,7 +673,6 @@ function render(host, spec) {
   }
 
   const signHeads = drawSignature(ctx, built[0], staves[0], sigX[0]);
-  if (allVoices.length) formatter.format(allVoices, noteWidth);
   built.forEach((b, i) => {
     b.voices.forEach((v) => v.draw(ctx, staves[i]));
     b.extras.forEach((x) => x.setContext(ctx).draw());

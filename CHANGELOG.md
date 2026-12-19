@@ -2,6 +2,23 @@
 
 ## Unreleased
 
+- Extract sets print eight bars of phrase-shaped music, in two systems of
+  four, as the sample papers do. A first phrase comes to rest away from the
+  key note in bar 4 and a second answers it, often opening the same way, over
+  a chord plan from the harmonised phrase engine. Each grade's extract uses
+  its own metres, and now and then a figure the grade adds: a triplet, a
+  duplet, demisemiquavers or a double-dotted quaver. A new dynamic often marks
+  where the second phrase begins. The Grade 5 piano extract has a real left
+  hand (bass and chords in turn, a waltz, a compound lilt or an Alberti
+  figure) under the tune. New parts ask where the first phrase ends, which
+  bar repeats bar 1, how the second phrase opens compared with the first,
+  and, at Grade 5 in C, G, D and F major, which cadence closes a phrase.
+  A mock paper sat before this change no longer rebuilds the same questions
+  from its seed, so its review shows the marks and the answers given, with a
+  note that the questions have changed.
+- Staves that mix very short and long notes no longer run off the right-hand
+  edge.
+
 - Aural tests now play music instead of bare scales and chords wherever the
   exam itself plays music. Questions on pulse, metre, dynamics,
   articulation, tempo, tonality, character, texture, structure, style,

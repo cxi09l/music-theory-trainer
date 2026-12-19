@@ -3,6 +3,7 @@ import RM from "../src/rhythm-model.js";
 import extractGen from "../src/content/generators/extract.js";
 import terminology from "../src/content/generators/terminology.js";
 import instruments from "../src/content/data/instruments.js";
+import phraseEngine from "../src/content/aural/phrase-engine.js";
 import { families } from "./choice-checks.js";
 import { staffSpecsIn } from "./staff-specs.js";
 
@@ -11,7 +12,21 @@ const { SECTION } = extractGen;
 const { termsUpTo, signsUpTo, writtenForm } = terminology;
 const SCOPE = curriculum.WRITTEN_SCOPE;
 const SETS = 200;
+const BARS = 8;
 const POSITION = { first: 0, second: 1, third: 2 };
+
+// One stave's systems as a single stave: notes, bar lines and spans run on.
+function joinStave(parts) {
+  const out = Object.assign({}, parts[0], { notes: [], barlines: [], slurs: [], hairpins: [], tuplets: [] });
+  parts.forEach((p) => {
+    const at = out.notes.length;
+    if (at) out.barlines.push(at - 1);
+    out.notes.push(...p.notes);
+    out.barlines.push(...(p.barlines || []).map((i) => i + at));
+    ["slurs", "hairpins", "tuplets"].forEach((f) => out[f].push(...(p[f] || []).map((r) => [r[0] + at, r[1] + at].concat(r.slice(2)))));
+  });
+  return out;
+}
 
 function sets(grade) {
   const id = `analysis.extract.g${grade}`;
@@ -19,12 +34,17 @@ function sets(grade) {
   const r = rng.create(`extract-${grade}`);
   return Array.from({ length: SETS }, () => {
     const q = topic.questions.forObjective(id, r);
-    const whole = staffSpecsIn(q.prompt)[0];
-    const staves = whole.staves || [whole];
+    const systems = staffSpecsIn(q.prompt);
+    const staves = (systems[0].staves || [systems[0]]).map((_, k) => joinStave(systems.map((sys) => (sys.staves || [sys])[k])));
+    const whole = systems[0].staves ? Object.assign({}, systems[0], { staves }) : staves[0];
     const parts = (kind) => q.extract.parts.filter((p) => p.kind === kind);
-    return { q, whole, spec: staves[0], staves, parts };
+    return { q, systems, whole, spec: staves[0], staves, parts };
   });
 }
+
+// A column's notes, lowest first for a chord.
+const heads = (c) => (Array.isArray(c) ? c : [c]);
+const head = (c) => heads(c)[0];
 
 // Note indices bar by bar.
 function bars(spec) {
@@ -37,9 +57,12 @@ function bars(spec) {
 }
 
 const midi = (n) => M.spelledToMidi(n);
-const sounding = (spec, bar) => bar.filter((i) => !spec.notes[i].rest);
-const rhythmOf = (spec, bar) => bar.map((i) => `${spec.notes[i].duration}.${spec.notes[i].dots}.${!!spec.notes[i].rest}`).join(" ");
-const allNotes = (staves) => staves.flatMap((s) => bars(s).flatMap((b, k) => sounding(s, b).map((i) => ({ n: s.notes[i], bar: k + 1 }))));
+const sounding = (spec, bar) => bar.filter((i) => !head(spec.notes[i]).rest);
+const inTuplet = (spec, i) => (spec.tuplets || []).some(([a, b]) => a <= i && i <= b);
+const rhythmOf = (spec, bar) => bar.map((i) => `${spec.notes[i].duration}.${spec.notes[i].dots}.${!!spec.notes[i].rest}.${inTuplet(spec, i)}`).join(" ");
+const notesOf = (spec, bar) => rhythmOf(spec, bar) + bar.map((i) => (spec.notes[i].rest ? "r" : `${midi(spec.notes[i])}${spec.notes[i].tieToNext ? "~" : ""}`)).join(" ");
+const allNotes = (staves) => staves.flatMap((s) => bars(s).flatMap((b, k) => sounding(s, b).flatMap((i) => heads(s.notes[i]).map((n) => ({ n, bar: k + 1 })))));
+const degreeOf = (q, n) => M.scale(q.meta.key, "major").findIndex((x) => x.letter === n.letter) + 1;
 const keyLabel = (q) => `${M.spelledName(M.parseSpelled(q.meta.key))} ${q.meta.mode}`;
 
 function noteAt(spec, place) {
@@ -79,7 +102,7 @@ describe.each([1, 2, 3, 4, 5])("Grade %i extract sets", (grade) => {
     all.forEach(({ q, whole }) => {
       const kinds = q.extract.parts.map((p) => p.kind);
       expect(new Set(kinds).size).toBe(kinds.length);
-      const marked = (whole.staves || [whole]).flatMap((s) => s.notes.filter((n) => n.mark));
+      const marked = (whole.staves || [whole]).flatMap((s) => s.notes.map(head).filter((n) => n.mark));
       expect(marked.length === 2).toBe(kinds.includes("marked"));
       if (kinds.includes("key")) {
         q.extract.parts.filter((p) => p.kind !== "key").forEach((p) => expect(p.prompt).not.toContain(keyLabel(q)));
@@ -112,18 +135,55 @@ describe.each([1, 2, 3, 4, 5])("Grade %i extract sets", (grade) => {
     expect([...seen].sort()).toEqual([...section.kinds].sort());
   });
 
-  it("fill every bar of every stave and end the melody on the key note, from the leading note", () => {
-    all.forEach(({ q, spec, staves }) => {
+  it("print eight full bars as two numbered systems of four, the melody ending on the key note", () => {
+    all.forEach(({ q, systems, spec, staves }) => {
       const { bar } = RM.metre(spec.timeSignature);
+      expect(systems).toHaveLength(2);
+      const tops = systems.map((sys) => (sys.staves || [sys])[0]);
+      expect(tops[0].timeSignature).toBe(spec.timeSignature);
+      expect(tops[1].timeSignature).toBeUndefined();
+      expect(tops[1].barNumber).toBe(5);
+      expect(tops.map((t) => t.endBar)).toEqual([undefined, "final"]);
       staves.forEach((s) => {
-        expect(bars(s)).toHaveLength(bars(spec).length);
-        bars(s).forEach((b) => expect(b.reduce((sum, i) => sum + RM.valueTicks(s.notes[i].duration, s.notes[i].dots), 0)).toBe(bar));
+        expect(bars(s)).toHaveLength(BARS);
+        const spans = RM.spans({ events: s.notes.map(head), tuplets: s.tuplets });
+        bars(s).forEach((b) => expect(spans[b[b.length - 1]][1] - spans[b[0]][0]).toBe(bar));
+        s.notes.forEach((c, i) => { if (head(c).tieToNext) expect(heads(s.notes[i + 1]).map(midi)).toEqual(heads(c).map(midi)); });
       });
-      const scale = M.scale(q.meta.key, q.meta.mode === "minor" ? "harmonicMinor" : "major");
-      const [last, before] = [spec.notes[spec.notes.length - 1], spec.notes[spec.notes.length - 2]];
-      expect(M.spelledName(last)).toBe(M.spelledName(scale[0]));
-      expect(M.spelledName(before)).toBe(M.spelledName(scale[6]));
-      expect(M.diatonic(last) - M.diatonic(before)).toBe(1);
+      expect(M.spelledName(spec.notes[spec.notes.length - 1])).toBe(M.spelledName(M.parseSpelled(q.meta.key)));
+    });
+  });
+
+  it("print a melody free of awkward intervals, in the key", () => {
+    all.forEach(({ q, spec }) => {
+      const notes = spec.notes.filter((n) => !n.rest).map(midi);
+      expect(phraseEngine.melodicFaults(notes, M.pitchClass(q.meta.key), q.meta.mode), JSON.stringify(spec.notes.map((n) => M.spelledName(n)))).toEqual([]);
+    });
+  });
+
+  it("keep every note on its stave or a ledger line beyond it", () => {
+    all.forEach(({ staves }) => staves.forEach((s) => {
+      const middle = { treble: 34, alto: 28, tenor: 26, bass: 22 }[s.clef];
+      s.notes.forEach((c) => heads(c).forEach((n) => { if (!n.rest) expect(Math.abs(M.diatonic(n) - middle), M.spelledName(n)).toBeLessThanOrEqual(5); }));
+    }));
+  });
+
+  it("write only tuplets and note values the grade knows", () => {
+    const words = { 3: "triplet", 2: "duplet" };
+    all.forEach(({ staves }) => staves.forEach((s) => {
+      (s.tuplets || []).forEach(([a, b]) => expect(SCOPE[grade].tuplets).toContain(words[b - a + 1]));
+      s.notes.forEach((c) => {
+        const n = head(c);
+        expect(SCOPE[grade][n.rest ? "rests" : "noteValues"], RM.valueName(n)).toContain(RM.valueName(n));
+      });
+    }));
+  });
+
+  it("show the raised 7th of a minor key it asks for", () => {
+    all.forEach(({ q, staves, parts }) => {
+      if (q.meta.mode !== "minor" || !parts("key").some((p) => !/scale of/.test(p.prompt))) return;
+      const raised = M.spelledName(M.scale(q.meta.key, "harmonicMinor")[6]);
+      expect(allNotes(staves).some(({ n }) => M.spelledName(n) === raised), raised).toBe(true);
     });
   });
 
@@ -136,6 +196,7 @@ describe.each([1, 2, 3, 4, 5])("Grade %i extract sets", (grade) => {
 
   it("tie notes of one pitch and slur different ones, and say which", () => {
     all.forEach(({ spec, parts }) => {
+      expect(spec.notes.every((n) => !Array.isArray(n))).toBe(true);
       spec.notes.forEach((n, i) => { if (n.tieToNext) expect(midi(spec.notes[i + 1])).toBe(midi(n)); });
       (spec.slurs || []).forEach(([a, b]) => expect(midi(spec.notes[a])).not.toBe(midi(spec.notes[b])));
       const tie = spec.notes.some((n) => n.tieToNext);
@@ -147,7 +208,8 @@ describe.each([1, 2, 3, 4, 5])("Grade %i extract sets", (grade) => {
     all.forEach(({ q, staves, parts }) => {
       const p = parts("marked")[0];
       if (!p) return;
-      const marked = staves.flatMap((s) => s.notes.filter((n) => n.mark));
+      const marked = staves.flatMap((s) => s.notes.filter((n) => head(n).mark));
+      marked.forEach((c) => expect(heads(c)).toHaveLength(1));
       const [low, high] = marked.sort((a, b) => midi(a) - midi(b));
       const iv = M.interval(low, high);
       checkAgainst(p, /is an? (.+)\.$/, (v) => v === (grade < 3 ? M.ordinal(iv.number) : iv.name));
@@ -183,7 +245,7 @@ describe.each([1, 2, 3, 4, 5])("Grade %i extract sets", (grade) => {
       const m = /(?:does|times) (\S+) appears? in the (right-hand part|left-hand part|melody|passage)/.exec(p.prompt);
       if (!m) return;
       const s = m[2] === "left-hand part" ? staves[1] : staves[0];
-      const n = s.notes.filter((x) => !x.rest && M.spelledName(x) === m[1]).length;
+      const n = s.notes.flatMap(heads).filter((x) => !x.rest && M.spelledName(x) === m[1]).length;
       checkAgainst(p, /is (\d+)\.$/, (v) => Number(v) === n);
     }));
   });
@@ -191,7 +253,7 @@ describe.each([1, 2, 3, 4, 5])("Grade %i extract sets", (grade) => {
   it("say which hand plays a note", () => {
     all.forEach(({ staves, parts }) => parts("hand").forEach((p) => {
       const [, bar, name] = /In bar (\d+), (?:which hand plays )?(\S+?)[?, ]/.exec(p.prompt);
-      const has = (s) => sounding(s, bars(s)[bar - 1]).some((i) => M.spelledName(s.notes[i]) === name);
+      const has = (s) => sounding(s, bars(s)[bar - 1]).some((i) => heads(s.notes[i]).some((n) => M.spelledName(n) === name));
       expect(has(staves[0])).not.toBe(has(staves[1]));
       checkAgainst(p, /by the (.+)\.$/, (v) => v === (has(staves[0]) ? "right hand" : "left hand"));
     }));
@@ -202,7 +264,7 @@ describe.each([1, 2, 3, 4, 5])("Grade %i extract sets", (grade) => {
       const m = /the (right-hand|left-hand) part of bars (\d+)-(\d+)/.exec(p.prompt);
       if (!m) return;
       const s = m[1] === "left-hand" ? staves[1] : staves[0];
-      const notes = [m[2], m[3]].flatMap((b) => sounding(s, bars(s)[b - 1])).map((i) => midi(s.notes[i]));
+      const notes = [m[2], m[3]].flatMap((b) => sounding(s, bars(s)[b - 1])).flatMap((i) => heads(s.notes[i]).map(midi));
       const [lo, hi] = [Math.min(...notes), Math.max(...notes)];
       checkAgainst(p, /on an? (.+)\.$/, (v) => {
         const [a, b] = instruments.SOUNDING_RANGES[v].map(([n, o]) => midi(M.parseSpelled(n, o)));
@@ -211,6 +273,42 @@ describe.each([1, 2, 3, 4, 5])("Grade %i extract sets", (grade) => {
         return false;
       });
     }));
+  });
+
+  it("end the first phrase in bar 4, short of the key note", () => {
+    all.forEach(({ q, spec, parts }) => parts("phrase").forEach((p) => {
+      const tonic = M.spelledPitchClass(M.spelledName(M.parseSpelled(q.meta.key)));
+      const last = (b) => { const notes = sounding(spec, bars(spec)[b - 1]); return M.spelledPitchClass(M.spelledName(spec.notes[notes[notes.length - 1]])); };
+      expect(last(4)).not.toBe(tonic);
+      expect(last(BARS)).toBe(tonic);
+      checkAgainst(p, /bar (\d+)\.$/, (v) => Number(v) === 4);
+    }));
+  });
+
+  it("name a cadence from the bass of its two bars, in a key the grade names cadences in", () => {
+    const seen = new Set();
+    all.forEach(({ q, staves, parts }) => parts("cadence").forEach((p) => {
+      expect(grade).toBe(5);
+      expect(q.meta.mode).toBe("major");
+      expect(SCOPE[grade].cadenceKeys).toContain(q.meta.key);
+      const [, from, to] = /bars (\d+)-(\d+)/.exec(p.prompt).map(Number);
+      const root = (b) => degreeOf(q, head(staves[1].notes[bars(staves[1])[b - 1][0]]));
+      const name = { "5-1": "perfect", "4-1": "plagal" }[`${root(from)}-${root(to)}`] || (root(to) === 5 ? "imperfect" : null);
+      seen.add(name);
+      checkAgainst(p, /is an? (.+)\.$/, (v) => v === `${name} cadence`);
+    }));
+    if (grade === 5) expect([...seen].sort()).toEqual(["imperfect", "perfect", "plagal"]);
+  });
+
+  it("compare the second phrase's opening with the first's, and find a bar repeated note for note", () => {
+    all.forEach(({ spec, parts }) => {
+      const b = bars(spec);
+      parts("repeat").forEach((p) => checkAgainst(p, /bar (\d+)\.$/, (v) => notesOf(spec, b[Number(v) - 1]) === notesOf(spec, b[0])));
+      parts("halves").forEach((p) => checkAgainst(p, /have (.+)\.$/, (v) => {
+        if (notesOf(spec, b[0]) === notesOf(spec, b[4])) return v === "the same notes and rhythm";
+        return v === (rhythmOf(spec, b[0]) === rhythmOf(spec, b[4]) ? "the same rhythm with different notes" : "different rhythms");
+      }));
+    });
   });
 
   it("describe a compound metre by its dotted beat", () => {

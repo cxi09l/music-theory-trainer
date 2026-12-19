@@ -4,7 +4,7 @@ import performance from "../src/content/aural/performance.js";
 import R from "../src/core/rng.js";
 import M from "../src/music.js";
 
-const { generatePhrase, melodicFaults, METRES, PLANS } = phraseEngine;
+const { generatePhrase, melodicFaults, spellNote, METRES, PLANS } = phraseEngine;
 
 const KEYS = { keys: ["C", "G", "D", "A", "F", "Bb", "Eb"], minorKeys: ["A", "E", "B", "D", "G", "C", "F#"] };
 const pc = (m) => ((m % 12) + 12) % 12;
@@ -96,6 +96,52 @@ describe("phrase engine", () => {
     const a = generatePhrase(R.create("same"), Object.assign({ metre: "6/8" }, KEYS));
     const b = generatePhrase(R.create("same"), Object.assign({ metre: "6/8" }, KEYS));
     expect(b).toEqual(a);
+  });
+});
+
+describe("phrase engine - written use", () => {
+  const MAJORS = ["C", "G", "D", "A", "E", "B", "F#", "C#", "F", "Bb", "Eb", "Ab", "Db", "Gb", "Cb"];
+  const MINORS = ["A", "E", "B", "F#", "C#", "G#", "D#", "A#", "D", "G", "C", "F", "Bb", "Eb", "Ab"];
+
+  it("spells every note of a key by its scale degree, the minor's raised 6th and 7th sharpened", () => {
+    const cases = MAJORS.map((key) => [key, "major", M.scale(key, "major", 4).slice(0, 7)])
+      .concat(MINORS.map((key) => [key, "minor", M.scale(key, "naturalMinor", 4).slice(0, 7)]))
+      .concat(MINORS.map((key) => [key, "minor", M.scale(key, "melodicMinorAsc", 4).slice(5, 7)]));
+    cases.forEach(([key, mode, notes]) => notes.forEach((n) => [-24, -12, 0, 12].forEach((shift) => {
+      const spelled = spellNote(M.spelledToMidi(n) + shift, key, mode);
+      expect(M.spelledName(spelled), `${key} ${mode}`).toBe(M.spelledName(n));
+      expect(M.spelledToMidi(spelled)).toBe(M.spelledToMidi(n) + shift);
+    })));
+    expect(() => spellNote(61, "C", "major")).toThrow();
+  });
+
+  it("fits its tune to given rhythms in any metre, within a given range", () => {
+    const rhythms = {
+      "5/8": [0.5, 0.5, 0.5, 0.5, 0.5], "7/4": [2, 1, 1, 1, 1, 1], "9/16": [0.75, 0.75, 0.75],
+      "2/2": [2, 1, 0.5, 0.5], "12/8": [1.5, 1, 0.5, 1.5, 1.5], "3/4": [1 / 3, 1 / 3, 1 / 3, 1, 1],
+    };
+    Object.entries(rhythms).forEach(([metre, bar]) => {
+      const rng = R.create(`rhythms-${metre}`);
+      for (let k = 0; k < 20; k++) {
+        const given = Array.from({ length: 8 }, (_, b) => (b % 4 === 3 ? [bar.reduce((x, y) => x + y, 0)] : bar));
+        const p = generatePhrase(rng, Object.assign({ metre, rhythms: given, range: [43, 60], accompaniment: "march" }, KEYS));
+        expect(p.bars).toBe(8);
+        expect(p.melody.durations).toEqual(given.flat());
+        p.melody.notes.forEach((n) => { expect(n).toBeGreaterThanOrEqual(43); expect(n).toBeLessThanOrEqual(60); });
+        expect(melodicFaults(p.melody.notes, p.tonicPc, p.mode)).toEqual([]);
+        const barLen = bar.reduce((x, y) => x + y, 0);
+        p.events.filter((e) => e.voice !== "melody").forEach((e) => expect(Math.floor(e.at / barLen + 1e-9)).toBe(Math.floor((e.at + e.beats) / barLen - 1e-9)));
+      }
+    });
+  });
+
+  it("opens an eight-bar answer with the first bar's notes when asked and the rhythms match", () => {
+    const rng = R.create("repeat-opening");
+    const given = [[1, 1, 1, 1], [2, 2], [1, 1, 2], [4], [1, 1, 1, 1], [1, 1, 2], [2, 1, 1], [4]];
+    for (let k = 0; k < 30; k++) {
+      const p = generatePhrase(rng, { rhythms: given, repeatOpening: true, key: "D" });
+      expect(p.melody.notes.slice(10, 14)).toEqual(p.melody.notes.slice(0, 4));
+    }
   });
 });
 

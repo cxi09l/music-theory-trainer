@@ -11,17 +11,23 @@
  * A `spec` looks like:
  *   {
  *     keys: ["C", "G"], minorKeys: ["A", "E"], mode: "major" | "minor" | "either",
- *     metre: "2/4" | "3/4" | "4/4" | "6/8",
+ *     metre: "2/4" | "3/4" | "4/4" | "6/8",   // or any other, given `rhythms`
  *     bars: 4 | 8,
+ *     rhythms: [[1, 0.5, 0.5], ...],    // the tune's rhythm, bar by bar
+ *     range: [62, 79],                  // the tune's lowest and highest MIDI notes
+ *     repeatOpening: true,              // the answering phrase opens like the first
+ *     innerCeiling: 67,                 // the highest inner chord note
  *     cadence: "perfect" | "imperfect" | "interrupted" | "plagal",
  *     accompaniment: "block" | "waltz" | "march" | "alberti" | "compound" | "none",
  *     plan: [1, 4, { degree: 5, seventh: true }, { degree: 1, inversion: 1 }],
  *     key: "D", mode: "minor",          // a fixed key instead of keys/minorKeys
  *     startNear: 67,                    // the tune's first note lies near this
  *   }
- * Only `keys` (or `key`) is required. A plan gives the chord of every bar and
- * replaces the stock progression for the cadence; its chords may add a 7th
- * or stand in first (1), second (2) or third (3) inversion. The
+ * Only `keys` (or `key`) is required. Rhythms are durations in crotchet
+ * beats, one list per bar, and fix the number of bars. A plan gives the
+ * chord of every bar and replaces the stock progression for the cadence; its
+ * chords may add a 7th or stand in first (1), second (2) or third (3)
+ * inversion. The
  * accompaniment defaults to the usual pattern for the metre (waltz in 3/4, a
  * quaver lilt in 6/8, bass-chord in 2/4 and 4/4).
  *
@@ -33,6 +39,7 @@
  */
 import M from "../../music.js";
 import melodyEngine from "./melody-engine.js";
+import RM from "../../rhythm-model.js";
 
 const MAJOR = M.scaleOffsets("major");
 const NATURAL_MINOR = M.scaleOffsets("naturalMinor");
@@ -53,6 +60,12 @@ const RHYTHMS = {
   "6/8": [[1, 0.5, 1, 0.5], [1.5, 1.5], [0.5, 0.5, 0.5, 1.5], [1.5, 1, 0.5], [1, 0.5, 0.5, 0.5, 0.5]],
 };
 
+// Beats per bar and the beat in crotchets, for any metre.
+function metreShape(metre) {
+  const m = RM.metre(metre);
+  return { beatsPerBar: m.bar / m.beat, beatUnit: m.beat / RM.TICKS_PER_CROTCHET };
+}
+
 const DEFAULT_ACCOMPANIMENT = { "2/4": "march", "3/4": "waltz", "4/4": "march", "6/8": "compound" };
 
 // Chords per bar for a four-bar phrase ending on each cadence, as scale
@@ -64,7 +77,8 @@ const PLANS = {
   plagal: [[1, 5, 4, 1], [1, 6, 4, 1], [1, 2, 4, 1]],
 };
 
-const MELODY_LOW = 62, MELODY_HIGH = 79;
+const MELODY_RANGE = [62, 79];
+const INNER_CEILING = 67;
 
 // Pitch classes of the triad on a 1-based scale degree. V in a minor key is
 // major (its 3rd is the raised 7th).
@@ -113,7 +127,8 @@ function plannedChords(rng, cadence, bars, mode) {
 // vary, and each cadence is a note held for the whole bar.
 function barRhythms(rng, metre, bars) {
   const palette = RHYTHMS[metre];
-  const barLen = METRES[metre].beatsPerBar * METRES[metre].beatUnit;
+  const { beatsPerBar, beatUnit } = metreShape(metre);
+  const barLen = beatsPerBar * beatUnit;
   const motif = rng.pick(palette);
   const out = [];
   for (let b = 0; b < bars; b++) {
@@ -125,19 +140,30 @@ function barRhythms(rng, metre, bars) {
 }
 
 // The tune: chord tones on every beat, stepwise notes between beats, ending
-// on the note the cadence asks for.
-function composeMelody(rng, tonicPc, mode, chords, rhythms, metre, cadence, startNear) {
-  const { beatUnit } = METRES[metre];
-  const plain = keyNotes(tonicPc, mode, MELODY_LOW, MELODY_HIGH, false);
-  const raisedNotes = keyNotes(tonicPc, mode, MELODY_LOW, MELODY_HIGH, true);
+// on the note the cadence asks for. With `repeatOpening`, an eight-bar
+// period's answering phrase opens with the first bar's notes when the two
+// bars share a rhythm and a chord.
+function composeMelody(rng, tonicPc, mode, chords, rhythms, metre, cadence, opts) {
+  const { beatUnit } = metreShape(metre);
+  const [lo, hi] = opts.range;
+  const plain = keyNotes(tonicPc, mode, lo, hi, false);
+  const raisedNotes = keyNotes(tonicPc, mode, lo, hi, true);
   const notes = [];
   const durations = [];
   const chordPcs = [];
   const bars = chords.length;
-  let prev = startNear == null ? null : startNear;
+  const sameRhythm = (a, b) => a.length === b.length && a.every((d, i) => Math.abs(d - b[i]) < 1e-9);
+  let prev = opts.startNear == null ? null : opts.startNear;
   rhythms.forEach(function (rhythm, b) {
     const { degree, seventh } = chords[b];
     const pcs = chordPitchClasses(tonicPc, mode, degree, seventh);
+    if (opts.repeatOpening && bars === 8 && b === 4 && degree === chords[0].degree && sameRhythm(rhythm, rhythms[0])) {
+      notes.push(...notes.slice(0, rhythm.length));
+      durations.push(...rhythm);
+      chordPcs.push(...rhythm.map(() => pcs));
+      prev = notes[notes.length - 1];
+      return;
+    }
     const overDominant = mode === "minor" && degree === 5;
     const pool = overDominant ? plain.filter((n) => n.deg !== 6).concat(raisedNotes.filter((n) => n.deg === 6)) : plain;
     let pos = 0;
@@ -149,7 +175,7 @@ function composeMelody(rng, tonicPc, mode, chords, rhythms, metre, cadence, star
       if (isLast) cands = finalNotes(pool, tonicPc, cadence, pcs);
       else if (endsHalf || onBeat) cands = pool.filter((n) => pcs.indexOf(pcOf(n.midi)) !== -1);
       else cands = pool;
-      const chosen = nearest(rng, cands, prev, onBeat ? 5 : 2);
+      const chosen = nearest(rng, cands, prev, onBeat ? 5 : 2, opts.range);
       notes.push(chosen.midi);
       durations.push(dur);
       chordPcs.push(pcs);
@@ -170,10 +196,10 @@ function finalNotes(pool, tonicPc, cadence, pcs) {
 
 // A candidate near the previous note: within `maxLeap` semitones when one
 // exists, a step preferred, and never the same note twice running unless it
-// is the only choice.
-function nearest(rng, cands, prev, maxLeap) {
+// is the only choice. The first note keeps away from the range's edges.
+function nearest(rng, cands, prev, maxLeap, [lo, hi]) {
   if (prev == null) {
-    const mid = cands.filter((n) => n.midi >= 64 && n.midi <= 74);
+    const mid = cands.filter((n) => n.midi >= lo + 2 && n.midi <= hi - 5);
     return rng.pick(mid.length ? mid : cands);
   }
   const moved = cands.filter((n) => n.midi !== prev);
@@ -241,12 +267,12 @@ function melodicFaults(notes, tonicPc, mode) {
 // Bass and inner chord notes for one bar.
 // The bass sounds the chord's root, or its 3rd, 5th or 7th in inversion; the
 // inner notes are the chord in close position under the tune.
-function voiceChord(tonicPc, mode, chord, below) {
+function voiceChord(tonicPc, mode, chord, below, innerCeiling) {
   const pcs = chordPitchClasses(tonicPc, mode, chord.degree, chord.seventh);
   let bass = 36 + pcs[chord.inversion || 0];
   while (bass < 41) bass += 12;
   while (bass > 52) bass -= 12;
-  const ceiling = Math.min(below - 3, 67);
+  const ceiling = Math.min(below - 3, innerCeiling);
   const inner = [];
   for (let m = ceiling; m >= 52 && inner.length < pcs.length; m--) {
     if (pcs.indexOf(pcOf(m)) !== -1) inner.unshift(m);
@@ -255,7 +281,7 @@ function voiceChord(tonicPc, mode, chord, below) {
 }
 
 function accompanimentEvents(pattern, voicing, barStart, metre) {
-  const { beatsPerBar, beatUnit } = METRES[metre];
+  const { beatsPerBar, beatUnit } = metreShape(metre);
   const barLen = beatsPerBar * beatUnit;
   const { bass, inner } = voicing;
   const ev = (at, beats, notes, voice) => ({ at: barStart + at, beats, notes, voice });
@@ -270,8 +296,8 @@ function accompanimentEvents(pattern, voicing, barStart, metre) {
     case "compound": {
       const out = [];
       for (let b = 0; b < beatsPerBar; b++) {
-        out.push(ev(b * 1.5, 1, [bass], "bass"));
-        out.push(ev(b * 1.5 + 1, 0.5, inner, "inner"));
+        out.push(ev(b * beatUnit, beatUnit * 2 / 3, [bass], "bass"));
+        out.push(ev(b * beatUnit + beatUnit * 2 / 3, beatUnit / 3, inner, "inner"));
       }
       return out;
     }
@@ -302,17 +328,21 @@ function chooseKey(rng, spec) {
 function generatePhrase(rng, spec) {
   const { key, mode } = chooseKey(rng, spec);
   const metre = spec.metre || "4/4";
-  const { beatsPerBar, beatUnit } = METRES[metre];
+  const { beatsPerBar, beatUnit } = metreShape(metre);
   const barLen = beatsPerBar * beatUnit;
-  const bars = spec.plan ? spec.plan.length : (spec.bars || 4);
+  let bars = spec.bars || 4;
+  if (spec.plan) bars = spec.plan.length;
+  if (spec.rhythms) bars = spec.rhythms.length;
+  if (spec.plan && spec.rhythms && spec.plan.length !== spec.rhythms.length) throw new Error("plan and rhythms differ in length");
   const cadence = spec.cadence || "perfect";
   const pattern = spec.accompaniment || DEFAULT_ACCOMPANIMENT[metre];
   const tonicPc = M.pitchClass(key);
   const chords = (spec.plan || plannedChords(rng, cadence, bars, mode)).map(asChord);
-  const rhythms = barRhythms(rng, metre, bars);
+  const rhythms = spec.rhythms || barRhythms(rng, metre, bars);
+  const opts = { range: spec.range || MELODY_RANGE, startNear: spec.startNear, repeatOpening: !!spec.repeatOpening };
   let tune;
   for (let attempt = 0; attempt < 60; attempt++) {
-    tune = composeMelody(rng, tonicPc, mode, chords, rhythms, metre, cadence, spec.startNear);
+    tune = composeMelody(rng, tonicPc, mode, chords, rhythms, metre, cadence, opts);
     tune.notes = melodicMinor(tune.notes, tune.chordPcs, tonicPc, mode);
     if (!melodicFaults(tune.notes, tonicPc, mode).length) break;
   }
@@ -329,7 +359,7 @@ function generatePhrase(rng, spec) {
     lowestByBar[b] = Math.min(...tune.notes.slice(first, first + r.length));
     first += r.length;
   });
-  const voicings = chords.map((c, b) => voiceChord(tonicPc, mode, c, lowestByBar[b]));
+  const voicings = chords.map((c, b) => voiceChord(tonicPc, mode, c, lowestByBar[b], spec.innerCeiling || INNER_CEILING));
   voicings.forEach(function (v, b) {
     const barPattern = b === bars - 1 && pattern !== "none" ? "block" : pattern;
     events.push(...accompanimentEvents(barPattern, v, b * barLen, metre));
@@ -344,6 +374,20 @@ function generatePhrase(rng, spec) {
   };
 }
 
-const api = { generatePhrase, melodicFaults, METRES, PLANS };
+const LETTERS = ["C", "D", "E", "F", "G", "A", "B"];
+
+// An in-key MIDI note written in `key`: the letter of its scale degree, so a
+// minor key's raised 6th and 7th are sharpened degrees (G♯ in A minor, never
+// A♭), with whatever accidental brings that letter to the pitch.
+function spellNote(midi, key, mode) {
+  const tonicPc = M.pitchClass(key);
+  const deg = DEGREE_OF[mode][pcOf(midi - tonicPc)];
+  if (deg == null) throw new Error(`MIDI ${midi} is outside ${key} ${mode}`);
+  const letter = LETTERS[(LETTERS.indexOf(key[0]) + deg) % 7];
+  const octave = Math.floor((midi - M.spelledToMidi(M.spelled(letter, 0, 0)) + 2) / 12);
+  return M.spelled(letter, midi - M.spelledToMidi(M.spelled(letter, 0, octave)), octave);
+}
+
+const api = { generatePhrase, melodicFaults, spellNote, METRES, PLANS };
 
 export default api;
