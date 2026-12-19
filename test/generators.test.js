@@ -272,7 +272,7 @@ describe("content generators - property/smoke tests", () => {
     let sawCadenceHarmony = false;
     for (let i = 0; i < 400; i++) {
       const q = topic.questions(r);
-      if (!/best harmonises the cadence/.test(q.prompt)) continue;
+      if (!/harmonises the cadence/.test(q.prompt)) continue;
       sawCadenceHarmony = true;
       const key = q.prompt.match(/<b>([A-G][#b]?) major<\/b>/)[1];
       const [m1, m2] = q.a11yText.match(/major: ([A-G](?: sharp| flat)?) then ([A-G](?: sharp| flat)?)\./).slice(1)

@@ -214,7 +214,9 @@
   /**
    * Per-grade demonstration state against the curriculum manifest. An objective
    * is assessable when at least one question family implements it, and secure
-   * when every implementing family has a confirmed card. `topics` only resolves
+   * when every implementing family has a confirmed card. A "partial" objective
+   * can be secured without its missing task forms; `partialSecure` counts those
+   * so the level detail can say so. `topics` only resolves
    * cards keyed by a topic id rather than an objective id; every manifest
    * objective counts whether or not its topic is passed.
    */
@@ -227,7 +229,7 @@
     const secureCards = {};
     manifest.forEach((entry) => {
       const g = (out[entry.stage] = out[entry.stage] || {
-        grade: entry.stage, total: 0, assessable: 0, secure: 0, attempted: 0, mastery: 0,
+        grade: entry.stage, total: 0, assessable: 0, secure: 0, partialSecure: 0, attempted: 0, mastery: 0,
       });
       g.total++;
       const cards = entry.implementations.map((family) => cardFor(family.objectiveId));
@@ -236,6 +238,7 @@
       if (cards.some((card) => S.evidence(card) > 0)) g.attempted++;
       if (!cards.every((card) => S.isConfirmed(card))) return;
       g.secure++;
+      if (entry.status === "partial") g.partialSecure++;
       (secureCards[g.grade] = secureCards[g.grade] || []).push(...cards);
     });
     Object.values(out).forEach((g) => { g.mastery = mean((secureCards[g.grade] || []).map(cardMastery)); });
@@ -278,6 +281,10 @@
     if (!level) parts.push("Building the Grade 1 foundations.");
     else if (level === cap) parts.push(`Solid through Grade ${level}, the highest level this app can currently assess.`);
     else parts.push(`Solid through Grade ${level}.`);
+    const partial = grades.filter((g) => g.grade <= level).reduce((sum, g) => sum + g.partialSecure, 0);
+    if (partial) {
+      parts.push(`${partial} of the objectives counted have no writing drill yet, so they are checked by recognising and calculating only.`);
+    }
     if (working) parts.push(`Working on Grade ${working.grade}.`);
     beyond.forEach((g) => parts.push(`Grade ${g.grade} building blocks: ${g.secure} of ${g.assessable}.`));
     return { level, cap, label, detail: parts.join(" "), grades: gm, beyond };
