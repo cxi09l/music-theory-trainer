@@ -22,6 +22,7 @@
 
 const KEY = "mtt.quiz-resume.v1";
 const MOCK_KEY = "mtt.mock-resume.v1";
+const AURAL_TEST_KEY = "mtt.aural-test-resume.v1";
 const MAX_AGE_MS = 24 * 60 * 60 * 1000;
 
 function getStore(store) {
@@ -72,6 +73,6 @@ function slot(key) {
   return { KEY: key, save, load, clear };
 }
 
-const api = Object.assign({ MAX_AGE_MS, MOCK_KEY, slot }, slot(KEY));
+const api = Object.assign({ MAX_AGE_MS, MOCK_KEY, AURAL_TEST_KEY, slot }, slot(KEY));
 
 export default api;

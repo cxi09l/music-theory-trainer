@@ -11,6 +11,7 @@
 import audioInput from "../../audio-input.js";
 import SG from "../../sing-grade.js";
 import answerModes from "./answer-modes.js";
+import takes from "./takes.js";
 import performedMode from "./performed.js";
 
 function sequenceMode() { return answerModes.byId("sequence"); }
@@ -22,7 +23,11 @@ function sequenceMode() { return answerModes.byId("sequence"); }
 //
 // Each phrase descriptor: { targets, durations, audioFn, autoPlayAndRespondMs,
 //   toleranceSemitones, useFlats, revealStaffHtml }
-function renderMultiEcho(view, q, C, ctx, onResult, lockPlayback) {
+//
+// opts.quiet (exam conditions) records each phrase's first take without
+// showing it and moves straight on to the next phrase.
+function renderMultiEcho(view, q, C, ctx, onResult, lockPlayback, opts) {
+  const quiet = !!(opts && opts.quiet);
   const phrases = q.micTask.phrases;
   const N = phrases.length;
   const ai = audioInput;
@@ -92,6 +97,14 @@ function renderMultiEcho(view, q, C, ctx, onResult, lockPlayback) {
       });
       stopActive();
 
+      if (quiet) {
+        if (idx < N - 1) { showPhrase(idx + 1); return; }
+        const { pass, quality } = SG.gradePhrases(phraseResults, { passFraction: sequenceMode().passFraction });
+        const details = phraseResults.map(function (r, i) { return "Phrase " + (i + 1) + ": " + (r.scoreDetail || "matched"); }).join("; ");
+        onResult(takes.verdict(q, pass), details, quality);
+        return;
+      }
+
       // Replace the "Score it / Try again" row with a navigation button.
       const actRow = panel.querySelector(".seq-btn-row");
       if (actRow) actRow.innerHTML = "";
@@ -113,7 +126,7 @@ function renderMultiEcho(view, q, C, ctx, onResult, lockPlayback) {
           .filter(Boolean).join("; ");
         row.appendChild(C.button("Score it", function () {
           onResult(
-            pass ? q.answer : q.choices.find(function (c) { return c !== q.answer; }),
+            takes.verdict(q, pass),
             details || null,
             quality
           );
@@ -121,7 +134,7 @@ function renderMultiEcho(view, q, C, ctx, onResult, lockPlayback) {
       }
 
       if (!actRow) panel.appendChild(row);
-    }, lockPlayback);
+    }, lockPlayback, opts);
   }
 
   showPhrase(0);

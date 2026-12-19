@@ -107,6 +107,6 @@ function forTopic(content, topicId) {
   return topic ? (topic.objectives || []).slice() : [];
 }
 
-const api = { STRANDS, TASK_KINDS, validQuestionMeta, validDefinition, define, tag, wrap, mix, attach, forTopic };
+const api = { STRANDS, TASK_KINDS, validQuestionMeta, validDefinition, define, tag, present, wrap, mix, attach, forTopic };
 
 export default api;

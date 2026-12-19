@@ -10,7 +10,7 @@ import auralHelpers from "../helpers.js";
 
 const { auralAudio: audio, later, auralGen, sequenceStaff, midiStaff, spellMelody,
   sightSingNotation, keyModeLabel, auralChoices: choices, makeSequenceTargets, melodyUsesFlats,
-  echoRespondMs, playParts } = auralHelpers;
+  echoRespondMs, playParts, leadFor } = auralHelpers;
 const { SING_TOLERANCE_ADVANCED, MELODY_SPECS, MULTI_PART_SPEC, MULTI_BEAT } = auralData;
 
 // Test 1C: Spot where the pitch change is (beginning or end).
@@ -26,11 +26,15 @@ function playChangePair(orig, mod, beatSec) {
 
 // Spot-where-the-change-is (exam-board 1C/3C): a generated phrase is played, then
 // repeated with one note altered near the beginning or the end.
+// Two bars counted in before a phrase of `m`, after its key chord and tonic.
+const changeLead = (m) => leadFor(m, m.tonicMidi, 2 * m.beatsPerBar, 0.5);
+
 function spotChangeQuestion(rng, specKey) {
   const m = auralGen().generateMelody(rng, MELODY_SPECS[specKey]);
   const c = auralGen().generateChange(rng, m, { allowRhythm: false });
   const dirWord = c.direction === "up" ? "higher" : "lower";
   return {
+    lead: changeLead(m),
     prompt: `Listen to this phrase played <strong>twice</strong>. One note is <strong>different</strong> the second time. Where is the change?`,
     audio: playChangePair(c.original, c.modified, 0.5),
     choices: choices(rng, "At the " + c.position, ["At the beginning", "At the end"], 2),
@@ -52,10 +56,12 @@ function multiEchoMelodyQuestion(rng, specKey, copy) {
   const beatSec = 0.55;
   const phrases = [];
   const phraseCount = copy.phraseCount || ECHO_PHRASE_COUNT;
+  // The examiner plays the key chord and the tonic before the first phrase,
+  // which starts on that tonic, and every phrase is in that key.
+  const first = auralGen().generateMelody(rng, Object.assign({}, MELODY_SPECS[specKey], { startsOn: "tonic" }));
+  const spec = Object.assign({}, MELODY_SPECS[specKey], { mode: first.mode, keys: [first.key], minorKeys: [first.key] });
   for (let i = 0; i < phraseCount; i++) {
-    // Each melody is generated from the shared RNG so the sequence is
-    // deterministic for the same seed.
-    const m = auralGen().generateMelody(rng, MELODY_SPECS[specKey]);
+    const m = i === 0 ? first : auralGen().generateMelody(rng, spec);
     const useFlats = melodyUsesFlats(m);
     const spelled = spellMelody(m);
     // Capture m by value in the IIFE so each audioFn closes over its own notes.
@@ -73,6 +79,7 @@ function multiEchoMelodyQuestion(rng, specKey, copy) {
   }
   return {
     prompt: copy.prompt,
+    lead: leadFor(first, first.notes[0], 2 * first.beatsPerBar, beatSec),
     // No top-level audio: each phrase plays within its own mic panel.
     micTask: {
       type: "multiEcho",
@@ -98,6 +105,7 @@ function changeTypeQuestion(rng, specKey) {
   const isPitch = c.kind === "pitch";
   const ans = isPitch ? "A pitch (note) change" : "A rhythm change";
   return {
+    lead: changeLead(m),
     prompt: `Listen to this phrase played <strong>twice</strong>. One thing is <strong>different</strong> the second time — is it the <em>pitch</em> (which note) or the <em>rhythm</em> (how long)?`,
     audio: playChangePair(c.original, c.modified, 0.5),
     choices: choices(rng, ans, ["A pitch (note) change", "A rhythm change"], 2),
@@ -140,6 +148,7 @@ function memorySingQuestion(rng, gradeLabel) {
   const useFlats = melodyUsesFlats(m);
   const spelled = spellMelody(m);
   return {
+    lead: leadFor(m, m.notes[0], 2 * m.beatsPerBar, beatSec),
     prompt: `Listen to this ${MODE_LABEL[m.mode]}-key melody, played <strong>twice</strong>. Then <strong>sing it back from memory</strong> - there is no score to read.`,
     audio: function () {
       const a = audio();
@@ -170,6 +179,7 @@ function g4SightSingQuestion(rng) {
   const spelled = spellMelody(m);
   return {
     prompt: `Listen to the tonic of <b>${m.key} major</b>, then <strong>sing each note</strong> shown in order. Start when you're ready.${sequenceStaff(spelled)}`,
+    lead: leadFor(m, null),
     audio: function () { audio().note(m.tonicMidi, 1.2); },
     micTask: {
       type: "sequence",
@@ -191,6 +201,7 @@ function g5SightSingQuestion(rng) {
   const spelled = spellMelody(m);
   return {
     prompt: `Listen to the tonic of <b>${m.key} major</b>, then <strong>sing each note</strong> shown in order. Take a moment to look before starting.${sequenceStaff(spelled)}`,
+    lead: leadFor(m, null),
     audio: function () { audio().note(m.tonicMidi, 1.2); },
     micTask: {
       type: "sequence",
@@ -214,6 +225,7 @@ function twoPartEchoQuestion(rng, voice, gradeLabel) {
   const which = voice === "top" ? "upper" : "lower";
   const useFlats = melodyUsesFlats(m);
   return {
+    lead: leadFor(m, target[0], 2 * m.beatsPerBar, MULTI_BEAT),
     prompt: `Listen to this two-part phrase, then sing back <strong>just the ${which} line</strong>. Your line stays hidden until afterwards - isolate it by ear.`,
     audio: playParts([m.notes, bottom], m.durations),
     micTask: {
@@ -237,6 +249,7 @@ function threePartEchoQuestion(rng) {
   const bottom = auralGen().generateCompanion(rng, { notes: mid, key: m.key, mode: m.mode }, { direction: "below", maxRange: 12 });
   const useFlats = melodyUsesFlats(m);
   return {
+    lead: leadFor(m, bottom[0], 2 * m.beatsPerBar, MULTI_BEAT),
     prompt: `Listen to this three-part phrase, then sing back <strong>just the lowest line</strong>. It stays hidden until afterwards - track it by ear.`,
     audio: playParts([m.notes, mid, bottom], m.durations),
     micTask: {
@@ -268,6 +281,7 @@ function g6SightSingQuestion(rng) {
   const useFlats = melodyUsesFlats(m);
   const keyLabel = keyModeLabel(m);
   return {
+    lead: leadFor(m, m.notes[0]),
     prompt: `Choose treble or bass clef. Listen to the tonic of <b>${keyLabel}</b> and the accompaniment, then <strong>sing each note</strong> shown. ${SOLO_TAKE_NOTE}`,
     audio: function () {
       const a = audio();
@@ -299,6 +313,7 @@ function g7SightSingQuestion(rng) {
   const useFlats = melodyUsesFlats(m);
   const keyLabel = keyModeLabel(m);
   return {
+    lead: leadFor(m, m.notes[0]),
     prompt: `Choose treble or bass clef. Listen to the tonic of <b>${keyLabel}</b> and the lower part, then <strong>sing the upper part</strong> shown. ${SOLO_TAKE_NOTE}`,
     audio: function () {
       const a = audio();
@@ -333,6 +348,7 @@ function g8SightSingQuestion(rng) {
   const useFlats = melodyUsesFlats(lower);
   const keyLabel = keyModeLabel(lower);
   return {
+    lead: leadFor(lower, lower.notes[0]),
     prompt: `Choose treble or bass clef. Listen to the tonic of <b>${keyLabel}</b> and the upper part, then <strong>sing the lower part</strong> shown. ${SOLO_TAKE_NOTE}`,
     audio: function () {
       const a = audio();

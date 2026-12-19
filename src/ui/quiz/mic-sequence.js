@@ -19,7 +19,7 @@ import takes from "./takes.js";
 import performedMode from "./performed.js";
 
 const { pianoInput, keyboardRange, capturePiano } = pianoCapture;
-const { micErrorMessage, BLEED_TEXT, watchBleed, silence, soundReady, micTake } = takes;
+const { micErrorMessage, BLEED_TEXT, watchBleed, silence, soundReady, micTake, playMusic, verdict, recordQuietly } = takes;
 
 // Fraction of a sung phrase's notes that must match (with the final note
 // landing) for the take to count as correct - graded credit so near-success
@@ -59,7 +59,11 @@ const PARTIAL_SCORE_MIN = 0.3;
 // alongside pitch; sight-singing tasks are graded on pitch only.
 //
 // task.targets = [{midi, name, staffHtml}, ...]
-function renderMicSequence(view, q, C, ctx, onResult, lockPlayback) {
+//
+// opts.quiet (exam conditions) records the first take without showing it,
+// and leaves out the piano practice step.
+function renderMicSequence(view, q, C, ctx, onResult, lockPlayback, opts) {
+  const quiet = !!(opts && opts.quiet);
   const task = q.micTask;
   const targets = task.targets;
   const N = targets.length;
@@ -184,13 +188,14 @@ function renderMicSequence(view, q, C, ctx, onResult, lockPlayback) {
       if (cancelPiano) cancelPiano();
       btn.disabled = true;
       result.hidden = true;
+      let leadMs = 0;
       if (hasAutoPlay) {
         if (!(await soundReady(ctx, status))) { btn.disabled = false; return; }
         status.textContent = "Listen carefully…";
-        try { q.audio(); } catch { /* ignore */ }
+        leadMs = playMusic(q);
       }
       cancelPiano = capturePiano(piano.source(), {
-        delayMs: hasAutoPlay ? task.autoPlayAndRespondMs : 0,
+        delayMs: hasAutoPlay ? task.autoPlayAndRespondMs + leadMs : 0,
         quietMs: PIANO_QUIET_MS,
         maxMs: MAX_LISTEN_MS,
         onStart: function () { status.textContent = "Play the phrase, then stop."; },
@@ -219,7 +224,7 @@ function renderMicSequence(view, q, C, ctx, onResult, lockPlayback) {
     box.appendChild(result);
     return box;
   }
-  panel.appendChild(pianoPracticeEl());
+  if (!quiet) panel.appendChild(pianoPracticeEl());
 
   function teardown() {
     take.teardown();
@@ -255,15 +260,19 @@ function renderMicSequence(view, q, C, ctx, onResult, lockPlayback) {
       html += `<p class="muted" style="font-size:.8em;margin:.3em 0 0">Pitch graded ${tolText}, in any octave${rhythmText}.</p>`;
     }
 
-    resultEl.innerHTML = html;
-    resultEl.hidden = false;
-
     // Graded credit: near-success earns the same "correct" the mastery model
     // records for a perfect take, so a 4-of-5 attempt promotes rather than
     // being punished like singing nothing.
     const pass = g.pass;
     let scoreDetail = null;
     if (!pass) scoreDetail = detected ? summaryParts.join(", ") + ". " + g.feedback : noTakeText;
+    if (quiet) {
+      take.stop();
+      recordQuietly(resultEl, startBtn, () => onResult(verdict(q, pass), scoreDetail || summaryParts.join(", "), g.quality));
+      return;
+    }
+    resultEl.innerHTML = html;
+    resultEl.hidden = false;
     const actRow = retryRow();
     actRow.appendChild(C.button("Score it", function () {
       take.stop();
@@ -271,7 +280,7 @@ function renderMicSequence(view, q, C, ctx, onResult, lockPlayback) {
       // step compares this against q.answer to grade the question. On a wrong
       // result also pass the component scores so the reveal can explain
       // *why* it was wrong instead of echoing the self-report sentinel answer.
-      onResult(pass ? q.answer : q.choices.find(function (c) { return c !== q.answer; }), scoreDetail, g.quality);
+      onResult(verdict(q, pass), scoreDetail, g.quality);
     }, { className: pass ? "" : "ghost" }));
     panel.appendChild(actRow);
   }
@@ -381,7 +390,7 @@ function renderMicSequence(view, q, C, ctx, onResult, lockPlayback) {
       // melody must finish sounding before the mic opens.
       startBtn.textContent = "▶ Playing…";
       statusEl.textContent = "Listen carefully…";
-      try { q.audio(); } catch { /* ignore */ }
+      const leadMs = playMusic(q);
 
       // Phase 2: after playback completes, open the mic during the silence.
       take.openTimer = globalThis.setTimeout(async function () {
@@ -396,7 +405,7 @@ function renderMicSequence(view, q, C, ctx, onResult, lockPlayback) {
         startBtn.textContent = "🎤 Sing now!";
         startBtn.classList.add("mic-singing");
         statusEl.textContent = "Sing the phrase — stop when done.";
-      }, task.autoPlayAndRespondMs);
+      }, task.autoPlayAndRespondMs + leadMs);
     } else {
       if (!(await beginListening())) return;
       startListening();

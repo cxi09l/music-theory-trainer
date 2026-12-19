@@ -79,6 +79,21 @@ function g7TimeSigQuestion(rng) {
   };
 }
 
+// The question an examiner asks once the music has been heard, about its
+// metre, with no further playing. Grades 1-6 name the time without its
+// signature; Grade 7 adds 6/8.
+const TIME_NAMES = { "2/4": "Two time", "3/4": "Three time", "4/4": "Four time", "6/8": "6/8 time" };
+function metreAskedQuestion(rng, metre, options) {
+  const ans = TIME_NAMES[metre];
+  return {
+    prompt: `Was the music in ${options.map((m) => TIME_NAMES[m].toLowerCase()).join(", ").replace(/, ([^,]*)$/, " or $1")}?`,
+    choices: choices(rng, ans, options.map((m) => TIME_NAMES[m]), options.length),
+    answer: ans,
+    explanation: `That was in <b>${metre}</b>: ${METRE_EVIDENCE[metre]}.`,
+    meta: meta("generalise", null),
+  };
+}
+
 // Tap the pulse of a passage: every beat, with a firmer tap on each
 // downbeat. Graded on tempo stability, tempo accuracy and accent placement,
 // so the passage keeps a strict tempo.
@@ -135,35 +150,34 @@ function rhythmVariants(bar) {
 // from a real piece, as long as its rhythm uses only the note values the
 // answer notation can show and varies enough to give two wrong answers.
 function clapExcerpts(compoundAllowed) {
-  return S.excerpts.matching("clap", (ex) => (compoundAllowed || ex.facts.clap.metre !== "6/8")
-    && ex.facts.clap.bars.flat().every((d) => BEAT_NAMES[d] != null)
-    && ex.facts.clap.bars.reduce((n, bar) => n + rhythmVariants(bar).length, 0) >= 2);
+  return S.excerpts.matching("clap", (ex) => (compoundAllowed || ex.facts.clap.metre !== "6/8") && clappable(ex.facts.clap.bars));
 }
 
 function clapBackQuestion(rng, grade, allowCompound) {
   const excerpts = grade >= 4 ? clapExcerpts(allowCompound) : [];
   const stage = S.chooseStage(rng, grade, S.withTransfer(["generalise"], excerpts));
-  let signature, beatsPerBar, bars, notes, compound, stim = null, bpm = 120;
-  if (stage === "transfer") {
-    const ex = pick(rng, excerpts);
-    stim = S.excerptStimulus(ex);
-    signature = ex.facts.clap.metre;
-    compound = signature === "6/8";
-    beatsPerBar = compound ? 3 : Number(signature.split("/")[0]);
-    bars = ex.facts.clap.bars;
-    notes = ex.facts.clap.notes;
-    bpm = ex.tempo.bpm;
-  } else {
-    compound = allowCompound && rng.int(0, 3) === 3;
-    beatsPerBar = compound ? 3 : pick(rng, [2, 3, 4]);
-    signature = compound ? "6/8" : `${beatsPerBar}/4`;
-    const patterns = compound ? CLAP_RHYTHM_PATTERNS_68 : CLAP_RHYTHM_PATTERNS[beatsPerBar];
-    const one = pick(rng, patterns);
-    bars = [one, one];
-    notes = tuneFor(rng, bars[0].concat(bars[1]));
-  }
+  if (stage === "transfer") return excerptClap(rng, pick(rng, excerpts), stage);
+  const compound = allowCompound && rng.int(0, 3) === 3;
+  const beatsPerBar = compound ? 3 : pick(rng, [2, 3, 4]);
+  const patterns = compound ? CLAP_RHYTHM_PATTERNS_68 : CLAP_RHYTHM_PATTERNS[beatsPerBar];
+  const one = pick(rng, patterns);
+  const bars = [one, one];
+  return clapQuestion(rng, { signature: compound ? "6/8" : `${beatsPerBar}/4`, bars,
+    notes: tuneFor(rng, bars[0].concat(bars[1])), crotchetSec: 0.5, stage, stim: null });
+}
+
+function excerptClap(rng, ex, stage) {
+  return clapQuestion(rng, { signature: ex.facts.clap.metre, bars: ex.facts.clap.bars, notes: ex.facts.clap.notes,
+    crotchetSec: 60 / ex.tempo.bpm, stage, stim: S.excerptStimulus(ex) });
+}
+
+// Clap back two bars of a tune: `bars` are its note lengths in crotchets,
+// bar by bar, and `notes` its pitches.
+function clapQuestion(rng, { signature, bars, notes, crotchetSec, stage, stim }) {
+  const compound = signature === "6/8";
+  const beatsPerBar = compound ? 3 : Number(signature.split("/")[0]);
   const durations = [].concat(...bars);
-  const beatSec = Math.min(0.6, 60 / bpm);
+  const beatSec = Math.min(0.6, crotchetSec);
   const label = (bs) => bs.map((b) => patternGlyphs(b)).join(" &nbsp;|&nbsp; ");
   const answer = `<b>${signature}</b>: ${label(bars)}`;
   const distractors = rhythmVariants(bars[0]).map((v) => [v, bars[1]])
@@ -180,6 +194,45 @@ function clapBackQuestion(rng, grade, allowCompound) {
   };
 }
 
+// Whether two bars of note lengths can be clapped back: every value is one
+// the answer notation shows, and there are at least two wrong answers.
+function clappable(bars) {
+  return bars.flat().every((d) => BEAT_NAMES[d] != null)
+    && bars.reduce((n, bar) => n + rhythmVariants(bar).length, 0) >= 2;
+}
+
+// The tune of a generated score, bar by bar: note lengths and pitches.
+function melodyBars(score) {
+  const barLen = score.beatsPerBar * (score.beatUnit || 1);
+  const bars = [];
+  score.events.filter((e) => e.voice === "melody").forEach(function (e) {
+    const b = Math.floor(e.at / barLen + 1e-9);
+    (bars[b] = bars[b] || { durations: [], notes: [] });
+    bars[b].durations.push(e.beats);
+    bars[b].notes.push(e.notes[0]);
+  });
+  return bars;
+}
+
+// The exam's clap-back for a piece: two bars of its tune, unharmonised.
+// From a generated piece the first two clappable bars of its tune; from an
+// excerpt the clap-back extract of `clapEx`, which comes from the same
+// piece. Null if the tune has no two clappable bars in a row.
+function pieceClapQuestion(rng, p, clapEx) {
+  if (clapEx) return excerptClap(rng, clapEx, "transfer");
+  const score = p.stim.score;
+  const bars = melodyBars(score);
+  for (let b = 0; b + 1 < bars.length; b++) {
+    const pair = [bars[b], bars[b + 1]];
+    if (!pair.every(Boolean) || !clappable(pair.map((x) => x.durations))) continue;
+    const shift = p.perf.transpose || 0;
+    return clapQuestion(rng, { signature: p.facts.metre, bars: pair.map((x) => x.durations),
+      notes: pair.flatMap((x) => x.notes).map((n) => n + shift),
+      crotchetSec: 60 / p.perf.tempo.bpm / (score.beatUnit || 1), stage: "generalise", stim: p.stim });
+  }
+  return null;
+}
+
 function g4ClapBackQuestion(grade) { return (rng) => clapBackQuestion(rng, grade, false); }
 function g7ClapBackQuestion(rng) { return clapBackQuestion(rng, 7, true); }
 
@@ -192,8 +245,8 @@ function simpleMetreQuestions(grade) {
 
 // Initial Test B practice: echo one of the two required phrases at a time.
 // Each phrase is two bars in three or four time.
-function g0EchoClapQuestion(rng) {
-  const beatsPerBar = pick(rng, [3, 4]);
+function g0EchoClapQuestion(rng, fixedBeatsPerBar) {
+  const beatsPerBar = fixedBeatsPerBar || pick(rng, [3, 4]);
   const beatSec = 0.6;
   const patterns = CLAP_RHYTHM_PATTERNS[beatsPerBar];
   const firstBar = pick(rng, patterns);
@@ -210,11 +263,13 @@ function g0EchoClapQuestion(rng) {
     choices: choices(rng, ans, distractors, 3),
     answer: ans,
     explanation: `That rhythm was ${patternGlyphs(firstBar)} | ${patternGlyphs(secondBar)} in ${beatsPerBar}/4. Clap the long and short notes exactly as you heard them, feeling the start of each bar.`,
+    lead: { chord: null, note: null, beats: 2 * beatsPerBar, beatSec },
     meta: meta("generalise", null, "atomic"),
   };
 }
 
 const api = { metreQuestion, g1PulseTapQuestion, g3PulseTapQuestion, g7TimeSigQuestion, simpleMetreQuestions,
-  g7ClapBackQuestion, g0PulseClapQuestion, g0EchoClapQuestion };
+  g7ClapBackQuestion, g0PulseClapQuestion, g0EchoClapQuestion, metreAskedQuestion, pieceClapQuestion, clappable,
+  TIME_NAMES };
 
 export default api;

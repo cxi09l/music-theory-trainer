@@ -860,6 +860,17 @@ footer.note { text-align: center; color: var(--ink-faint); font-size: .82rem; pa
 .mock-sections { list-style: none; margin: 0 auto; padding: 0; max-width: 320px; }
 .mock-sections li { display: flex; justify-content: space-between; gap: 12px; padding: 2px 0; border-bottom: 1px solid var(--line); }
 .mock-sections li span:last-child { font-variant-numeric: tabular-nums; color: var(--ink-soft); }
+.aural-test-list { text-align: left; margin: 8px auto 0; max-width: 560px; padding-left: 1.4em; }
+.aural-test-list li { margin: 4px 0; }
+.aural-test-mic { font-size: .9em; }
+.aural-test-entry { margin-bottom: 16px; }
+.aural-test-play { align-items: center; }
+.aural-test-hearings { margin: 0; }
+.aural-test-item { margin: 18px 0; }
+.aural-test-taken { margin: 8px 0 0; }
+.aural-test-self { margin-top: 10px; }
+.aural-test-self summary { cursor: pointer; color: var(--ink-soft); }
+.aural-test-chances { font-size: .85em; margin: 4px 0 0; }
 .mock-past { grid-template-columns: 48px 1fr auto auto; }
 .mock-past-actions { display: flex; gap: 6px; }
 .mock-bar {

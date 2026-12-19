@@ -186,6 +186,24 @@ const G7_CADENCE_PAIRS = [
 function pairLabel(pair) {
   return `${chordNameLabel(pair[0])} - ${chordNameLabel(pair[1])}`;
 }
+// The Roman numerals of a pair or progression written for a major key, in
+// `mode`. V and V7 stand in both modes, since a minor key takes its dominant
+// from the harmonic minor.
+function romansIn(key, mode, romans) {
+  return romans.map((r) => (/^V7?$/.test(r) ? r : M.romanNumeral(key, mode, M.romanDegree(r))));
+}
+
+// The key chord, a pause, then `chords` one after another as a group; with
+// `singly`, each chord again on its own with a pause after it, for naming.
+function chordsAfterKeyChord(tonicChord, chords, singly) {
+  const ev = (at, notes) => ({ at, beats: 1.1, notes, vel: 0.6, sound: 1 });
+  const list = [ev(0, tonicChord)];
+  let at = 2;
+  chords.forEach((c) => { list.push(ev(at, c)); at += 1.3; });
+  if (singly) chords.forEach((c) => { at += 2.5; list.push(ev(at, c)); });
+  return function () { audio().events(list, 1); };
+}
+
 function g7ChordCadenceQuestion(rng) {
   const key = pick(rng, MAJOR_KEYS);
   const chosen = pick(rng, G7_CADENCE_PAIRS);
@@ -199,6 +217,47 @@ function g7ChordCadenceQuestion(rng) {
     choices: choices(rng, ans, distractors, 4),
     answer: ans,
     explanation: `That was <b>${ans}</b> - ${chosen.gloss}. In the exam you may answer with the Roman numerals (${chosen.pair[0]}-${chosen.pair[1]}), the technical names (${technicalName(chosen.pair[0])}, ${technicalName(chosen.pair[1])}), or the letter-name chords - all three are accepted.`,
+  };
+}
+
+// exam-board 7C(i)-(ii): one phrase in a major or minor key whose cadence is
+// named, then the two chords that formed it, played as a pair after the key
+// chord. The cadence and the chords are the same.
+function g7CadenceAndChords(rng) {
+  const minor = rng.bool();
+  const mode = minor ? "minor" : "major";
+  const key = pick(rng, minor ? MINOR_KEYS : MAJOR_KEYS);
+  const chosen = pick(rng, G7_CADENCE_PAIRS);
+  const romans = romansIn(key, mode, chosen.pair);
+  const type = cadenceOf(romans);
+  const stim = S.phrase(rng, { key, mode, plan: planEnding(rng, romans), cadence: type, metre: pick(rng, ["3/4", "4/4"]), accompaniment: "block" });
+  const tonicChord = keyChord(key, mode, M.romanNumeral(key, mode, 1));
+  const ans = pairLabel(romans);
+  return {
+    cadence: cadenceAsked(rng, stim, key, mode, type, 3, tonicChord),
+    chords: {
+      prompt: `The key chord of <b>${key} ${mode}</b> sounds, then the two chords that formed that cadence, as a pair. Name both chords, in order.`,
+      audio: chordsAfterKeyChord(tonicChord, romans.map((r) => keyChord(key, mode, r)), false),
+      choices: choices(rng, ans, G7_CADENCE_PAIRS.filter((p) => p !== chosen).map((p) => pairLabel(romansIn(key, mode, p.pair))), 4),
+      answer: ans,
+      explanation: `That was <b>${ans}</b> - ${chosen.gloss}, the same two chords that closed the phrase.`,
+      meta: meta("generalise", stim),
+    },
+  };
+}
+
+// A cadence question on a generated phrase in `key` and `mode`, from the
+// first `count` cadence types, with the key chord played first.
+function cadenceAsked(rng, stim, key, mode, type, count, tonicChord) {
+  const pool = cadencesIn(key, mode).slice(0, count);
+  const c = pool.find((x) => x.type === type);
+  return {
+    prompt: `The key chord of <b>${key} ${mode}</b> sounds first, then a phrase. Which <strong>cadence</strong> ends it?`,
+    audio: withKeyChord(tonicChord, stim, PHRASE_PERF),
+    choices: choices(rng, c.label, pool.map((x) => x.label), count),
+    answer: c.label,
+    explanation: c.explanation,
+    meta: meta("generalise", stim),
   };
 }
 
@@ -274,6 +333,7 @@ function modulationQuestion(rng, grade) {
     answer: move.label,
     explanation: `${move.label}: listen for <b>${move.accidentalNote}</b> ${where}, the note that tells you the new key has arrived, confirmed by the perfect cadence that ends there. The dominant, the subdominant and the relative minor are the three most common moves from a major key.${S.credit(stim)}`,
     meta: meta(stage, stim),
+    lead: { chord: keyChord(key, "major", "I") },
   };
 }
 
@@ -326,6 +386,7 @@ function minorModulationQuestion(rng, grade) {
     answer: move.label,
     explanation: move.explanation + S.credit(stim),
     meta: meta(stage, stim),
+    lead: { chord: keyChord(key, "minor", "i") },
   };
 }
 
@@ -343,31 +404,66 @@ const G8_CADENTIAL_PROGRESSIONS = [
   { seq: ["I", "IV", "V"], gloss: "ending on an imperfect cadence" },
   { seq: ["I", "ii", "V"], gloss: "ending on an imperfect cadence" },
   { seq: ["I", "V", "vi"], gloss: "ending on an interrupted cadence" },
+  { seq: ["I", "IV", "I"], gloss: "ending on a plagal cadence" },
+  { seq: ["vi", "IV", "I"], gloss: "ending on a plagal cadence approached from the submediant" },
 ];
 // Assign each chord in a progression a position from the Grade 8 vocabulary
-// (IV, V7 and vi only ever offer "a", so they stay in root position).
+// (IV, V7 and vi only ever offer "a", so they stay in root position). The
+// chord a cadence closes on stands in root position, as a cadence's goal
+// does.
 function positionsFor(rng, seq) {
-  return seq.map((r) => pick(rng, G8_CHORD_POSITIONS[r]));
+  return seq.map((r, i) => (i === seq.length - 1 ? "a" : pick(rng, G8_CHORD_POSITIONS[r])));
 }
 function positionedProgressionLabel(seq, positions) {
   return seq.map((r, i) => positionedChordLabel(r, positions[i])).join(" - ");
 }
-function g8ChordProgressionQuestion(rng) {
+// A cadential progression in a major key, its positions, and the phrase it
+// closes.
+function g8Progression(rng) {
   const key = pick(rng, MAJOR_KEYS);
   const chosen = pick(rng, G8_CADENTIAL_PROGRESSIONS);
   const positions = positionsFor(rng, chosen.seq);
+  const plan = [{ degree: 1 }].concat(chosen.seq.map((r, i) => chordFromRoman(r, positions[i])));
+  const stim = S.phrase(rng, { key, mode: "major", plan, cadence: cadenceOf(chosen.seq), metre: pick(rng, ["3/4", "4/4"]), accompaniment: "block" });
+  return { key, chosen, positions, stim };
+}
+
+// Naming a progression's three chords with their positions: the answer,
+// choices and explanation.
+function progressionNamed(rng, { chosen, positions }) {
   const ans = positionedProgressionLabel(chosen.seq, positions);
   const distractors = G8_CADENTIAL_PROGRESSIONS.filter((p) => p !== chosen)
     .map((p) => positionedProgressionLabel(p.seq, positionsFor(rng, p.seq)));
-  const plan = [{ degree: 1 }].concat(chosen.seq.map((r, i) => chordFromRoman(r, positions[i])));
-  const stim = S.phrase(rng, { key, mode: "major", plan, cadence: cadenceOf(chosen.seq), metre: pick(rng, ["3/4", "4/4"]), accompaniment: "block" });
   return {
-    prompt: `Listen: the key chord of <b>${key} major</b> sounds first, then a phrase. Name the <strong>last three chords</strong> in order, including each chord's position (root position, or first/second inversion).`,
-    audio: withKeyChord(keyChord(key, "major", "I"), stim, PHRASE_PERF),
-    meta: meta("generalise", stim),
     choices: choices(rng, ans, distractors, 4),
     answer: ans,
     explanation: `That was <b>${ans}</b> - ${chosen.gloss}. Follow the bass note of each chord: if it's the chord's root that's root position (a); the 3rd above the root is first inversion (b); the 5th above is second inversion (c). You may answer with Roman numeral + position letter (e.g. "Vb"), technical name + position (e.g. "dominant, first inversion"), or the letter-name chord + position - all are accepted.`,
+  };
+}
+
+function g8ChordProgressionQuestion(rng) {
+  const prog = g8Progression(rng);
+  return Object.assign({
+    prompt: `Listen: the key chord of <b>${prog.key} major</b> sounds first, then a phrase. Name the <strong>last three chords</strong> in order, including each chord's position (root position, or first/second inversion).`,
+    audio: withKeyChord(keyChord(prog.key, "major", "I"), prog.stim, PHRASE_PERF),
+    meta: meta("generalise", prog.stim),
+  }, progressionNamed(rng, prog));
+}
+
+// exam-board 8A(ii)-(iii): the cadence ending a phrase, then the three chords
+// of that cadential progression, played after the key chord in sequence and
+// then one at a time.
+function g8CadenceAndChords(rng) {
+  const prog = g8Progression(rng);
+  const tonicChord = keyChord(prog.key, "major", "I");
+  const chords = prog.chosen.seq.map((r, i) => keyChord(prog.key, "major", r, prog.positions[i]));
+  return {
+    cadence: cadenceAsked(rng, prog.stim, prog.key, "major", cadenceOf(prog.chosen.seq), 4, tonicChord),
+    chords: Object.assign({
+      prompt: `The key chord of <b>${prog.key} major</b> sounds, then the three chords that closed that phrase, in sequence and then one at a time. Name all three, with their positions.`,
+      audio: chordsAfterKeyChord(tonicChord, chords, true),
+      meta: meta("generalise", prog.stim),
+    }, progressionNamed(rng, prog)),
   };
 }
 // exam-board 8C presents two passages, one starting major and one starting minor,
@@ -375,6 +471,7 @@ function g8ChordProgressionQuestion(rng) {
 function g8ModulationQuestion(rng) { return rng.bool() ? minorModulationQuestion(rng, 8) : modulationQuestion(rng, 8); }
 
 const api = { g7ChordCadenceQuestion, g6CadenceQuestion, g7CadenceQuestion,
-  g7ModulationQuestion, g8CadenceQuestion, g8ChordProgressionQuestion, g8ModulationQuestion };
+  g7ModulationQuestion, g8CadenceQuestion, g8ChordProgressionQuestion, g8ModulationQuestion,
+  g7CadenceAndChords, g8CadenceAndChords, modulationQuestion, minorModulationQuestion };
 
 export default api;

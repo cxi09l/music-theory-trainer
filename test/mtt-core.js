@@ -29,11 +29,12 @@ import content from "../src/content/index.js";
 import session from "../src/core/session.js";
 import placement from "../src/core/placement.js";
 import mock from "../src/core/mock.js";
+import auralTest from "../src/core/aural-test.js";
 import state from "../src/core/state.js";
 
 export default {
   rng, music, topics, objectives, validate, diagnose, notation, staffEditor,
   audio, audioPiano, audioInput, midiInput, rhythmGrade, singGrade, srs, curriculum,
   analytics, storage, quizResume, persist, gist, labs, auralGen, content, session,
-  placement, mock, state,
+  placement, mock, auralTest, state,
 };
