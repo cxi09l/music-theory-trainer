@@ -74,6 +74,16 @@ if (typeof document !== "undefined") {
   src("ui/views/learn.js");
   src("ui/views/quiz.js");
   src("ui/views/placement.js");
+  src("ui/explainers/registry.js");
+  src("ui/explainers/circle-of-fifths.js");
+  src("ui/explainers/temperament.js");
+  src("ui/explainers/harmonic-series.js");
+  src("ui/explainers/three-minors.js");
+  src("ui/explainers/build-triads.js");
+  src("ui/explainers/modes.js");
+  src("ui/explainers/note-values.js");
+  src("ui/explainers/four-clefs.js");
+  src("ui/explainers/keyboard.js");
   src("ui/views/explainer.js");
   src("ui/views/playground.js");
   src("ui/views/progress.js");
