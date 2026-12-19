@@ -158,6 +158,33 @@ describe("session - assembly", () => {
   });
 });
 
+describe("session - answering on the staff", () => {
+  const onStaff = (pick) => !!pick.q.buildTask;
+
+  it.each([1, 2, 3, 4, 5].flatMap((grade) => ["daily", "path"].map((mode) => [grade, mode])))(
+    "a new learner's Grade %i %s session answers at least half its questions on the staff", (grade, mode) => {
+      for (const seed of ["a", "b", "c"]) {
+        const s = session.build({ content, settings: { grade, mode }, srsMap: {}, rng: rng.create(seed), now: 0 });
+        expect(s.filter(onStaff).length).toBeGreaterThanOrEqual(s.length / 2);
+      }
+    });
+
+  it("alternates writing and choice objectives only among equally urgent ones", () => {
+    const now = 1700000000000;
+    const units = session.scheduleUnits(session.gradeTopics(content, 1));
+    const choice = units.filter((u) => u.scheduledObjective.taskKind === "recognise");
+    const due = choice.slice(0, 2);
+    const srsMap = Object.fromEntries(due.map((u, i) => [u.scheduledObjectiveId,
+      Object.assign(srs.defaultCard(), { box: 1, seen: 3, correct: 1 + i, evidence: 3, earned: 1 + i, lastSeen: now - 3 * 864e5, dueAt: now - 864e5 })]));
+
+    const ordered = session.orderPool(session.gradeTopics(content, 1), srsMap, now, 1, "daily");
+    const unseen = ordered.filter((u) => !srsMap[u.scheduledObjectiveId]);
+    const writes = (u) => ["construct", "transcribe"].includes(u.scheduledObjective.taskKind);
+    expect(unseen.slice(0, 4).map(writes)).toEqual([true, false, true, false]);
+    expect(ordered.slice(-2).map((u) => u.scheduledObjectiveId).sort()).toEqual(due.map((u) => u.scheduledObjectiveId).sort());
+  });
+});
+
 describe("session - domain tagging", () => {
   it("every quizable topic carries a known domain, defaulting to Theory", () => {
     const topics = session.quizableTopics(content);
