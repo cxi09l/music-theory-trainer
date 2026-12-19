@@ -38,7 +38,7 @@
       labNotes: {},
       // gradeChosen: false marks a brand-new learner, so the home screen can show
       // a first-run grade picker instead of a cold dashboard.
-      settings: { sound: true, grade: 4, mode: "daily", reducedMotion: false, theme: "system", gradeChosen: false, sessionLength: 10 },
+      settings: { sound: true, grade: 4, mode: "daily", reducedMotion: false, theme: "system", gradeChosen: false, sessionLength: 10, midi: false },
     };
   }
 
@@ -161,6 +161,7 @@
     if (out.settings.mode !== "path") out.settings.mode = "daily";
     if (!["light", "dark", "system"].includes(out.settings.theme)) out.settings.theme = "system";
     if (![5, 10, 20].includes(out.settings.sessionLength)) out.settings.sessionLength = 10;
+    if (typeof out.settings.midi !== "boolean") out.settings.midi = false;
     // A returning learner with any history has effectively already chosen a grade,
     // so they never see the first-run picker even if the flag is absent (legacy).
     if (typeof out.settings.gradeChosen !== "boolean") {

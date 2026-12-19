@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- A MIDI keyboard can be connected from Settings in browsers with Web MIDI
+  (desktop Chrome, Edge and Firefox; on iPad, a Web MIDI browser such as
+  MIDIWeb). The row names the connected inputs and the notes last played, and
+  reconnects at start-up. Pianos that send each key press over both USB and
+  Bluetooth are heard once.
 - Staff notation is drawn by VexFlow (vendored, loaded on the first staff).
   Chords containing a second put the two notes either side of the stem and
   stagger their accidentals, so inverted seventh chords read correctly. A staff

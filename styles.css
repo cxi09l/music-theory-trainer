@@ -767,6 +767,9 @@ footer.note { text-align: center; color: var(--ink-faint); font-size: .82rem; pa
 }
 .settings-menu .menu-row:hover { background: var(--hover); }
 .settings-menu input { accent-color: var(--accent); }
+.settings-menu .btn { padding: 4px 10px; font-size: .85rem; }
+.settings-menu .menu-note { margin: 0; font-size: .8rem; color: var(--ink-soft); max-width: 15rem; }
+.settings-menu .menu-note:hover { background: transparent; }
 .settings-menu .menu-link {
   width: 100%; border: 0; background: transparent; font: inherit; text-align: left;
   cursor: pointer; border-radius: var(--radius-sm);

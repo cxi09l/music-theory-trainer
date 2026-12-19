@@ -25,6 +25,7 @@ src("notation.js");
 src("staff-editor.js");
 src("audio.js");
 src("audio-input.js");
+src("midi-input.js");
 src("rhythm-grade.js");
 src("sing-grade.js");
 src("core/srs.js");
