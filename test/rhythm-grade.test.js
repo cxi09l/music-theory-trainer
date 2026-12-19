@@ -306,3 +306,25 @@ describe("strongByVelocity", () => {
     expect(strongByVelocity([null, 80, 50, null, 50, 52])).toEqual([false, true, false, false, false, false]);
   });
 });
+
+describe("grading tolerances", () => {
+  const onsetsFrom = (iois) => iois.reduce((acc, d) => acc.concat(acc[acc.length - 1] + d), [0]);
+
+  it("gradeClap credits a gap within 28% of its scaled target and not beyond", () => {
+    const target = [400, 400, 400, 400];
+    expect(gradeClap(target, onsetsFrom([400, 400, 400, 500])).matched).toBe(4);
+    expect(gradeClap(target, onsetsFrom([400, 400, 400, 600])).matched).toBe(3);
+  });
+
+  it("gradeTaps accepts a little unevenness but not much", () => {
+    const wobbly = (d) => onsetsFrom([0, 1, 2, 3, 4, 5, 6, 7].map((i) => 600 * (i % 2 ? 1 + d : 1 - d)));
+    expect(gradeTaps({ taps: wobbly(0.07) }).ok.stability).toBe(true);
+    expect(gradeTaps({ taps: wobbly(0.11) }).ok.stability).toBe(false);
+  });
+
+  it("gradeTaps accepts a tempo 12% off the target but not 15%", () => {
+    const at = (period) => ({ taps: onsetsFrom(Array(8).fill(period)), targetBeatMs: 600 });
+    expect(gradeTaps(at(600 * 1.12)).ok.tempo).toBe(true);
+    expect(gradeTaps(at(600 * 1.15)).ok.tempo).toBe(false);
+  });
+});

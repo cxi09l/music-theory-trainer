@@ -102,7 +102,8 @@ npm test -- test/grade-coverage.test.js # curriculum objective and task-form aud
 ```
 
 `test/generators.test.js` already checks every generator produces 60 valid,
-deterministic questions, so a new generator is covered the moment it's added. Add
+deterministic questions, and `test/properties.test.js` checks each objective from
+arbitrary seeds, so a new generator is covered the moment it's added. Add
 focused unit tests for any new music theory in `test/music.test.js`.
 
 ## Pull requests

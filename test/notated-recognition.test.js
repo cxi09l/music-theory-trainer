@@ -1,5 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { staffSpecsIn as staves } from "./staff-specs.js";
+import { pcOf } from "./choice-checks.js";
 
 const { content, rng, music: M } = globalThis.MTT;
 
@@ -19,7 +20,6 @@ function sample(id, n, keep) {
 const above = (a, b) => M.interval(a, b).name;
 const semis = (a, b) => M.spelledToMidi(b) - M.spelledToMidi(a);
 const ascii = (name) => name.replace("♭", "b").replace("♯", "#");
-const pcOf = (n) => ((M.spelledToMidi(n) % 12) + 12) % 12;
 const pcAbove = (from, to) => (pcOf(to) - pcOf(from) + 12) % 12;
 
 describe("Grade 1-4 key signatures are also read from the staff", () => {

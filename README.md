@@ -111,6 +111,12 @@ fails the build. At runtime, the session builder revalidates each generated ques
 **skips** any invalid one (logging a structured warning with the topic id and reason), so
 one bad generator can never crash practice.
 
+`test/properties.test.js` uses [fast-check](https://github.com/dubzzz/fast-check) to assert
+laws over thousands of generated inputs: interval arithmetic, scale spelling, staff-editor
+grading, SRS box moves, and that every objective builds a valid question with distinct
+choices from any seed. It runs from a fixed seed so CI is reproducible; set `FC_SEED` to
+explore others. A failure prints the seed and the shrunk counterexample.
+
 ## Persistence & migration
 
 Progress, settings and optional per-lab notes are stored locally,
@@ -215,6 +221,8 @@ The suite (`test/`, Vitest + jsdom) covers:
 
 - music primitives (intervals incl. compound/inversion, scales, key sigs, enharmonics, roundtrip invariants)
 - SRS behaviour (promotion/demotion/due/priority/weakness)
+- property-based laws for the theory model, grading and generators (fast-check)
+- aural grading boundaries (pitch, interval, clap, pulse and multi-phrase tolerances)
 - session assembly (grade filtering, foundational review, determinism, invalid-content skipping)
 - deterministic RNG
 - schema validation + whole-curriculum validity

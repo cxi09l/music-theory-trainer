@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Enharmonic questions never offer two wrong choices that sound the same
+  (such as C♯ and D♭ side by side), which gave both away as wrong.
+- In a browser without Web Audio, timed aural tasks start straight away
+  instead of showing "Loading piano sound…" for ten seconds first.
 - The app loads on Safari and iPadOS 15 and later; it used regex syntax that
   only Safari 16.4 can parse. Lint now rejects JavaScript beyond that floor.
   A link with a malformed section in its address opens the page instead of a
