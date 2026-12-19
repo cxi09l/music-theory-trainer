@@ -81,7 +81,7 @@ Helpers in `src/content.js` (`choices(rng, correct, distractors)`,
 the *likely confusion* behind a wrong answer - add it where it applies. The `Q`
 wrapper supplies the required objective ID, task kind, strand, and difficulty.
 
-For written theory, also update `test/fixtures/curriculum-manifest.js`. The
+For written theory, also update `src/core/curriculum-manifest.js`. The
 manifest records the stage, strand, required task forms, prerequisites,
 implementation status, source reference, and review date. Link each implemented
 task form to its `Q` objective ID. Keep source descriptions neutral and original;

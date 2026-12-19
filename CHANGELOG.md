@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- The estimated-level badge is measured against the whole written-theory
+  curriculum (now loaded at runtime from `src/core/curriculum-manifest.js`), so
+  objectives the app cannot yet practise count as not demonstrated. It stops at
+  Grade 5, the highest grade the app can currently assess, and reports Grades 6-8
+  as building blocks ("Grade 6 building blocks: 3 of 4") instead of a grade.
 - Sing-back pitch detection reads notes accurately. The detector stopped on the
   edge of each pitch dip instead of its bottom, so readings ran up to half a
   semitone flat and E3 or E4 could register as E-flat.

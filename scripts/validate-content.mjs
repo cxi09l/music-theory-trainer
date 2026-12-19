@@ -21,6 +21,7 @@ src("core/diagnose.js");
 src("notation.js");
 src("audio.js");
 src("core/srs.js");
+src("core/curriculum-manifest.js");
 src("core/analytics.js");
 src("core/storage.js");
 src("content.js");

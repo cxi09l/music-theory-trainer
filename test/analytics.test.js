@@ -44,7 +44,7 @@ describe("analytics - estimated level", () => {
     topic.objectives.forEach((objective) => { map[objective.id] = shakyCard(); });
     const est = analytics.estimatedLevel(map, topics);
     expect(est.level).toBe(2);
-    expect(est.detail).toMatch(/working on Grade 3/);
+    expect(est.detail).toMatch(/Working on Grade 3/);
   });
 
   it("does not promote past a grade that isn't really mastered", () => {
@@ -66,18 +66,21 @@ describe("analytics - estimated level", () => {
   });
 });
 
-describe("analytics - grade coverage threshold (issue #54)", () => {
+describe("analytics - grade coverage threshold", () => {
   // Five synthetic topics in one grade so coverage fractions land on clean
   // percentages (60% vs 80%), independent of how many real topics a grade has.
   function fiveTopics(grade) {
     return ["a", "b", "c", "d", "e"].map((id) => ({ id: `t-${id}`, title: id, grade }));
   }
+  const manifest = fiveTopics(1).map((t) => ({
+    id: t.id, stage: 1, implementations: [{ objectiveId: t.id, taskForm: "recognise" }],
+  }));
 
   it("does not certify a grade at 60% coverage even with perfect mastery on what was seen", () => {
     const grade1 = fiveTopics(1);
     const map = {};
     grade1.slice(0, 3).forEach((t) => { map[t.id] = masteredCard(); }); // 3/5 = 60%
-    const est = analytics.estimatedLevel(map, grade1);
+    const est = analytics.estimatedLevel(map, grade1, manifest);
     expect(est.level).toBe(0);
   });
 
@@ -85,7 +88,7 @@ describe("analytics - grade coverage threshold (issue #54)", () => {
     const grade1 = fiveTopics(1);
     const map = {};
     grade1.slice(0, 4).forEach((t) => { map[t.id] = masteredCard(); }); // 4/5 = 80%
-    const est = analytics.estimatedLevel(map, grade1);
+    const est = analytics.estimatedLevel(map, grade1, manifest);
     expect(est.level).toBe(1);
   });
 
@@ -93,10 +96,56 @@ describe("analytics - grade coverage threshold (issue #54)", () => {
     const grade1 = fiveTopics(1);
     const map = {};
     grade1.forEach((t) => { map[t.id] = srs.update(srs.defaultCard(), { correct: true, now: 0 }); });
-    const mastery = analytics.gradeMastery(map, grade1)[1];
-    expect(mastery.attempted).toBe(5);
-    expect(mastery.seen).toBe(0);
-    expect(analytics.estimatedLevel(map, grade1).level).toBe(0);
+    const g1 = analytics.manifestGrades(map, grade1, manifest)[1];
+    expect(g1.attempted).toBe(5);
+    expect(g1.secure).toBe(0);
+    expect(analytics.estimatedLevel(map, grade1, manifest).level).toBe(0);
+  });
+});
+
+describe("analytics - level capped by curriculum coverage", () => {
+  const { MANIFEST } = globalThis.MTT.curriculum;
+  const grade1 = [{ id: "t-a", title: "a", grade: 1 }, { id: "t-b", title: "b", grade: 1 }];
+
+  it("caps the badge at the highest grade the app can assess", () => {
+    const est = analytics.estimatedLevel(masterUpTo(Infinity), topics);
+    // Moves when curriculum coverage changes; update it alongside the manifest.
+    expect(est.cap).toBe(5);
+    expect(est.level).toBe(5);
+    expect(est.label).toBe("Grade 5");
+    expect(est.detail).toMatch(/Solid through Grade 5, the highest level this app can currently assess/);
+  });
+
+  it("reports progress above the cap as building blocks, not a grade", () => {
+    const est = analytics.estimatedLevel(masterUpTo(Infinity), topics);
+    const g6 = MANIFEST.filter((entry) => entry.stage === 6 && entry.implementations.length).length;
+    expect(est.beyond.map((g) => g.grade)).toEqual([6, 7, 8]);
+    expect(est.beyond[0]).toEqual({ grade: 6, secure: g6, assessable: g6 });
+    expect(est.detail).toContain(`Grade 6 building blocks: ${g6} of ${g6}.`);
+    expect(est.detail).not.toMatch(/Working on Grade [6-8]/);
+  });
+
+  it("counts objectives with no questions against a grade's coverage", () => {
+    const manifest = [
+      { id: "a", stage: 1, implementations: [{ objectiveId: "t-a", taskForm: "recognise" }] },
+      { id: "b", stage: 1, implementations: [{ objectiveId: "t-b", taskForm: "recognise" }] },
+      { id: "c", stage: 1, implementations: [] },
+    ];
+    const map = { "t-a": masteredCard(), "t-b": masteredCard() };
+    const est = analytics.estimatedLevel(map, grade1, manifest);
+    expect(est.cap).toBe(0);
+    expect(est.level).toBe(0);
+    expect(est.detail).toContain("Grade 1 building blocks: 2 of 2.");
+  });
+
+  it("needs every family of a multi-family objective before it is secure", () => {
+    const manifest = [{
+      id: "a", stage: 1,
+      implementations: [{ objectiveId: "t-a", taskForm: "recognise" }, { objectiveId: "t-b", taskForm: "construct" }],
+    }];
+    const g1 = analytics.manifestGrades({ "t-a": masteredCard() }, grade1, manifest)[1];
+    expect(g1.attempted).toBe(1);
+    expect(g1.secure).toBe(0);
   });
 });
 
