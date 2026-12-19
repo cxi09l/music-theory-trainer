@@ -102,9 +102,11 @@ const MANIFEST = Object.freeze([
     strand: "rhythm",
     objective: "Relate and complete basic note and rest values, ties, and single dots",
     requiredTaskForms: ["calculate", "construct"],
-    implementations: [family("rhythm.note-values.g1", "calculate")],
-    status: "partial",
-    trackingIssue: 70,
+    implementations: [
+      family("rhythm.note-values.g1", "calculate"),
+      family("rhythm.bar-completion.construct.g1", "construct"),
+    ],
+    status: "implemented",
   }),
   objective({
     id: "intervals.tone-semitone.g1",
@@ -178,9 +180,10 @@ const MANIFEST = Object.freeze([
     implementations: [
       family("rhythm.time-signature.simple.g1", "calculate"),
       family("rhythm.bar-completion.g1", "calculate"),
+      family("rhythm.barlines.g1", "construct"),
+      family("rhythm.beaming.g1", "construct"),
     ],
-    status: "partial",
-    trackingIssue: 70,
+    status: "implemented",
   }),
   objective({
     id: "harmony.tonic-triads.g1",
@@ -265,9 +268,11 @@ const MANIFEST = Object.freeze([
     objective: "Interpret and group stage-two simple metres",
     requiredTaskForms: ["calculate", "construct"],
     prerequisiteIds: ["rhythm.simple-metre.g1"],
-    implementations: [family("rhythm.time-signature.simple.g2", "calculate")],
-    status: "partial",
-    trackingIssue: 70,
+    implementations: [
+      family("rhythm.time-signature.simple.g2", "calculate"),
+      family("rhythm.barlines.g2", "construct"),
+    ],
+    status: "implemented",
   }),
   objective({
     id: "rhythm.triplets.g2",
@@ -277,9 +282,11 @@ const MANIFEST = Object.freeze([
     objective: "Recognise and construct triplet groups, including groups with rests",
     requiredTaskForms: ["recognise", "construct"],
     prerequisiteIds: ["rhythm.note-values.g1"],
-    implementations: [family("rhythm.tuplet.triplet", "recognise")],
-    status: "partial",
-    trackingIssue: 70,
+    implementations: [
+      family("rhythm.tuplet.triplet", "recognise"),
+      family("rhythm.tuplet.construct.triplet", "construct"),
+    ],
+    status: "implemented",
   }),
   objective({
     id: "notation.ledger-lines.g2",
@@ -417,9 +424,12 @@ const MANIFEST = Object.freeze([
     objective: "Classify and group simple and compound metres",
     requiredTaskForms: ["recognise", "construct"],
     prerequisiteIds: ["rhythm.simple-metre.g2"],
-    implementations: [family("rhythm.metre.simple-compound", "recognise")],
-    status: "partial",
-    trackingIssue: 70,
+    implementations: [
+      family("rhythm.metre.simple-compound", "recognise"),
+      family("rhythm.barlines.g3", "construct"),
+      family("rhythm.beaming.g3", "construct"),
+    ],
+    status: "implemented",
   }),
   objective({
     id: "notation.ledger-lines.g3",
@@ -580,9 +590,11 @@ const MANIFEST = Object.freeze([
     objective: "Recognise and construct duplet groups",
     requiredTaskForms: ["recognise", "construct"],
     prerequisiteIds: ["rhythm.triplets.g2", "rhythm.compound-metre.g3"],
-    implementations: [family("rhythm.tuplet.duplet", "recognise")],
-    status: "partial",
-    trackingIssue: 70,
+    implementations: [
+      family("rhythm.tuplet.duplet", "recognise"),
+      family("rhythm.tuplet.construct.duplet", "construct"),
+    ],
+    status: "implemented",
   }),
   objective({
     id: "rhythm.metre.g4",
@@ -592,9 +604,12 @@ const MANIFEST = Object.freeze([
     objective: "Interpret and group simple and compound metres",
     requiredTaskForms: ["recognise", "construct"],
     prerequisiteIds: ["rhythm.compound-metre.g3"],
-    implementations: [family("rhythm.metre.simple-compound.g4", "recognise")],
-    status: "partial",
-    trackingIssue: 70,
+    implementations: [
+      family("rhythm.metre.simple-compound.g4", "recognise"),
+      family("rhythm.barlines.g4", "construct"),
+      family("rhythm.beaming.g4", "construct"),
+    ],
+    status: "implemented",
   }),
   objective({
     id: "harmony.primary-triads.g4",
@@ -781,9 +796,12 @@ const MANIFEST = Object.freeze([
     objective: "Interpret and group irregular metres",
     requiredTaskForms: ["calculate", "construct"],
     prerequisiteIds: ["rhythm.metre.g4"],
-    implementations: [family("rhythm.metre.irregular", "calculate")],
-    status: "partial",
-    trackingIssue: 70,
+    implementations: [
+      family("rhythm.metre.irregular", "calculate"),
+      family("rhythm.barlines.g5", "construct"),
+      family("rhythm.beaming.g5", "construct"),
+    ],
+    status: "implemented",
   }),
   objective({
     id: "rhythm.irregular-divisions.g5",
@@ -793,9 +811,11 @@ const MANIFEST = Object.freeze([
     objective: "Interpret and write irregular divisions of simple time values",
     requiredTaskForms: ["calculate", "construct"],
     prerequisiteIds: ["rhythm.metre.g4"],
-    implementations: [family("rhythm.tuplet.irregular", "calculate")],
-    status: "partial",
-    trackingIssue: 70,
+    implementations: [
+      family("rhythm.tuplet.irregular", "calculate"),
+      family("rhythm.tuplet.construct.irregular", "construct"),
+    ],
+    status: "implemented",
   }),
   objective({
     id: "analysis.passage.g5",

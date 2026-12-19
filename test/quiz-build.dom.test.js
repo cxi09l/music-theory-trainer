@@ -152,3 +152,37 @@ describe("DOM - build tasks answered on a piano", () => {
     expect(main.querySelector(".reveal").classList.contains("good")).toBe(true);
   });
 });
+
+describe("DOM - rhythm build tasks", () => {
+  const C4 = note("C", 0, 4);
+  const task = {
+    clef: "treble", timeSignature: "2/4", editableCols: [], allowAccidentals: false, liveValidate: false,
+    columns: [[C4], [C4], [C4], [C4]], rhythm: [{ duration: "q" }, { duration: "q" }, { duration: "h" }, { duration: "h" }],
+    barlines: [], beams: [], tuplets: [], tools: ["barline"], check: { check: "barlines" }, answerText: "bar lines",
+  };
+  const slotAt = (main, i) => main.querySelectorAll(".note-slot")[i];
+  const press = (el, k) => el.dispatchEvent(new KeyboardEvent("keydown", { key: k, bubbles: true }));
+
+  it("grades the rhythm model and says what is wrong", () => {
+    const main = renderBuild(instance, task);
+    press(slotAt(main, 0), "b");
+    checkBtn(main).click();
+    const reveal = main.querySelector(".reveal");
+    expect(reveal.classList.contains("good")).toBe(false);
+    expect(reveal.textContent).toMatch(/2 bar lines are missing and 1 is in the wrong place/);
+    expect(main.querySelectorAll(".rhythm-marks .validity-mark").length).toBe(3);
+  });
+
+  it("marks correct bar lines correct", () => {
+    const main = renderBuild(instance, task);
+    press(slotAt(main, 1), "b");
+    press(slotAt(main, 2), "b");
+    checkBtn(main).click();
+    expect(main.querySelector(".reveal").classList.contains("good")).toBe(true);
+  });
+
+  it("offers no piano for a rhythm task", () => {
+    const main = renderBuild(instance, task);
+    expect(main.querySelector(".build-piano")).toBeNull();
+  });
+});

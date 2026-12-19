@@ -33,6 +33,7 @@ import signsData from "./data/signs.js";
 import buildTasks from "./build-tasks.js";
 import notationGenerators from "./generators/notation.js";
 import rhythmGenerators from "./generators/rhythm.js";
+import rhythmBuild from "./generators/rhythm-build.js";
 import keysGenerators from "./generators/keys.js";
 import intervalsGenerators from "./generators/intervals.js";
 import terminologyGenerators from "./generators/terminology.js";
@@ -41,6 +42,7 @@ import harmonyGenerators from "./generators/harmony.js";
 const { Q, QM } = helpers;
 const { buildNoteQuestion, buildTonicTriadQuestion, buildIntervalAboveQuestion,
   buildHarmonicSeventhQuestion, buildDominantSeventhQuestion } = buildTasks;
+const { barlinesQuestion, beamingQuestion, completeBarQuestion, tupletBuildQuestion } = rhythmBuild;
 const SCOPE = curriculum.WRITTEN_SCOPE;
 const { SIGNS } = signsData;
 const { readNotesQuestion, altoClefQuestion, enharmonicQuestion, octaveTransposeQuestion,
@@ -115,7 +117,10 @@ const grades = [
         questions: QM([
           Q("rhythm.time-signature.simple.g1", "Interpret simple time signatures", "rhythm", "calculate", 1, simpleTimeQuestion),
           Q("rhythm.bar-completion.g1", "Complete a bar with one note or rest", "rhythm", "calculate", 1, barCompletionQuestion),
-        ], (rng) => rng.bool() ? 0 : 1),
+          Q("rhythm.bar-completion.construct.g1", "Write notes and rests to complete a bar", "rhythm", "construct", 1, completeBarQuestion),
+          Q("rhythm.barlines.g1", "Add bar lines in simple time", "rhythm", "construct", 1, (rng) => barlinesQuestion(rng, 1)),
+          Q("rhythm.beaming.g1", "Beam notes by the beat in simple time", "rhythm", "construct", 1, (rng) => beamingQuestion(rng, 1, SCOPE[1].timeSignatures)),
+        ], (rng) => rng.int(0, 4)),
       },
       {
         id: "g1-triad", title: "The tonic triad",
@@ -157,7 +162,9 @@ const grades = [
         questions: QM([
           Q("rhythm.time-signature.simple.g2", "Interpret Grade 2 time signatures", "rhythm", "calculate", 2, (rng) => simpleTimeQuestion(rng, SCOPE[2].timeSignatures)),
           Q("rhythm.tuplet.triplet", "Recognise triplets", "rhythm", "recognise", 2, (rng) => tupletQuestion(rng, "triplet")),
-        ], (rng) => rng.bool(0.75) ? 0 : 1),
+          Q("rhythm.barlines.g2", "Add bar lines in minim-beat and quaver-beat metres", "rhythm", "construct", 2, (rng) => barlinesQuestion(rng, 2, SCOPE[2].added.timeSignatures)),
+          Q("rhythm.tuplet.construct.triplet", "Mark triplets", "rhythm", "construct", 2, (rng) => tupletBuildQuestion(rng, "triplet")),
+        ], (rng) => { const r = rng.next(); return r < 0.4 ? 0 : r < 0.6 ? 1 : r < 0.8 ? 2 : 3; }),
       },
       {
         id: "g2-intervals", title: "Intervals by number",
@@ -221,7 +228,11 @@ const grades = [
         why: "Whether each beat divides into three or two is what separates 6/8 from 2/4: both have two beats in a bar, but in 6/8 each beat splits into three quavers. How a written metre actually sounds, lilting or marching, still depends on tempo, accent and performance style.",
         history: "Medieval mensural notation called triple division <i>perfect</i> and duple <i>imperfect</i>, and marked them with a full circle and a broken one. That broken circle survives as the C sign for 4/4: it was never a C for 'common time'.",
         what: "<p>In compound time (6/8, 9/8, 12/8) the beat is a dotted note dividing into three; divide the top number by three for the number of beats.</p>",
-        questions: Q("rhythm.metre.simple-compound", "Classify simple and compound metre", "rhythm", "recognise", 3, timeClassifyQuestion),
+        questions: QM([
+          Q("rhythm.metre.simple-compound", "Classify simple and compound metre", "rhythm", "recognise", 3, timeClassifyQuestion),
+          Q("rhythm.barlines.g3", "Add bar lines in compound time", "rhythm", "construct", 3, (rng) => barlinesQuestion(rng, 3, SCOPE[3].added.timeSignatures)),
+          Q("rhythm.beaming.g3", "Beam notes by the beat in compound time", "rhythm", "construct", 3, (rng) => beamingQuestion(rng, 3, SCOPE[3].added.timeSignatures)),
+        ], (rng) => rng.int(0, 2)),
       },
       {
         id: "g3-quality", title: "Interval quality", domain: "Physics",
@@ -300,7 +311,10 @@ const grades = [
           Q("rhythm.note-values.double-dotted", "Calculate double-dotted note values", "rhythm", "calculate", 4, dottedValueQuestion),
           Q("rhythm.tuplet.duplet", "Recognise duplets", "rhythm", "recognise", 4, (rng) => tupletQuestion(rng, "duplet")),
           Q("rhythm.metre.simple-compound.g4", "Classify stage-four metres", "rhythm", "recognise", 4, (rng) => timeClassifyQuestion(rng, 4)),
-        ], (rng) => rng.int(0, 3)),
+          Q("rhythm.barlines.g4", "Add bar lines in stage-four metres", "rhythm", "construct", 4, (rng) => barlinesQuestion(rng, 4, SCOPE[4].added.timeSignatures)),
+          Q("rhythm.beaming.g4", "Beam notes in dotted-quaver beats", "rhythm", "construct", 4, (rng) => beamingQuestion(rng, 4, ["6/16", "9/16", "12/16"])),
+          Q("rhythm.tuplet.construct.duplet", "Mark duplets", "rhythm", "construct", 4, (rng) => tupletBuildQuestion(rng, "duplet")),
+        ], (rng) => rng.int(0, 6)),
       },
       {
         id: "g4-triads", title: "Tonic, subdominant & dominant triads",
@@ -411,7 +425,10 @@ const grades = [
         questions: QM([
           Q("rhythm.metre.irregular", "Interpret irregular metres", "rhythm", "calculate", 5, irregularTimeQuestion),
           Q("rhythm.tuplet.irregular", "Calculate irregular divisions", "rhythm", "calculate", 5, irregularDivisionQuestion),
-        ], (rng) => rng.bool() ? 0 : 1),
+          Q("rhythm.barlines.g5", "Add bar lines in irregular metres", "rhythm", "construct", 5, (rng) => barlinesQuestion(rng, 5, SCOPE[5].added.timeSignatures)),
+          Q("rhythm.beaming.g5", "Beam irregular bars into groups of 2 and 3", "rhythm", "construct", 5, (rng) => beamingQuestion(rng, 5, ["5/8", "7/8"])),
+          Q("rhythm.tuplet.construct.irregular", "Mark irregular divisions", "rhythm", "construct", 5, (rng) => tupletBuildQuestion(rng, rng.pick(["quintuplet", "sextuplet", "septuplet"]))),
+        ], (rng) => rng.int(0, 4)),
       },
     ],
   },

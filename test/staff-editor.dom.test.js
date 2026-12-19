@@ -320,3 +320,123 @@ describe("staffEditor - piano entry and respelling", () => {
     expect(names(ed)).toEqual(["C4"]);
   });
 });
+
+describe("staffEditor - rhythm tools", () => {
+  const n = (letter) => note(letter, 0, 4);
+  beforeEach(() => { document.body.innerHTML = ""; });
+
+  function rhythmEditor(extra) {
+    const ed = SE.create(Object.assign({
+      clef: "treble", timeSignature: "2/4", columns: [[n("C")], [n("D")], [n("E")]],
+      rhythm: [{ duration: "q" }, { duration: "8" }, { duration: "8" }],
+    }, extra));
+    document.body.appendChild(ed.el);
+    return ed;
+  }
+  const slots = (ed) => [...ed.el.querySelectorAll(".note-slot")];
+  const press = (ed, i, k) => key(slots(ed)[i], k);
+
+  it("sets values with the duration keys and cycles dots", () => {
+    const ed = rhythmEditor({ tools: ["duration", "dot"] });
+    press(ed, 0, "6");
+    expect(ed.getModel().events[0].duration).toBe("h");
+    press(ed, 0, ".");
+    expect(ed.getModel().events[0].dots).toBe(1);
+    press(ed, 0, ".");
+    expect(ed.getModel().events[0].dots).toBe(0);
+    expect(slots(ed)[0].getAttribute("aria-label")).toBe("C4, minim");
+  });
+
+  it("ignores a duration key the task does not offer", () => {
+    const ed = rhythmEditor({ tools: ["duration"], durations: ["q", "8"] });
+    press(ed, 0, "6");
+    expect(ed.getModel().events[0].duration).toBe("q");
+    expect(ed.el.querySelectorAll(".staff-editor-btn[aria-label^='Make it']").length).toBe(2);
+  });
+
+  it("turns a note into a rest and back, keeping its pitch", () => {
+    const ed = rhythmEditor({ tools: ["rest"] });
+    press(ed, 1, "0");
+    expect(ed.getModel().events[1]).toMatchObject({ rest: true, notes: [n("D")] });
+    expect(slots(ed)[1].getAttribute("aria-label")).toBe("quaver rest");
+    press(ed, 1, "0");
+    expect(ed.getModel().events[1].rest).toBe(false);
+  });
+
+  it("inserts after the selected note and deletes it, moving bar lines with it", () => {
+    const ed = rhythmEditor({ tools: ["insert", "barline"] });
+    press(ed, 0, "b");
+    expect(ed.getModel().barlines).toEqual([0]);
+    press(ed, 0, "i");
+    expect(ed.getModel().events.length).toBe(4);
+    expect(ed.getModel().barlines).toEqual([1]);
+    press(ed, 1, "Delete");
+    expect(ed.getModel().events.length).toBe(3);
+    expect(ed.getModel().barlines).toEqual([0]);
+  });
+
+  it("refuses a bar line after the last note", () => {
+    const ed = rhythmEditor({ tools: ["barline"] });
+    press(ed, 2, "b");
+    expect(ed.getModel().barlines).toEqual([]);
+  });
+
+  it("ties a note to the next, which takes its pitch", () => {
+    const ed = rhythmEditor({ tools: ["tie"] });
+    press(ed, 1, "t");
+    const m = ed.getModel();
+    expect(m.events[1].tie).toBe(true);
+    expect(m.events[2].notes).toEqual([n("D")]);
+  });
+
+  it("beams only notes shorter than a crotchet, and splits a beam", () => {
+    const ed = rhythmEditor({ tools: ["beam"], editableCols: [] });
+    press(ed, 0, "g");
+    expect(ed.getModel().beams).toEqual([]);
+    press(ed, 1, "g");
+    expect(ed.getModel().beams).toEqual([[1, 2]]);
+    expect(slots(ed)[1].getAttribute("aria-label")).toBe("D4, quaver, beamed to the next");
+    press(ed, 1, "g");
+    expect(ed.getModel().beams).toEqual([]);
+  });
+
+  it("selects fixed notes for shape tools but never changes their pitch or value", () => {
+    const ed = rhythmEditor({ tools: ["barline", "duration"], editableCols: [] });
+    expect(slots(ed).every((s) => s.getAttribute("tabindex") === "0")).toBe(true);
+    press(ed, 0, "ArrowUp");
+    press(ed, 0, "6");
+    expect(ed.getModel().events[0]).toMatchObject({ duration: "q", notes: [n("C")] });
+  });
+
+  it("groups equal values as a tuplet and ungroups them", () => {
+    const ed = rhythmEditor({
+      tools: ["tuplet"], editableCols: [],
+      columns: [[n("C")], [n("D")], [n("E")], [n("F")]],
+      rhythm: [{ duration: "8" }, { duration: "8" }, { duration: "8" }, { duration: "q" }],
+    });
+    press(ed, 1, "u");
+    expect(ed.getModel().tuplets).toEqual([]);
+    press(ed, 0, "u");
+    expect(ed.getModel().tuplets).toEqual([[0, 2, 2]]);
+    press(ed, 2, "u");
+    expect(ed.getModel().tuplets).toEqual([]);
+  });
+
+  it("marks wrong events and gaps with a ✗ and names them in labels", () => {
+    const ed = rhythmEditor({ tools: ["barline"] });
+    ed.setMarks({ columns: { 2: "this goes past the end of the bar" }, boundaries: { 0: "a bar line is missing here" } }, "Not yet");
+    expect(ed.el.querySelectorAll(".rhythm-marks .validity-mark").length).toBe(2);
+    expect(slots(ed)[2].getAttribute("aria-label")).toMatch(/goes past the end of the bar/);
+    expect(slots(ed)[0].getAttribute("aria-label")).toMatch(/after it, a bar line is missing here/);
+    expect(ed.el.querySelector("[aria-live]").textContent).toBe("Not yet");
+    ed.setMarks(null);
+    expect(ed.el.querySelector(".rhythm-marks")).toBeNull();
+  });
+
+  it("reads back a model that survives JSON", () => {
+    const ed = rhythmEditor({ tools: ["beam"], beams: [[1, 2]], barlines: [] });
+    const m = ed.getModel();
+    expect(JSON.parse(JSON.stringify(m))).toEqual(m);
+    expect(m).toMatchObject({ timeSignature: "2/4", beams: [[1, 2]], tuplets: [] });
+  });
+});
