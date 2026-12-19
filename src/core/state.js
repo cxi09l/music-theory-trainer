@@ -20,6 +20,8 @@
   // Recent-misses history is deliberately small: a glance-back list for
   // deliberate review, not a full answer log.
   const MISS_LOG_MAX = 20;
+  // Diagnosed slips kept for spotting repeats; older ones age out.
+  const MISCONCEPTION_LOG_MAX = 40;
   const storage = () => global.MTT.storage;
   const srs = () => global.MTT.srs;
 
@@ -185,6 +187,20 @@
       notify();
     }
 
+    // Log the misconceptions diagnosed for one wrong answer (newest first) and
+    // return how often each now appears in the log.
+    function recordMisconceptions(ids, objectiveId, at) {
+      if (!ids || !ids.length) return {};
+      const when = at != null ? at : clock();
+      const entries = ids.map((id) => ({ id, objectiveId: objectiveId || "", at: when }));
+      state.misconceptionLog = entries.concat(state.misconceptionLog || []).slice(0, MISCONCEPTION_LOG_MAX);
+      persist();
+      notify();
+      const counts = {};
+      ids.forEach((id) => { counts[id] = state.misconceptionLog.filter((e) => e.id === id).length; });
+      return counts;
+    }
+
     function saveLabNote(labId, note) {
       const prediction = (note.prediction || "").trim();
       const observation = (note.observation || "").trim();
@@ -206,7 +222,7 @@
 
     return {
       get, settings, srsMap, cardFor, subscribe,
-      setSetting, recordAnswer, recordSessionDay, doneToday, recordMiss, saveLabNote,
+      setSetting, recordAnswer, recordSessionDay, doneToday, recordMiss, recordMisconceptions, saveLabNote,
       restore, reset, hydrate, exportJSON,
       get storageOK() { return storageOK; },
       get saveOK() { return saveOK; },

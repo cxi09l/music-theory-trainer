@@ -1464,3 +1464,39 @@ describe("DOM - recent misses list on Progress (issue #54)", () => {
     expect(text).toMatch(/Right one/);
   });
 });
+
+describe("DOM - repeated misconceptions (issue #77)", () => {
+  const keysigTopic = () => Object.assign({}, instance.ctx.content.grades[0].topics[0], {
+    questions: () => testQuestion({
+      prompt: "How many sharps or flats in D major?", choices: ["2 sharps", "2 flats"], answer: "2 sharps",
+      meta: { type: "keysig", key: "D", mode: "major" },
+    }),
+  });
+  const answerWrong = () => {
+    instance.router.navigate("quiz", { single: keysigTopic() });
+    [...document.querySelectorAll(".choice")].find((b) => b.textContent.includes("2 flats")).click();
+  };
+
+  it("diagnoses the slip, adds the rule when it repeats, and lists it on Progress", () => {
+    answerWrong();
+    expect(document.querySelector(".diag-line").textContent).toMatch(/You may have/);
+    expect(document.querySelector(".diag-repeat")).toBeNull();
+
+    answerWrong();
+    expect(document.querySelector(".diag-repeat").textContent).toMatch(/come up 2 times/);
+    expect(instance.store.get().misconceptionLog.map((e) => e.id)).toEqual(["keysig-direction", "keysig-direction"]);
+
+    instance.router.navigate("progress");
+    const card = document.querySelector(".patterns-card");
+    expect(card.textContent).toMatch(/Key signatures: sharp keys and flat keys/);
+    expect(card.textContent).toMatch(/2 times recently/);
+    expect(card.textContent).not.toMatch(/test\.dom|keysig-direction/);
+  });
+
+  it("does not log a slip for 'I don't know'", () => {
+    instance.router.navigate("quiz", { single: keysigTopic() });
+    const idk = document.querySelector(".idk-btn");
+    if (idk) idk.click();
+    expect(instance.store.get().misconceptionLog).toEqual([]);
+  });
+});

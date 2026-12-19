@@ -3,8 +3,9 @@
  * A local-only read of how the learner is doing: estimated level, overall
  * accuracy, per-grade mastery (a bar per grade up to the current grade), the
  * weakest learning objectives with one-tap practice, and a recent-misses list for
- * deliberate review. Derived from the SRS card map via core/analytics.js and
- * the miss log in core/state.js - nothing is sent anywhere.
+ * deliberate review, and repeated misconceptions. Derived from the SRS card
+ * map via core/analytics.js and the miss and misconception logs in
+ * core/state.js - nothing is sent anywhere.
  *
  * Public surface: global `MTT.ui.views.progress`.
  */
@@ -115,6 +116,29 @@
       });
       fc.appendChild(row);
       view.appendChild(fc);
+    }
+
+    // Slips the diagnoser has seen more than once, each with the rule behind
+    // it and practice of the topic it last came up in.
+    const patterns = ctx.diagnose.patterns(st.misconceptionLog);
+    if (patterns.length) {
+      const pc = C.el(`<div class="card patterns-card"><h3 style="margin-top:0">Patterns in your mistakes</h3><p class="muted" style="margin-top:0">Slips that keep coming back, and the rule that fixes each.</p></div>`);
+      patterns.forEach((p) => {
+        const row = C.el(`
+          <div class="miss-row">
+            <div class="miss-row-head"><span><b>${C.escapeHtml(p.label)}</b> · ${p.count} times recently</span></div>
+            <p class="miss-answers">${p.rule}</p>
+          </div>`);
+        const topic = allTopics.find((t) => (t.objectives || []).some((o) => o.id === p.objectiveId));
+        if (topic) {
+          const objective = topic.objectives.find((o) => o.id === p.objectiveId);
+          row.appendChild(C.button(`Practise ${objective.title}`, () => ctx.router.navigate("quiz", {
+            single: Object.assign({}, topic, { scheduledObjectiveId: objective.id, scheduledObjective: objective }),
+          }), { className: "ghost" }));
+        }
+        pc.appendChild(row);
+      });
+      view.appendChild(pc);
     }
 
     // Recent misses: a small bounded review list (core/state.js recordMiss),

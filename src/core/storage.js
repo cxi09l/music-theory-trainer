@@ -37,6 +37,7 @@
       answersToday: 0,
       answersTodayDay: null,
       misses: [],
+      misconceptionLog: [],
       srs: {}, // objectiveId -> Card (see core/srs.js)
       legacyTopicSrs: {},
       labNotes: {},
@@ -197,6 +198,11 @@
     };
   }
 
+  function normalizeMisconception(m) {
+    if (!isPlainObject(m) || typeof m.id !== "string" || !m.id) return null;
+    return { id: m.id, objectiveId: str(m.objectiveId), at: Number.isFinite(m.at) ? m.at : null };
+  }
+
   // Merge onto defaults so a partial or hand-edited object never has missing
   // keys, and coerce every field the views interpolate into HTML to its
   // expected type: restored files and synced copies are untrusted input.
@@ -222,6 +228,7 @@
     out.lastDay = dayOrNull(out.lastDay);
     out.answersTodayDay = dayOrNull(out.answersTodayDay);
     out.misses = Array.isArray(data.misses) ? data.misses.map(normalizeMiss).filter(Boolean) : [];
+    out.misconceptionLog = Array.isArray(data.misconceptionLog) ? data.misconceptionLog.map(normalizeMisconception).filter(Boolean) : [];
     if (!Number.isFinite(out.savedAt)) delete out.savedAt;
     if (!Number.isFinite(out.resetAt)) delete out.resetAt;
     out.stateVersion = CURRENT_VERSION;

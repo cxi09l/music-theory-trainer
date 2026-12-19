@@ -1683,9 +1683,15 @@
             : q.buildTask
               ? `<span class="idk-label">Here's how it's built.</span>`
               : `<span class="idk-label">The answer is <b>${q.answer}</b>.</span>`;
-        const diag = !correct ? safeDiagnose(q, pickedBtn ? pickedBtn._choice : null) : null;
+        const diag = kind === "wrong" ? safeDiagnose(q, pickedBtn ? pickedBtn._choice : null) : null;
+        let diagHtml = diag ? diag.html : "";
+        if (diag) {
+          const counts = ctx.store.recordMisconceptions(diag.ids, q.meta.objectiveId, ctx.now());
+          const repeated = diag.ids.map((id) => ctx.diagnose.repeatNote(id, counts[id])).filter(Boolean);
+          if (repeated.length) diagHtml += `<p class="diag-repeat">${repeated.join(" ")}</p>`;
+        }
         const why = q.explanation ? `<div class="why-line">${q.explanation}</div>` : "";
-        const diagLine = diag ? `<div class="why-line diag-line">${diag}</div>` : "";
+        const diagLine = diagHtml ? `<div class="why-line diag-line">${diagHtml}</div>` : "";
         // Echo/memory tasks hide the notation during the test (it's an ear test);
         // reveal it now so the learner can see what they were meant to sing.
         const micStaff = (q.micTask && q.micTask.revealStaffHtml)
@@ -1773,7 +1779,7 @@
       try { fn(); } catch { /* audio/render failures must not break the quiz */ }
     }
     function safeDiagnose(q, picked) {
-      try { return ctx.diagnose.feedback(q, picked); } catch { return null; }
+      try { return ctx.diagnose.diagnose(q, picked); } catch { return null; }
     }
     function stripTags(html) {
       return String(html).replace(/<[^>]*>/g, "").replace(/\s+/g, " ").trim();

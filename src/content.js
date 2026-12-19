@@ -66,6 +66,26 @@
     return rng.shuffle([correct, ...out]);
   }
 
+  // Choices that offer the wrong answers a known misconception produces before
+  // any others. `tagged` is [[choice, misconceptionId]]; the tags of those
+  // that make it onto the list go in `distractors` for core/diagnose.js.
+  function taggedChoices(rng, correct, tagged, rest, { n = 4, key = (d) => d } = {}) {
+    const list = tieredChoices(rng, correct, [tagged.map(([c]) => c), rest], { n, key });
+    return { choices: list, distractors: tagsOn(list, correct, tagged) };
+  }
+
+  // The tags in `tagged` whose wrong choice made it onto `list`.
+  function tagsOn(list, correct, tagged) {
+    const distractors = {};
+    tagged.forEach(([c, id]) => { if (c !== correct && list.includes(c) && !(c in distractors)) distractors[c] = id; });
+    return distractors;
+  }
+
+  // The entry of `pool` that sounds the same as `note`, if any.
+  function poolPitch(pool, note) {
+    return pool.find((x) => M.sameSound(M.parseSpelled(x), note));
+  }
+
   function staffBlock(spec) {
     return `<div class="staff-wrap">${N.staffHTML(spec)}</div>`;
   }
@@ -300,6 +320,13 @@
 
   // === Grade 1-4 generators ==============================================
 
+  // Letter-name choices led by what the note would be in each of `otherClefs`.
+  function clefReadChoices(rng, clef, letter, octave, otherClefs) {
+    const misread = otherClefs.map((as) => [global.MTT.diagnose.letterInClef(letter, octave, clef, as), "clef-anchor"]);
+    const { choices: list, distractors } = taggedChoices(rng, letter, misread, M.LETTERS);
+    return { choices: list, meta: { type: "clefRead", clef, letter, octave, otherClefs, distractors } };
+  }
+
   const READ_RANGES = {
     treble: [["C", 4], ["E", 4], ["G", 4], ["B", 4], ["D", 5], ["F", 5], ["A", 5], ["F", 4], ["A", 4], ["C", 5], ["E", 5], ["G", 5]],
     bass: [["G", 2], ["B", 2], ["D", 3], ["F", 3], ["A", 3], ["C", 3], ["E", 3], ["G", 3], ["C", 4], ["A", 2], ["E", 2], ["F", 2]],
@@ -309,13 +336,15 @@
     const [letter, octave] = pick(rng, READ_RANGES[c]);
     const n = M.spelled(letter, 0, octave);
     const spec = { clef: c, notes: [n], accidentals: "none" };
+    const { choices: list, meta } = clefReadChoices(rng, c, letter, octave, [c === "treble" ? "bass" : "treble"]);
     return {
       prompt: `Name this note on the <b>${c} clef</b>:` + staffBlock(spec),
       a11yText: a11y(`Name this note on the ${c} clef.`, spec),
-      choices: choices(rng, letter, M.LETTERS),
+      choices: list,
       answer: letter,
       explanation: `This note is <b>${letter}</b> (${letter}${octave}) on the ${c} clef.`,
       audio: () => audio().note(n),
+      meta,
     };
   }
 
@@ -352,6 +381,7 @@
           choices: choices(rng, smallSingular, names.filter((v) => v !== big)),
           answer: smallSingular,
           explanation,
+          meta: { type: "noteValue", ask: "short" },
         };
       }
       return {
@@ -360,14 +390,19 @@
         choices: choices(rng, big, names.filter((v) => v !== smallSingular)),
         answer: big,
         explanation,
+        meta: { type: "noteValue", ask: "long" },
       };
     }
+    const counts = ["1", "2", "3", "4", "6", "8", "16", "32"];
+    const { choices: list, distractors } = taggedChoices(rng, String(n),
+      [String(n * 2), String(n / 2)].filter((c) => counts.includes(c)).map((c) => [c, "value-halving"]), counts);
     return {
       prompt: `How many <b>${N.glyphBeside(smallSingular)}${small}</b> fit in a <b>${N.glyphBeside(big)}${big}</b>?`,
       a11yText: `How many ${small} fit in a ${big}?`,
-      choices: choices(rng, String(n), ["1", "2", "3", "4", "6", "8", "16", "32"]),
+      choices: list,
       answer: String(n),
       explanation,
+      meta: { type: "noteValue", ask: "count", n, big, small, distractors },
     };
   }
 
@@ -403,13 +438,29 @@
     if (mode === "major" && sig.count > 0) why += " With sharps, the key note is a semitone above the last sharp.";
     if (mode === "major" && sig.count < -1) why += " With flats, the key note is the second-to-last flat.";
     if (mode === "minor") why += ` A minor key shares its relative major's signature (${keyName(M.relativeMajorOf(key))} major), a minor 3rd above.`;
+    const tagged = [];
+    if (mode === "minor") tagged.push([M.relativeMajorOf(key), "relative-parallel"]);
+    else if (sig.count !== 0) tagged.push([sig.accidentals[sig.accidentals.length - 1] + (sig.type === "sharp" ? "#" : "b"), "keysig-last-accidental"]);
+    const { choices: list, distractors } = taggedChoices(rng, label(key),
+      tagged.filter(([k]) => pool.includes(k)).map(([k, id]) => [label(k), id]), pool.map(label));
     return {
       prompt: `Which <b>${mode}</b> key has this key signature?` + staffBlock(spec),
       a11yText: a11y(`Which ${mode} key has this key signature?`, spec),
-      choices: choices(rng, label(key), pool.map(label)),
+      choices: list,
       answer: label(key),
       explanation: why,
+      meta: { type: "keyRead", key, mode, distractors },
     };
+  }
+
+  // "How many sharps or flats" choices, led by the parallel major's signature
+  // for a minor key.
+  function keysigChoices(rng, key, mode, pool) {
+    const answer = sigCount(M.keySignature(key, mode));
+    const tagged = [];
+    if (mode === "minor" && key in M.MAJOR_SIGNATURES) tagged.push([sigCount(M.keySignature(key, "major")), "relative-parallel"]);
+    const { choices: list, distractors } = taggedChoices(rng, answer, tagged.filter(([c]) => pool.includes(c)), pool);
+    return { choices: list, answer, meta: { type: "keysig", key, mode, distractors } };
   }
 
   function keySigSubset(rng, keys, mode) {
@@ -422,11 +473,20 @@
     const order = sigOrder(sig);
     return {
       prompt: `How many sharps or flats are in the key signature of <b>${key} ${m}</b>?`,
-      choices: choices(rng, correct, ["none", "1 sharp", "2 sharps", "3 sharps", "4 sharps", "1 flat", "2 flats", "3 flats", "4 flats"]),
-      answer: correct,
+      ...keysigChoices(rng, key, m, ["none", "1 sharp", "2 sharps", "3 sharps", "4 sharps", "1 flat", "2 flats", "3 flats", "4 flats"]),
       explanation: (n === 0 ? `${key} ${m} has no sharps or flats.` : `${key} ${m} has <b>${correct}</b>: ${order}.`) + staffBlock({ clef: "treble", keySignature: sig }),
-      meta: { type: "keysig" },
     };
+  }
+
+  // Interval-number choices led by the steps-between count and the semitone count.
+  function intervalNumberChoices(rng, number, semitones) {
+    const pool = ["2nd", "3rd", "4th", "5th", "6th", "7th", "octave", "unison"];
+    const answer = M.ordinal(number);
+    const tagged = [];
+    if (number > 1) tagged.push([M.ordinal(number - 1), "interval-exclusive-count"]);
+    if (semitones >= 1 && semitones <= 8 && semitones !== number) tagged.push([M.ordinal(semitones), "interval-semitone-count"]);
+    const { choices: list, distractors } = taggedChoices(rng, answer, tagged, pool);
+    return { choices: list, answer, meta: { type: "intervalNumber", number, semitones, distractors } };
   }
 
   function intervalNumberQuestion(rng, roots) {
@@ -439,8 +499,7 @@
     return {
       prompt: `What is the <b>interval number</b> from <b>${M.spelledName(sc[0])}</b> up to <b>${M.spelledName(top)}</b>? (count the letter names)` + staffBlock(spec),
       a11yText: a11y(`Interval number from ${M.spelledName(sc[0], { unicode: false })} up to ${M.spelledName(top, { unicode: false })}.`, spec),
-      choices: choices(rng, correct, ["2nd", "3rd", "4th", "5th", "6th", "7th", "octave", "unison"]),
-      answer: correct,
+      ...intervalNumberChoices(rng, iv.number, M.spelledToMidi(top) - M.spelledToMidi(sc[0])),
       explanation: `Counting ${M.spelledName(sc[0])} as 1, up to ${M.spelledName(top)} is ${iv.number} letter names - ${correct === "octave" || correct === "unison" ? "an " + correct : "a " + correct}. The number counts letter names; sharps and flats change the <i>quality</i>, not the number.`,
       audio: () => audio().sequence([sc[0], top]),
     };
@@ -608,10 +667,8 @@
     }
     return {
       prompt: `How many sharps or flats are in the key signature of <b>${key} ${mode}</b>?`,
-      choices: choices(rng, correct, ["none", "1 sharp", "2 sharps", "3 sharps", "4 sharps", "1 flat", "2 flats", "3 flats", "4 flats", "5 sharps", "5 flats"]),
-      answer: correct,
+      ...keysigChoices(rng, key, mode, ["none", "1 sharp", "2 sharps", "3 sharps", "4 sharps", "1 flat", "2 flats", "3 flats", "4 flats", "5 sharps", "5 flats"]),
       explanation: explanation + staffBlock({ clef: "treble", keySignature: sig }),
-      meta: { type: "keysig" },
     };
   }
 
@@ -624,11 +681,13 @@
     const [letter, octave] = pick(rng, ALTO_NOTES);
     const n = M.spelled(letter, 0, octave);
     const spec = { clef: "alto", notes: [n], accidentals: "none" };
+    const { choices: list, meta } = clefReadChoices(rng, "alto", letter, octave, ["treble", "bass"]);
     return {
       prompt: `Name this note written on the <b>alto clef</b>:` + staffBlock(spec),
       a11yText: a11y("Name this note on the alto clef.", spec),
-      choices: choices(rng, letter, M.LETTERS),
+      choices: list,
       answer: letter,
+      meta,
       explanation: `Middle C (C4) sits on the centre line of the alto clef, so this note is <b>${letter}</b> (${letter}${octave}).`,
       audio: () => audio().note(n),
     };
@@ -652,6 +711,17 @@
     { a: "F♯", b: "G♭", play: "Gb", why: "the black key between F and G" },
   ];
   const ENHARM_POOL = ["A", "B", "C", "D", "E", "F", "G", "A♭", "B♭", "D♭", "E♭", "G♭", "C♯", "F♯"];
+  // Choices led by the plain letter and, for a double accidental, the single one.
+  function enharmonicChoices(rng, e) {
+    const from = M.parseSpelled(e.a);
+    const tagged = [];
+    if (from.accidental !== 0) tagged.push([poolPitch(ENHARM_POOL, M.spelled(from.letter, 0, 4)), "accidental-ignored"]);
+    if (Math.abs(from.accidental) === 2) tagged.push([poolPitch(ENHARM_POOL, M.spelled(from.letter, from.accidental / 2, 4)), "double-accidental-single"]);
+    const { choices: list, distractors } = taggedChoices(rng, e.b, tagged.filter(([c]) => c), ENHARM_POOL,
+      { key: (name) => M.spelledToMidi(M.parseSpelled(name)) % 12 });
+    return { choices: list, meta: { type: "enharmonic", from: e.a, distractors } };
+  }
+
   function enharmonicQuestion(rng) {
     const e = pick(rng, ENHARM);
     const [octA, octB] = e._oct || [4, 4];
@@ -660,7 +730,7 @@
     const spec = { clef: "treble", notes: [noteA, noteB], accidentals: "all" };
     return {
       prompt: `Which note is the same pitch (the <b>enharmonic equivalent</b>) as <b>${e.a}</b>?`,
-      choices: choices(rng, e.b, ENHARM_POOL, 4, { excludeEnharmonic: true }),
+      ...enharmonicChoices(rng, e),
       answer: e.b,
       explanation: `<b>${e.a}</b> and <b>${e.b}</b> are enharmonic - the same key on the piano spelled differently: ${e.why}. The spelling you choose depends on the key: every scale must use one of each letter name, which sometimes forces double accidentals (e.g. the leading note of G# minor is F𝄪, not G).` + staffBlock(spec) + kbBlock([M.spelledToMidi(noteA), M.spelledToMidi(noteB)]),
       audio: () => audio().note(M.noteToMidi(e.play)),
@@ -694,11 +764,18 @@
     let pool = G3_TIMES;
     if (grade >= 4) pool = rng.bool(0.7) ? G4_TIMES : TIMES;
     const t = pick(rng, pool);
+    const [kind, count] = t.cat.split(" ");
+    const top = Number(t.sig.split("/")[0]);
+    const tagged = [];
+    if (kind === "compound") tagged.push([`simple ${count}`, "compound-grouping"]);
+    else if (top % 3 === 0) tagged.push([`compound ${count}`, "compound-top-number"]);
+    const { choices: list, distractors } = taggedChoices(rng, t.cat, tagged, TIME_CATS);
     return {
       prompt: `How is the time signature <b>${t.sig}</b> described?`,
-      choices: choices(rng, t.cat, TIME_CATS),
+      choices: list,
       answer: t.cat,
       explanation: `<b>${t.sig}</b> is <b>${t.cat}</b>: ${t.why}.`,
+      meta: { type: "metre", sig: t.sig, distractors },
     };
   }
   // A dot adds half, so each plain pair holding 2 or 4 holds 3 or 6 when dotted.
@@ -713,21 +790,27 @@
     const glyph = N.glyphBeside(whole) + " ";
     const explanation = `A ${plainValue} lasts ${(n * 2) / 3} ${small}, and the dot adds half as much again (${n / 3} more), so a ${whole} lasts <b>${n} ${small}</b>.`
       + (rest ? " Rests take dots exactly as notes do." : "");
+    const plain = (n * 2) / 3;
     if (!rest && rng.bool()) {
       const answer = `dotted ${base}`;
+      const list = tieredChoices(rng, answer, [[base, ...DOTTED_PAIRS.map(([b]) => `dotted ${b}`)], VALUE_PAIRS.map(([b]) => b)]);
       return {
         prompt: `Which note lasts as long as <b>${n} ${small}</b>?`,
-        choices: tieredChoices(rng, answer, [[base, ...DOTTED_PAIRS.map(([b]) => `dotted ${b}`)], VALUE_PAIRS.map(([b]) => b)]),
+        choices: list,
         answer,
         explanation,
+        meta: { type: "dotted", ask: "name", base, plain, distractors: tagsOn(list, answer, [[base, "dot-ignored"]]) },
       };
     }
+    const { choices: list, distractors } = taggedChoices(rng, String(n),
+      [[String(plain), "dot-ignored"], [String(plain * 2), "dot-doubles"]], ["2", "3", "4", "6", "8", "12"]);
     return {
       prompt: `How many <b>${small}</b> fill a <b>${glyph}${whole}</b>?`,
       a11yText: `How many ${small} fill a ${whole}?`,
-      choices: choices(rng, String(n), ["2", "3", "4", "6", "8", "12"]),
+      choices: list,
       answer: String(n),
       explanation,
+      meta: { type: "dotted", ask: "count", plain, distractors },
     };
   }
   // Lengths in demisemiquavers. A double dot adds half and then a quarter, so
@@ -739,11 +822,13 @@
     const [unit, size] = pick(rng, DOT_UNITS.filter(([, u]) => u * 4 <= len));
     const base = len / size;
     const dd = base + base / 2 + base / 4;
-    const distractors = [String(base), String(base + base / 2), String(base * 2), String(dd + 1)];
+    const { choices: list, distractors } = taggedChoices(rng, String(dd),
+      [[String(base), "dot-ignored"], [String(base + base / 2), "double-dot-one-dot"], [String(base * 2), "double-dot-halves"]], [String(dd + 1)]);
     return {
       prompt: `A <b>double-dotted ${name}</b> lasts how many ${unit}s?`,
-      choices: choices(rng, String(dd), distractors),
+      choices: list,
       answer: String(dd),
+      meta: { type: "doubleDotted", plain: base, distractors },
       explanation: `A ${name} is ${base} ${unit}s. The first dot adds half (${base / 2}), the second dot adds half again (${base / 4}): ${base} + ${base / 2} + ${base / 4} = <b>${dd}</b>.`,
     };
   }
@@ -806,16 +891,24 @@
   // semibreve: 2 = minim, 4 = crotchet, 8 = quaver).
   const SIMPLE_BEAT_UNIT = { 2: "minim", 4: "crotchet", 8: "quaver" };
   const GRADE1_TIME_SIGS = ["2/4", "3/4", "4/4"];
+  // Time-signature choices led by the answer the other number would give.
+  const BEAT_UNIT = { 2: "minim", 4: "crotchet", 8: "quaver", 16: "semiquaver" };
+  function timesigChoices(rng, sig, ask, answer, pool) {
+    const [top, bottom] = sig.split("/").map(Number);
+    const swapped = ask === "beats" ? String(bottom) : BEAT_UNIT[top];
+    const tagged = top !== bottom && pool.includes(swapped) ? [[swapped, "timesig-top-bottom"]] : [];
+    const { choices: list, distractors } = taggedChoices(rng, answer, tagged, pool);
+    return { choices: list, answer, meta: { type: "timesig", sig, ask, distractors } };
+  }
+
   function simpleTimeQuestion(rng, sigs) {
     const sig = pick(rng, sigs || GRADE1_TIME_SIGS);
     const [top, bottom] = sig.split("/").map(Number);
     if (rng.bool()) {
       return {
         prompt: `How many beats are in each bar of <b>${sig}</b>?`,
-        choices: choices(rng, String(top), ["2", "3", "4", "6"]),
-        answer: String(top),
+        ...timesigChoices(rng, sig, "beats", String(top), ["2", "3", "4", "6"]),
         explanation: `A time signature is two numbers stacked, not a fraction. The <b>top</b> number counts the beats in a bar and the <b>bottom</b> names the beat, so <b>${sig}</b> has <b>${top}</b> beats per bar. The bar-line falls after every ${top} beats.`,
-        meta: { type: "timesig" },
       };
     }
     const unit = SIMPLE_BEAT_UNIT[bottom];
@@ -824,10 +917,8 @@
       .join(", ");
     return {
       prompt: `In <b>${sig}</b>, which note value gets one beat?`,
-      choices: choices(rng, unit, ["crotchet", "minim", "quaver", "semibreve"]),
-      answer: unit,
+      ...timesigChoices(rng, sig, "unit", unit, ["crotchet", "minim", "quaver", "semibreve"]),
       explanation: `The bottom number names the beat by how many fill a semibreve: ${mapStr}. So in <b>${sig}</b> the beat is a <b>${unit}</b>. (The bottom is a power of two because every note value is reached by halving the semibreve.)`,
-      meta: { type: "timesig" },
     };
   }
   const GRADE2_TIME_SIGS = [...GRADE1_TIME_SIGS, "2/2", "3/2", "4/2", "3/8"];
@@ -929,19 +1020,15 @@
     if (form === 0) {
       return {
         prompt: `How many ${t.unit} beats are in a bar of <b>${t.sig}</b>?`,
-        choices: choices(rng, String(t.beats), ["4", "5", "6", "7", "8"]),
-        answer: String(t.beats),
+        ...timesigChoices(rng, t.sig, "beats", String(t.beats), ["4", "5", "6", "7", "8"]),
         explanation: `<b>${t.sig}</b> holds <b>${t.beats}</b> ${t.unit}s per bar. Because ${t.beats} won't divide evenly into 2s or 3s, the beats clump into unequal groups (often ${t.group}) - the source of irregular metre's off-balance drive.`,
-        meta: { type: "timesig" },
       };
     }
     if (form === 1) {
       return {
         prompt: `In <b>${t.sig}</b>, which note value is counted as one beat?`,
-        choices: choices(rng, t.unit, ["minim", "crotchet", "quaver", "semiquaver"]),
-        answer: t.unit,
+        ...timesigChoices(rng, t.sig, "unit", t.unit, ["minim", "crotchet", "quaver", "semiquaver"]),
         explanation: `In irregular time the bottom number names the note value counted, so <b>${t.sig}</b> counts in <b>${t.unit}s</b>; the top number says there are ${t.beats} of them, grouped unevenly (often ${t.group}).`,
-        meta: { type: "timesig" },
       };
     }
     return {
@@ -949,7 +1036,6 @@
       choices: choices(rng, t.sig, ["2/4", "3/4", "4/4", "6/8", "9/8", "12/8"]),
       answer: t.sig,
       explanation: `<b>${t.sig}</b> is irregular: its beats group unevenly (${t.group}). The others divide cleanly into twos (simple/compound duple), threes (triple) or fours. Holst put 'Mars' in five and Brubeck's 'Take Five' is in 5/4.`,
-      meta: { type: "timesig" },
     };
   }
 
@@ -1276,14 +1362,11 @@
     const sig = M.keySignature(key, mode);
     const sigText = sig.count === 0 ? "no sharps or flats" : sigCount(sig);
     const sigSpec = { clef: "treble", keySignature: sig };
-    const correct = sigCount(sig);
     const distract = ["none", "1 sharp", "2 sharps", "3 sharps", "4 sharps", "5 sharps", "6 sharps", "1 flat", "2 flats", "3 flats", "4 flats", "5 flats", "6 flats"];
     return {
       prompt: `What is the key signature of <b>${key} ${mode}</b>?`,
-      choices: choices(rng, correct, distract),
-      answer: correct,
+      ...keysigChoices(rng, key, mode, distract),
       explanation: (`${key} ${mode} has <b>${sigText}</b>.` + (mode === "minor" ? ` It shares the signature of its relative major, ${M.relativeMajorOf(key)} major.` : "")) + staffBlock(sigSpec),
-      meta: { type: "keysig" },
     };
   }
 
@@ -1373,11 +1456,16 @@
     [1, 2, 4, 5].forEach((d) => [0, 1, 2].forEach((iv) => distractors.push(ROMAN[d] + INV_SUFFIX[iv])));
     const spec = { clef: "treble", keySignature: M.keySignature(key, "major"), notes: [notes] };
     const bass = M.spelledName(notes[0]);
+    const bassDegree = ((degree - 1 + [0, 2, 4][inv]) % 7) + 1;
+    const tagged = [[ROMAN[degree] + INV_SUFFIX[(inv + 1) % 3], "inversion-bass"]];
+    if (inv > 0 && ROMAN[bassDegree] && distractors.includes(ROMAN[bassDegree])) tagged.unshift([ROMAN[bassDegree], "root-vs-bass"]);
+    const { choices: list, distractors: tags } = taggedChoices(rng, correct, tagged, distractors);
     return {
       prompt: `In <b>${key} major</b>, name this chord by Roman numeral and inversion.` + staffBlock(spec),
       a11yText: a11y(`In ${key} major, name this chord by Roman numeral and inversion.`, spec),
-      choices: choices(rng, correct, distractors),
+      choices: list,
       answer: correct,
+      meta: { type: "chordId", numeral: ROMAN[degree], inversion: inv, bassNumeral: ROMAN[bassDegree] || null, distractors: tags },
       explanation: `It is the triad on degree ${degree} (<b>${ROMAN[degree]}</b>) with <b>${bass}</b> in the bass - so <b>${correct}</b>.`,
       audio: () => audio().chord(notes),
     };
@@ -1409,6 +1497,7 @@
       a11yText: a11y(`In ${key} major, identify this cadence.`, spec),
       choices: choices(rng, c.name, pool.map((x) => x.name)),
       answer: c.name,
+      meta: { type: "cadence" },
       explanation: `${r1} - ${r2} is ${aOrAn(c.name)} <b>${c.name} cadence</b>: ${c.why}. ${c.nameNote}`,
       audio: () => audio().events(resolving(chord1, chord2)),
     };
@@ -1488,7 +1577,10 @@
     return {
       prompt: `Name this note on the <b>${clef} clef</b>:` + staffBlock(spec),
       a11yText: a11y(`Name this note on the ${clef} clef.`, spec),
-      choices: choices(rng, letter, M.LETTERS),
+      ...(() => {
+        const { choices: list, meta } = clefReadChoices(rng, clef, letter, octave, CLEFS.filter((c) => c !== clef));
+        return { choices: list, meta };
+      })(),
       answer: letter,
       explanation: `On the ${clef} clef, ${hint}; this note is <b>${letter}</b> (${letter}${octave}).`,
       audio: () => audio().note(n),
@@ -1597,7 +1689,12 @@
     const pool = ["C", "D", "E", "F", "G", "A", "B", "Bb", "Eb", "F#", "Ab", "Db"];
     return {
       prompt: `A <b>${inst.name}</b> ${inst.blurb}. To sound concert <b>${M.spelledName(concert)}</b>, what note must be <i>written</i> for the player?`,
-      choices: choices(rng, M.spelledName(written), pool, 4, { excludeEnharmonic: true }),
+      ...(() => {
+        const wrongWay = poolPitch(pool, M.transpose(concert, inst.number, inst.quality, -1));
+        const { choices: list, distractors } = taggedChoices(rng, M.spelledName(written), wrongWay ? [[wrongWay, "transposer-direction"]] : [], pool,
+          { key: (n) => M.spelledToMidi(M.parseSpelled(n)) % 12 });
+        return { choices: list, meta: { type: "transposer", instrument: inst.name, concert: M.spelledName(concert, { unicode: false }), number: inst.number, quality: inst.quality, distractors } };
+      })(),
       answer: M.spelledName(written),
       explanation: `Since the instrument sounds lower than written, you write <i>higher</i> by the same interval: a ${inst.quality} ${M.ordinal(inst.number)} above ${M.spelledName(concert)} is <b>${M.spelledName(written)}</b>. Transposing instruments exist because 18th-century horns and trumpets were built for a single key and changed key by swapping crooks (extra lengths of tubing), while clarinettists switched between instruments in C, B♭ and A. Either way the fingering for a written note stayed the same, and when valves and keywork arrived, the notation convention stayed too.`,
     };
@@ -2431,6 +2528,7 @@
         prompt: `A piece in <b>${home} major</b> introduces the note <b>${t.accidental}</b>, not in its key signature. To which closely related key has it most likely modulated?`,
         choices: choices(rng, t.key, [`${dom} major`, `${sub} major`, `${rel} minor`, `${home} major`]),
         answer: t.key,
+        meta: { type: "modulation", form: "accidental", accidental: t.accidental, raised: t.accidental !== toSub },
         explanation: `A new <b>${t.accidental}</b> is the tell-tale of a move to <b>${t.rel}</b> (${t.key}). Modulating to the dominant raises the 4th degree (a new leading note); to the subdominant flattens the 7th; to the relative minor raises the 5th (its leading note).`,
       };
     }
@@ -2444,7 +2542,11 @@
       const pool = [`${dom} major`, `${sub} major`, `${rel} minor`, `${home} major`, `${M.relativeMinorOf(dom)} minor`];
       return {
         prompt: `Which key is the <b>${r.q}</b> of <b>${home} major</b>?`,
-        choices: choices(rng, r.key, pool),
+        ...(() => {
+          const tagged = r.q === "dominant" ? [[`${sub} major`, "dominant-subdominant"]] : r.q === "subdominant" ? [[`${dom} major`, "dominant-subdominant"]] : [];
+          const { choices: list, distractors } = taggedChoices(rng, r.key, tagged, pool);
+          return { choices: list, meta: { type: "modulation", form: "relation", dominant: `${dom} major`, subdominant: `${sub} major`, distractors } };
+        })(),
         answer: r.key,
         explanation: `The ${r.q} of ${home} major is <b>${r.key}</b>. The dominant lies a 5th above the tonic, the subdominant a 4th above, and the relative minor a minor 3rd below - three of the five most closely related keys (the other two are the relative minors of the dominant and subdominant).`,
       };
