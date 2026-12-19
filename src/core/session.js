@@ -81,7 +81,7 @@
       .concat(auralTopics(content).filter((t) => inAuralPool(t, g)));
   }
 
-  function objectiveUnits(topics) {
+  function scheduleUnits(topics) {
     return (topics || []).flatMap((topic) => {
       if (topic.scheduledObjectiveId || !Array.isArray(topic.objectives) || !topic.objectives.length) return [topic];
       return topic.objectives.map((objective) => Object.assign({}, topic, {
@@ -110,7 +110,7 @@
   function orderPool(topics, srsMap, now, grade, mode) {
     const S = srs();
     const map = srsMap || {};
-    const scored = objectiveUnits(topics).map((t) => {
+    const scored = scheduleUnits(topics).map((t) => {
       let p = S.priority(unitCard(map, t), now);
       if (mode === "path" && t.grade === grade) p += 5e8; // lead with current grade
       return { t, p };
@@ -129,7 +129,7 @@
   function progressionOrder(topics, srsMap, now) {
     const S = srs();
     const map = srsMap || {};
-    const units = objectiveUnits(topics);
+    const units = scheduleUnits(topics);
     const tier = (t) => {
       const card = unitCard(map, t);
       if (S.evidence(card) <= 0) return 0;
@@ -202,7 +202,7 @@
   function dueAuralTopics(content, grade, srsMap, now) {
     const g = grade || 4;
     const map = srsMap || {};
-    const due = objectiveUnits(auralTopics(content)).filter((t) => {
+    const due = scheduleUnits(auralTopics(content)).filter((t) => {
       if (!inAuralPool(t, g)) return false;
       const card = unitCard(map, t);
       return !!(card && card.dueAt != null && card.dueAt <= now);
@@ -362,7 +362,7 @@
   const api = {
     SESSION_LEN, DOMAINS, DEFAULT_RECIPE, HIGH_EFFORT_MS,
     allTopics, quizableTopics, auralTopics, gradeTopics, domainTopics,
-    objectiveUnits, cardKey, unitCard,
+    scheduleUnits, cardKey, unitCard,
     orderPool, progressionOrder, assemble, build, buildByDomain,
     buildSingle, qSig, setWarn, isHighEffort, loadBalance,
   };

@@ -66,7 +66,7 @@
     const S = global.MTT.session;
     const table = anchors || ANCHORS;
     const unitFor = new Map();
-    S.objectiveUnits(S.quizableTopics(content)).forEach((unit) => {
+    S.scheduleUnits(S.quizableTopics(content)).forEach((unit) => {
       if (unit.scheduledObjectiveId && !unitFor.has(unit.scheduledObjectiveId)) unitFor.set(unit.scheduledObjectiveId, unit);
     });
     return Object.keys(table).map(Number).sort((a, b) => a - b).map((grade) => ({

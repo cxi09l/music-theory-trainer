@@ -393,7 +393,7 @@ describe("session - spaced repetition across days", () => {
     return { srsMap, exposures, maxDailyGain };
   }
 
-  const objectivesAt = (grade) => session.objectiveUnits(session.gradeTopics(content, grade))
+  const objectivesAt = (grade) => session.scheduleUnits(session.gradeTopics(content, grade))
     .filter((t) => t.grade === grade).map(session.cardKey);
 
   it("spreads a month of daily Grade 5 practice evenly over the grade's objectives", () => {
@@ -417,7 +417,7 @@ describe("session - spaced repetition across days", () => {
         box: 5, seen: 6, correct: 6, evidence: 6, earned: 6, lastSeen: now - 20 * DAY, dueAt: now - 4 * DAY,
       });
     });
-    session.objectiveUnits(session.gradeTopics(content, 4)).forEach((t) => {
+    session.scheduleUnits(session.gradeTopics(content, 4)).forEach((t) => {
       srsMap[session.cardKey(t)] = srsMap[g5[1]];
     });
     const picks = session.build({ content, settings: { grade: 5, mode: "daily" }, srsMap, rng: rng.create("due"), now });
