@@ -15,8 +15,10 @@
   pause, repeat marks, first- and second-time bars, 8va lines and pedal marks.
   The Library gains Signs and Qualifying words sections.
 - The vocabulary grows: Italian qualifiers (molto, poco, sempre, senza, ma non
-  troppo, subito, assai, quasi), Larghetto and Andantino, 21 French terms from
-  Grade 4 and 22 German terms at Grade 5.
+  troppo, subito, assai, quasi), Larghetto and Andantino, and French terms from
+  Grade 4 and German terms at Grade 5. These cover the French and German words
+  on the current written-theory syllabus plus other common ones (très, en
+  dehors, sehr, etwas and so on) that appear on real scores.
 - Staff notation can draw articulation marks, words above and dynamics below
   a note, slurs, hairpins, 8va lines, pedal brackets, repeat bar lines and
   first- and second-time brackets.
