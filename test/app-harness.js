@@ -1,0 +1,48 @@
+// Shared jsdom scaffolding for tests that boot the whole app.
+
+const { app, midiInput } = globalThis.MTT;
+
+export function scaffold() {
+  document.body.innerHTML = `
+    <header class="appbar">
+      <nav class="tabs"><button type="button" data-tab="home" class="active">Home</button></nav>
+      <select id="grade-select"></select>
+    </header>
+    <main id="main" tabindex="-1"></main>`;
+}
+
+export function fakeStore({ sound = false } = {}) {
+  const m = new Map([["mtt.v1", JSON.stringify({ stateVersion: 2, srs: {}, settings: { grade: 4, gradeChosen: true, sound } })]]);
+  return { getItem: (k) => (m.has(k) ? m.get(k) : null), setItem: (k, v) => m.set(k, String(v)), removeItem: (k) => m.delete(k) };
+}
+
+export async function connectedPiano() {
+  const port = { id: "kbd", name: "Piano", manufacturer: "", state: "connected", onmidimessage: null };
+  const midi = midiInput.create({
+    navigator: { requestMIDIAccess: () => Promise.resolve({ inputs: new Map([["kbd", port]]), onstatechange: null }) },
+  });
+  await midi.connect();
+  const press = (note, velocity = 70, time = 0) => {
+    port.onmidimessage({ data: Uint8Array.from([0x90, note, velocity]), timeStamp: time });
+    port.onmidimessage({ data: Uint8Array.from([0x80, note, 0]), timeStamp: time + 100 });
+  };
+  return { midi, press };
+}
+
+export function bootApp({ seed, midi, sound } = {}) {
+  scaffold();
+  localStorage.removeItem(globalThis.MTT.quizResume.KEY);
+  window.location.hash = "";
+  return app.boot({ document, storage: fakeStore({ sound }), seed, midi: midi || midiInput.create({ navigator: {} }) });
+}
+
+// Opens a single-question quiz on aural topic `topicId`, with the question
+// that `pick(topic)` returns.
+export function openQuestion(inst, topicId, pick) {
+  const topic = inst.ctx.content.auralGrades.flatMap((ag) => ag.topics).find((t) => t.id === topicId);
+  const q = pick(topic);
+  inst.router.navigate("quiz", { single: Object.assign({}, topic, { questions: () => q }) });
+  return q;
+}
+
+export const buttonByText = (re) => [...document.querySelectorAll("button")].find((b) => re.test(b.textContent));

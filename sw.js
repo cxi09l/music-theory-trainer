@@ -29,6 +29,7 @@ const SHELL = [
   "src/audio.js",
   "src/audio-piano.js",
   "src/audio-input.js",
+  "src/audio-capture-worklet.js",
   "src/midi-input.js",
   "src/rhythm-grade.js",
   "src/sing-grade.js",

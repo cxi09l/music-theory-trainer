@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+- A singing or clapping take is not scored if the app played a sound while the
+  mic was listening, and a singing take is not scored if the MIDI piano played
+  a note, because the mic would have graded that sound as the learner. "Hear
+  it", "Replay slower" and the piano buttons are disabled while the mic is
+  open. Grades 6-8 sight-singing plays the accompaniment or other part first
+  and stops it when you start singing, so the mic hears only your voice.
+- Clap and pitch timing hold steady on a busy page. Microphone audio is cut
+  into frames on the audio thread, so a slow main thread no longer drops
+  frames and squashes the clapped rhythm. Browsers that can't load the audio
+  worklet poll the microphone as before.
 - Enharmonic questions never offer two wrong choices that sound the same
   (such as C♯ and D♭ side by side), which gave both away as wrong.
 - In a browser without Web Audio, timed aural tasks start straight away

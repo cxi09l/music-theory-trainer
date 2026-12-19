@@ -54,7 +54,34 @@ describe("microphone takes", () => {
     ai.stop();
     if (realNavigator) Object.defineProperty(globalThis, "navigator", realNavigator);
     globalThis.AudioContext = realAC;
+    delete globalThis.AudioWorkletNode;
   });
+
+  // fakeMic() plus an AudioWorklet whose module load resolves or rejects.
+  function fakeWorkletMic(loads = true) {
+    const mic = fakeMic();
+    const nodes = [];
+    const analysers = [];
+    const Base = globalThis.AudioContext;
+    globalThis.AudioContext = class extends Base {
+      constructor() {
+        super();
+        this.destination = {};
+        this.audioWorklet = { addModule: () => (loads ? Promise.resolve() : Promise.reject(new Error("blocked"))) };
+      }
+      createGain() { return { gain: { value: 1 }, connect() {} }; }
+      createAnalyser() { const a = super.createAnalyser(); analysers.push(a); return a; }
+    };
+    globalThis.AudioWorkletNode = class {
+      constructor(ctx, name, options) {
+        Object.assign(this, { ctx, name, options, port: { onmessage: null }, disconnected: false });
+        nodes.push(this);
+      }
+      connect() {}
+      disconnect() { this.disconnected = true; }
+    };
+    return Object.assign(mic, { nodes, analysers });
+  }
 
   function fakeMic() {
     const contexts = [];
@@ -102,5 +129,41 @@ describe("microphone takes", () => {
     stopOld();
     expect(contexts[1].closed).toBe(false);
     expect(streams[1].track.stopped).toBe(false);
+  });
+
+  it("streams clap energy frames from the worklet, timed by the audio clock", async () => {
+    const { nodes, analysers } = fakeWorkletMic();
+    const frames = [];
+    await ai.startOnsetDetection((f) => frames.push(f));
+    expect(analysers).toHaveLength(0);
+    const { mode, hopSize, windowSize } = nodes[0].options.processorOptions;
+    expect({ mode, hopSize, windowSize }).toEqual({ mode: "energy", hopSize: Math.round(SR * ai.ONSET_HOP_MS / 1000), windowSize: 1024 });
+    nodes[0].port.onmessage({ data: { t: 16, energy: 0.2 } });
+    expect(frames).toEqual([{ t: 16, energy: 0.2 }]);
+  });
+
+  it("detects pitch from worklet sample frames at the take's sample rate", async () => {
+    const { nodes } = fakeWorkletMic();
+    const pitches = [];
+    await ai.startPitchDetection((p) => pitches.push(p));
+    nodes[0].port.onmessage({ data: { t: 80, buf: tone(midiToFreq(67)) } });
+    expect(pitches[0].midi).toBe(67);
+  });
+
+  it("releases the worklet, stream and context when the take stops", async () => {
+    const { nodes, contexts, streams } = fakeWorkletMic();
+    const stop = await ai.startOnsetDetection(() => {});
+    stop();
+    expect(nodes[0].port.onmessage).toBe(null);
+    expect(nodes[0].disconnected).toBe(true);
+    expect(contexts[0].closed).toBe(true);
+    expect(streams[0].track.stopped).toBe(true);
+  });
+
+  it("falls back to polling an analyser when the worklet module will not load", async () => {
+    const { nodes, analysers } = fakeWorkletMic(false);
+    await ai.startOnsetDetection(() => {});
+    expect(nodes).toHaveLength(0);
+    expect(analysers).toHaveLength(1);
   });
 });
