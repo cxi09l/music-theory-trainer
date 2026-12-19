@@ -86,30 +86,42 @@ describe("mock papers", () => {
       });
     });
 
-    it("gives each section a question per five marks, handing short sections' places on", () => {
+    it("asks every section's blueprint number of questions, each worth five marks", () => {
       papers.forEach((p) => {
-        const sections = plan.sections.filter((s) => s.id !== mock.EXTRACT);
-        const free = sections.map((s) => freeTopics(p, s.id).size);
-        const counts = sections.map((s) => p.items.filter((i) => i.section === s.id).length);
-        sections.forEach((s, i) => {
-          expect(counts[i]).toBeGreaterThanOrEqual(Math.min(s.marks / mock.MARKS_PER_QUESTION, free[i]));
-          expect(counts[i]).toBeLessThanOrEqual(free[i]);
+        plan.sections.filter((s) => s.id !== mock.EXTRACT).forEach((s) => {
+          const asked = p.items.filter((i) => i.section === s.id);
+          expect(asked, s.id).toHaveLength(s.marks / mock.MARKS_PER_QUESTION);
+          asked.forEach((i) => expect(i.value).toBe(mock.MARKS_PER_QUESTION));
         });
-        expect(sum(counts)).toBe(Math.min(sum(sections.map((s) => s.marks / mock.MARKS_PER_QUESTION)), sum(free)));
+        const extract = extractOf(p);
+        expect(extract.value / extract.marks).toBeCloseTo(plan.sections.find((s) => s.id === mock.EXTRACT).marks / extract.marks, 9);
       });
     });
 
-    it("never asks an objective or a topic twice, counting the extract's parts", () => {
+    it("keeps each topic to one section, away from the extract, and never repeats a question", () => {
       const own = new Set(units.map((u) => u.scheduledObjectiveId));
       papers.forEach((p) => {
         const asked = p.items.filter((i) => i.section !== mock.EXTRACT);
-        const topics = asked.map((i) => mock.topicOf(i.objectiveId));
-        expect(new Set(asked.map((i) => i.objectiveId)).size).toBe(asked.length);
-        expect(new Set(topics).size).toBe(topics.length);
-        topics.forEach((t) => expect(claimed(p).has(t), t).toBe(false));
+        const sectionOf = new Map();
         asked.forEach((i) => {
+          const t = mock.topicOf(i.objectiveId);
+          expect(sectionOf.get(t) || i.section, t).toBe(i.section);
+          sectionOf.set(t, i.section);
+          expect(claimed(p).has(t), t).toBe(false);
           expect(own.has(i.objectiveId)).toBe(true);
           expect(ENRICHMENT).not.toContain(i.objectiveId);
+        });
+        const sigs = p.items.map((i) => i.q.answer + "¦" + i.q.prompt);
+        expect(new Set(sigs).size).toBe(sigs.length);
+      });
+    });
+
+    it("asks a section's free topics before repeating any of them", () => {
+      papers.forEach((p) => {
+        plan.sections.filter((s) => s.id !== mock.EXTRACT).forEach((s) => {
+          const topics = p.items.filter((i) => i.section === s.id).map((i) => mock.topicOf(i.objectiveId));
+          const distinct = new Set(topics).size;
+          expect(distinct).toBe(Math.min(topics.length, freeTopics(p, s.id).size));
         });
       });
     });
@@ -169,6 +181,7 @@ describe("mock papers", () => {
       const p = mock.paper(fake, 1, seed);
       const terms = p.items.filter((i) => i.section === "terminology");
       expect(terms).toHaveLength(1);
+      expect(terms[0].value).toBe(5);
       const kept = extractOf(p).q.extract.parts.map((x) => x.kind);
       expect(kept).toHaveLength(2);
       expect(kept).toContain("curve");

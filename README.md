@@ -271,8 +271,9 @@ or hand-edited state is merged onto defaults so no key is ever missing.
 - **Mock papers** for Grades 1-5 work like the online exam instead. Each grade's
   paper follows the exam's blueprint: seven sections in the exam's order and with
   its titles, a question for every 5 marks of a section, staff-writing and choice
-  mixed, and a set of questions on one printed extract for music in context. No
-  topic is asked twice on a paper, the extract included. The paper is timed to
+  mixed, and a set of questions on one printed extract for music in context. A
+  topic belongs to one section, never shared with another or with the extract,
+  and no question appears twice. The paper is timed to
   the exam's limit (1 hour 30 minutes for Grades 1-3, 2 hours for Grades 4-5)
   with a countdown on every screen, or sat untimed. Move back and forth, change
   any answer, flag questions, and check the overview of answered, blank and

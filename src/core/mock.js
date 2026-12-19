@@ -5,17 +5,19 @@
  * allowed, and the result bands. Paper building, marking, timing and banding
  * all read it.
  *
- * A section asks one question per MARKS_PER_QUESTION of its marks, each from
- * a different objective of the grade, staff-writing and choice alternating
- * where the section has both. Music in context is a set of questions on one
+ * A section asks one question per MARKS_PER_QUESTION of its marks, so no
+ * single question carries more of the paper than the exam's own split
+ * allows. Its objectives take the places in turn: one per topic first,
+ * staff-writing and choice alternating where the section has both, then round
+ * again with further distinct questions when the section has fewer
+ * objectives than places. Music in context is a set of questions on one
  * printed extract. Enrichment families, which a grade's level does not count,
  * are left out.
  *
- * Each topic is asked once on a paper (see TOPICS). The extract's parts claim
- * their topics first, and a section draws only on objectives whose topic is
- * free. A section left with fewer objectives than places hands the spare
- * places to the sections whose questions carry the most marks each, so the
- * paper keeps its length.
+ * A topic (see TOPICS) belongs to one place on a paper: the extract's parts
+ * claim theirs first, and a section draws only on objectives whose topic
+ * neither the extract nor another section has. Within its own section a
+ * topic may be asked more than once, never with the same question.
  *
  * A section is marked as its share of the section's real marks: the marks
  * earned over those available, times the section's marks. The total is out
@@ -114,7 +116,7 @@ const TOPICS = Object.freeze({
   },
   sign: {
     parts: ["articulation", "hairpin"],
-    families: ["terminology.signs.g1", "terminology.signs.g2", "terminology.signs.g3"],
+    families: ["terminology.signs.g1", "terminology.signs.g2", "terminology.signs.g5"],
   },
   ornament: { parts: ["ornament"], families: ["terminology.ornaments.sound"] },
   instrument: { parts: ["instrument"], families: ["terminology.instruments.passage", "terminology.instruments-voices"] },
@@ -197,23 +199,11 @@ function drawExtract(unit, pools, rng, seen) {
   return Object.assign({}, pick, { q: Object.assign({}, pick.q, { extract: Object.assign({}, pick.q.extract, { parts }) }) });
 }
 
-// Places per section: one per MARKS_PER_QUESTION, capped by the free topics.
-// Spare places go one at a time to the section whose questions are worth
-// most, among those with a free topic left.
-function placeCounts(pools, used) {
-  const free = pools.map((pool) => freeUnits(pool.units, used).length);
-  const counts = pools.map((pool, i) => Math.min(pool.marks / MARKS_PER_QUESTION, free[i]));
-  let spare = pools.reduce((n, pool) => n + pool.marks / MARKS_PER_QUESTION, 0) - counts.reduce((a, b) => a + b, 0);
-  while (spare > 0) {
-    let best = -1;
-    counts.forEach((c, i) => {
-      if (c < free[i] && (best < 0 || pools[i].marks / c > pools[best].marks / counts[best])) best = i;
-    });
-    if (best < 0) break;
-    counts[best]++;
-    spare--;
-  }
-  return counts;
+// A section's units in the order they take its places: one per free topic,
+// staff and choice alternating, then the free topics' other units.
+function rotation(units, taken) {
+  const firsts = session.alternateAnswerKinds(freeUnits(units, taken));
+  return firsts.concat(units.filter((u) => !taken.has(unitTopic(u)) && !firsts.includes(u)));
 }
 
 /**
@@ -236,11 +226,8 @@ function paper(content, grade, seed) {
   }));
   const extract = drawExtract(extractUnit, pools, rng, seen);
   if (!extract) return null;
-  const used = claimedBy(extract.q);
-  const counts = placeCounts(pools, used);
-
-  const items = [];
-  const add = (unit, pick, sectionId) => items.push({
+  const taken = claimedBy(extract.q);
+  const item = (unit, pick, sectionId) => ({
     topic: pick.topic,
     q: pick.q,
     objectiveId: unit.scheduledObjectiveId,
@@ -249,15 +236,36 @@ function paper(content, grade, seed) {
     marks: marksOf(pick.q),
     value: 0,
   });
-  pools.forEach((pool, i) => {
-    session.alternateAnswerKinds(freeUnits(pool.units, used)).slice(0, counts[i]).forEach((unit) => {
-      const [pick] = session.assemble([unit], 1, rng, seen);
-      if (!pick) return;
-      used.add(unitTopic(unit));
-      add(unit, pick, pool.id);
-    });
+  const sections = pools.map((pool) => {
+    const order = rotation(pool.units, taken);
+    order.forEach((u) => taken.add(unitTopic(u)));
+    return { pool, order, next: 0, items: [], dry: false };
   });
-  add(extractUnit, extract, EXTRACT);
+  // The next distinct question from a section's rotation, or false once every
+  // objective in it has run out.
+  const ask = (sec) => {
+    for (let n = 0; n < sec.order.length; n++) {
+      const unit = sec.order[sec.next++ % sec.order.length];
+      const [pick] = session.assemble([unit], 1, rng, seen);
+      if (pick) { sec.items.push(item(unit, pick, sec.pool.id)); return true; }
+    }
+    sec.dry = true;
+    return false;
+  };
+  let short = 0;
+  sections.forEach((sec) => {
+    for (let k = 0; k < sec.pool.marks / MARKS_PER_QUESTION; k++) if (sec.dry || !ask(sec)) short++;
+  });
+  // A generator can run out of distinct questions, so a section may still
+  // fall short of its places. Each spare place then goes to the section whose
+  // questions are worth most, keeping the paper's length.
+  while (short > 0) {
+    const open = sections.filter((sec) => !sec.dry);
+    if (!open.length) break;
+    const best = open.reduce((a, b) => (b.pool.marks / b.items.length > a.pool.marks / a.items.length ? b : a));
+    if (ask(best)) short--;
+  }
+  const items = sections.flatMap((sec) => sec.items).concat(item(extractUnit, extract, EXTRACT));
 
   plan.sections.forEach((s) => {
     const inSection = items.filter((item) => item.section === s.id);
