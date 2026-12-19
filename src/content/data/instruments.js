@@ -85,7 +85,7 @@ INSTRUMENTS.forEach((i) => { i.lvl = gradeOf.get(i.name) ?? Infinity; });
 // FACT-CHECK.md.
 const SOUNDING_RANGES = {
   violin: [["G", 3], ["E", 7]],
-  viola: [["C", 3], ["G", 5]],
+  viola: [["C", 3], ["A", 6]],
   cello: [["C", 2], ["A", 5]],
   clarinet: [["D", 3], ["G", 6]],
   horn: [["B", 1], ["F", 5]],
