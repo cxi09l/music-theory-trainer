@@ -50,6 +50,9 @@ No build step is required to *run* the app; the tooling above is only for develo
 The app is split into small modules, each a classic browser script that attaches its API
 to a single global `MTT` namespace and also exports via `module.exports` so the test
 runner can load it. `index.html` loads them in dependency order; there is no bundler.
+Node tooling (the test setup, `validate-content`) takes the same order from
+`scripts/app-modules.mjs`, and `test/load-order.test.js` keeps that list, `index.html`
+and the `sw.js` precache in step: a new module goes into all three.
 
 ```
 index.html ── loads, in order:
@@ -69,7 +72,14 @@ index.html ── loads, in order:
 ├── src/core/persist.js    durable: persist()+IndexedDB+linked file      MTT.persist
 ├── src/core/gist.js       optional private GitHub Gist sync             MTT.gist
 ├── src/labs.js            deterministic music-lab models + evidence     MTT.labs
-├── src/content.js         the curriculum (Grades 1-8) + generators      MTT.content
+├── src/content/           the curriculum (Grades 1-8), split by kind    MTT.content
+│   ├── helpers.js         Q/QM objective wiring; rng-threaded choice, staff, a11y helpers
+│   ├── data/*.js          pure data tables (keys, clefs, terms, signs, instruments, chords)
+│   ├── build-tasks.js     constructed-answer (interactive staff) task authoring
+│   ├── generators/*.js    question generators, one file per strand
+│   ├── curriculum.js      the topic tree (prose + Q wiring), explainer index + links
+│   ├── reference.js       Reference tab look-up tables
+│   └── index.js           assembles and publishes MTT.content
 ├── src/core/session.js    session assembly (filter, order, validate)    MTT.session
 ├── src/core/placement.js  adaptive onboarding placement diagnostic      MTT.placement
 ├── src/core/state.js      central state store (DOM-free)                MTT.state
@@ -89,8 +99,12 @@ index.html ── loads, in order:
 
 **Responsibilities are kept separate:** theory maths lives only in `music.js`, notation
 rendering only in `notation.js`, the audio engine only in `audio.js`, and the curriculum
-only in `content.js`. The quiz engine is content-agnostic - growing `content.js` grows
-the app with no changes elsewhere. The practice loop (`ui/views/quiz.js`) is likewise
+only in `src/content/`. The quiz engine is content-agnostic - growing `src/content/` grows
+the app with no changes elsewhere. The content files share pieces with each other through
+one internal namespace, `MTT.contentParts` (buckets `helpers`, `data`, `generators`,
+`curriculum`, `reference`); only `content/index.js` publishes `MTT.content`.
+
+The practice loop (`ui/views/quiz.js`) is likewise
 agnostic about how a question is answered: it asks the answer-mode registry
 (`ui/quiz/answer-modes.js`) which mode handles the question, and that mode renders the
 answer controls and supplies the mode-specific feedback wording.

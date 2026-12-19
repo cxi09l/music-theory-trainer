@@ -11,7 +11,7 @@
  *      evidence is still ambiguous, resolving it either way. If that clears the
  *      ceiling, screening resumes.
  *
- * Anchors are named by objective ID, so reordering topics in content.js never
+ * Anchors are named by objective ID, so reordering topics in content/curriculum.js never
  * changes which skills the check samples. A band is only "secure" on at least
  * two correct answers, so no recommendation can rest on a single response.
  *

@@ -59,7 +59,7 @@ describe("placement - anchor coverage", () => {
     }));
   });
 
-  it("does not depend on topic order in content.js", () => {
+  it("does not depend on topic order in content/curriculum.js", () => {
     const shuffled = Object.assign({}, content, {
       grades: content.grades.map((g) => Object.assign({}, g, { topics: g.topics.slice().reverse() })),
     });

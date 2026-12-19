@@ -1,7 +1,7 @@
 /* core/validate.js - schema contracts for content.
  *
  * Two shapes are validated:
- *   - a Topic: the curriculum node authored in content.js
+ *   - a Topic: the curriculum node authored in content/curriculum.js
  *   - a Question: the object a topic's generator returns
  *
  * Validation runs in three places:
