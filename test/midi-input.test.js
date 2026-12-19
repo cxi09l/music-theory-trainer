@@ -123,11 +123,22 @@ describe("midiInput messages", () => {
     expect(events.map((e) => e.type)).toEqual(["noteon", "pedal", "noteoff"]);
   });
 
+  it("hears a key press once when the inputs stamp it on different clocks", async () => {
+    let clock = 1000;
+    const { events, ports: [bt, usb] } = await connected(() => clock, "bt", "usb");
+    send(usb, [ON, 60, 70], 5);
+    clock += 70;
+    send(bt, [ON, 60, 70], 9000);
+    expect(events.filter((e) => e.type === "noteon")).toHaveLength(1);
+  });
+
   it("keeps a repeat from a second input once the duplicate window has passed", async () => {
-    const { events, ports: [bt, usb] } = await connected(null, "bt", "usb");
+    let clock = 1000;
+    const { events, ports: [bt, usb] } = await connected(() => clock, "bt", "usb");
     send(bt, [ON, 60, 70], 100);
     send(bt, [OFF, 60, 64], 110);
-    send(usb, [ON, 60, 70], 141);
+    clock += 120;
+    send(usb, [ON, 60, 70], 120);
     expect(events.filter((e) => e.type === "noteon")).toHaveLength(2);
   });
 

@@ -10,10 +10,12 @@
  *
  * Instruments that offer more than one transport (a digital piano with USB and
  * Bluetooth MIDI, say) appear as several inputs delivering the same messages.
- * A note-on for the same key from a different input within DUPLICATE_WINDOW_MS
- * is dropped, so the stream carries one event per key press; the matching
- * note-off and pedal copies fall away because they change no state. Repeats on
- * the same input are always kept.
+ * A note-on for the same key from a different input arriving within
+ * DUPLICATE_WINDOW_MS is dropped, so the stream carries one event per key
+ * press; the matching note-off and pedal copies fall away because they change
+ * no state. Repeats on the same input are always kept. Arrival time is
+ * compared, not the event timeStamp, because bridges may stamp each port on
+ * its own clock and Bluetooth lags USB.
  *
  * Sustain pedals may send a continuous position (half-pedalling); it is
  * reduced to down/up at the MIDI convention threshold of 64, and only changes
@@ -31,7 +33,7 @@
 (function (global) {
   "use strict";
 
-  const DUPLICATE_WINDOW_MS = 40;
+  const DUPLICATE_WINDOW_MS = 100;
   const PEDAL_THRESHOLD = 64;
   const SUSTAIN_CC = 64;
 
@@ -96,7 +98,7 @@
       const t = time > 0 ? time : now();
 
       if (type === 0x90 && d2 > 0) {
-        if (isDuplicateNoteOn(d1, port, t)) return;
+        if (isDuplicateNoteOn(d1, port, now())) return;
         keysDown.add(d1);
         emit({ type: "noteon", midi: d1, velocity: d2, time: t });
       } else if (type === 0x80 || type === 0x90) {

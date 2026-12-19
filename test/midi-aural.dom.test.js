@@ -188,6 +188,32 @@ describe("piano taps on rhythm tasks", () => {
   });
 });
 
+describe("pulse tap buttons", () => {
+  afterEach(() => { vi.useRealTimers(); });
+
+  it("times a tap from the touch, not the lift", async () => {
+    const inst = bootWith(midiInput.create({ navigator: {} }));
+    const q = openQuestion(inst, "g1-aural-time",
+      (t) => t.questions.forObjective("aural-rhythm.pulse.perform.g1", globalThis.MTT.rng.create("pulse")));
+    const { beatMs, totalBeats } = q.micTask;
+
+    vi.useFakeTimers({ toFake: FAKED });
+    document.querySelector(".mic-pulse-panel .mic-start-btn").click();
+    await vi.advanceTimersByTimeAsync(0);
+    const tap = buttonByText(/Tap \(Space\)/);
+    for (let i = 0; i < totalBeats; i++) {
+      tap.dispatchEvent(new MouseEvent("pointerdown", { bubbles: true, button: 0 }));
+      await vi.advanceTimersByTimeAsync(i % 2 ? 250 : 50);
+      tap.dispatchEvent(new MouseEvent("click", { bubbles: true, detail: 1 }));
+      await vi.advanceTimersByTimeAsync(beatMs - (i % 2 ? 250 : 50));
+    }
+    await vi.advanceTimersByTimeAsync(700);
+
+    const steady = [...document.querySelectorAll(".mic-pulse-panel .seq-row")].find((r) => /Steadiness/.test(r.textContent));
+    expect(steady.textContent).toMatch(/100%/);
+  });
+});
+
 describe("accent detection from touch", () => {
   afterEach(() => { vi.useRealTimers(); });
 

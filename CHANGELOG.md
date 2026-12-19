@@ -2,6 +2,20 @@
 
 ## Unreleased
 
+- Rhythm and singing input is more dependable. Clapping a rhythm back on the
+  microphone waits out a minim in the middle of the pattern instead of ending
+  the take early, and soft unaccented claps are no longer dropped when the
+  downbeats are accented. Pulse tap buttons count a tap when the finger lands,
+  not when it lifts. A harder piano touch marks a strong beat even when one
+  tap is played very softly, and a piano connected over both USB and
+  Bluetooth is heard once per key press. Faint background sound no longer
+  registers as singing.
+- Each microphone take now closes its audio context, leaving a question while
+  its phrase is playing no longer opens the mic afterwards, and an old take
+  can't switch off the next question's mic. "Replay slower" slows every part
+  of a two-part stimulus, so the second playing of a memory phrase or a
+  sight-singing accompaniment no longer starts early.
+
 - Practice sessions follow the review schedule. Objectives that are due (or
   new) are asked first, at most once each per session, and ones not yet due
   only fill spare slots, least recently practised first, so a month of daily

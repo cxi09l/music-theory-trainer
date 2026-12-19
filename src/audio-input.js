@@ -25,11 +25,17 @@
   const A4_HZ = 440;
   const A4_MIDI = 69;
 
-  let stream = null;       // MediaStream (kept for cleanup)
-  let analyser = null;     // AnalyserNode
-  let ctx = null;          // AudioContext (shared with MTT.audio when possible)
-  let source = null;       // MediaStreamAudioSourceNode
-  let pollTimer = null;    // setInterval handle
+  // Below this RMS (about -46 dBFS) a frame is treated as silence: autocorrelation
+  // reads a faint hum or a distant TV as perfectly clear, so clarity alone can't
+  // reject it.
+  const MIN_RMS = 0.005;
+
+  // The live take: { stream, ctx, source, timer }. Each take owns its stream and
+  // context, so a stale stop function from an earlier take can't end a newer one.
+  let current = null;
+  // Bumped by every stop() and start, so a start still waiting on getUserMedia
+  // can tell it was cancelled or overtaken and must not open.
+  let generation = 0;
 
   function isAvailable() {
     return !!(global.navigator && global.navigator.mediaDevices && global.navigator.mediaDevices.getUserMedia);
@@ -51,8 +57,15 @@
 
   // --- Autocorrelation pitch detector (YIN-inspired) ----------------------
   // Returns detected frequency in Hz, or 0 if no clear pitch found.
+  function rms(buf) {
+    let sum = 0;
+    for (let i = 0; i < buf.length; i++) sum += buf[i] * buf[i];
+    return Math.sqrt(sum / buf.length);
+  }
+
   function detectPitch(buf, sampleRate) {
     const n = buf.length;
+    if (rms(buf) < MIN_RMS) return { hz: 0, clarity: 0 };
     // We only search lags corresponding to MIDI 36–84 (C2–C6): 65–1047 Hz.
     const minHz = 65;
     const maxHz = 1050;
@@ -116,55 +129,76 @@
     }
   }
 
-  function stop() {
-    if (pollTimer) { clearInterval(pollTimer); pollTimer = null; }
-    if (source) { try { source.disconnect(); } catch { /* ok */ } source = null; }
-    if (stream) { stream.getTracks().forEach((t) => t.stop()); stream = null; }
-    analyser = null;
+  function endTake(take) {
+    if (take.timer) clearInterval(take.timer);
+    try { take.source.disconnect(); } catch { /* ok */ }
+    take.stream.getTracks().forEach((t) => t.stop());
+    if (take.ctx.close) take.ctx.close().catch(() => { /* already closed */ });
+    if (current === take) current = null;
   }
 
-  // Starts pitch detection. Calls `onPitch({ midi, cents, clarity, hz })` on
-  // each frame. Returns a stop function. Rejects if permission is denied.
-  async function startPitchDetection(onPitch) {
+  function stop() {
+    generation++;
+    if (current) endTake(current);
+  }
+
+  // Opens the mic with an analyser of `fftSize` samples and calls
+  // `onBuffer(buf, sampleRate)` with them every `pollMs`. Resolves to the take's
+  // own stop function, or to a no-op if stop() or another start came first.
+  async function openTake(fftSize, pollMs, onBuffer) {
     if (!isAvailable()) throw new Error("Microphone not available in this browser.");
-    stop(); // clean up any previous session
+    stop();
+    const mine = generation;
 
     // Disable audio processing: auto-gain and noise-suppression distort the raw
-    // signal the autocorrelation detector needs, and turning them off reduces how
-    // aggressively the OS audio session is reconfigured when the mic opens.
-    stream = await global.navigator.mediaDevices.getUserMedia({
+    // signal the detectors need, and turning them off reduces how aggressively
+    // the OS audio session is reconfigured when the mic opens.
+    const stream = await global.navigator.mediaDevices.getUserMedia({
       audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false },
       video: false,
     });
+    if (generation !== mine) {
+      stream.getTracks().forEach((t) => t.stop());
+      return () => {};
+    }
 
-    // Use a dedicated AudioContext for mic — do NOT share with the playback context.
-    // On mobile Chrome, adding a MediaStreamSource to the playback context triggers
-    // audio rerouting (voice-comm mode) which cuts off any melody already playing.
+    // A dedicated AudioContext, not the playback one: on mobile Chrome adding a
+    // MediaStreamSource to the playback context switches the audio route to
+    // voice-comm mode, which cuts off any melody already playing.
     const AC = global.AudioContext || global.webkitAudioContext;
-    ctx = new AC();
+    const ctx = new AC();
+    // Created after an await, so WebKit may not count it as user-initiated.
+    if (ctx.state === "suspended" && ctx.resume) ctx.resume().catch(() => { /* ok */ });
 
-    analyser = ctx.createAnalyser();
-    analyser.fftSize = BUFFER_SIZE * 2;
+    const analyser = ctx.createAnalyser();
+    analyser.fftSize = fftSize;
     analyser.smoothingTimeConstant = 0;
-
-    source = ctx.createMediaStreamSource(stream);
+    const source = ctx.createMediaStreamSource(stream);
+    // Not connected to the destination, so the mic doesn't feed back.
     source.connect(analyser);
-    // Deliberately NOT connecting analyser → destination so mic doesn't feed back.
 
-    const buf = new Float32Array(BUFFER_SIZE);
-
-    pollTimer = setInterval(() => {
+    const take = { stream, ctx, source, timer: null };
+    current = take;
+    const buf = new Float32Array(fftSize);
+    take.timer = setInterval(() => {
       analyser.getFloatTimeDomainData(buf);
-      const { hz, clarity } = detectPitch(buf, ctx.sampleRate);
+      onBuffer(buf, ctx.sampleRate);
+    }, pollMs);
+    return () => endTake(take);
+  }
+
+  // Starts pitch detection. Calls `onPitch({ midi, cents, clarity, hz })` on
+  // each frame. Resolves to a stop function. Rejects if permission is denied.
+  function startPitchDetection(onPitch) {
+    return openTake(BUFFER_SIZE, POLL_MS, (buf, sampleRate) => {
+      const { hz, clarity } = detectPitch(buf, sampleRate);
       if (clarity < MIN_CLARITY || hz <= 0) {
         onPitch({ midi: null, cents: 0, clarity, hz: 0 });
         return;
       }
       const { midi, cents } = midiAndCents(hz);
       onPitch({ midi, cents, clarity, hz });
-    }, POLL_MS);
-
-    return stop;
+    });
   }
 
   // --- Onset detection (clap-back tasks) ----------------------------------
@@ -176,40 +210,16 @@
 
   // Opens the mic and streams an energy envelope. Calls `onFrame({ t, energy })`
   // every ~ONSET_HOP_MS, where `t` is milliseconds since the stream opened and
-  // `energy` is the frame RMS. Returns a stop function. Shares the module's
-  // stream/analyser singletons, so it cannot run alongside pitch detection.
-  async function startOnsetDetection(onFrame, opts) {
-    if (!isAvailable()) throw new Error("Microphone not available in this browser.");
-    stop();
-
-    stream = await global.navigator.mediaDevices.getUserMedia({
-      audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false },
-      video: false,
-    });
-
-    const AC = global.AudioContext || global.webkitAudioContext;
-    ctx = new AC();
-
-    analyser = ctx.createAnalyser();
-    analyser.fftSize = 1024;
-    analyser.smoothingTimeConstant = 0;
-
-    source = ctx.createMediaStreamSource(stream);
-    source.connect(analyser);
-
-    const buf = new Float32Array(analyser.fftSize);
+  // `energy` is the frame RMS. Resolves to a stop function. Only one take runs
+  // at a time, so this cannot run alongside pitch detection.
+  function startOnsetDetection(onFrame, opts) {
     const hopMs = (opts && opts.hopMs) || ONSET_HOP_MS;
     const clock = () => (global.performance && global.performance.now ? global.performance.now() : Date.now());
-    const t0 = clock();
-
-    pollTimer = setInterval(function () {
-      analyser.getFloatTimeDomainData(buf);
-      let sum = 0;
-      for (let i = 0; i < buf.length; i++) sum += buf[i] * buf[i];
-      onFrame({ t: clock() - t0, energy: Math.sqrt(sum / buf.length) });
-    }, hopMs);
-
-    return stop;
+    let t0 = null;
+    return openTake(1024, hopMs, (buf) => {
+      if (t0 == null) t0 = clock();
+      onFrame({ t: clock() - t0, energy: rms(buf) });
+    });
   }
 
   // --- MIDI / note utilities ----------------------------------------------
@@ -238,6 +248,7 @@
     midiAndCents,
     detectPitch,
     MIN_CLARITY,
+    MIN_RMS,
   };
 
   global.MTT = global.MTT || {};
