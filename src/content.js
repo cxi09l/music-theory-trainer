@@ -77,7 +77,7 @@
 
   function keyName(key) { return M.spelledName(M.parseSpelled(key)); }
 
-  function aOrAn(word) { return /^[aeiou]/i.test(word) ? "an" : "a"; }
+  const aOrAn = M.aOrAn;
 
   const cap = (s) => s[0].toUpperCase() + s.slice(1);
 
@@ -515,7 +515,7 @@
       mediant: "midpoint between tonic (1) and dominant (5) - degree 3 sits exactly in the middle (Latin <i>medius</i> = middle)",
       subdominant: "a 5th <i>below</i> the tonic - the dominant's mirror image (Latin <i>sub</i> = below/beneath). The naming scheme pairs each upper degree with a lower one: dominant ↔ subdominant, mediant ↔ submediant.",
       dominant: "a 5th above the tonic - the most powerful pull back home",
-      submediant: "midpoint between tonic (1) and subdominant going down - degree 6 sits midway in the lower tetrachord, just as the mediant sits midway in the upper (Latin <i>sub</i> = below)",
+      submediant: "midpoint between the tonic and the subdominant below it, just as the mediant is the midpoint between the tonic and the dominant above it (Latin <i>sub</i> = below)",
       "leading note": "a semitone below the tonic, leaning up into it - the 'leader' toward home. This name only applies in major and harmonic/melodic (ascending) minor, where the 7th is raised; in natural minor the 7th sits a whole tone below the tonic and is called the <i>subtonic</i> instead.",
     };
     const spec = { clef: "treble", keySignature: M.keySignature(key, "major"), notes: [sc[degree - 1]] };
@@ -541,7 +541,7 @@
       a11yText: a11y(`Name the interval from ${M.spelledName(sc[0], { unicode: false })} up to ${M.spelledName(top, { unicode: false })}.`, spec),
       choices: choices(rng, iv.name, INTERVAL_NAME_POOL),
       answer: iv.name,
-      explanation: `${M.spelledName(sc[0])} up to ${M.spelledName(top)} spans ${iv.number} letter names and ${M.semitoneCount(iv.semitones)}, making it a <b>${iv.name}</b>. ${intervalContrast(iv)}`,
+      explanation: `${M.spelledName(sc[0])} up to ${M.spelledName(top)} spans ${iv.number} letter names and ${M.semitoneCount(iv.semitones)}, making it ${aOrAn(iv.name)} <b>${iv.name}</b>. ${intervalContrast(iv)}`,
       audio: () => audio().sequence([sc[0], top]),
       meta: { type: "interval", number: iv.number, quality: iv.quality },
     };
@@ -917,7 +917,7 @@
           ? choices(rng, answer, ["2", "3", "5", "6", "7", "8"])
           : choices(rng, answer, ["semiquaver", "quaver", "crotchet", "minim", "semibreve"]),
         answer,
-        explanation: `A ${group.name} squeezes <b>${group.count}</b> ${value.name}s into the time of <b>4</b>, so the group lasts one <b>${value.whole}</b>. Note values only halve, giving groups of 2, 4 or 8; an odd-sized group of 5, 6 or 7 borrows the next value down and the small ${group.count} over it tells the player to fit them evenly into that space.`,
+        explanation: `A ${group.name} squeezes <b>${group.count}</b> ${value.name}s into the time of <b>4</b>, so the group lasts one <b>${value.whole}</b>. Note values only halve, giving groups of 2, 4 or 8; a group of 5, 6 or 7 fits none of those, so it borrows the next value down and the small ${group.count} over it tells the player to fit them evenly into that space.`,
       };
     }
     const { value, options } = pick(rng, DIVISION_BARS);
@@ -1232,7 +1232,7 @@
       a11yText: a11y(`Name the interval from ${M.spelledName(root, { unicode: false })} up to ${M.spelledName(top, { unicode: false })}.`, spec),
       choices: choices(rng, iv.name, INTERVAL_NAME_POOL),
       answer: iv.name,
-      explanation: `${M.spelledName(root)} up to ${M.spelledName(top)} is ${iv.number} letter names and ${Math.abs(iv.semitones)} semitones - a <b>${iv.name}</b>. ${intervalContrast(iv)}`,
+      explanation: `${M.spelledName(root)} up to ${M.spelledName(top)} is ${iv.number} letter names and ${M.semitoneCount(iv.semitones)} - ${aOrAn(iv.name)} <b>${iv.name}</b>. ${intervalContrast(iv)}`,
       audio: () => audio().sequence([root, top]),
       meta: { type: "interval", number: iv.number, quality: iv.quality },
     };
@@ -1253,7 +1253,7 @@
         simple.name, "major 9th", "minor 9th", "major 10th", "minor 10th", "perfect 11th", "perfect 12th", "major 13th",
       ]),
       answer: iv.name,
-      explanation: `It spans ${iv.number} letter names - a <b>${iv.name}</b>. Reduce it by an octave (7 letter names) and you get its simple form, a <b>${simple.name}</b>.`,
+      explanation: `It spans ${iv.number} letter names - ${aOrAn(iv.name)} <b>${iv.name}</b>. Reduce it by an octave (7 letter names) and you get its simple form, ${aOrAn(simple.name)} <b>${simple.name}</b>.`,
       audio: () => audio().sequence([root, top]),
       meta: { type: "interval", number: iv.number, quality: iv.quality },
     };
@@ -1270,11 +1270,14 @@
     const exInvHigh = M.transpose(exHigh, inv.number, inv.quality);
     const spec1 = { clef: "treble", notes: [exLow, exHigh], label: `${original}: C up to ${M.spelledName(exHigh)}` };
     const spec2 = { clef: "treble", notes: [exHigh, exInvHigh], label: `${inv.name}: ${M.spelledName(exHigh)} up to ${M.spelledName(exInvHigh)}` };
+    const qualityRule = qual === inv.quality
+      ? [`a ${qual} interval stays ${qual}`, "A perfect interval and its inversion together fill the octave exactly, so neither gains or loses a semitone."]
+      : [`the quality flips (${qual} becomes ${inv.quality})`, "Quality flips because inverting turns a major interval's extra semitone into a deficit, and vice versa."];
     return {
-      prompt: `What is the <b>inversion</b> of a <b>${original}</b>?`,
+      prompt: `What is the <b>inversion</b> of ${aOrAn(original)} <b>${original}</b>?`,
       choices: choices(rng, inv.name, INTERVAL_NAME_POOL),
       answer: inv.name,
-      explanation: `Invert a ${original} and you get a <b>${inv.name}</b>: the numbers add up to 9 (${num} + ${inv.number}), and the quality flips (${qual} becomes ${inv.quality}). The sum-to-9 rule follows from the octave: both intervals together span 8 letter-names (C to C), but the shared boundary note is counted in both, so ${num} + ${inv.number} = 8 + 1 = 9. Quality flips because inverting turns a major interval's extra semitone into a deficit, and vice versa.`
+      explanation: `Invert ${aOrAn(original)} ${original} and you get ${aOrAn(inv.name)} <b>${inv.name}</b>: the numbers add up to 9 (${num} + ${inv.number}), and ${qualityRule[0]}. The sum-to-9 rule follows from the octave: both intervals together span 8 letter-names (C to C), but the shared boundary note is counted in both, so ${num} + ${inv.number} = 8 + 1 = 9. ${qualityRule[1]}`
         + `<div style="display:flex;gap:12px;align-items:flex-start;flex-wrap:wrap;margin-top:10px">`
         + `<div><div class="muted" style="font-size:.82rem;margin-bottom:2px">${original}</div>${staffBlock(spec1)}</div>`
         + `<div><div class="muted" style="font-size:.82rem;margin-bottom:2px">inverted → ${inv.name}</div>${staffBlock(spec2)}</div>`
@@ -1308,7 +1311,7 @@
 
   // Cadence identification from the two chords given.
   const CADENCES = [
-    { name: "perfect", prog: [5, 1], why: "V to I - the strongest, most final close", nameNote: "Called 'perfect' because it ends on the tonic (I) approached from the dominant (V) - the most conclusive close available. Textbook examples usually show both chords in root position, but it's the V-I motion that makes it perfect; an inverted V still counts." },
+    { name: "perfect", prog: [5, 1], why: "V to I - the strongest, most final close", nameNote: "Called 'perfect' because it ends on the tonic (I) approached from the dominant (V) - the most conclusive close available. Its strongest form, and the one written-theory questions use, has both chords in root position; inverting either chord weakens the close but it is still a perfect cadence." },
     { name: "plagal", prog: [4, 1], why: "IV to I - the gentle 'Amen' close", nameNote: "Called 'plagal' from Greek <i>plagios</i> (oblique) - it was the standard 'Amen' cadence in church music, approaching the tonic from the subdominant below rather than the dominant above, so it feels quieter and less forceful." },
     { name: "imperfect", prog: [1, 5], why: "ends ON chord V - it sounds unfinished, expecting more", nameNote: "Called 'imperfect' because ending on V is the opposite of landing on the tonic - it leaves the music hanging, waiting for a reply." },
     { name: "interrupted", prog: [5, 6], why: "V leads not to I but to vi - the expected resolution is 'interrupted'", nameNote: "Called 'interrupted' because the ear expects V to resolve to I, but instead it goes to vi - the expected cadence is cut short." },
@@ -1332,7 +1335,7 @@
       a11yText: a11y(`In ${key} major, identify this cadence: chord ${r1} to chord ${r2}.`, spec),
       choices: choices(rng, c.name, pool.map((x) => x.name)),
       answer: c.name,
-      explanation: `${r1} - ${r2} is a <b>${c.name} cadence</b>: ${c.why}. ${c.nameNote}`,
+      explanation: `${r1} - ${r2} is ${aOrAn(c.name)} <b>${c.name} cadence</b>: ${c.why}. ${c.nameNote}`,
       audio: () => audio().events(resolving(chord1, chord2)),
     };
   }
@@ -1373,7 +1376,7 @@
       a11yText: a11y(`The last two melody notes of a phrase in ${key} major: ${M.spelledName(mel[0], { unicode: false })} then ${M.spelledName(mel[1], { unicode: false })}. Choose the chord pair that harmonises the cadence.`, spec),
       choices: choices(rng, correct, c.fails.map(label)),
       answer: correct,
-      explanation: `The melody ends ${M.spelledName(mel[0])}-${M.spelledName(mel[1])}. Only <b>${correct}</b> harmonises both notes and forms a ${c.name} cadence, because each chord contains the melody note above it. The other pairs fail: at least one of their chords does not contain its melody note.`,
+      explanation: `The melody ends ${M.spelledName(mel[0])}-${M.spelledName(mel[1])}. Only <b>${correct}</b> harmonises both notes and forms ${aOrAn(c.name)} ${c.name} cadence, because each chord contains the melody note above it. The other pairs fail: at least one of their chords does not contain its melody note.`,
       audio: () => { audio().chord(chord1); setTimeout(() => audio().chord(chord2), 950); },
     };
   }
@@ -1508,7 +1511,7 @@
       prompt: `A <b>${inst.name}</b> ${inst.blurb}. To sound concert <b>${M.spelledName(concert)}</b>, what note must be <i>written</i> for the player?`,
       choices: choices(rng, M.spelledName(written), pool, 4, { excludeEnharmonic: true }),
       answer: M.spelledName(written),
-      explanation: `Since the instrument sounds lower than written, you write <i>higher</i> by the same interval: a ${inst.quality} ${M.ordinal(inst.number)} above ${M.spelledName(concert)} is <b>${M.spelledName(written)}</b>. Transposing instruments exist because 18th-century natural instruments (horns, clarinets) were built for a single key; players swapped crooks or barrels to change key. When valves and keywork arrived, the notation convention stayed.`,
+      explanation: `Since the instrument sounds lower than written, you write <i>higher</i> by the same interval: a ${inst.quality} ${M.ordinal(inst.number)} above ${M.spelledName(concert)} is <b>${M.spelledName(written)}</b>. Transposing instruments exist because 18th-century horns and trumpets were built for a single key and changed key by swapping crooks (extra lengths of tubing), while clarinettists switched between instruments in C, B♭ and A. Either way the fingering for a written note stayed the same, and when valves and keywork arrived, the notation convention stayed too.`,
     };
   }
 
@@ -1524,7 +1527,7 @@
     const [lo, hi] = dir === 1 ? [root, result] : [result, root];
     const spec = { clef: "treble", notes: [lo, hi] };
     return {
-      prompt: `Transpose <b>${M.spelledName(root)}</b> <b>${word}</b> by a <b>${qual} ${M.ordinal(num)}</b>. What is the new note?`,
+      prompt: `Transpose <b>${M.spelledName(root)}</b> <b>${word}</b> by ${aOrAn(qual)} <b>${qual} ${M.ordinal(num)}</b>. What is the new note?`,
       choices: choices(rng, M.spelledName(result), pool, 4, { excludeEnharmonic: true }),
       answer: M.spelledName(result),
       explanation: `A ${qual} ${M.ordinal(num)} ${word} from ${M.spelledName(root)} is <b>${M.spelledName(result)}</b> - count ${num} letter names ${word}, then adjust the accidental for the exact quality.` + staffBlock(spec),
@@ -1774,7 +1777,7 @@
     { term: "Ohne", lang: "Ger.", meaning: "without", cat: "qualifier", same: "without",
       note: "The German <i>senza</i>." },
     { term: "Und", lang: "Ger.", meaning: "and", cat: "qualifier", same: "and",
-      note: "The same word as English 'and', once spelt 'und' in Old English." },
+      note: "The same word as English 'and': both come from one old Germanic word." },
     { term: "Aber", lang: "Ger.", meaning: "but", cat: "qualifier", same: "but",
       note: "As in <i>lebhaft, aber nicht zu schnell</i>, lively but not too fast." },
     { term: "Nicht", lang: "Ger.", meaning: "not", cat: "qualifier",
@@ -2272,7 +2275,7 @@
         prompt: `Which key is the <b>${r.q}</b> of <b>${home} major</b>?`,
         choices: choices(rng, r.key, pool),
         answer: r.key,
-        explanation: `The ${r.q} of ${home} major is <b>${r.key}</b>. The dominant lies a 5th above the tonic, the subdominant a 4th above, and the relative minor a minor 3rd below - the three most closely related keys.`,
+        explanation: `The ${r.q} of ${home} major is <b>${r.key}</b>. The dominant lies a 5th above the tonic, the subdominant a 4th above, and the relative minor a minor 3rd below - three of the five most closely related keys (the other two are the relative minors of the dominant and subdominant).`,
       };
     }
     const pivots = [
@@ -2457,7 +2460,7 @@
 
   const CHROMATIC_CHORDS = [
     { name: "diminished 7th", desc: "four notes stacked in minor 3rds, often built on the leading note (vii°7), very tense", why: "stacking equal minor 3rds makes it symmetrical - it divides the octave into four equal parts, so it has no clear root and the same four notes can resolve to several different keys, which is exactly why composers use it to pivot between distant keys" },
-    { name: "Neapolitan 6th", desc: "a major triad on the flattened supertonic (♭II), usually in first inversion, with a pre-dominant function", why: "flattening the supertonic puts a strong major chord a semitone above the tonic; in first inversion its bass leans down toward the dominant, giving the dark colour and the pull toward V" },
+    { name: "Neapolitan 6th", desc: "a major triad on the flattened supertonic (♭II), usually in first inversion, with a pre-dominant function", why: "flattening the supertonic puts a strong major chord a semitone above the tonic; in first inversion its bass (the subdominant) rises a step to the dominant while the flattened supertonic sinks toward the leading note, giving the dark colour and the pull toward V" },
     { name: "supertonic 7th", desc: "a 7th chord built on the second degree (ii7), often leading to V", why: "its notes overlap heavily with IV but its root lies a 5th above V, so it sets up the dominant with an even stronger root-motion pull" },
     { name: "dominant 7th", desc: "a major triad on the dominant with a minor 7th added (V7), resolving to the tonic", why: "the added 7th forms a tritone with the chord's 3rd, and that tritone's inward resolution is what drives the chord home to the tonic" },
   ];
@@ -2620,7 +2623,7 @@
         {
           id: "g1-rhythm", title: "Note values, tones & semitones",
           why: "Everything in rhythm is built by halving: each value splits into two of the next. And every scale is just a pattern of tones and semitones.",
-          what: "<p>A semibreve = 2 minims = 4 crotchets = 8 quavers = 16 semiquavers. A <b>semitone</b> is the smallest step (one key on the piano); a <b>tone</b> is two semitones.</p><p class=\"muted\" style=\"font-size:.9em\"><b>Where the names come from:</b> these are medieval fossils. The breve was the original unit; semibreve means half a breve. Minim comes from Latin <i>minima</i> (smallest - it was the shortest note early notation could write). Crotchet is from French <i>crochu</i> (hooked - the filled notehead with a stem). Quaver means to shake or tremble (it moves so fast). American names - whole, half, quarter, eighth - just make the halving hierarchy explicit.</p>",
+          what: "<p>A semibreve = 2 minims = 4 crotchets = 8 quavers = 16 semiquavers. A <b>semitone</b> is the smallest step (one key on the piano); a <b>tone</b> is two semitones.</p><p class=\"muted\" style=\"font-size:.9em\"><b>Where the names come from:</b> these are medieval fossils. The breve was the original unit; semibreve means half a breve. Minim comes from Latin <i>minima</i> (smallest - it was the shortest note early notation could write). Crotchet is from French <i>crochet</i> (a little hook - the name first described a note with a hooked flag on its stem). Quaver means to shake or tremble (it moves so fast). American names - whole, half, quarter, eighth - just make the halving hierarchy explicit.</p>",
           questions: QM([
             Q("rhythm.note-values.g1", "Relate basic note values", "rhythm", "calculate", 1, noteValueQuestion),
             Q("intervals.tone-semitone", "Distinguish tones and semitones", "intervals", "recognise", 1, toneSemitoneQuestion),
@@ -2638,7 +2641,7 @@
         {
           id: "g1-time", title: "Time signatures & beats",
           why: "Two numbers stacked at the start of a piece tell you how to feel it: how many beats fill a bar, and which note value <i>is</i> the beat. They look like a fraction but aren't one - the bar is a measure of time, not a sum.",
-          what: "<p>The <b>top</b> number counts the beats per bar; the <b>bottom</b> names the beat by how many fit a semibreve (2 = minim, 4 = crotchet, 8 = quaver). So <b>2/4</b> is two crotchet beats, <b>3/4</b> three, <b>4/4</b> four. Bar-lines fall after each full group of beats.</p><p class=\"muted\" style=\"font-size:.9em\"><b>Why a bottom number at all?</b> Because every note value is built by halving the semibreve, any beat unit is a power of two - which is exactly what the bottom number reports. The double bar-line and the bar itself were Renaissance inventions for keeping many singers aligned; before that, unbarred plainchant simply flowed.</p>",
+          what: "<p>The <b>top</b> number counts the beats per bar; the <b>bottom</b> names the beat by how many fit a semibreve (2 = minim, 4 = crotchet, 8 = quaver). So <b>2/4</b> is two crotchet beats, <b>3/4</b> three, <b>4/4</b> four. Bar-lines fall after each full group of beats.</p><p class=\"muted\" style=\"font-size:.9em\"><b>Why a bottom number at all?</b> Because every note value is built by halving the semibreve, any beat unit is a power of two - which is exactly what the bottom number reports. Bar-lines came surprisingly late: Renaissance singers read unbarred parts, each in its own part-book. Barring grew out of keyboard and lute tablature and only became regular in the 17th century.</p>",
           questions: QM([
             Q("rhythm.time-signature.simple.g1", "Interpret simple time signatures", "rhythm", "calculate", 1, simpleTimeQuestion),
             Q("rhythm.bar-completion.g1", "Complete a bar with one note or rest", "rhythm", "calculate", 1, barCompletionQuestion),
@@ -2691,7 +2694,7 @@
         {
           id: "g2-rhythm", title: "Note values & rests",
           why: "Reading rhythm fluently means knowing every value in terms of every other, not just counting beats.",
-          what: "<p>The same halving relationships extend to rests, which mirror the note values. Knowing how many of one value fill another is the key skill.</p><p class=\"muted\" style=\"font-size:.9em\"><b>Why notate silence at all?</b> Early plainchant had no rests - a single voice simply paused. Rests became essential once Renaissance music wove several independent lines together: to keep parts lined up, a singer needed to count exactly how long to wait, so each note value was given a matching symbol for its silence.</p>",
+          what: "<p>The same halving relationships extend to rests, which mirror the note values. Knowing how many of one value fill another is the key skill.</p><p class=\"muted\" style=\"font-size:.9em\"><b>Why notate silence at all?</b> Early plainchant had no rests - a single voice simply paused. Rests became essential once medieval polyphony wove several independent lines together: to keep parts lined up, a singer needed to count exactly how long to wait, so each note value was given a matching symbol for its silence. Franco of Cologne's mensural notation (c.1280) already had them.</p>",
           questions: Q("rhythm.note-values.g2", "Relate Grade 2 note values and rests", "rhythm", "calculate", 2, noteValueQuestion),
         },
         {
@@ -2727,7 +2730,7 @@
         {
           id: "g3-keys", title: "Keys up to 4 sharps and flats",
           why: "The circle of fifths keeps turning: past the three-accidental keys of Grade 2 lie the four-accidental keys, majors and their relative minors alike. E major and A♭ major, C♯ and F minor - each one step further round.",
-          what: "<p>All major and minor keys up to <b>four sharps or flats</b>: the majors C, G, D, A, E and F, B♭, E♭, A♭, and the minors A, E, B, F♯, C♯ and D, G, C, F. A minor key takes the key signature of its relative major, a minor 3rd below it.</p>",
+          what: "<p>All major and minor keys up to <b>four sharps or flats</b>: the majors C, G, D, A, E and F, B♭, E♭, A♭, and the minors A, E, B, F♯, C♯ and D, G, C, F. A minor key takes the key signature of its relative major, a minor 3rd above it.</p>",
           questions: QM([
             Q("keys.signature.major.g3", "Recognise Grade 3 major key signatures", "keys", "recognise", 3, (rng) => keySigSubset(rng, GRADE3_MAJOR_KEYS)),
             Q("keys.signature.minor.g3", "Recognise Grade 3 minor key signatures", "keys", "recognise", 3, (rng) => keySigSubset(rng, GRADE3_MINOR_KEYS, "minor")),
@@ -2785,7 +2788,7 @@
         },
         {
           id: "g4-key-signatures", title: "Keys up to 5 sharps and flats",
-          why: "Key signatures aren't arbitrary - they fall straight out of the circle of fifths. Each step clockwise adds one sharp, each step anticlockwise adds one flat, always in a fixed order (FCGDAEB / BEADGCF). That order isn't arbitrary either: each new accidental is a 5th above the previous one (F♯→C♯→G♯→...). The same interval that generates the keys generates their accidentals.",
+          why: "Key signatures aren't arbitrary - they fall straight out of the circle of fifths. Each step clockwise adds one sharp, each step anticlockwise adds one flat, always in a fixed order (FCGDAEB / BEADGCF). That order isn't arbitrary either: each new sharp is a 5th above the previous one (F♯→C♯→G♯→...), and each new flat a 5th below (B♭→E♭→A♭→...). The same interval that generates the keys generates their accidentals.",
           what: "<p>This level covers all major and minor keys up to five sharps and five flats, in both clefs, plus harmonic and melodic minor forms.</p>",
           questions: Q("keys.signature.g4", "Recognise Grade 4 key signatures", "keys", "recognise", 4, keySignatureQuestion),
         },
@@ -2860,7 +2863,7 @@
         {
           id: "g5-chords", title: "Chords & cadences",
           why: "Naming chords by Roman numeral and inversion, and hearing the cadences at phrase-ends, is the gateway to all the harmony in Grades 6-8.",
-          what: "<p>Identify the triads on <b>I, ii, IV and V</b> in root position and first/second inversion. Recognise three cadences in C, G, D and F major: <b>perfect</b> (V-I), <b>plagal</b> (IV-I) and <b>imperfect</b> (ending on V). The <b>interrupted</b> cadence (V-vi) appears now and then as an extra, marked <i>Beyond Grade 5</i>; it does not count toward your Grade 5 level.</p><p class=\"muted\" style=\"font-size:.9em\"><b>Why these names?</b> 'Perfect' (V-I) is the most conclusive landing - both chords root-position, ending on the 'perfect' stability of the tonic. 'Plagal' (IV-I) comes from Greek <i>plagios</i> (oblique); it was the 'Amen' cadence of church music, approaching home from the subdominant below rather than the dominant above - quieter and less forceful. 'Interrupted' (V-vi) tricks the ear: the dominant sets up an expected resolution to I, then goes somewhere else instead.</p>",
+          what: "<p>Identify the triads on <b>I, ii, IV and V</b> in root position and first/second inversion. Recognise three cadences in C, G, D and F major: <b>perfect</b> (V-I), <b>plagal</b> (IV-I) and <b>imperfect</b> (ending on V). The <b>interrupted</b> cadence (V-vi) appears now and then as an extra, marked <i>Beyond Grade 5</i>; it does not count toward your Grade 5 level.</p><p class=\"muted\" style=\"font-size:.9em\"><b>Why these names?</b> 'Perfect' (V-I) is the most conclusive landing, ending on the 'perfect' stability of the tonic; it is strongest with both chords in root position, as written here, and an inverted chord weakens it without changing its name. 'Plagal' (IV-I) comes from Greek <i>plagios</i> (oblique); it was the 'Amen' cadence of church music, approaching home from the subdominant below rather than the dominant above - quieter and less forceful. 'Interrupted' (V-vi) tricks the ear: the dominant sets up an expected resolution to I, then goes somewhere else instead.</p>",
           questions: QM([
             Q("harmony.dominant-seventh.construct", "Construct dominant seventh chords", "harmony", "construct", 5, (rng) => buildDominantSeventhQuestion(rng, ALL_MAJOR_KEYS)),
             Q("harmony.chord.function-inversion", "Identify chord function and inversion", "harmony", "calculate", 5, chordIdQuestion),
@@ -2886,7 +2889,7 @@
         },
         {
           id: "g5-transposition", title: "Transposition", domain: "History",
-          why: "Transposing instruments sound at a different pitch from what's written - and the reason is historical. 18th-century natural horns and clarinets were built for a single key; to change key a player would swap a crook (a tube of different length that changed the instrument's pitch). When valves and keywork were invented, the notation convention stayed because players had trained with it. A B♭ clarinet player uses the same fingering for every 'written C' regardless of the actual key - what pitch comes out is the arranger's problem.",
+          why: "Transposing instruments sound at a different pitch from what's written - and the reason is historical. 18th-century natural horns and trumpets were built for a single key; to change key a player would swap a crook (a tube of different length that changed the instrument's pitch). Clarinettists did the same job by switching between instruments in C, B♭ and A. When valves and keywork were invented, the notation convention stayed because players had trained with it. A B♭ clarinet player uses the same fingering for every 'written C' regardless of the actual key - what pitch comes out is the arranger's problem.",
           what: "<p>Transpose a melody by a named interval, up or down. Know the common transposing instruments: instruments <b>in B♭</b> sound a major 2nd lower than written, <b>in A</b> a minor 3rd lower, <b>in F</b> a perfect 5th lower. To sound a given concert pitch you write that interval <i>higher</i>.</p>",
           questions: QM([
             Q("notation.transpose.instrument", "Transpose for common instruments", "notation", "calculate", 5, transposeInstrumentQuestion),
@@ -3201,7 +3204,7 @@
       note: "The order is not arbitrary: each new sharp sits a perfect 5th above the last (F♯→C♯→G♯→D♯…), the very interval that generates the keys around the circle of fifths. The flats run in the exact reverse.",
       items: ORDER_REF },
     { id: "intervals", group: "Pitch & keys", title: "Intervals", type: "table",
-      note: "Intervals are counted <i>inclusively</i> by letter name (C up to G counts C-D-E-F-G = a 5th), a habit inherited from medieval theorists who numbered the notes themselves, not the gaps. Unison, 4th, 5th and octave are <b>perfect</b> because their simple ratios (1:1, 4:3, 3:2, 2:1) were the consonances early music resolved its cadences onto; the rest were <b>imperfect</b>.",
+      note: "Intervals are counted <i>inclusively</i> by letter name (C up to G counts C-D-E-F-G = a 5th), a habit inherited from medieval theorists who numbered the notes themselves, not the gaps. Unison, 4th, 5th and octave are <b>perfect</b> because their simple ratios (1:1, 4:3, 3:2, 2:1) were the consonances early music resolved its cadences onto. 3rds and 6ths were <b>imperfect</b> consonances, and 2nds and 7ths dissonances.",
       columns: ["Interval", "Semitones", "Example"], rows: INTERVAL_REF },
     { id: "enharmonics", group: "Pitch & keys", title: "Enharmonic equivalents", type: "table", columns: ["Note", "Same pitch as"], rows: ENHARM.map((e) => [e.a, e.b]) },
     { id: "scales", group: "Pitch & keys", title: "Scales & modes", type: "table",
@@ -3233,7 +3236,7 @@
     { id: "chromatic", group: "Chords & harmony", title: "Chromatic chords", type: "glossary", items: CHROMATIC_CHORDS.concat(AUG_SIXTHS).map((c) => ({ term: c.name, def: c.desc + ". " + cap(c.why) + "." })) },
     // Rhythm & metre
     { id: "values", group: "Rhythm & metre", title: "Note values", type: "table",
-      note: "The names are medieval fossils. The <b>breve</b> ('short') was once the basic beat; a <b>semibreve</b> is half of it; the <b>minim</b> took its name from Latin <i>minima</i>, 'the smallest', because it was the shortest note written when it first appeared. <b>Crotchet</b> comes from French <i>crochet</i> (a little hook) and <b>quaver</b> from an old word for trembling. The American names - whole, half, quarter, eighth - just count the halving.",
+      note: "The names are medieval fossils. The <b>breve</b> ('short') was once the basic beat; a <b>semibreve</b> is half of it; the <b>minim</b> took its name from Latin <i>minima</i>, 'the smallest', because it was the shortest note written when it first appeared. <b>Crotchet</b> comes from French <i>crochet</i> (a little hook - the name first described a note with a hooked flag on its stem) and <b>quaver</b> from an old word for trembling. The American names - whole, half, quarter, eighth - just count the halving.",
       columns: ["Note", "Worth (in 4/4)", "Divides into"], rows: VALUE_REF },
     { id: "time", group: "Rhythm & metre", title: "Time signatures", type: "table",
       note: "Medieval notation called triple time <i>tempus perfectum</i> - 'perfect', drawn as a full circle - because three stood for the Holy Trinity; duple time was <i>imperfect</i>, a broken circle. That broken circle survives as the <b>C</b> we still write for 4/4 (it is not an abbreviation for 'common'). Compound metres like 6/8 carry the swing of sung and danced music - the jig, the barcarolle.",
@@ -3273,7 +3276,7 @@
       note: "The four-part SATB layout is the texture of Renaissance church choral writing, which is why harmony is still taught and written in four voices today.",
       items: VOICES.map((v) => ({ term: v.name, def: v.note + " - " + v.why })) },
     { id: "transposing", group: "Instruments & voices", title: "Transposing instruments", type: "table",
-      note: "Why write a part at the 'wrong' pitch? Because 18th-century horns and clarinets were built for a single key; to play in another the performer slotted in a <i>crook</i> - a length of tube that retuned the whole instrument - and kept the same fingerings and the same written notes. Valves and modern keywork made crooks obsolete, but the notation convention stayed.",
+      note: "Why write a part at the 'wrong' pitch? Because 18th-century horns and trumpets were built for a single key; to play in another the performer slotted in a <i>crook</i> - a length of tube that retuned the whole instrument - and kept the same fingerings and the same written notes. Clarinettists switched between instruments in C, B♭ and A for the same reason. Valves and modern keywork made crooks obsolete, but the notation convention stayed.",
       columns: ["Instrument", "Sounds", "Written part"], rows: TRANSPOSERS.map((t) => [t.name, t.blurb, `a ${t.quality} ${M.ordinal(t.number)} higher than concert pitch`]) },
   ];
 

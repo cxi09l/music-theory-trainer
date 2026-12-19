@@ -37,3 +37,31 @@ describe("diagnose - diagnostic feedback", () => {
     expect(diagnose.parseIntervalName("minor 6th")).toEqual({ quality: "minor", number: 6 });
   });
 });
+
+describe("diagnose - musically precise wording", () => {
+  const iv = (answer) => ({ answer, meta: { type: "interval" } });
+
+  it("gives the actual semitone gap between two qualities of the same number", () => {
+    expect(diagnose.feedback(iv("augmented 5th"), "diminished 5th")).toMatch(/differ by 2 semitones/);
+    expect(diagnose.feedback(iv("major 6th"), "minor 6th")).toMatch(/differ by a semitone/);
+  });
+
+  it("calls an augmented 4th vs diminished 5th the same sound spelled differently", () => {
+    const fb = diagnose.feedback(iv("augmented 4th"), "diminished 5th");
+    expect(fb).toMatch(/same sound/i);
+    expect(fb).toMatch(/6 semitones/);
+  });
+
+  it("uses 'an' before vowel-initial interval names", () => {
+    const fb = diagnose.feedback(iv("augmented 4th"), "major 4th");
+    expect(fb).toMatch(/an <b>augmented 4th<\/b>/);
+    expect(fb).not.toMatch(/\ba <b>augmented/);
+  });
+
+  it("only says 'right number' for a key signature when the count matches", () => {
+    const keysig = (answer) => ({ answer, meta: { type: "keysig" } });
+    expect(diagnose.feedback(keysig("3 flats"), "2 sharps")).not.toMatch(/right number/);
+    expect(diagnose.feedback(keysig("3 flats"), "2 sharps")).toMatch(/<b>3<\/b>/);
+    expect(diagnose.feedback(keysig("2 flats"), "2 sharps")).toMatch(/right number/);
+  });
+});

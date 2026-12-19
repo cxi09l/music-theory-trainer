@@ -132,6 +132,27 @@ describe("content generators - property/smoke tests", () => {
     expect(found).toBe(true);
   });
 
+  it("the enharmonic quiz never offers the prompt note or a same-pitch spelling as a distractor", () => {
+    const topic = topics.find((t) => t.id === "g4-double-acc");
+    const r = rng.create("enharm-prompt");
+    for (let i = 0; i < 300; i++) {
+      const q = topic.questions(r);
+      const prompt = /<b>([^<]+)<\/b>\?$/.exec(q.prompt)[1];
+      for (const c of q.choices) if (c !== q.answer) expect(music.sameSound(c, prompt)).toBe(false);
+    }
+  });
+
+  it("explanations use 'an' before vowel-initial words", () => {
+    for (const topic of topics) {
+      const r = rng.create("article-" + topic.id);
+      for (let i = 0; i < 30; i++) {
+        const q = topic.questions(r);
+        const text = String(q.explanation || "") + q.prompt;
+        for (const [, word] of text.matchAll(/\ba (?:<[bi]>)?([A-Za-z0-9]+)/g)) expect(music.aOrAn(word), `${topic.id}: a ${word}`).toBe("a");
+      }
+    }
+  });
+
   it("g8 cadence chords may appear in inversion but the cadence label never changes", () => {
     const topic = auralTopics.find((t) => t.id === "g8-aural-cadence");
     const majorLabels = [

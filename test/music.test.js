@@ -85,6 +85,15 @@ describe("music - intervals", () => {
     expect(M.interval(M.parseSpelled(lo, 4), M.parseSpelled(hi, 4)).name).toBe(name);
   });
 
+  it("measures an altered unison from its first note, matching transpose", () => {
+    expect(M.interval(M.spelled("C", 0, 4), M.spelled("C", -1, 4)).name).toBe("diminished unison");
+    expect(M.interval(M.spelled("C", 0, 4), M.spelled("C", 1, 4)).name).toBe("augmented unison");
+    expect(M.spelledName(M.transpose(M.spelled("C", 0, 4), 1, "diminished"))).toBe(M.spelledName(M.spelled("C", -1, 4)));
+  });
+
+  it.each([["unison", "a"], ["octave", "an"], ["8th", "an"], ["11th", "an"], ["augmented 4th", "an"], ["major 3rd", "a"], ["imperfect", "an"]])(
+    "aOrAn(%s) is %s", (word, art) => { expect(M.aOrAn(word)).toBe(art); });
+
   it("names doubly altered octaves and compound intervals", () => {
     expect(M.interval(M.spelled("C", 0, 4), M.spelled("C", -2, 5)).name).toBe("doubly diminished octave");
     expect(M.interval(M.spelled("C", 0, 4), M.spelled("B", 1, 5)).name).toBe("augmented 14th");

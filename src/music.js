@@ -201,6 +201,9 @@
     return n + (SUFFIX[n] || "th");
   }
 
+  // Spoken sound, not spelling, decides: "a unison", "an 8th", "an 11th".
+  function aOrAn(word) { return /^(?!uni)([aeiou]|8|11|18)/i.test(word) ? "an" : "a"; }
+
   // Reduce a (possibly compound) interval number to its simple 1..8 equivalent,
   // so quality maths only deals with one octave. A 9th -> 2nd, a 10th -> 3rd,
   // a 15th -> octave.
@@ -224,8 +227,9 @@
     const steps = diatonic(b) - diatonic(a);
     const number = Math.abs(steps) + 1;
     // Measured in the written direction, so B#3 up to Cb4 is a doubly
-    // diminished 2nd even though it sounds a semitone lower.
-    const writtenSemis = steps === 0 ? Math.abs(semis) : Math.sign(steps) * semis;
+    // diminished 2nd even though it sounds a semitone lower. A unison has no
+    // written direction, so it is measured from `low`: C to Cb is diminished.
+    const writtenSemis = (Math.sign(steps) || 1) * semis;
     const quality = intervalQuality(number, writtenSemis);
     const compound = number > 8;
     return {
@@ -340,10 +344,15 @@
     return notes;
   }
 
+  // Lowest first; enharmonic notes are ordered by letter, so B#3 comes before C4.
+  function byPitch(notes) {
+    return notes.slice().sort((a, b) => (spelledToMidi(a) - spelledToMidi(b)) || (diatonic(a) - diatonic(b)));
+  }
+
   // Derive a triad's quality (major/minor/diminished/augmented) from its root
   // position notes, by measuring the 3rd and 5th above the lowest-by-letter root.
   function triadQuality(notes) {
-    const sorted = notes.slice().sort((a, b) => spelledToMidi(a) - spelledToMidi(b));
+    const sorted = byPitch(notes);
     const root = sorted[0];
     const third = interval(root, sorted[1]);
     const fifth = interval(root, sorted[2]);
@@ -366,7 +375,7 @@
     diatonic, fromDiatonic,
     keySignature, keyAccidental, relativeMajorOf, relativeMinorOf,
     scale, interval, intervalQuality, intervalSemitones, invertInterval, semitoneCount,
-    simpleNumber, ordinal, transpose, chordTriad, triad, triadQuality, degreeName,
+    simpleNumber, ordinal, aOrAn, transpose, chordTriad, triad, triadQuality, byPitch, degreeName,
   };
 
   global.MTT = global.MTT || {};

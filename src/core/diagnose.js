@@ -14,6 +14,8 @@
 (function (global) {
   "use strict";
 
+  const M = global.MTT.music;
+
   // Parse an interval name like "minor 6th", "perfect 5th", "augmented 4th",
   // "octave", "unison" into { quality, number }.
   function parseIntervalName(s) {
@@ -29,31 +31,34 @@
     return { quality: m[2], number };
   }
 
+  const withArticle = (word) => M.aOrAn(word) + " " + word;
+  const withArticleBold = (word) => M.aOrAn(word) + " <b>" + word + "</b>";
+
   function intervalDiagnosis(picked, answer) {
     const p = parseIntervalName(picked);
     const a = parseIntervalName(answer);
     if (!p || !a) return null;
+    const pSemis = M.intervalSemitones(p.number, p.quality);
+    const aSemis = M.intervalSemitones(a.number, a.quality);
     if (p.number === a.number && p.quality !== a.quality) {
-      return "You had the <b>number</b> right (a " + ordinalWord(a.number) + ") but the <b>quality</b> wrong: "
-        + "a <b>" + answer + "</b> and a <b>" + picked + "</b> span the same letter names but differ by a semitone. "
-        + "Count the exact semitones, not just the letters.";
+      const diff = Math.abs(pSemis - aSemis);
+      return "You had the <b>number</b> right (" + withArticle(M.ordinal(a.number)) + ") but the <b>quality</b> wrong: "
+        + withArticleBold(answer) + " and " + withArticleBold(picked) + " span the same letter names but differ by "
+        + (diff === 1 ? "a semitone" : M.semitoneCount(diff)) + ". Count the exact semitones, not just the letters.";
+    }
+    if (p.number !== a.number && pSemis === aSemis) {
+      return "Same sound, different spelling: " + withArticleBold(answer) + " and " + withArticleBold(picked) + " are both "
+        + M.semitoneCount(aSemis) + ". The <b>number</b> comes from the letter names, so count the letters from the lower note to the upper.";
     }
     if (p.number !== a.number && p.quality === a.quality) {
-      return "Right quality, wrong size: you picked a <b>" + ordinalWord(p.number) + "</b> but it's a <b>"
-        + ordinalWord(a.number) + "</b>. The number comes from counting letter names inclusively - recount from the lower note.";
+      return "Right quality, wrong size: you picked " + withArticleBold(M.ordinal(p.number)) + " but it's "
+        + withArticleBold(M.ordinal(a.number)) + ". The number comes from counting letter names inclusively - recount from the lower note.";
     }
     if (p.number !== a.number && p.quality !== a.quality) {
       return "Both the number and the quality are off. Count the letter names first (that's the number), "
         + "then the semitones (that's the quality).";
     }
     return null;
-  }
-
-  function ordinalWord(n) {
-    if (n === 1) return "unison";
-    if (n === 8) return "octave";
-    const SUFFIX = { 2: "nd", 3: "rd" };
-    return n + (SUFFIX[n] || "th");
   }
 
   // Key-signature questions: answers look like "3 sharps", "2 flats", "none".
@@ -67,8 +72,11 @@
     const a = parse(answer);
     if (!p || !a) return null;
     if (p.type && a.type && p.type !== a.type) {
-      return "You chose the right number but the wrong direction (<b>" + p.type + "s</b> instead of <b>"
-        + a.type + "s</b>). Sharp keys sit clockwise of C on the circle of fifths, flat keys anticlockwise.";
+      const swap = "<b>" + p.type + "s</b> instead of <b>" + a.type + "s</b>";
+      const lead = p.count === a.count
+        ? "You chose the right number but the wrong direction (" + swap + ")."
+        : "Both the direction and the count are off (" + p.count + " " + swap + "; it has <b>" + a.count + "</b>).";
+      return lead + " Sharp keys sit clockwise of C on the circle of fifths, flat keys anticlockwise.";
     }
     if (p.count !== a.count) {
       return "Miscounted the accidentals (" + p.count + " vs <b>" + a.count + "</b>). Walk the circle of fifths from C, "
