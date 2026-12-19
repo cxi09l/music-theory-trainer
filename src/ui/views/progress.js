@@ -33,7 +33,6 @@
     }
 
     const est = A.estimatedLevel(srsMap, topics);
-    const gm = A.gradeMastery(srsMap, topics);
     const auralGm = A.gradeMastery(srsMap, auralTopics);
     const acc = overall.accuracy == null ? "—" : pct(overall.accuracy) + "%";
 
@@ -50,11 +49,11 @@
     const maxGrade = st.settings.grade || 4;
     const card = C.el(`<div class="card"><h3 style="margin-top:0">By grade</h3></div>`);
     for (let g = 1; g <= maxGrade; g++) {
-      const m = gm[g];
+      const m = est.grades[g];
       if (!m) continue;
       const started = m.attempted > 0;
       const mastery = started ? pct(m.mastery) : 0;
-      const detail = started ? `${m.seen}/${m.total} objectives demonstrated · ${mastery}% mastery` : "not started";
+      const detail = started ? `${m.secure}/${m.total} curriculum objectives demonstrated · ${mastery}% mastery` : "not started";
       const row = C.el(`
         <div class="grade-row">
           <div class="grade-row-head">

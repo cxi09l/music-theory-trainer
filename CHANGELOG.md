@@ -7,6 +7,24 @@
   press marks the strong beat. Sing-back tasks gain a practice step, finding
   the phrase on the piano before singing it; a piano take is shown but not
   scored, because the exam asks for singing.
+- The first phrase played after the sampled piano loads is no longer silent.
+  Sounds wait for the piano's samples to decode, with a "Loading piano sound"
+  notice, and timed aural tasks start their response window only once the
+  sound plays. The piano starts loading on the first tap anywhere in the app.
+- Grade 5 written theory matches the published scope. Cadence questions use C,
+  G, D and F major and the perfect, plagal and imperfect cadences; the
+  interrupted cadence appears as a separate extra marked "Beyond Grade 5" that
+  does not count toward the level estimate. New questions cover irregular
+  divisions (quintuplets, sextuplets and septuplets, some drawn in a bar), the
+  clef each instrument reads and how each produces its sound, and recognising a
+  melody rewritten in another clef at the same pitch or an octave or two away.
+  Staff text alternatives name the tuplet ("quintuplet") instead of always
+  saying "triplet".
+- The estimated-level badge is measured against the whole written-theory
+  curriculum (now loaded at runtime from `src/core/curriculum-manifest.js`), so
+  objectives the app cannot yet practise count as not demonstrated. It stops at
+  Grade 5, the highest grade the app can currently assess, and reports Grades 6-8
+  as building blocks ("Grade 6 building blocks: 3 of 4") instead of a grade.
 - Sing-back pitch detection reads notes accurately. The detector stopped on the
   edge of each pitch dip instead of its bottom, so readings ran up to half a
   semitone flat and E3 or E4 could register as E-flat.

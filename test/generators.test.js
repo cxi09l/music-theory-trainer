@@ -434,3 +434,100 @@ describe("content generators - property/smoke tests", () => {
     }
   });
 });
+
+describe("Grade 5 written scope", () => {
+  const g5 = (id) => topics.find((t) => t.id === id);
+  const specsOf = (html) => [...html.matchAll(/data-staff="([^"]*)"/g)]
+    .map((m) => JSON.parse(m[1].replace(/&quot;/g, "\"").replace(/&amp;/g, "&")));
+
+  it("asks Grade 5 cadences in C, G, D and F major without the interrupted cadence", () => {
+    const r = rng.create("g5-cadence-scope");
+    const keys = new Set();
+    const answers = new Set();
+    for (let i = 0; i < 300; i++) {
+      const q = g5("g5-chords").questions.forObjective("harmony.cadence.identify", r);
+      keys.add(q.prompt.match(/<b>([A-G][♭♯]?) major<\/b>/)[1]);
+      answers.add(q.answer);
+      expect(q.choices).not.toContain("interrupted");
+    }
+    expect([...keys].sort()).toEqual(["C", "D", "F", "G"]);
+    expect([...answers].sort()).toEqual(["imperfect", "perfect", "plagal"]);
+  });
+
+  it("labels the interrupted cadence as beyond Grade 5 and keeps it out of the manifest", () => {
+    const r = rng.create("g5-interrupted");
+    let interrupted = 0;
+    for (let i = 0; i < 100; i++) {
+      const q = g5("g5-chords").questions.forObjective("harmony.cadence.interrupted", r);
+      expect(q.prompt).toContain("Beyond Grade 5");
+      expect(q.choices).toContain("interrupted");
+      if (q.answer === "interrupted") interrupted++;
+    }
+    expect(interrupted).toBeGreaterThan(30);
+    const mapped = globalThis.MTT.curriculum.MANIFEST.flatMap((e) => e.implementations.map((f) => f.objectiveId));
+    expect(mapped).not.toContain("harmony.cadence.interrupted");
+  });
+
+  it("fills every irregular-division bar exactly, playing each group in the time of four", () => {
+    const SIXTEENTHS = { 32: 0.5, 16: 1, 8: 2, q: 4, h: 8 };
+    const ANSWER = { quaver: 2, crotchet: 4, minim: 8, "dotted minim": 12 };
+    const r = rng.create("g5-divisions");
+    let staves = 0;
+    for (let i = 0; i < 200; i++) {
+      const q = g5("g5-irregular").questions.forObjective("rhythm.tuplet.irregular", r);
+      const [spec] = specsOf(q.prompt);
+      if (!spec) {
+        expect(q.answer).toMatch(/^(4|quaver|crotchet|minim)$/);
+        continue;
+      }
+      staves++;
+      const [[a, b, occupied]] = spec.tuplets;
+      const count = b - a + 1;
+      expect([5, 6, 7]).toContain(count);
+      expect(occupied).toBe(4);
+      const tupletLen = (SIXTEENTHS[spec.notes[0].duration] * occupied);
+      const rest = spec.notes.slice(count).filter((n) => !n.gap).reduce((sum, n) => sum + SIXTEENTHS[n.duration], 0);
+      const bar = Number(spec.timeSignature.split("/")[0]) * 4;
+      expect(tupletLen + rest + ANSWER[q.answer], JSON.stringify(spec)).toBe(bar);
+    }
+    expect(staves).toBeGreaterThan(80);
+  });
+
+  it("names the octave relation of a melody rewritten in another clef", () => {
+    const steps = music.diatonic;
+    const LABEL = { "-14": "two octaves lower", "-7": "an octave lower", 0: "at the same pitch", 7: "an octave higher", 14: "two octaves higher" };
+    const MIDDLE = { treble: 34, alto: 28, tenor: 26, bass: 22 };
+    const r = rng.create("g5-clef-rewrite");
+    const answers = new Set();
+    for (let i = 0; i < 200; i++) {
+      const q = g5("g5-clefs").questions.forObjective("notation.clefs.octave-rewrite", r);
+      const [from, to] = specsOf(q.prompt);
+      expect(from.clef).not.toBe(to.clef);
+      const shifts = new Set(from.notes.map((n, k) => steps(to.notes[k]) - steps(n)));
+      expect(shifts.size).toBe(1);
+      expect(q.answer).toBe(LABEL[[...shifts][0]]);
+      to.notes.forEach((n) => expect(Math.abs(steps(n) - MIDDLE[to.clef])).toBeLessThanOrEqual(6));
+      answers.add(q.answer);
+    }
+    expect(answers.size).toBeGreaterThanOrEqual(4);
+  });
+
+  it("asks which clef each instrument reads and how it makes its sound", () => {
+    const r = rng.create("g5-instruments");
+    const seen = {};
+    for (let i = 0; i < 600; i++) {
+      const q = g5("g5-instruments").questions(r);
+      const clef = q.prompt.match(/Which clef does the <b>(.+)<\/b> normally read/);
+      if (clef) seen["clef:" + clef[1]] = q.answer;
+      const sound = q.prompt.match(/How does the <b>(.+)<\/b> produce its sound/);
+      if (sound) seen["sound:" + sound[1]] = q.answer;
+      if (/tenor clef/.test(q.prompt) && /Which of these/.test(q.prompt)) expect(["bassoon", "trombone", "cello"]).toContain(q.answer);
+    }
+    expect(seen["clef:viola"]).toBe("alto");
+    expect(seen["clef:violin"]).toBe("treble");
+    expect(seen["clef:cello"]).toBe("bass");
+    expect(seen["sound:oboe"]).toBe("a double reed");
+    expect(seen["sound:clarinet"]).toBe("a single reed");
+    expect(seen["sound:flute"]).toBe("air blown across an edge");
+  });
+});

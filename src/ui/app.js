@@ -3,7 +3,7 @@
  * Wires everything together: creates the state store and a session RNG, builds
  * the shared `ctx` the views receive, registers views with the router, and wires
  * the header controls (tabs, grade selector, sound toggle). It also handles
- * cross-cutting concerns: unlocking audio on the first user gesture, reflecting
+ * cross-cutting concerns: unlocking audio on user gestures, reflecting
  * reduced-motion preferences, and keeping the streak chip in sync with state.
  *
  * `boot(opts)` returns the live app object, so DOM tests can drive it with an
@@ -390,10 +390,21 @@
       });
     }
 
-    // Unlock audio on the first user gesture (autoplay policy).
+    // Every gesture resumes audio: iOS only lets a context start inside one, and
+    // the piano's context may be created (to decode its samples) after the first.
     const unlock = () => global.MTT.audio.unlock();
-    doc.addEventListener("pointerdown", unlock, { once: true });
-    doc.addEventListener("keydown", unlock, { once: true });
+    doc.addEventListener("pointerdown", unlock);
+    doc.addEventListener("keydown", unlock);
+
+    if (global.MTT.audio.onLoadingChange && doc.body) {
+      const loadingNotice = doc.createElement("p");
+      loadingNotice.className = "audio-loading";
+      loadingNotice.setAttribute("role", "status");
+      loadingNotice.textContent = "Loading piano sound…";
+      loadingNotice.hidden = true;
+      doc.body.appendChild(loadingNotice);
+      global.MTT.audio.onLoadingChange((loading) => { loadingNotice.hidden = !loading; });
+    }
 
     applyReducedMotion();
     function applyReducedMotion() {

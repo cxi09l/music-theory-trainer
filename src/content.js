@@ -726,6 +726,72 @@
     };
   }
 
+  // Grade 5: irregular divisions of simple time values. Note values only halve,
+  // so a beat splits naturally into 2, 4 or 8. A group of 5, 6 or 7 has no note
+  // value of its own; it borrows the next smaller value and is played in the
+  // time of four of them, with the count written over the group.
+  const IRREGULAR_GROUPS = [
+    { name: "quintuplet", count: 5 },
+    { name: "sextuplet", count: 6 },
+    { name: "septuplet", count: 7 },
+  ];
+  const DIVISION_VALUES = [
+    { name: "semiquaver", duration: "16", whole: "crotchet", crotchets: 1 },
+    { name: "quaver", duration: "8", whole: "minim", crotchets: 2 },
+    { name: "demisemiquaver", duration: "32", whole: "quaver", crotchets: 0.5 },
+  ];
+  const GAP_NAMES = { 1: "crotchet", 2: "minim", 3: "dotted minim" };
+  const DIVISION_BARS = DIVISION_VALUES.slice(0, 2).map((value) => {
+    const options = [];
+    [2, 3, 4].forEach((bar) => [0, 1].forEach((fillers) => {
+      const gap = bar - value.crotchets - fillers;
+      if (GAP_NAMES[gap]) options.push({ bar, fillers, gap });
+    }));
+    return { value, options };
+  });
+  const beatCount = (n) => (n === 1 ? "one beat" : n + " beats");
+  function irregularDivisionQuestion(rng) {
+    const group = pick(rng, IRREGULAR_GROUPS);
+    if (rng.bool(0.4)) {
+      const value = pick(rng, DIVISION_VALUES);
+      const asCount = rng.bool();
+      const answer = asCount ? "4" : value.whole;
+      return {
+        prompt: asCount
+          ? `In simple time, a <b>${group.name}</b> of ${value.name}s is played in the time of how many ${value.name}s?`
+          : `In simple time, a <b>${group.name}</b> of ${value.name}s lasts as long as which single note?`,
+        choices: asCount
+          ? choices(rng, answer, ["2", "3", "5", "6", "7", "8"])
+          : choices(rng, answer, ["semiquaver", "quaver", "crotchet", "minim", "semibreve"]),
+        answer,
+        explanation: `A ${group.name} squeezes <b>${group.count}</b> ${value.name}s into the time of <b>4</b>, so the group lasts one <b>${value.whole}</b>. Note values only halve, giving groups of 2, 4 or 8; an odd-sized group of 5, 6 or 7 borrows the next value down and the small ${group.count} over it tells the player to fit them evenly into that space.`,
+      };
+    }
+    const { value, options } = pick(rng, DIVISION_BARS);
+    const { bar, fillers, gap } = pick(rng, options);
+    const sig = `${bar}/4`;
+    const start = rng.int(2, 6);
+    const dir = start > 4 ? -1 : 1;
+    const tuplet = Array.from({ length: group.count }, (_, i) =>
+      Object.assign(M.fromDiatonic(4 * 7 + start + dir * i), { duration: value.duration }));
+    const filler = Array.from({ length: fillers }, () => ({ letter: "G", accidental: 0, octave: 4, duration: "q" }));
+    const gapName = GAP_NAMES[gap];
+    const gapValue = BAR_VALUES[gapName];
+    const last = group.count - 1;
+    const spec = {
+      clef: "treble", timeSignature: sig, tuplets: [[0, last, 4]], beams: [[0, last]],
+      notes: [...tuplet, ...filler, { gap: true, duration: gapValue.duration, dots: gapValue.dots || 0 }],
+    };
+    const used = value.crotchets + fillers;
+    return {
+      prompt: `Which single <b>note</b> completes this bar of <b>${sig}</b>?` + staffBlock(spec),
+      a11yText: a11y(`Which single note completes this bar of ${sig}?`, spec),
+      choices: choices(rng, gapName, ["quaver", "crotchet", "minim", "dotted minim", "semibreve"]),
+      answer: gapName,
+      explanation: `The ${group.name} plays ${group.count} ${value.name}s in the time of 4, so it lasts one ${value.whole}. That uses ${beatCount(used)} of ${bar}, leaving ${beatCount(gap)}: a <b>${gapName}</b>.`,
+    };
+  }
+
   const TRIAD_KEYS = ["C", "G", "D", "F", "Bb", "A", "Eb"];
   const DEGREE_FN = { 1: "tonic", 4: "subdominant", 5: "dominant" };
   const ROMAN = { 1: "I", 2: "ii", 4: "IV", 5: "V" };
@@ -1015,10 +1081,12 @@
     { name: "imperfect", prog: [1, 5], why: "ends ON chord V - it sounds unfinished, expecting more", nameNote: "Called 'imperfect' because ending on V is the opposite of landing on the tonic - it leaves the music hanging, waiting for a reply." },
     { name: "interrupted", prog: [5, 6], why: "V leads not to I but to vi - the expected resolution is 'interrupted'", nameNote: "Called 'interrupted' because the ear expects V to resolve to I, but instead it goes to vi - the expected cadence is cut short." },
   ];
-  const CADENCE_KEYS = ["C", "G", "D", "F", "Bb"];
-  function cadenceQuestion(rng) {
+  const CADENCE_KEYS = ["C", "G", "D", "F"];
+  const INTERRUPTED = CADENCES.find((c) => c.name === "interrupted");
+  const G5_CADENCES = CADENCES.filter((c) => c !== INTERRUPTED);
+  const BEYOND_G5 = '<span class="pill outline">Beyond Grade 5</span> ';
+  function cadenceQuestion(rng, c, pool) {
     const key = pick(rng, CADENCE_KEYS);
-    const c = pick(rng, CADENCES);
     // Imperfect cadences can end on V from I, ii, or IV; vary the starting chord.
     const prog = (c.name === "imperfect") ? [pick(rng, [1, 2, 4]), 5] : c.prog;
     const chord1 = M.triad(key, "major", prog[0], 0);
@@ -1030,11 +1098,20 @@
     return {
       prompt: `In <b>${key} major</b>, which cadence is this (${r1} - ${r2})?` + staffBlock(spec),
       a11yText: a11y(`In ${key} major, identify this cadence: chord ${r1} to chord ${r2}.`, spec),
-      choices: choices(rng, c.name, CADENCES.map((x) => x.name)),
+      choices: choices(rng, c.name, pool.map((x) => x.name)),
       answer: c.name,
       explanation: `${r1} - ${r2} is a <b>${c.name} cadence</b>: ${c.why}. ${c.nameNote}`,
-      audio: () => { audio().chord(chord1); setTimeout(() => audio().chord(chord2), 950); },
+      audio: () => { audio().chord(chord1); audio().after(() => audio().chord(chord2), 950); },
     };
+  }
+  function g5CadenceQuestion(rng) {
+    return cadenceQuestion(rng, pick(rng, G5_CADENCES), G5_CADENCES);
+  }
+  function interruptedCadenceQuestion(rng) {
+    const target = rng.bool() ? INTERRUPTED : pick(rng, G5_CADENCES);
+    const q = cadenceQuestion(rng, target, CADENCES);
+    q.prompt = BEYOND_G5 + q.prompt;
+    return q;
   }
 
   // Choosing suitable chords to harmonise a melodic cadence (C, G, D, F major).
@@ -1069,10 +1146,11 @@
     };
   }
 
+  const CLEFS = ["treble", "alto", "tenor", "bass"];
   // Four clefs: read a note in treble/bass/alto/tenor.
   const TENOR_NOTES = [["D", 3], ["E", 3], ["F", 3], ["G", 3], ["A", 3], ["B", 3], ["C", 4], ["D", 4], ["E", 4], ["F", 4], ["G", 4]];
   function fourClefQuestion(rng) {
-    const clef = pick(rng, ["treble", "bass", "alto", "tenor"]);
+    const clef = pick(rng, CLEFS);
     let entry;
     if (clef === "alto") entry = pick(rng, ALTO_NOTES);
     else if (clef === "tenor") entry = pick(rng, TENOR_NOTES);
@@ -1091,6 +1169,49 @@
       answer: letter,
       explanation: `On the ${clef} clef, ${hint}; this note is <b>${letter}</b> (${letter}${octave}).`,
       audio: () => audio().note(n),
+    };
+  }
+
+  // Recognise a melody rewritten in another clef at the same pitch or a whole
+  // number of octaves away. Positions are diatonic steps (octave * 7 + letter);
+  // each clef's middle line anchors the range a melody may use on that stave.
+  const CLEF_MIDDLE = { treble: 4 * 7 + 6, alto: 4 * 7, tenor: 3 * 7 + 5, bass: 3 * 7 + 1 };
+  const fitsClef = (positions, clef, reach) => positions.every((p) => Math.abs(p - CLEF_MIDDLE[clef]) <= reach);
+  const OCTAVE_SHIFTS = [
+    { steps: -14, label: "two octaves lower" },
+    { steps: -7, label: "an octave lower" },
+    { steps: 0, label: "at the same pitch" },
+    { steps: 7, label: "an octave higher" },
+    { steps: 14, label: "two octaves higher" },
+  ];
+  function clefRewriteQuestion(rng) {
+    const from = pick(rng, CLEFS);
+    const to = pick(rng, CLEFS.filter((c) => c !== from));
+    let positions;
+    let shifts;
+    // A 4-note walk spans at most 6 steps, so some octave shift always fits.
+    do {
+      let p = CLEF_MIDDLE[from] + rng.int(-3, 3);
+      positions = [p];
+      for (let i = 1; i < 4; i++) {
+        const next = p + pick(rng, [-2, -1, 1, 2]);
+        p = fitsClef([next], from, 4) ? next : p - (next - p);
+        positions.push(p);
+      }
+      shifts = OCTAVE_SHIFTS.filter((s) => fitsClef(positions.map((q) => q + s.steps), to, 6));
+    } while (!shifts.length);
+    const shift = pick(rng, shifts);
+    const original = positions.map(M.fromDiatonic);
+    const rewritten = positions.map((q) => M.fromDiatonic(q + shift.steps));
+    const first = { clef: from, notes: original, accidentals: "none" };
+    const second = { clef: to, notes: rewritten, accidentals: "none" };
+    return {
+      prompt: `The melody in the <b>${from} clef</b> is rewritten in the <b>${to} clef</b>. How does the rewrite compare in pitch?` + staffBlock(first) + staffBlock(second),
+      a11yText: `The melody in the ${from} clef is rewritten in the ${to} clef. How does the rewrite compare in pitch? First stave: ${N.describe(first)} Second stave: ${N.describe(second)}`,
+      choices: choices(rng, shift.label, OCTAVE_SHIFTS.map((s) => s.label)),
+      answer: shift.label,
+      explanation: `The first note is <b>${N.noteName(original[0])}</b> in the ${from} clef and <b>${N.noteName(rewritten[0])}</b> in the ${to} clef, so the rewrite sits <b>${shift.label}</b>. Anchor each clef on middle C (C4) to compare: a note can look higher on one stave and still sound lower.`,
+      audio: () => { audio().sequence(original); audio().after(() => audio().sequence(rewritten), 2200); },
     };
   }
 
@@ -1257,11 +1378,37 @@
 
   // Instruments & voices: families and SATB ranges.
   const INSTRUMENTS = [
-    { name: "oboe", family: "woodwind" }, { name: "clarinet", family: "woodwind" }, { name: "bassoon", family: "woodwind" }, { name: "flute", family: "woodwind" },
-    { name: "trumpet", family: "brass" }, { name: "trombone", family: "brass" }, { name: "horn", family: "brass" }, { name: "tuba", family: "brass" },
-    { name: "violin", family: "strings" }, { name: "viola", family: "strings" }, { name: "cello", family: "strings" }, { name: "double bass", family: "strings" },
-    { name: "timpani", family: "percussion" }, { name: "xylophone", family: "percussion" }, { name: "snare drum", family: "percussion" },
+    { name: "oboe", family: "woodwind", clef: "treble", sound: "a double reed" },
+    { name: "clarinet", family: "woodwind", clef: "treble", sound: "a single reed" },
+    { name: "bassoon", family: "woodwind", clef: "bass", upper: "tenor", sound: "a double reed" },
+    { name: "flute", family: "woodwind", clef: "treble", sound: "air blown across an edge" },
+    { name: "trumpet", family: "brass", clef: "treble" },
+    { name: "trombone", family: "brass", clef: "bass", upper: "tenor" },
+    { name: "horn", family: "brass", clef: "treble" },
+    { name: "tuba", family: "brass", clef: "bass" },
+    { name: "violin", family: "strings", clef: "treble" },
+    { name: "viola", family: "strings", clef: "alto" },
+    { name: "cello", family: "strings", clef: "bass", upper: "tenor" },
+    { name: "double bass", family: "strings", clef: "bass" },
+    { name: "timpani", family: "percussion", clef: "bass" },
+    { name: "xylophone", family: "percussion", clef: "treble" },
+    { name: "snare drum", family: "percussion" },
   ];
+  const FAMILY_SOUND = {
+    strings: "a bowed or plucked string",
+    brass: "the player's lips buzzing in a cup mouthpiece",
+    percussion: "being struck",
+  };
+  const soundOf = (inst) => inst.sound || FAMILY_SOUND[inst.family];
+  const SOUNDS = [...new Set(INSTRUMENTS.map(soundOf))];
+  const TENOR_CLEF_USERS = INSTRUMENTS.filter((i) => i.upper);
+  const TREBLE_CLEF_READERS = INSTRUMENTS.filter((i) => i.clef === "treble").map((i) => i.name);
+  const CLEF_READERS = INSTRUMENTS.filter((i) => i.clef);
+  const CLEF_WHY = {
+    treble: "it suits a part that sits mostly above middle C",
+    alto: "the viola's range centres on middle C, the alto clef's middle line, so it needs few ledger lines in either direction",
+    bass: "it suits a part that sits mostly below middle C",
+  };
   const FAMILIES = ["strings", "woodwind", "brass", "percussion"];
   // What defines each family is how the sound is made, not what the instrument
   // is made of - which is why the (metal) saxophone is woodwind.
@@ -1277,8 +1424,38 @@
     { name: "tenor", note: "higher male voice", why: "from Latin <i>tenere</i> (to hold) - in early polyphony this part 'held' the main plainchant melody while others decorated around it" },
     { name: "bass", note: "lowest male voice", why: "from Italian <i>basso</i> (low) - the foundation the harmony is built up from" },
   ];
+  function instrumentClefQuestion(rng) {
+    if (rng.bool(0.3)) {
+      const inst = pick(rng, TENOR_CLEF_USERS);
+      return {
+        prompt: `Which of these instruments regularly switches to the <b>tenor clef</b> for its higher notes?`,
+        choices: choices(rng, inst.name, TREBLE_CLEF_READERS),
+        answer: inst.name,
+        explanation: `The <b>${inst.name}</b> normally reads the ${inst.clef} clef and moves to the tenor clef (a C clef with middle C on the fourth line) for higher passages, so they stay on the stave instead of climbing a ladder of ledger lines. The ${TENOR_CLEF_USERS.map((i) => i.name).join(", ").replace(/, ([^,]*)$/, " and $1")} all do this; the other choices already read the treble clef.`,
+      };
+    }
+    const inst = pick(rng, CLEF_READERS);
+    return {
+      prompt: `Which clef does the <b>${inst.name}</b> normally read?`,
+      choices: choices(rng, inst.clef, CLEFS),
+      answer: inst.clef,
+      explanation: `The ${inst.name} reads the <b>${inst.clef} clef</b>: ${CLEF_WHY[inst.clef]}.${inst.upper ? ` Its higher passages switch to the ${inst.upper} clef.` : ""} Each instrument uses the clef that keeps its usual range on the stave.`,
+    };
+  }
+  function instrumentSoundQuestion(rng) {
+    const inst = pick(rng, INSTRUMENTS);
+    return {
+      prompt: `How does the <b>${inst.name}</b> produce its sound?`,
+      choices: choices(rng, soundOf(inst), SOUNDS),
+      answer: soundOf(inst),
+      explanation: `The ${inst.name} sounds by <b>${soundOf(inst)}</b>, which places it in the ${inst.family} family. A family is defined by <i>how</i> it makes its sound, not its shape or material${inst.family === "woodwind" ? ": the metal saxophone is woodwind because it uses a reed" : ""}.`,
+    };
+  }
   function instrumentQuestion(rng) {
-    if (rng.bool(0.6)) {
+    const r = rng.next();
+    if (r < 0.25) return instrumentClefQuestion(rng);
+    if (r < 0.5) return instrumentSoundQuestion(rng);
+    if (r < 0.8) {
       const inst = pick(rng, INSTRUMENTS);
       return {
         prompt: `Which family does the <b>${inst.name}</b> belong to?`,
@@ -1870,13 +2047,14 @@
         {
           id: "g5-chords", title: "Chords & cadences",
           why: "Naming chords by Roman numeral and inversion, and hearing the cadences at phrase-ends, is the gateway to all the harmony in Grades 6-8.",
-          what: "<p>Identify the triads on <b>I, ii, IV and V</b> in root position and first/second inversion. Recognise the four cadences: <b>perfect</b> (V-I), <b>plagal</b> (IV-I), <b>imperfect</b> (ending on V) and <b>interrupted</b> (V-vi).</p><p class=\"muted\" style=\"font-size:.9em\"><b>Why these names?</b> 'Perfect' (V-I) is the most conclusive landing - both chords root-position, ending on the 'perfect' stability of the tonic. 'Plagal' (IV-I) comes from Greek <i>plagios</i> (oblique); it was the 'Amen' cadence of church music, approaching home from the subdominant below rather than the dominant above - quieter and less forceful. 'Interrupted' (V-vi) tricks the ear: the dominant sets up an expected resolution to I, then goes somewhere else instead.</p>",
+          what: "<p>Identify the triads on <b>I, ii, IV and V</b> in root position and first/second inversion. Recognise three cadences in C, G, D and F major: <b>perfect</b> (V-I), <b>plagal</b> (IV-I) and <b>imperfect</b> (ending on V). The <b>interrupted</b> cadence (V-vi) appears now and then as an extra, marked <i>Beyond Grade 5</i>; it does not count toward your Grade 5 level.</p><p class=\"muted\" style=\"font-size:.9em\"><b>Why these names?</b> 'Perfect' (V-I) is the most conclusive landing - both chords root-position, ending on the 'perfect' stability of the tonic. 'Plagal' (IV-I) comes from Greek <i>plagios</i> (oblique); it was the 'Amen' cadence of church music, approaching home from the subdominant below rather than the dominant above - quieter and less forceful. 'Interrupted' (V-vi) tricks the ear: the dominant sets up an expected resolution to I, then goes somewhere else instead.</p>",
           questions: QM([
             Q("harmony.dominant-seventh.construct", "Construct dominant seventh chords", "harmony", "construct", 5, (rng) => buildDominantSeventhQuestion(rng, ["C", "G", "F", "D"])),
             Q("harmony.chord.function-inversion", "Identify chord function and inversion", "harmony", "calculate", 5, chordIdQuestion),
-            Q("harmony.cadence.identify", "Identify cadence types", "harmony", "recognise", 5, cadenceQuestion),
+            Q("harmony.cadence.identify", "Identify cadence types", "harmony", "recognise", 5, g5CadenceQuestion),
             Q("harmony.cadence.choose-chords", "Choose chords at cadence points", "harmony", "calculate", 5, cadenceHarmonyQuestion),
-          ], (rng) => { const r = rng.next(); return r < 0.25 ? 0 : r < 0.55 ? 1 : r < 0.8 ? 2 : 3; }),
+            Q("harmony.cadence.interrupted", "Recognise the interrupted cadence (beyond Grade 5)", "harmony", "recognise", 5, interruptedCadenceQuestion),
+          ], (rng) => { const r = rng.next(); return r < 0.23 ? 0 : r < 0.5 ? 1 : r < 0.73 ? 2 : r < 0.92 ? 3 : 4; }),
         },
         {
           id: "g5-ornaments", title: "Ornament signs", domain: "History",
@@ -1887,8 +2065,11 @@
         {
           id: "g5-clefs", title: "The four clefs", domain: "History",
           why: "Treble, bass, alto and tenor between them keep almost every instrument's part near the staff, with few ledger lines. Reading all four fluently is a Grade 5 staple. All four are descended from a single idea: a scribe writing a letter on a staff line to fix its pitch. The G, F and C clefs are those letters, stylised over centuries. The C clef in particular was movable - placed on whichever line kept a given voice or instrument off the ledger lines - which is why it survives in two positions: alto (middle line, for the viola) and tenor (fourth line, for the upper cello, bassoon and trombone).",
-          what: "<p>The <b>tenor clef</b> is a C clef centring middle C on the <b>fourth line up</b> (used for higher cello, bassoon and trombone passages). With the alto clef (middle C on the centre line) you can now read all four common clefs.</p>",
-          questions: Q("notation.clefs.four", "Read treble, bass, alto and tenor clefs", "notation", "recognise", 5, fourClefQuestion),
+          what: "<p>The <b>tenor clef</b> is a C clef centring middle C on the <b>fourth line up</b> (used for higher cello, bassoon and trombone passages). With the alto clef (middle C on the centre line) you can now read all four common clefs, and compare a melody rewritten from one clef to another at the same pitch or an octave or two away.</p>",
+          questions: QM([
+            Q("notation.clefs.four", "Read treble, bass, alto and tenor clefs", "notation", "recognise", 5, fourClefQuestion),
+            Q("notation.clefs.octave-rewrite", "Recognise a melody rewritten in another clef", "notation", "recognise", 5, clefRewriteQuestion),
+          ], (rng) => rng.bool(0.6) ? 0 : 1),
         },
         {
           id: "g5-transposition", title: "Transposition", domain: "History",
@@ -1908,14 +2089,17 @@
         {
           id: "g5-instruments", title: "Instruments & voices",
           why: "Knowing the instrument families and the four voice types (SATB) is the groundwork for reading scores and understanding how music is laid out.",
-          what: "<p>The four families - <b>strings, woodwind, brass, percussion</b> - and the four standard voices from highest to lowest: <b>soprano, alto, tenor, bass</b>.</p><p class=\"muted\" style=\"font-size:.9em\"><b>What defines the families?</b> Strings are bowed or plucked (the vibrating string is the source). Woodwind produce sound by a reed (oboe, clarinet, bassoon, saxophone) or an edge-tone across a hole (flute, piccolo) - the material doesn't matter, which is why the saxophone is woodwind despite being metal. Brass use the player's vibrating lips against a cup mouthpiece (trumpet, horn, trombone, tuba). Percussion are struck or shaken.</p>",
+          what: "<p>The four families - <b>strings, woodwind, brass, percussion</b> - how each produces its sound, the clef each instrument reads, and the four standard voices from highest to lowest: <b>soprano, alto, tenor, bass</b>.</p><p class=\"muted\" style=\"font-size:.9em\"><b>What defines the families?</b> Strings are bowed or plucked (the vibrating string is the source). Woodwind produce sound by a reed (oboe, clarinet, bassoon, saxophone) or an edge-tone across a hole (flute, piccolo) - the material doesn't matter, which is why the saxophone is woodwind despite being metal. Brass use the player's vibrating lips against a cup mouthpiece (trumpet, horn, trombone, tuba). Percussion are struck or shaken.</p>",
           questions: Q("terminology.instruments-voices", "Classify instruments and voices", "terminology", "recognise", 5, instrumentQuestion),
         },
         {
-          id: "g5-irregular", title: "Irregular time signatures",
-          why: "Not every bar splits evenly. A top number of 5 or 7 won't divide into neat 2s or 3s, so the beats fall into unequal groups - the off-kilter drive of a Balkan dance or 'Take Five'.",
-          what: "<p><b>Unequal</b> (often called irregular, asymmetric or additive) metres such as <b>5/4, 7/8 and 5/8</b> combine longer and shorter beats or pulse groups - 5/8 may be 3+2 or 2+3, while 7/8 may be 2+2+3 or another ordering. Beaming, accents and performance tell you which grouping applies.</p><p class=\"muted\" style=\"font-size:.9em\"><b>Whose history?</b> These metres have long histories in Balkan, Turkish and other performance traditions. They became prominent in twentieth-century Western concert music through composers including Bartók and Stravinsky, but that reception history is not their origin.</p>",
-          questions: Q("rhythm.metre.irregular", "Interpret irregular metres", "rhythm", "calculate", 5, irregularTimeQuestion),
+          id: "g5-irregular", title: "Irregular metres & divisions",
+          why: "Not every bar splits evenly. A top number of 5 or 7 won't divide into neat 2s or 3s, so the beats fall into unequal groups - the off-kilter drive of a Balkan dance or 'Take Five'. And not every beat splits evenly either: note values only ever halve, so five or seven notes to a beat need a number written over them.",
+          what: "<p><b>Unequal</b> (often called irregular, asymmetric or additive) metres such as <b>5/4, 7/8 and 5/8</b> combine longer and shorter beats or pulse groups - 5/8 may be 3+2 or 2+3, while 7/8 may be 2+2+3 or another ordering. Beaming, accents and performance tell you which grouping applies.</p><p>A beat can also be split irregularly. A <b>quintuplet</b>, <b>sextuplet</b> or <b>septuplet</b> fits 5, 6 or 7 equal notes into the time of <b>4</b> of the same value, marked with the number over the group: five semiquavers in the time of a crotchet, say.</p><p class=\"muted\" style=\"font-size:.9em\"><b>Whose history?</b> These metres have long histories in Balkan, Turkish and other performance traditions. They became prominent in twentieth-century Western concert music through composers including Bartók and Stravinsky, but that reception history is not their origin.</p>",
+          questions: QM([
+            Q("rhythm.metre.irregular", "Interpret irregular metres", "rhythm", "calculate", 5, irregularTimeQuestion),
+            Q("rhythm.tuplet.irregular", "Calculate irregular divisions", "rhythm", "calculate", 5, irregularDivisionQuestion),
+          ], (rng) => rng.bool() ? 0 : 1),
         },
       ],
     },

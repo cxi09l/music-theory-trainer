@@ -29,6 +29,7 @@ src("midi-input.js");
 src("rhythm-grade.js");
 src("sing-grade.js");
 src("core/srs.js");
+src("core/curriculum-manifest.js");
 src("core/analytics.js");
 src("core/storage.js");
 src("core/quiz-resume.js");
