@@ -660,7 +660,7 @@
         const loMidi = Math.min(fromMidi, toMidi), hiMidi = Math.max(fromMidi, toMidi);
         const loLabel = midiLabel(loMidi), hiLabel = midiLabel(hiMidi);
         const name = INTERVAL_NAMES[semis] || (semis + " semitones");
-        display.innerHTML = `<b>${name}</b> &mdash; ${loLabel} to ${hiLabel} &middot; ${semis} semitone${semis !== 1 ? "s" : ""}`;
+        display.innerHTML = `<b>${name}</b> &mdash; ${loLabel} to ${hiLabel} &middot; ${M.semitoneCount(semis)}`;
         btns.appendChild(playBtn(loLabel, () => A.note(loMidi, 0.9)));
         btns.appendChild(playBtn(hiLabel, () => A.note(hiMidi, 0.9)));
         btns.appendChild(playBtn("Together", () => A.chord([loMidi, hiMidi], 1.8)));
@@ -693,7 +693,8 @@
         const lo = M.spelledToMidi(a) < M.spelledToMidi(b) ? a : b;
         const hi = lo === a ? b : a;
         const iv = M.interval(lo, hi);
-        ivCaption.innerHTML = `<b>${M.spelledName(lo)}</b> up to <b>${M.spelledName(hi)}</b>: <b>${iv.name}</b> (${Math.abs(iv.semitones)} semitone${Math.abs(iv.semitones) === 1 ? "" : "s"}).`;
+        const count = iv.quality ? ` (${M.semitoneCount(iv.semitones)})` : "";
+        ivCaption.innerHTML = `<b>${M.spelledName(lo)}</b> up to <b>${M.spelledName(hi)}</b>: <b>${iv.name}</b>${count}.`;
       }
       buildCard.appendChild(ivEditor.el);
       const ivRow = controls();

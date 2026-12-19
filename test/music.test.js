@@ -69,6 +69,7 @@ describe("music - intervals", () => {
   it.each([
     ["C", "B#", "augmented 7th"],
     ["Cbb", "Bb", "augmented 7th"],
+    ["C#", "B##", "augmented 7th"],
     ["C", "Bbb", "diminished 7th"],
     ["Cbb", "C", "doubly augmented unison"],
     ["C", "F##", "doubly augmented 4th"],
@@ -79,7 +80,6 @@ describe("music - intervals", () => {
   });
 
   it("names doubly altered octaves and compound intervals", () => {
-    expect(M.interval(M.spelled("F", 0, 4), M.spelled("E", 1, 5)).name).toBe("augmented 7th");
     expect(M.interval(M.spelled("C", 0, 4), M.spelled("C", -2, 5)).name).toBe("doubly diminished octave");
     expect(M.interval(M.spelled("C", 0, 4), M.spelled("B", 1, 5)).name).toBe("augmented 14th");
   });
@@ -113,6 +113,9 @@ describe("music - intervals", () => {
   it("inverts doubly altered intervals", () => {
     expect(M.invertInterval(4, "doubly augmented")).toMatchObject({ number: 5, quality: "doubly diminished" });
     expect(M.invertInterval(3, "doubly diminished")).toMatchObject({ number: 6, quality: "doubly augmented" });
+  });
+
+  it("intervalSemitones counts augmented 7ths and doubly altered intervals", () => {
     expect(M.intervalSemitones(7, "augmented")).toBe(12);
     expect(M.intervalSemitones(3, "doubly diminished")).toBe(1);
   });
