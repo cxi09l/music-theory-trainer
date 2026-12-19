@@ -11,8 +11,9 @@ export function scaffold() {
     <main id="main" tabindex="-1"></main>`;
 }
 
-export function fakeStore({ sound = false } = {}) {
-  const m = new Map([["mtt.v1", JSON.stringify({ stateVersion: 2, srs: {}, settings: { grade: 4, gradeChosen: true, sound } })]]);
+export function fakeStore({ sound = false, state } = {}) {
+  const seed = state || { stateVersion: 2, srs: {}, settings: { grade: 4, gradeChosen: true, sound } };
+  const m = new Map([["mtt.v1", JSON.stringify(seed)]]);
   return { getItem: (k) => (m.has(k) ? m.get(k) : null), setItem: (k, v) => m.set(k, String(v)), removeItem: (k) => m.delete(k) };
 }
 
@@ -29,11 +30,11 @@ export async function connectedPiano() {
   return { midi, press };
 }
 
-export function bootApp({ seed, midi, sound } = {}) {
+export function bootApp({ seed, midi, sound, state, now } = {}) {
   scaffold();
   localStorage.removeItem(globalThis.MTT.quizResume.KEY);
   window.location.hash = "";
-  return app.boot({ document, storage: fakeStore({ sound }), seed, midi: midi || midiInput.create({ navigator: {} }) });
+  return app.boot({ document, storage: fakeStore({ sound, state }), seed, now, midi: midi || midiInput.create({ navigator: {} }) });
 }
 
 // Opens a single-question quiz on aural topic `topicId`, with the question

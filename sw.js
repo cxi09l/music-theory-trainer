@@ -75,6 +75,7 @@ const SHELL = [
   "src/ui/components.js",
   "src/ui/keyboard.js",
   "src/ui/curriculum-dashboard.js",
+  "src/ui/grade-suggestion.js",
   "src/ui/lab-visuals.js",
   "src/ui/lab.js",
   "src/ui/router.js",

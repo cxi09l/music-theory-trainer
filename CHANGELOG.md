@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- The app now suggests a change of working grade from your practice. Once
+  you're solid through your grade, the end of a daily session offers the next
+  one; if you're struggling at your grade and the one below isn't secure, it
+  offers a step down. Nothing changes until you accept, and a declined
+  suggestion stays quiet until your results point somewhere new. Progress
+  shows the same suggestion and a "Re-check my level" link to the placement
+  check.
 - Written-theory drills now use every key their grade allows. Grade 2 adds
   E♭ major and the minor keys to interval numbers and tonic-triad building, and
   C major to key signatures. Grade 3 minor-scale drills cover all minor keys to

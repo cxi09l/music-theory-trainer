@@ -1,6 +1,7 @@
 /* ui/views/progress.js - the progress / analytics view.
  *
- * A local-only read of how the learner is doing: estimated level, overall
+ * A local-only read of how the learner is doing: estimated level (with any
+ * suggested change of working grade and a link to re-run placement), overall
  * accuracy, per-grade mastery (a bar per grade up to the current grade), the
  * weakest learning objectives with one-tap practice, and a recent-misses list for
  * deliberate review, and repeated misconceptions. Derived from the SRS card
@@ -24,12 +25,16 @@
     const st = store.get();
 
     const view = C.el(`<div class="view"><h1 tabindex="-1">Your progress</h1></div>`);
+    const recheckButton = () => C.button("Re-check my level", () => ctx.router.navigate("placement"), { className: "ghost" });
     main.appendChild(view);
 
     const overall = A.overall(srsMap);
     if (!overall.evidence) {
       view.appendChild(C.el(`<div class="card"><p class="muted" style="margin:0">No data yet. Once you've answered a few questions, this shows your estimated level, accuracy by grade, and the topics worth more practice.</p></div>`));
-      view.appendChild(C.button("Start practising", () => ctx.router.navigate("quiz")));
+      const row = C.el(`<div style="display:flex;gap:10px;flex-wrap:wrap"></div>`);
+      row.appendChild(C.button("Start practising", () => ctx.router.navigate("quiz")));
+      row.appendChild(recheckButton());
+      view.appendChild(row);
       return;
     }
 
@@ -45,6 +50,12 @@
         <div class="stat"><div class="stat-num">${C.escapeHtml(st.totalAnswered || 0)}</div><div class="stat-lbl">answered</div></div>
       </div>`));
     view.appendChild(C.el(`<p class="muted" style="margin:-8px 0 18px">${est.detail}</p>`));
+
+    const suggestion = global.MTT.ui.gradeSuggestion.card(ctx, { onAccept: () => ctx.router.refresh() });
+    if (suggestion) view.appendChild(suggestion);
+    const recheck = C.el(`<p class="muted" style="margin:0 0 18px">Working at Grade ${st.settings.grade}. </p>`);
+    recheck.appendChild(recheckButton());
+    view.appendChild(recheck);
 
     // Per-grade mastery bars, up to the current grade.
     const maxGrade = st.settings.grade || 4;

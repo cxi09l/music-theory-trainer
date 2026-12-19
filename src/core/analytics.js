@@ -290,8 +290,45 @@
     return { level, cap, label, detail: parts.join(" "), grades: gm, beyond };
   }
 
+  // A step down needs this much evidence at the working grade, at this
+  // accuracy or below, before it is worth raising.
+  const STRUGGLE_MIN_EVIDENCE = 12;
+  const STRUGGLE_ACCURACY = 0.5;
+
+  /**
+   * Whether the learner's working grade looks out of step with their practice.
+   * Up: every grade through the working grade is demonstrated (see
+   * estimatedLevel), so suggest the grade after the estimate. Down: accuracy at
+   * the working grade is poor over enough answers AND the grade below is not
+   * demonstrated, so suggest one grade lower. One step at a time, so a long run
+   * of misses never drops a learner several grades on one reading.
+   * @returns {{ direction: "up"|"down", from: number, grade: number, reason: string }|null}
+   */
+  function gradeSuggestion(srsMap, topics, currentGrade, manifest = global.MTT.curriculum.MANIFEST) {
+    const est = estimatedLevel(srsMap, topics, manifest);
+    if (est.level == null) return null;
+    const top = Math.max(...manifest.map((entry) => entry.stage));
+    const make = (direction, grade, reason) => ({ direction, from: currentGrade, grade, reason });
+
+    if (est.level >= currentGrade && currentGrade < top) {
+      const grade = Math.min(est.level + 1, top);
+      return make("up", grade, `You're solid through Grade ${est.level}, so Grade ${grade} is the next step.`);
+    }
+
+    const here = byGrade(srsMap, topics)[currentGrade];
+    if (currentGrade > 1 && est.level < currentGrade - 1 && here
+        && here.evidence >= STRUGGLE_MIN_EVIDENCE && here.accuracy <= STRUGGLE_ACCURACY) {
+      return make("down", currentGrade - 1,
+        `You're getting ${Math.round(here.accuracy * 100)}% at Grade ${currentGrade} and Grade ${currentGrade - 1} isn't secure yet, so it may help to consolidate it first.`);
+    }
+    return null;
+  }
+
   const api = {
     WEAKNESS_THRESHOLD,
+    STRUGGLE_MIN_EVIDENCE,
+    STRUGGLE_ACCURACY,
+    gradeSuggestion,
     cardStats,
     uniqueObjectives,
     objectiveCard,
