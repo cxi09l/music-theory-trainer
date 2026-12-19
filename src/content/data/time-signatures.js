@@ -1,5 +1,5 @@
 /* content/data/time-signatures.js - the time signatures and their
- * classifications.
+ * classifications. The stage each belongs to is in MTT.curriculum.WRITTEN_SCOPE.
  */
 (function (global) {
   "use strict";
@@ -17,12 +17,12 @@
     { sig: "6/8", cat: "compound duple", why: "six quavers grouping into two dotted-crotchet beats" },
     { sig: "9/8", cat: "compound triple", why: "nine quavers grouping into three dotted-crotchet beats" },
     { sig: "12/8", cat: "compound quadruple", why: "twelve quavers grouping into four dotted-crotchet beats" },
-    { sig: "6/4", cat: "compound duple", why: "six crotchets grouping into two dotted-minim beats", grade: 4 },
-    { sig: "9/4", cat: "compound triple", why: "nine crotchets grouping into three dotted-minim beats", grade: 4 },
-    { sig: "4/8", cat: "simple quadruple", why: "four quaver beats", grade: 4 },
-    { sig: "6/16", cat: "compound duple", why: "six semiquavers grouping into two dotted-quaver beats", grade: 4 },
-    { sig: "9/16", cat: "compound triple", why: "nine semiquavers grouping into three dotted-quaver beats", grade: 4 },
-    { sig: "12/16", cat: "compound quadruple", why: "twelve semiquavers grouping into four dotted-quaver beats", grade: 4 },
+    { sig: "6/4", cat: "compound duple", why: "six crotchets grouping into two dotted-minim beats" },
+    { sig: "9/4", cat: "compound triple", why: "nine crotchets grouping into three dotted-minim beats" },
+    { sig: "4/8", cat: "simple quadruple", why: "four quaver beats" },
+    { sig: "6/16", cat: "compound duple", why: "six semiquavers grouping into two dotted-quaver beats" },
+    { sig: "9/16", cat: "compound triple", why: "nine semiquavers grouping into three dotted-quaver beats" },
+    { sig: "12/16", cat: "compound quadruple", why: "twelve semiquavers grouping into four dotted-quaver beats" },
   ];
 
   const api = { TIMES };

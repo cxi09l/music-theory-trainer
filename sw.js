@@ -42,7 +42,6 @@ const SHELL = [
   "src/core/gist.js",
   "src/labs.js",
   "src/content/helpers.js",
-  "src/content/data/keys.js",
   "src/content/data/notation.js",
   "src/content/data/time-signatures.js",
   "src/content/data/ornaments.js",

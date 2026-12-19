@@ -13,8 +13,9 @@
   const P = global.MTT.contentParts;
   const { pick, choices, tieredChoices, staffBlock, a11y, keyName, aOrAn, cap, noteList,
     stepInKey, phrase, tieSpec } = P.helpers;
-  const { ORNAMENTS, ORNAMENT_HISTORY, CLEFS, TERMS, LANG_NAME, SIGNS, INSTRUMENTS, FAMILY_SOUND,
+  const { ORNAMENTS, ORNAMENT_HISTORY, TERMS, LANG_NAME, SIGNS, INSTRUMENTS, FAMILY_SOUND,
     CLEF_WHY, FAMILIES, FAMILY_WHY, VOICES } = P.data;
+  const SCOPE = global.MTT.curriculum.WRITTEN_SCOPE;
 
   const nameOrigin = (o) => (o.ety ? `The name is ${o.ety}.` : `It is also called by its Italian name, ${o.alias}.`);
 
@@ -252,7 +253,7 @@
     const inst = pick(rng, CLEF_READERS);
     return {
       prompt: `Which clef does the <b>${inst.name}</b> normally read?`,
-      choices: choices(rng, inst.clef, CLEFS),
+      choices: choices(rng, inst.clef, SCOPE[5].clefs),
       answer: inst.clef,
       explanation: `The ${inst.name} reads the <b>${inst.clef} clef</b>: ${CLEF_WHY[inst.clef]}.${inst.upper ? ` Its higher passages switch to the ${inst.upper} clef.` : ""} Each instrument uses the clef that keeps its usual range on the stave.`,
     };

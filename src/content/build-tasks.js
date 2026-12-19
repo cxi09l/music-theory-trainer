@@ -12,7 +12,8 @@
   const audio = () => global.MTT.audio;
   const P = global.MTT.contentParts;
   const { pick, staffBlock, aOrAn, cap, diatonicShift } = P.helpers;
-  const { READ_RANGES, GRADE3_MINOR_KEYS } = P.data;
+  const { READ_RANGES } = P.data;
+  const SCOPE = global.MTT.curriculum.WRITTEN_SCOPE;
 
   // Comfortable editable compass per clef (a little past the staff each way).
   const EDITOR_RANGE = {
@@ -59,7 +60,7 @@
 
   // "Build the note X on the <clef> staff." Exact letter, any octave.
   function buildNoteQuestion(rng, clef) {
-    const c = clef || pick(rng, ["treble", "bass"]);
+    const c = clef || pick(rng, SCOPE[1].clefs);
     const [letter, octave] = pick(rng, READ_RANGES[c]);
     const target = [M.spelled(letter, 0, octave)];
     const start = [seedNote(target[0], pick(rng, [-3, -2, 2, 3]), EDITOR_RANGE[c])];
@@ -134,7 +135,7 @@
   // "Raise the 7th to make <root> harmonic minor" - the natural minor scale is
   // shown with only its 7th degree editable.
   function buildHarmonicSeventhQuestion(rng) {
-    const root = pick(rng, GRADE3_MINOR_KEYS);
+    const root = pick(rng, SCOPE[3].minorKeys);
     const natural = M.scale(root, "naturalMinor");
     const target = M.scale(root, "harmonicMinor");
     return buildQ({

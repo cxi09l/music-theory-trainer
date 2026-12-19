@@ -13,7 +13,7 @@
   const P = global.MTT.contentParts;
   const { pick, choices, tieredChoices, taggedChoices, staffBlock, a11y, keyName, cap, sigCount,
     sigOrder, pickKeyAndMode } = P.helpers;
-  const { GRADE4_MAJOR_KEYS, GRADE4_MINOR_KEYS, ALL_MAJOR_KEYS, ALL_MINOR_KEYS } = P.data;
+  const SCOPE = global.MTT.curriculum.WRITTEN_SCOPE;
 
   // The reverse of naming a key's signature: read the drawn signature.
   function readKeySignatureQuestion(rng, key, mode, pool) {
@@ -104,6 +104,7 @@
     };
   }
 
+  const MINOR_SCALE_ROOTS = ["A", "D", "E", "G", "C", "B"];
   const MINOR_FORMS = [["naturalMinor", "natural minor"], ["harmonicMinor", "harmonic minor"], ["melodicMinorAsc", "melodic (ascending) minor"]];
   const MELODIC_FORMS = {
     natural: "Neither raised (as in natural minor)",
@@ -112,7 +113,7 @@
   };
   // The raised 6th and 7th appear only going up, so both directions are asked.
   function melodicMinorQuestion(rng) {
-    const root = pick(rng, ["A", "D", "E", "G", "C", "B"]);
+    const root = pick(rng, MINOR_SCALE_ROOTS);
     const up = rng.bool();
     const notes = up ? M.scale(root, "melodicMinorAsc") : M.scale(root, "naturalMinor").slice().reverse();
     const dir = up ? "ascending" : "descending";
@@ -131,7 +132,7 @@
     };
   }
   function minorFormQuestion(rng) {
-    const root = pick(rng, ["A", "D", "E", "G", "C", "B"]);
+    const root = pick(rng, MINOR_SCALE_ROOTS);
     const [type, label] = pick(rng, MINOR_FORMS);
     const note = type === "harmonicMinor"
       ? " The 7th is raised a semitone to create a leading note - a semitone below the tonic - so the V chord becomes major and the V→I cadence has the same strong pull as in major. The side-effect is an augmented 2nd between the 6th and raised 7th."
@@ -149,9 +150,9 @@
     };
   }
 
+  const DEGREE_NAME_KEYS = ["C", "G", "D", "A", "E", "F", "Bb", "Eb", "B"];
   function degreeNameQuestion(rng) {
-    const keys = ["C", "G", "D", "A", "E", "F", "Bb", "Eb", "B"];
-    const key = pick(rng, keys);
+    const key = pick(rng, DEGREE_NAME_KEYS);
     const degree = rng.int(1, 7);
     const sc = M.scale(key, "major");
     const noteName = M.spelledName(sc[degree - 1]);
@@ -178,7 +179,7 @@
   function keySignatureQuestion(rng) {
     const minor = rng.bool();
     const mode = minor ? "minor" : "major";
-    const pool = minor ? GRADE4_MINOR_KEYS : GRADE4_MAJOR_KEYS;
+    const pool = minor ? SCOPE[4].minorKeys : SCOPE[4].majorKeys;
     const key = pick(rng, pool);
     if (rng.bool()) return readKeySignatureQuestion(rng, key, mode, pool);
     const sig = M.keySignature(key, mode);
@@ -288,7 +289,7 @@
   // Key identification, both directions, all keys to 6 sharps/flats.
   function keyIdQuestion(rng) {
     const mode = rng.bool() ? "major" : "minor";
-    const keys = mode === "major" ? ALL_MAJOR_KEYS : ALL_MINOR_KEYS;
+    const keys = mode === "major" ? SCOPE[5].majorKeys : SCOPE[5].minorKeys;
     const key = pick(rng, keys);
     if (rng.bool()) return readKeySignatureQuestion(rng, key, mode, keys);
     const sig = M.keySignature(key, mode);

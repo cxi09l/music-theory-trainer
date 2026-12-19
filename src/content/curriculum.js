@@ -32,14 +32,14 @@
   const P = global.MTT.contentParts;
   const { Q, QM, buildNoteQuestion, buildTonicTriadQuestion, buildIntervalAboveQuestion,
     buildHarmonicSeventhQuestion, buildDominantSeventhQuestion } = P.helpers;
-  const { GRADE3_MAJOR_KEYS, GRADE3_MINOR_KEYS, GRADE3_NEW_MAJORS, GRADE3_NEW_MINORS,
-    ALL_MAJOR_KEYS, SIGNS } = P.data;
+  const SCOPE = global.MTT.curriculum.WRITTEN_SCOPE;
+  const { SIGNS } = P.data;
   const { readNotesQuestion, VALUE_PAIRS_DEMI, noteValueQuestion, toneSemitoneQuestion,
     keySigSubset, intervalNumberQuestion, degreeNumberQuestion, relativeKeyQuestion,
     melodicMinorQuestion, minorFormQuestion, degreeNameQuestion, intervalQuestion,
     g4IntervalQuestion, buildG4IntervalQuestion, keySignatureQuestion, altoClefQuestion,
     enharmonicQuestion, timeClassifyQuestion, dottedPairQuestion, dottedValueQuestion,
-    tupletQuestion, breveValueQuestion, simpleTimeQuestion, GRADE2_TIME_SIGS,
+    tupletQuestion, breveValueQuestion, simpleTimeQuestion,
     barCompletionQuestion, irregularTimeQuestion, irregularDivisionQuestion,
     triadFunctionQuestion, tonicTriadQuestion, chromaticScaleQuestion, octaveTransposeQuestion,
     ornamentQuestion, ornamentSignQuestion, keyIdQuestion, buildG5IntervalQuestion,
@@ -50,6 +50,13 @@
     supertonic7thQuestion, dominant7thNotationQuestion, figuredBassInKeyQuestion,
     modulationQuestion, nonChordToneQuestion, suspensionQuestion, secondarySeventhQuestion,
     chromaticChordQuestion, augmentedSixthQuestion, secondaryDominantQuestion } = P.generators;
+
+  // Topic key pools that are narrower than their grade's scope, or ordered
+  // differently from it. Generators draw by index, so the order is behaviour.
+  const G2_SIGNATURE_MAJORS = ["G", "D", "A", "F", "Bb", "Eb"];
+  const G2_INTERVAL_ROOTS = ["C", "G", "D", "A", "F", "Bb"];
+  const G2_TRIAD_BUILD_KEYS = ["C", "G", "D", "F", "Bb"];
+  const G2_TRIAD_NAME_KEYS = ["C", "G", "D", "F", "Bb", "A", "Eb"];
 
   // A grade that introduces no signs gets no signs drill of its own: it would
   // only repeat the previous grade's.
@@ -90,9 +97,9 @@
           history: "The flat, natural and sharp signs all began as the letter b. Medieval singers wrote a round b for the 'soft' B (our B♭) and a square b for the 'hard' B (our B♮). The round b became ♭; the square b became both ♮ and ♯.",
           what: "<p>C major (no sharps or flats), then G major (1 sharp) and D major (2 sharps) clockwise, and F major (1 flat) anticlockwise. Plus naming simple intervals by number, and numbering each note of the scale as a degree, counting the tonic as 1.</p>",
           questions: QM([
-            Q("keys.signature.g1", "Recognise Grade 1 key signatures", "keys", "recognise", 1, (rng) => keySigSubset(rng, ["C", "G", "D", "F"])),
-            Q("intervals.number.g1", "Count intervals by number", "intervals", "calculate", 1, (rng) => intervalNumberQuestion(rng, ["C", "G", "D", "F"])),
-            Q("keys.degree-number.g1", "Number the degrees of Grade 1 scales", "keys", "recognise", 1, (rng) => degreeNumberQuestion(rng, ["C", "G", "D", "F"])),
+            Q("keys.signature.g1", "Recognise Grade 1 key signatures", "keys", "recognise", 1, (rng) => keySigSubset(rng, SCOPE[1].majorKeys)),
+            Q("intervals.number.g1", "Count intervals by number", "intervals", "calculate", 1, (rng) => intervalNumberQuestion(rng, SCOPE[1].majorKeys)),
+            Q("keys.degree-number.g1", "Number the degrees of Grade 1 scales", "keys", "recognise", 1, (rng) => degreeNumberQuestion(rng, SCOPE[1].majorKeys)),
           ], (rng) => { const r = rng.next(); return r < 0.4 ? 0 : r < 0.7 ? 1 : 2; }),
         },
         {
@@ -110,8 +117,8 @@
           history: "<i>Triad</i> is from Latin <i>trias</i>, 'a group of three'. The German theorist Johannes Lippius is credited with the term <i>trias harmonica</i>, 'harmonic triad', in 1612.",
           what: "<p>A <b>triad</b> is three notes a 3rd apart: a root, the note a 3rd above, and the note a 5th above. Built on the <b>tonic</b> (the key note), it is the <b>tonic triad</b> - C-E-G in C major. It is the most stable chord in the key, which is why so many pieces begin and end on it.</p>",
           questions: QM([
-            Q("harmony.tonic-triad.construct.g1", "Construct tonic triads", "harmony", "construct", 1, (rng) => buildTonicTriadQuestion(rng, ["C", "G", "D", "F"])),
-            Q("harmony.tonic-triad.identify.g1", "Identify tonic triads", "harmony", "recognise", 1, (rng) => tonicTriadQuestion(rng, ["C", "G", "D", "F"])),
+            Q("harmony.tonic-triad.construct.g1", "Construct tonic triads", "harmony", "construct", 1, (rng) => buildTonicTriadQuestion(rng, SCOPE[1].majorKeys)),
+            Q("harmony.tonic-triad.identify.g1", "Identify tonic triads", "harmony", "recognise", 1, (rng) => tonicTriadQuestion(rng, SCOPE[1].majorKeys)),
           ], (rng) => rng.bool(0.35) ? 0 : 1),
         },
         {
@@ -131,10 +138,10 @@
           why: "A major key a 5th higher keeps all but one note of the old key, and the one that changes is raised to become its new leading note. So each step round the circle of fifths adds exactly one sharp (or, going the other way, one flat). A relative minor shares its major's signature because it uses the same seven notes, starting from the major's 6th.",
           what: "<p>Major keys out to A, B♭ and E♭, plus the minor keys <b>A, E and D minor</b> - the relative minors of C, G and F major. The minor's signature comes from its <i>relative major</i>.</p>",
           questions: QM([
-            Q("keys.signature.major.g2", "Recognise Grade 2 major key signatures", "keys", "recognise", 2, (rng) => keySigSubset(rng, ["G", "D", "A", "F", "Bb", "Eb"])),
-            Q("keys.signature.minor.g2", "Recognise Grade 2 minor key signatures", "keys", "recognise", 2, (rng) => keySigSubset(rng, ["A", "E", "D"], "minor")),
-            Q("keys.relative.g2", "Pair relative major and minor keys", "keys", "recognise", 2, (rng) => relativeKeyQuestion(rng, ["C", "G", "F"])),
-            Q("keys.degree-number.g2", "Number the degrees of Grade 2 scales", "keys", "recognise", 2, (rng) => degreeNumberQuestion(rng, ["A", "Bb", "Eb"], ["A", "E", "D"])),
+            Q("keys.signature.major.g2", "Recognise Grade 2 major key signatures", "keys", "recognise", 2, (rng) => keySigSubset(rng, G2_SIGNATURE_MAJORS)),
+            Q("keys.signature.minor.g2", "Recognise Grade 2 minor key signatures", "keys", "recognise", 2, (rng) => keySigSubset(rng, SCOPE[2].minorKeys, "minor")),
+            Q("keys.relative.g2", "Pair relative major and minor keys", "keys", "recognise", 2, (rng) => relativeKeyQuestion(rng, SCOPE[2].minorKeys.map(M.relativeMajorOf))),
+            Q("keys.degree-number.g2", "Number the degrees of Grade 2 scales", "keys", "recognise", 2, (rng) => degreeNumberQuestion(rng, SCOPE[2].added.majorKeys, SCOPE[2].added.minorKeys)),
           ], (rng) => { const r = rng.next(); return r < 0.35 ? 0 : r < 0.55 ? 1 : r < 0.75 ? 2 : 3; }),
         },
         {
@@ -142,7 +149,7 @@
           why: "The beat isn't always a crotchet. A minim can be the beat (2/2, 3/2, 4/2) or a quaver can (3/8) - the bottom number tells you which. And a triplet lets three notes share the space of two, borrowing a moment of the compound feel inside simple time.",
           what: "<p>The <b>bottom</b> number still names the beat by how many fill a semibreve: 2 = minim, 4 = crotchet, 8 = quaver. So <b>2/2</b> is two minim beats, <b>3/2</b> three, <b>4/2</b> four, and <b>3/8</b> three quaver beats. A <b>triplet</b> fits three equal notes into the time of two, marked with a small <b>3</b>.</p>",
           questions: QM([
-            Q("rhythm.time-signature.simple.g2", "Interpret Grade 2 time signatures", "rhythm", "calculate", 2, (rng) => simpleTimeQuestion(rng, GRADE2_TIME_SIGS)),
+            Q("rhythm.time-signature.simple.g2", "Interpret Grade 2 time signatures", "rhythm", "calculate", 2, (rng) => simpleTimeQuestion(rng, SCOPE[2].timeSignatures)),
             Q("rhythm.tuplet.triplet", "Recognise triplets", "rhythm", "recognise", 2, (rng) => tupletQuestion(rng, "triplet")),
           ], (rng) => rng.bool(0.75) ? 0 : 1),
         },
@@ -151,7 +158,7 @@
           why: "Counting letter names gives an interval a number that ignores sharps and flats: C-E and C♯-E♭ are both 3rds, though they span different numbers of semitones. The number tells you how the notes sit on the staff; the exact size, the quality, is a separate fact you add later.",
           history: "Interval names are ordinal numbers inherited from Latin (<i>tertia</i>, 'third'; <i>quinta</i>, 'fifth'). Ordinals count positions starting from the first, so both end notes are counted and a note against itself is a unison, 'one', never zero. The older Greek names counted the same way: the 5th was <i>diapente</i>, 'through five'.",
           what: "<p>Count the lower note as 1 and step up the letters to the higher note. C up to G is C-D-E-F-G = a 5th. The same count works regardless of any sharps or flats.</p>",
-          questions: Q("intervals.number.g2", "Count Grade 2 intervals by number", "intervals", "calculate", 2, (rng) => intervalNumberQuestion(rng, ["C", "G", "D", "A", "F", "Bb"])),
+          questions: Q("intervals.number.g2", "Count Grade 2 intervals by number", "intervals", "calculate", 2, (rng) => intervalNumberQuestion(rng, G2_INTERVAL_ROOTS)),
         },
         {
           id: "g2-rhythm", title: "Note values & rests",
@@ -165,8 +172,8 @@
           history: "<i>Major</i> and <i>minor</i> are Latin for 'greater' and 'lesser': the major 3rd is the larger of the two 3rds.",
           what: "<p>The tonic triad is still root + 3rd + 5th on the key note. In a <b>minor</b> key the 3rd is a semitone lower than in major (A-C-E, not A-C♯-E), which is the whole difference in colour. The 5th is unchanged.</p>",
           questions: QM([
-            Q("harmony.tonic-triad.construct.g2", "Construct Grade 2 tonic triads", "harmony", "construct", 2, (rng) => buildTonicTriadQuestion(rng, ["C", "G", "D", "F", "Bb"])),
-            Q("harmony.tonic-triad.identify.g2", "Identify major and minor tonic triads", "harmony", "recognise", 2, (rng) => tonicTriadQuestion(rng, ["C", "G", "D", "F", "Bb", "A", "Eb"], ["A", "E", "D"])),
+            Q("harmony.tonic-triad.construct.g2", "Construct Grade 2 tonic triads", "harmony", "construct", 2, (rng) => buildTonicTriadQuestion(rng, G2_TRIAD_BUILD_KEYS)),
+            Q("harmony.tonic-triad.identify.g2", "Identify major and minor tonic triads", "harmony", "recognise", 2, (rng) => tonicTriadQuestion(rng, G2_TRIAD_NAME_KEYS, SCOPE[2].minorKeys)),
           ], (rng) => rng.bool(0.3) ? 0 : 1),
         },
         {
@@ -196,11 +203,11 @@
           why: "Each step further round the circle adds one more accidental, and the new one is always in the same place in the scale: a new sharp is the new key's leading note, and a new flat is the new key's 4th. A relative minor starts on its major's 6th, a minor 3rd below the major's tonic, and borrows its signature.",
           what: "<p>All major and minor keys up to <b>four sharps or flats</b>: the majors C, G, D, A, E and F, B♭, E♭, A♭, and the minors A, E, B, F♯, C♯ and D, G, C, F. A minor key takes the key signature of its relative major, a minor 3rd above it.</p><p>Each new key brings its tonic triad and its scale degrees, numbered from the tonic as 1.</p>",
           questions: QM([
-            Q("keys.signature.major.g3", "Recognise Grade 3 major key signatures", "keys", "recognise", 3, (rng) => keySigSubset(rng, GRADE3_MAJOR_KEYS)),
-            Q("keys.signature.minor.g3", "Recognise Grade 3 minor key signatures", "keys", "recognise", 3, (rng) => keySigSubset(rng, GRADE3_MINOR_KEYS, "minor")),
-            Q("keys.degree-number.g3", "Number the degrees of Grade 3 scales", "keys", "recognise", 3, (rng) => degreeNumberQuestion(rng, GRADE3_NEW_MAJORS, GRADE3_NEW_MINORS)),
-            Q("harmony.tonic-triad.identify.g3", "Identify Grade 3 tonic triads", "harmony", "recognise", 3, (rng) => tonicTriadQuestion(rng, GRADE3_NEW_MAJORS, GRADE3_NEW_MINORS)),
-            Q("harmony.tonic-triad.construct.g3", "Construct Grade 3 tonic triads", "harmony", "construct", 3, (rng) => buildTonicTriadQuestion(rng, GRADE3_NEW_MAJORS, GRADE3_NEW_MINORS)),
+            Q("keys.signature.major.g3", "Recognise Grade 3 major key signatures", "keys", "recognise", 3, (rng) => keySigSubset(rng, SCOPE[3].majorKeys)),
+            Q("keys.signature.minor.g3", "Recognise Grade 3 minor key signatures", "keys", "recognise", 3, (rng) => keySigSubset(rng, SCOPE[3].minorKeys, "minor")),
+            Q("keys.degree-number.g3", "Number the degrees of Grade 3 scales", "keys", "recognise", 3, (rng) => degreeNumberQuestion(rng, SCOPE[3].added.majorKeys, SCOPE[3].added.minorKeys)),
+            Q("harmony.tonic-triad.identify.g3", "Identify Grade 3 tonic triads", "harmony", "recognise", 3, (rng) => tonicTriadQuestion(rng, SCOPE[3].added.majorKeys, SCOPE[3].added.minorKeys)),
+            Q("harmony.tonic-triad.construct.g3", "Construct Grade 3 tonic triads", "harmony", "construct", 3, (rng) => buildTonicTriadQuestion(rng, SCOPE[3].added.majorKeys, SCOPE[3].added.minorKeys)),
           ], (rng) => { const r = rng.next(); return r < 0.3 ? 0 : r < 0.6 ? 1 : r < 0.75 ? 2 : r < 0.88 ? 3 : 4; }),
         },
         {
@@ -344,7 +351,7 @@
           history: "Roman numerals for chord roots appear in Vogler's writing in 1778 and were popularised by Gottfried Weber in 1817-21, who used capitals for major chords and small letters for minor ones. <i>Cadence</i> comes from Latin <i>cadere</i>, 'to fall'.",
           what: "<p>Identify the triads on <b>I, ii, IV and V</b> in root position and first/second inversion. Recognise three cadences in C, G, D and F major: <b>perfect</b> (V-I), <b>plagal</b> (IV-I) and <b>imperfect</b> (ending on V). The <b>interrupted</b> cadence (V-vi) and building the <b>dominant seventh</b> (V7) appear now and then as extras, marked <i>Beyond Grade 5</i>; they do not count toward your Grade 5 level.</p><p class=\"muted\" style=\"font-size:.9em\"><b>Why these names?</b> 'Perfect' (V-I) is the most conclusive landing, ending on the 'perfect' stability of the tonic; it is strongest with both chords in root position, as written here, and an inverted chord weakens it without changing its name. 'Plagal' (IV-I) comes from Greek <i>plagios</i> (oblique); it was the 'Amen' cadence of church music, approaching home from the subdominant below rather than the dominant above - quieter and less forceful. 'Interrupted' (V-vi) tricks the ear: the dominant sets up an expected resolution to I, then goes somewhere else instead.</p>",
           questions: QM([
-            Q("harmony.dominant-seventh.construct", "Construct dominant seventh chords (beyond Grade 5)", "harmony", "construct", 5, (rng) => beyondGrade5(buildDominantSeventhQuestion(rng, ALL_MAJOR_KEYS))),
+            Q("harmony.dominant-seventh.construct", "Construct dominant seventh chords (beyond Grade 5)", "harmony", "construct", 5, (rng) => beyondGrade5(buildDominantSeventhQuestion(rng, SCOPE[5].majorKeys))),
             Q("harmony.chord.function-inversion", "Identify chord function and inversion", "harmony", "calculate", 5, chordIdQuestion),
             Q("harmony.cadence.identify", "Identify cadence types", "harmony", "recognise", 5, g5CadenceQuestion),
             Q("harmony.cadence.choose-chords", "Choose chords at cadence points", "harmony", "calculate", 5, cadenceHarmonyQuestion),

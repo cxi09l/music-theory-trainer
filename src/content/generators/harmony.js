@@ -133,7 +133,6 @@
   ];
   const CHORD_PAIRS = [1, 2, 4, 5].flatMap((a) => [1, 2, 4, 5].filter((b) => b !== a).map((b) => [a, b]));
   const harmonises = (pair, mel) => TRIAD_DEGREES[pair[0]].includes(mel[0]) && TRIAD_DEGREES[pair[1]].includes(mel[1]);
-  const CADENCE_HARMONY_KEYS = ["C", "G", "D", "F"];
   const pairLabel = (pair) => pair.map((d) => ROMAN[d]).join(" - ");
   const isCadencePair = (pair) => CADENCE_PAIRS.some((c) => c.chords.join() === pair.join());
   function nearest(note, from) {
@@ -143,7 +142,7 @@
       .reduce((a, b) => (distance(b) < distance(a) ? b : a));
   }
   function cadenceHarmonyQuestion(rng) {
-    const key = pick(rng, CADENCE_HARMONY_KEYS);
+    const key = pick(rng, CADENCE_KEYS);
     const c = pick(rng, CADENCE_PAIRS);
     const degs = [pick(rng, TRIAD_DEGREES[c.chords[0]]), pick(rng, TRIAD_DEGREES[c.chords[1]])];
     const sc = M.scale(key, "major");
@@ -505,8 +504,9 @@
     };
   }
   const SECONDARY_SEVENTHS = DIATONIC_SEVENTHS.filter((d) => d.degree !== 5);
+  const SECONDARY_SEVENTH_KEYS = ["C", "G", "D", "F", "Bb"];
   function secondarySeventhQuestion(rng) {
-    const key = pick(rng, ["C", "G", "D", "F", "Bb"]);
+    const key = pick(rng, SECONDARY_SEVENTH_KEYS);
     const d = pick(rng, SECONDARY_SEVENTHS);
     const form = rng.int(0, 2);
     if (form === 0) {
