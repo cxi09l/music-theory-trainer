@@ -228,7 +228,7 @@ describe("content generators - property/smoke tests", () => {
     const r = rng.create("g3-keys");
     const modesSeen = new Set();
     for (let i = 0; i < 200; i++) {
-      const q = topic.questions(r);
+      const q = topic.questions.forObjective(i % 2 ? "keys.signature.major.g3" : "keys.signature.minor.g3", r);
       const mode = q.prompt.match(/\b(major|minor)\b/);
       expect(mode).toBeTruthy();
       modesSeen.add(mode[1]);
@@ -491,6 +491,28 @@ describe("Grade 5 written scope", () => {
     expect(interrupted).toBeGreaterThan(30);
     const mapped = globalThis.MTT.curriculum.MANIFEST.flatMap((e) => e.implementations.map((f) => f.objectiveId));
     expect(mapped).not.toContain("harmony.cadence.interrupted");
+  });
+
+  it("labels building the dominant seventh as beyond Grade 5 and keeps it out of the manifest", () => {
+    const q = g5("g5-chords").questions.forObjective("harmony.dominant-seventh.construct", rng.create("g5-v7"));
+    expect(q.prompt).toContain("Beyond Grade 5");
+    const mapped = globalThis.MTT.curriculum.MANIFEST.flatMap((e) => e.implementations.map((f) => f.objectiveId));
+    expect(mapped).not.toContain("harmony.dominant-seventh.construct");
+  });
+
+  it("writes simple and compound intervals above any note at Grade 5, inside the treble editor", () => {
+    const r = rng.create("g5-interval-build");
+    const numbers = new Set();
+    for (let i = 0; i < 200; i++) {
+      const q = g5("g5-intervals").questions.forObjective("intervals.construct.g5", r);
+      const [low, high] = q.buildTask.target;
+      expect(music.interval(low, high)).toMatchObject({ number: q.meta.number, quality: q.meta.quality });
+      expect(music.spelledToMidi(high)).toBeLessThanOrEqual(q.buildTask.range.maxMidi);
+      expect(music.spelledToMidi(low)).toBeGreaterThanOrEqual(q.buildTask.range.minMidi);
+      numbers.add(q.meta.number);
+    }
+    expect([...numbers].some((n) => n > 8)).toBe(true);
+    expect([...numbers].some((n) => n <= 8)).toBe(true);
   });
 
   it("fills every irregular-division bar exactly, playing each group in the time of four", () => {

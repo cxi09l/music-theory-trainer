@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 const { content, curriculum, objectives, rng } = globalThis.MTT;
-const { MANIFEST, TASK_FORMS, OPEN_ENDED_ALLOWLIST, ENRICHMENT_FAMILIES } = curriculum;
+const { MANIFEST, SPECIFICATION, TASK_FORMS, OPEN_ENDED_ALLOWLIST, ENRICHMENT_FAMILIES } = curriculum;
 const VALID_STATUSES = new Set(["implemented", "partial", "planned", "open"]);
 const REVIEW_DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -39,7 +39,7 @@ describe("curriculum manifest - schema and provenance", () => {
       expect(new Set(entry.requiredTaskForms).size).toBe(entry.requiredTaskForms.length);
       entry.requiredTaskForms.forEach((taskForm) => expect(TASK_FORMS).toContain(taskForm));
       expect(VALID_STATUSES.has(entry.status)).toBe(true);
-      expect(entry.sourceReference).toMatch(/^written-theory-specification:stage-[1-8]$/);
+      expect(entry.sourceReferences.length, `${entry.id} cites no specification point`).toBeGreaterThan(0);
       expect(entry.lastReviewed).toMatch(REVIEW_DATE_PATTERN);
       expect(Number.isNaN(Date.parse(`${entry.lastReviewed}T00:00:00Z`))).toBe(false);
       if (entry.status !== "implemented") expect(entry.trackingIssue).toBeGreaterThan(0);
@@ -69,6 +69,33 @@ describe("curriculum manifest - schema and provenance", () => {
       visited.add(id);
     }
     MANIFEST.forEach((entry) => visit(entry.id));
+  });
+});
+
+describe("curriculum manifest - specification coverage", () => {
+  const points = Object.entries(SPECIFICATION).flatMap(([item, names]) =>
+    names.map((name) => ({ ref: `${item}/${name}`, stage: Number(item.split(".")[0]) })));
+
+  it("lists each specification point once", () => {
+    const refs = points.map((point) => point.ref);
+    expect(new Set(refs).size).toBe(refs.length);
+    Object.keys(SPECIFICATION).forEach((item) => expect(item).toMatch(/^[1-8]\.[1-9]$/));
+  });
+
+  it("cites only real points, from the objective's own stage", () => {
+    const stageOf = new Map(points.map((point) => [point.ref, point.stage]));
+    for (const entry of MANIFEST) {
+      expect(new Set(entry.sourceReferences).size, entry.id).toBe(entry.sourceReferences.length);
+      for (const ref of entry.sourceReferences) {
+        expect(stageOf.has(ref), `${entry.id} cites unknown point ${ref}`).toBe(true);
+        expect(stageOf.get(ref), `${entry.id} cites ${ref}`).toBe(entry.stage);
+      }
+    }
+  });
+
+  it("maps every specification point to at least one objective", () => {
+    const cited = new Set(MANIFEST.flatMap((entry) => entry.sourceReferences));
+    expect(points.map((point) => point.ref).filter((ref) => !cited.has(ref))).toEqual([]);
   });
 });
 

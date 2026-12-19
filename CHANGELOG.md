@@ -2,6 +2,20 @@
 
 ## Unreleased
 
+- New drills for syllabus items that had none: numbering scale degrees
+  (Grades 1-3), pairing relative major and minor keys (Grade 2), Grade 3
+  tonic triads, and writing simple and compound intervals above any note
+  (Grade 5). Building a dominant seventh is marked *Beyond Grade 5* and no
+  longer counts toward the Grade 5 level, since it first appears at Grade 6.
+- Aural tasks keep to the practical-exam limits: the Grade 8 lowest line stays
+  within an octave, and the Initial Grade feature question asks only loud or
+  quiet and smooth or detached.
+- The curriculum audit now maps every numbered item of the written-theory
+  specification to an objective, and checks each listening task's phrase
+  count, range, metres and permitted answers against the practical
+  specification. A CI job cross-checks intervals, keys, scales, triads and
+  transpositions in `src/music.js` against music21.
+
 - Enharmonic questions never offer two wrong choices that sound the same
   (such as C♯ and D♭ side by side), which gave both away as wrong.
 - In a browser without Web Audio, timed aural tasks start straight away

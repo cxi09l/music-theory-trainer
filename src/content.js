@@ -187,19 +187,25 @@
 
   // "Build the tonic triad of <key> major" - three notes, any octave/voicing,
   // spelt correctly (a set: root, 3rd, 5th).
-  function buildTonicTriadQuestion(rng, keys) {
-    const key = pick(rng, keys);
-    const target = M.triad(key, "major", 1);
+  // Every key in either list is equally likely.
+  function pickKeyAndMode(rng, majors, minors = []) {
+    const minor = minors.length > 0 && rng.bool(minors.length / (majors.length + minors.length));
+    return { key: pick(rng, minor ? minors : majors), mode: minor ? "minor" : "major" };
+  }
+
+  function buildTonicTriadQuestion(rng, keys, minorKeys = []) {
+    const { key, mode } = pickKeyAndMode(rng, keys, minorKeys);
+    const target = M.triad(key, mode, 1);
     const start = M.chordTriad(M.spelled("C", 0, 4), "major");
     return buildQ({
-      prompt: `Build the <b>tonic triad</b> of <b>${key} major</b> - the key note with a 3rd and a 5th stacked above it.`,
-      a11yText: `Build the tonic triad of ${key} major. Three noteheads are stacked in one column; move each with the arrows to make the root, third and fifth.`,
+      prompt: `Build the <b>tonic triad</b> of <b>${key} ${mode}</b> - the key note with a 3rd and a 5th stacked above it.`,
+      a11yText: `Build the tonic triad of ${key} ${mode}. Three noteheads are stacked in one column; move each with the arrows to make the root, third and fifth.`,
       columns: [start],
       editableCols: [0],
       target,
       spelling: "exact",
       ignoreOctave: true,
-      explanation: `The tonic triad of ${key} major is <b>${target.map((n) => M.spelledName(n)).join(" - ")}</b>.` + staffBlock({ clef: "treble", notes: [target] }),
+      explanation: `The tonic triad of ${key} ${mode} is <b>${target.map((n) => M.spelledName(n)).join(" - ")}</b>.` + staffBlock({ clef: "treble", notes: [target] }),
       audio: () => audio().chord(target),
     });
   }
@@ -463,6 +469,44 @@
     };
   }
 
+  // Minor keys use the harmonic form, whose degrees the specification numbers.
+  function degreeNumberQuestion(rng, majors, minors = []) {
+    const { key, mode } = pickKeyAndMode(rng, majors, minors);
+    const sc = M.scale(key, mode === "minor" ? "harmonicMinor" : "major");
+    const degree = rng.int(2, 7);
+    const note = sc[degree - 1];
+    const keyLabel = `${keyName(key)} ${mode}`;
+    const spec = { clef: "treble", keySignature: M.keySignature(key, mode), notes: [note] };
+    const correct = String(degree);
+    return {
+      prompt: `In <b>${keyLabel}</b>, which degree of the scale is <b>${M.spelledName(note)}</b>? (the tonic is 1)` + staffBlock(spec),
+      a11yText: a11y(`In ${keyLabel}, which degree of the scale is ${M.spelledName(note, { unicode: false })}? The tonic is 1.`, spec),
+      choices: choices(rng, correct, ["2", "3", "4", "5", "6", "7"]),
+      answer: correct,
+      explanation: `Counting ${keyName(key)} as 1 and stepping up the scale, ${M.spelledName(note)} is degree <b>${degree}</b>. The degree number and the interval number above the tonic are the same count.`,
+      audio: () => audio().sequence([sc[0], note]),
+    };
+  }
+
+  // Relative keys share a key signature; the parallel key (same tonic) is the
+  // usual mix-up, so it is always offered.
+  function relativeKeyQuestion(rng, majors) {
+    const major = pick(rng, majors);
+    const minor = M.relativeMinorOf(major);
+    const askMinor = rng.bool();
+    const from = askMinor ? `${keyName(major)} major` : `${keyName(minor)} minor`;
+    const correct = askMinor ? `${keyName(minor)} minor` : `${keyName(major)} major`;
+    const parallel = askMinor ? `${keyName(major)} minor` : `${keyName(minor)} major`;
+    const others = majors.filter((k) => k !== major)
+      .map((k) => askMinor ? `${keyName(M.relativeMinorOf(k))} minor` : `${keyName(k)} major`);
+    return {
+      prompt: `What is the <b>relative ${askMinor ? "minor" : "major"}</b> of <b>${from}</b>?`,
+      choices: tieredChoices(rng, correct, [[parallel], others]),
+      answer: correct,
+      explanation: `${keyName(major)} major and ${keyName(minor)} minor share a key signature, so each is the other's relative. The relative minor's tonic is the 6th degree of the major scale, a minor 3rd below its tonic. ${parallel} has the same tonic as ${from}, which makes it the <i>parallel</i> key, not the relative.` + staffBlock({ clef: "treble", keySignature: M.keySignature(major, "major") }),
+    };
+  }
+
   const MINOR_FORMS = [["naturalMinor", "natural minor"], ["harmonicMinor", "harmonic minor"], ["melodicMinorAsc", "melodic (ascending) minor"]];
   const MELODIC_FORMS = {
     natural: "Neither raised (as in natural minor)",
@@ -560,6 +604,10 @@
   // support Grade 5's g5-key-id), so filter down to this topic's own scope.
   const GRADE3_MAJOR_KEYS = Object.keys(M.MAJOR_SIGNATURES).filter((k) => Math.abs(M.MAJOR_SIGNATURES[k]) <= 4);
   const GRADE3_MINOR_KEYS = ["A", "E", "B", "F#", "C#", "D", "G", "C", "F"];
+  const GRADE2_MAJOR_KEYS = ["C", "G", "D", "A", "F", "Bb", "Eb"];
+  const GRADE2_MINOR_KEYS = ["A", "E", "D"];
+  const GRADE3_NEW_MAJORS = GRADE3_MAJOR_KEYS.filter((k) => !GRADE2_MAJOR_KEYS.includes(k));
+  const GRADE3_NEW_MINORS = GRADE3_MINOR_KEYS.filter((k) => !GRADE2_MINOR_KEYS.includes(k));
   const GRADE4_MAJOR_KEYS = Object.keys(M.MAJOR_SIGNATURES).filter((k) => Math.abs(M.MAJOR_SIGNATURES[k]) <= 5);
   const GRADE4_MINOR_KEYS = ["A", "E", "B", "F#", "C#", "G#", "D", "G", "C", "F", "Bb"];
 
@@ -1312,6 +1360,21 @@
     [4, "perfect"], [4, "augmented"], [5, "diminished"], [5, "perfect"],
     [6, "minor"], [6, "major"], [7, "minor"], [7, "major"], [8, "perfect"],
   ];
+  // Simple intervals sit on a root in octave 4; compound ones start lower so
+  // the upper note stays inside the treble editor's range.
+  const G5_COMPOUND_ROOTS = ["A", "A#", "Bb", "B"].map((n) => [n, 3]).concat(["C", "C#", "Db", "D", "D#", "Eb"].map((n) => [n, 4]));
+  const G5_COMPOUND_BUILDS = [
+    [9, "minor"], [9, "major"], [10, "minor"], [10, "major"], [11, "perfect"], [12, "perfect"], [13, "minor"], [13, "major"],
+  ];
+  function buildG5IntervalQuestion(rng) {
+    const compound = rng.bool(0.4);
+    const [num, qual] = pick(rng, compound ? G5_COMPOUND_BUILDS : G5_INTERVALS);
+    const root = compound
+      ? M.parseSpelled(...pick(rng, G5_COMPOUND_ROOTS))
+      : M.spelled(pick(rng, M.LETTERS), pick(rng, [-1, 0, 0, 1]), 4);
+    return buildIntervalQ(rng, root, M.transpose(root, num, qual));
+  }
+
   function intervalQualityQuestion(rng) {
     const root = M.parseSpelled(pick(rng, M.LETTERS), 4);
     const [num, qual] = pick(rng, G5_INTERVALS);
@@ -1433,11 +1496,13 @@
   function g5CadenceQuestion(rng) {
     return cadenceQuestion(rng, pick(rng, G5_CADENCES), G5_CADENCES);
   }
-  function interruptedCadenceQuestion(rng) {
-    const target = rng.bool() ? INTERRUPTED : pick(rng, G5_CADENCES);
-    const q = cadenceQuestion(rng, target, CADENCES);
+  function beyondGrade5(q) {
     q.prompt = BEYOND_G5 + q.prompt;
     return q;
+  }
+  function interruptedCadenceQuestion(rng) {
+    const target = rng.bool() ? INTERRUPTED : pick(rng, G5_CADENCES);
+    return beyondGrade5(cadenceQuestion(rng, target, CADENCES));
   }
 
   // Choosing chords for the last two melody notes of a phrase (C, G, D, F
@@ -2820,11 +2885,12 @@
         {
           id: "g1-keys", title: "C, G, D & F major",
           why: "The first four major keys you meet - and the start of the circle of fifths in both directions from C.",
-          what: "<p>C major (no sharps or flats), then G major (1 sharp) and D major (2 sharps) clockwise, and F major (1 flat) anticlockwise. Plus naming simple intervals by number.</p>",
+          what: "<p>C major (no sharps or flats), then G major (1 sharp) and D major (2 sharps) clockwise, and F major (1 flat) anticlockwise. Plus naming simple intervals by number, and numbering each note of the scale as a degree, counting the tonic as 1.</p>",
           questions: QM([
             Q("keys.signature.g1", "Recognise Grade 1 key signatures", "keys", "recognise", 1, (rng) => keySigSubset(rng, ["C", "G", "D", "F"])),
             Q("intervals.number.g1", "Count intervals by number", "intervals", "calculate", 1, (rng) => intervalNumberQuestion(rng, ["C", "G", "D", "F"])),
-          ], (rng) => rng.bool() ? 0 : 1),
+            Q("keys.degree-number.g1", "Number the degrees of Grade 1 scales", "keys", "recognise", 1, (rng) => degreeNumberQuestion(rng, ["C", "G", "D", "F"])),
+          ], (rng) => { const r = rng.next(); return r < 0.4 ? 0 : r < 0.7 ? 1 : 2; }),
         },
         {
           id: "g1-time", title: "Time signatures & beats",
@@ -2862,7 +2928,9 @@
           questions: QM([
             Q("keys.signature.major.g2", "Recognise Grade 2 major key signatures", "keys", "recognise", 2, (rng) => keySigSubset(rng, ["G", "D", "A", "F", "Bb", "Eb"])),
             Q("keys.signature.minor.g2", "Recognise Grade 2 minor key signatures", "keys", "recognise", 2, (rng) => keySigSubset(rng, ["A", "E", "D"], "minor")),
-          ], (rng) => rng.bool(0.6) ? 0 : 1),
+            Q("keys.relative.g2", "Pair relative major and minor keys", "keys", "recognise", 2, (rng) => relativeKeyQuestion(rng, ["C", "G", "F"])),
+            Q("keys.degree-number.g2", "Number the degrees of Grade 2 scales", "keys", "recognise", 2, (rng) => degreeNumberQuestion(rng, ["A", "Bb", "Eb"], ["A", "E", "D"])),
+          ], (rng) => { const r = rng.next(); return r < 0.35 ? 0 : r < 0.55 ? 1 : r < 0.75 ? 2 : 3; }),
         },
         {
           id: "g2-time", title: "Minim-beat & quaver-beat metres, and triplets",
@@ -2918,11 +2986,14 @@
         {
           id: "g3-keys", title: "Keys up to 4 sharps and flats",
           why: "The circle of fifths keeps turning: past the three-accidental keys of Grade 2 lie the four-accidental keys, majors and their relative minors alike. E major and A♭ major, C♯ and F minor - each one step further round.",
-          what: "<p>All major and minor keys up to <b>four sharps or flats</b>: the majors C, G, D, A, E and F, B♭, E♭, A♭, and the minors A, E, B, F♯, C♯ and D, G, C, F. A minor key takes the key signature of its relative major, a minor 3rd above it.</p>",
+          what: "<p>All major and minor keys up to <b>four sharps or flats</b>: the majors C, G, D, A, E and F, B♭, E♭, A♭, and the minors A, E, B, F♯, C♯ and D, G, C, F. A minor key takes the key signature of its relative major, a minor 3rd above it.</p><p>Each new key brings its tonic triad and its scale degrees, numbered from the tonic as 1.</p>",
           questions: QM([
             Q("keys.signature.major.g3", "Recognise Grade 3 major key signatures", "keys", "recognise", 3, (rng) => keySigSubset(rng, GRADE3_MAJOR_KEYS)),
             Q("keys.signature.minor.g3", "Recognise Grade 3 minor key signatures", "keys", "recognise", 3, (rng) => keySigSubset(rng, GRADE3_MINOR_KEYS, "minor")),
-          ], (rng) => rng.bool() ? 0 : 1),
+            Q("keys.degree-number.g3", "Number the degrees of Grade 3 scales", "keys", "recognise", 3, (rng) => degreeNumberQuestion(rng, GRADE3_NEW_MAJORS, GRADE3_NEW_MINORS)),
+            Q("harmony.tonic-triad.identify.g3", "Identify Grade 3 tonic triads", "harmony", "recognise", 3, (rng) => tonicTriadQuestion(rng, GRADE3_NEW_MAJORS, GRADE3_NEW_MINORS)),
+            Q("harmony.tonic-triad.construct.g3", "Construct Grade 3 tonic triads", "harmony", "construct", 3, (rng) => buildTonicTriadQuestion(rng, GRADE3_NEW_MAJORS, GRADE3_NEW_MINORS)),
+          ], (rng) => { const r = rng.next(); return r < 0.3 ? 0 : r < 0.6 ? 1 : r < 0.75 ? 2 : r < 0.88 ? 3 : 4; }),
         },
         {
           id: "g3-compound", title: "Simple & compound time",
@@ -3041,19 +3112,20 @@
         {
           id: "g5-intervals", title: "All intervals, compound & inverted",
           why: "By Grade 5 every interval must be named exactly - including the augmented and diminished ones - and you must handle intervals bigger than an octave and work out inversions.",
-          what: "<p>Name any simple interval by number and quality, including <b>augmented</b> and <b>diminished</b>. A <b>compound</b> interval is larger than an octave (a 9th, 10th...). To <b>invert</b> an interval, the numbers add to 9 and the quality flips (major↔minor, augmented↔diminished, perfect stays perfect).</p>",
+          what: "<p>Name any simple interval by number and quality, including <b>augmented</b> and <b>diminished</b>. A <b>compound</b> interval is larger than an octave (a 9th, 10th...). To <b>invert</b> an interval, the numbers add to 9 and the quality flips (major↔minor, augmented↔diminished, perfect stays perfect).</p><p>Writing an interval means finding the right letter first (count up the number), then the accidental that gives the quality.</p>",
           questions: QM([
             Q("intervals.quality.g5", "Name all interval qualities", "intervals", "calculate", 5, intervalQualityQuestion),
             Q("intervals.inversion", "Invert intervals", "intervals", "calculate", 5, intervalInversionQuestion),
             Q("intervals.compound", "Name compound intervals", "intervals", "calculate", 5, compoundIntervalQuestion),
-          ], (rng) => { const r = rng.next(); return r < 0.5 ? 0 : r < 0.78 ? 1 : 2; }),
+            Q("intervals.construct.g5", "Write simple and compound intervals above any note", "intervals", "construct", 5, buildG5IntervalQuestion),
+          ], (rng) => { const r = rng.next(); return r < 0.4 ? 0 : r < 0.6 ? 1 : r < 0.8 ? 2 : 3; }),
         },
         {
           id: "g5-chords", title: "Chords & cadences",
           why: "Naming chords by Roman numeral and inversion, and hearing the cadences at phrase-ends, is the gateway to all the harmony in Grades 6-8.",
-          what: "<p>Identify the triads on <b>I, ii, IV and V</b> in root position and first/second inversion. Recognise three cadences in C, G, D and F major: <b>perfect</b> (V-I), <b>plagal</b> (IV-I) and <b>imperfect</b> (ending on V). The <b>interrupted</b> cadence (V-vi) appears now and then as an extra, marked <i>Beyond Grade 5</i>; it does not count toward your Grade 5 level.</p><p class=\"muted\" style=\"font-size:.9em\"><b>Why these names?</b> 'Perfect' (V-I) is the most conclusive landing, ending on the 'perfect' stability of the tonic; it is strongest with both chords in root position, as written here, and an inverted chord weakens it without changing its name. 'Plagal' (IV-I) comes from Greek <i>plagios</i> (oblique); it was the 'Amen' cadence of church music, approaching home from the subdominant below rather than the dominant above - quieter and less forceful. 'Interrupted' (V-vi) tricks the ear: the dominant sets up an expected resolution to I, then goes somewhere else instead.</p>",
+          what: "<p>Identify the triads on <b>I, ii, IV and V</b> in root position and first/second inversion. Recognise three cadences in C, G, D and F major: <b>perfect</b> (V-I), <b>plagal</b> (IV-I) and <b>imperfect</b> (ending on V). The <b>interrupted</b> cadence (V-vi) and building the <b>dominant seventh</b> (V7) appear now and then as extras, marked <i>Beyond Grade 5</i>; they do not count toward your Grade 5 level.</p><p class=\"muted\" style=\"font-size:.9em\"><b>Why these names?</b> 'Perfect' (V-I) is the most conclusive landing, ending on the 'perfect' stability of the tonic; it is strongest with both chords in root position, as written here, and an inverted chord weakens it without changing its name. 'Plagal' (IV-I) comes from Greek <i>plagios</i> (oblique); it was the 'Amen' cadence of church music, approaching home from the subdominant below rather than the dominant above - quieter and less forceful. 'Interrupted' (V-vi) tricks the ear: the dominant sets up an expected resolution to I, then goes somewhere else instead.</p>",
           questions: QM([
-            Q("harmony.dominant-seventh.construct", "Construct dominant seventh chords", "harmony", "construct", 5, (rng) => buildDominantSeventhQuestion(rng, ALL_MAJOR_KEYS)),
+            Q("harmony.dominant-seventh.construct", "Construct dominant seventh chords (beyond Grade 5)", "harmony", "construct", 5, (rng) => beyondGrade5(buildDominantSeventhQuestion(rng, ALL_MAJOR_KEYS))),
             Q("harmony.chord.function-inversion", "Identify chord function and inversion", "harmony", "calculate", 5, chordIdQuestion),
             Q("harmony.cadence.identify", "Identify cadence types", "harmony", "recognise", 5, g5CadenceQuestion),
             Q("harmony.cadence.choose-chords", "Choose chords at cadence points", "harmony", "calculate", 5, cadenceHarmonyQuestion),

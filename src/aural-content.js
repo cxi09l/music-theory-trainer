@@ -401,8 +401,7 @@
 
   // Test 1D: Identify dynamics (loud / quiet).
   function g1DynamicsQuestion(rng) {
-    const isDynamic = rng.bool();
-    if (isDynamic) {
+    if (rng.bool()) {
       // Crescendo (getting louder) vs diminuendo (getting quieter): use same melody,
       // first softly then loudly (or vice versa), ask which direction.
       const isGrow = rng.bool();
@@ -421,7 +420,10 @@
         explanation: `That was a <b>${isGrow ? "crescendo" : "diminuendo"}</b> — the volume changed <em>gradually</em> across the phrase, note by note (marked ${isGrow ? "<em>cresc.</em> or a widening hairpin &lt;" : "<em>dim.</em>/<em>decresc.</em> or a narrowing hairpin &gt;"} in the score), not as a sudden step between two levels.`,
       };
     }
-    // Straightforward loud vs quiet.
+    return loudQuietQuestion(rng);
+  }
+
+  function loudQuietQuestion(rng) {
     const isLoud = rng.bool();
     const notes = [MIDI.C4, MIDI.E4, MIDI.G4, MIDI.E4];
     const ans = isLoud ? "Loud (forte)" : "Quiet (piano)";
@@ -1110,7 +1112,7 @@
   // perfect 5ths/octaves) rather than locked parallel thirds.
   function twoPartEchoQuestion(rng, voice, gradeLabel) {
     const m = auralGen().generateMelody(rng, MULTI_PART_SPEC);
-    const bottom = auralGen().generateCompanion(rng, m, { direction: "below" });
+    const bottom = auralGen().generateCompanion(rng, m, { direction: "below", maxRange: 12 });
     const target = voice === "top" ? m.notes : bottom;
     const which = voice === "top" ? "upper" : "lower";
     const useFlats = melodyUsesFlats(m);
@@ -1135,7 +1137,7 @@
   function threePartEchoQuestion(rng) {
     const m = auralGen().generateMelody(rng, MULTI_PART_SPEC);
     const mid = auralGen().generateCompanion(rng, m, { direction: "below" });
-    const bottom = auralGen().generateCompanion(rng, { notes: mid, key: m.key, mode: m.mode }, { direction: "below" });
+    const bottom = auralGen().generateCompanion(rng, { notes: mid, key: m.key, mode: m.mode }, { direction: "below", maxRange: 12 });
     const useFlats = melodyUsesFlats(m);
     return {
       prompt: `Listen to this three-part phrase, then sing back <strong>just the lowest line</strong>. It stays hidden until afterwards - track it by ear.`,
@@ -1555,7 +1557,7 @@
 
   // Initial Test D: one feature question (loud/quiet or smooth/detached).
   function g0FeatureQuestion(rng) {
-    return rng.bool() ? g1DynamicsQuestion(rng) : g1ArticulationQuestion(rng);
+    return rng.bool() ? loudQuietQuestion(rng) : g1ArticulationQuestion(rng);
   }
 
   // =========================================================================
