@@ -215,6 +215,7 @@ function normalizeMisconception(m) {
 
 const MOCK_ITEMS_MAX = 40;
 const MOCK_PARTS_MAX = 12;
+const MOCK_MARKS_MAX = 75;
 
 function texts(list) {
   return Array.isArray(list) ? list.slice(0, MOCK_PARTS_MAX).map(str) : [];
@@ -224,7 +225,9 @@ function picks(list) {
   return Array.isArray(list) ? list.slice(0, MOCK_PARTS_MAX).map((t) => (t == null ? null : str(t))) : [];
 }
 
-// A stored mock record (core/mock.js record), or null if it is unusable.
+// A stored mock record (core/mock.js record), or null if it is unusable. An
+// item's `value` is its worth in real marks, fractional when a section's
+// marks do not divide evenly between its questions.
 function normalizeMock(m) {
   if (!isPlainObject(m) || !Number.isFinite(m.seed) || !Array.isArray(m.items)) return null;
   const grade = gradeOrNull(m.grade);
@@ -241,6 +244,8 @@ function normalizeMock(m) {
     items: m.items.slice(0, MOCK_ITEMS_MAX).filter(isPlainObject).map((it) => ({
       objectiveId: str(it.objectiveId),
       topicId: str(it.topicId),
+      section: str(it.section),
+      value: Number.isFinite(it.value) && it.value > 0 ? Math.min(it.value, MOCK_MARKS_MAX) : 0,
       marks: count(it.marks),
       earned: Math.min(count(it.earned), count(it.marks)),
       picks: picks(it.picks),

@@ -45,17 +45,24 @@
   in the Reference tab without being asked. Each grade's terms lesson lists
   exactly what its questions draw on, and the Grade 5 ornament drill only
   asks for the sign that replaces a written-out ornament.
-- Mock papers for Grades 1-5, opened from Home. A paper takes two questions
-  from each section of the grade (rhythm, pitch, keys, intervals, chords,
-  terms and signs), mixing staff-writing and choice questions, and ends with
-  a set of questions on one printed extract. Choose a time limit or none.
-  Answers are chosen, then handed in, with no marking and no going back
-  until the paper is handed in, at the end, early, or when time runs out.
-  The review gives the mark overall and by section, every answer with its
-  explanation, and a link to the lesson and practice for each lost mark.
-  A reload carries on at the next question, and past papers can be
-  reviewed or sat again. Mock results are stored on their own and never
-  count as practice.
+- Mock papers for Grades 1-5, opened from Home, set out and marked like the
+  online exam. A paper follows the grade's blueprint from the specification:
+  seven sections with the exam's titles and marks, a question for every 5
+  marks of a section (a section with few objectives asks more than one
+  question from some), staff-writing and choice mixed, and a set of questions
+  on one printed extract for music in context. No topic is shared between
+  sections or with the extract's parts, and no question appears twice. It is
+  timed to the exam's limit, 1 hour 30 minutes at Grades 1-3 and 2 hours at
+  Grades 4-5, with a countdown on every screen, or can be sat untimed. Move
+  back and forth, change any answer (each extract part on its own), flag
+  questions, and use the overview of answered, blank and flagged questions to
+  jump around and to hand in, after a confirmation. Nothing is marked until
+  then. Each section scores its share of the section's real marks, so the
+  result is out of 75 with its band (Distinction, Merit, Pass, Below Pass) and
+  marks by section. The review gives every answer with its explanation and a
+  link to the lesson and practice for each lost mark. A reload carries on with
+  the answers, flags and place, and past papers can be reviewed or sat again.
+  Mock results are stored on their own and never count as practice.
 - Each of Grades 1-5 has a new topic of question sets on one printed
   extract: a melody at Grades 1-3, a passage for a named orchestral
   instrument at Grades 4 and 5. A set asks five questions in turn, read off

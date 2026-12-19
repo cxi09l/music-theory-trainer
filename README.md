@@ -116,7 +116,7 @@ index.html ── <script src="src/theme-boot.js">          theme before first p
 │   └── index.js           assembles the content tree the rest of the app reads
 ├── src/core/session.js               session assembly (filter, order, validate)
 ├── src/core/placement.js             adaptive onboarding placement diagnostic
-├── src/core/mock.js                  mock papers: a seeded, fixed mix per grade
+├── src/core/mock.js                  mock papers: per-grade exam blueprint, seeded papers
 ├── src/core/state.js                 central state store (DOM-free)
 ├── src/ui/icons.js                   category glyphs for topic tiles
 ├── src/ui/components.js              reusable, accessible DOM primitives
@@ -273,13 +273,23 @@ or hand-edited state is merged onto defaults so no key is ever missing.
   piano piece.
 - **Two modes**: *Daily mix* (spaced review across the current grade and below) and a
   *Learning path* that leads with the current grade's new material.
-- **Mock papers** for Grades 1-5 work like an exam instead: two questions from each
-  section of the grade, staff-writing and choice mixed, then a set on one printed
-  extract, with an optional time limit. Nothing is marked until the paper is handed
-  in; then the review shows every answer and explanation and links each lost mark
-  to its lesson. A paper is rebuilt from its seed, so a reload carries on where it
-  stopped and a past paper can be reviewed or sat again. Results are kept apart
-  from practice and never change the spaced-repetition schedule.
+- **Mock papers** for Grades 1-5 work like the online exam instead. Each grade's
+  paper follows the exam's blueprint: seven sections in the exam's order and with
+  its titles, a question for every 5 marks of a section, staff-writing and choice
+  mixed, and a set of questions on one printed extract for music in context. A
+  topic belongs to one section, never shared with another or with the extract,
+  and no question appears twice. The paper is timed to
+  the exam's limit (1 hour 30 minutes for Grades 1-3, 2 hours for Grades 4-5)
+  with a countdown on every screen, or sat untimed. Move back and forth, change
+  any answer, flag questions, and check the overview of answered, blank and
+  flagged questions before handing in. Nothing is marked until then. Each
+  section is marked as its share of the section's real marks, so the result is
+  out of 75 with the exam's bands (Distinction 65-75, Merit 60-64, Pass 50-59,
+  Below Pass 0-49); the review shows every answer and explanation and links
+  each lost mark to its lesson. A paper is rebuilt from its seed, so a reload
+  carries on with its answers, flags and place, and a past paper can be reviewed
+  or sat again. Results are kept apart from practice and never change the
+  spaced-repetition schedule.
 - **Music labs**, tied into practice: five shared predict, manipulate/listen,
   observe and explain experiments cover frequency and cents, beating, harmonic
   spectra and missing-fundamental pitch, stretched strings, and metric
