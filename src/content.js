@@ -388,11 +388,10 @@
   ];
   function toneSemitoneQuestion(rng) {
     const [a, b, ans] = pick(rng, TS_PAIRS);
-    const LETTERS = ["C", "D", "E", "F", "G", "A", "B"];
     const aBase = a[0], bBase = b[0];
     const noteA = M.parseSpelled(a, 4);
     // If b's letter wraps around below a (e.g. B→C), it lives in the next octave.
-    const noteB = M.parseSpelled(b, LETTERS.indexOf(bBase) < LETTERS.indexOf(aBase) ? 5 : 4);
+    const noteB = M.parseSpelled(b, M.LETTERS.indexOf(bBase) < M.LETTERS.indexOf(aBase) ? 5 : 4);
     const spec = { clef: "treble", notes: [noteA, noteB], accidentals: "all" };
     return {
       prompt: `Is the distance from <b>${a}</b> up to <b>${b}</b> a tone or a semitone?`,

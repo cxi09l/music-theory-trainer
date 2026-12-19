@@ -1,13 +1,12 @@
 import { describe, it, expect } from "vitest";
 
-const { auralGen, rng } = globalThis.MTT;
+const { auralGen, rng, music: M } = globalThis.MTT;
 
 // Pitch-class membership of a key's scale, for asserting generated notes stay
-// in key. Mirrors the engine's own step tables but recomputed independently.
+// in key. Built from the spelled scale, independently of the generator's tables.
 function scalePcs(key, mode) {
-  const steps = mode === "minor" ? auralGen.MINOR_STEPS : auralGen.MAJOR_STEPS;
-  const tonic = auralGen.KEY_PC[key];
-  return new Set(steps.map((s) => (tonic + s) % 12));
+  const notes = M.scale(key, mode === "minor" ? "naturalMinor" : "major");
+  return new Set(notes.map((n) => M.spelledToMidi(n) % 12));
 }
 
 const SPECS = {

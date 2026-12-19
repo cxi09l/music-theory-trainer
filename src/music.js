@@ -53,6 +53,31 @@
     locrian: [1, 2, 2, 1, 2, 2, 2],
   };
 
+  // Semitones above the tonic of each degree of a scale type, tonic first.
+  function scaleOffsets(type) {
+    let total = 0;
+    return [0, ...SCALE_STEPS[type].slice(0, -1).map((s) => (total += s))];
+  }
+
+  // Pitch class (0-11) of a key or note name such as "Bb" or "F#".
+  function pitchClass(name) {
+    return ((noteToMidi(name + "4") % 12) + 12) % 12;
+  }
+
+  // Unspelled note name for a MIDI number ("C4", "B♭3"), for pitches that have
+  // no musical context to spell them from. Flat keys pass useFlats.
+  const NAMES_SHARP = ["C", "C♯", "D", "D♯", "E", "F", "F♯", "G", "G♯", "A", "A♯", "B"];
+  const NAMES_FLAT = ["C", "D♭", "D", "E♭", "E", "F", "G♭", "G", "A♭", "A", "B♭", "B"];
+  function midiToSpelled(midi, useFlats) {
+    const names = useFlats ? NAMES_FLAT : NAMES_SHARP;
+    return parseSpelled(names[((midi % 12) + 12) % 12], Math.floor(midi / 12) - 1);
+  }
+  function midiToName(midi, useFlats) {
+    if (midi == null) return "–";
+    const n = midiToSpelled(midi, useFlats);
+    return spelledName(n) + n.octave;
+  }
+
   // --- Note <-> MIDI -------------------------------------------------------
 
   function noteToMidi(name) {
@@ -96,12 +121,14 @@
   }
 
   // ASCII-spelled note or key names inside prose ("Bb major", "C#4"). The
-  // lookbehind skips hex colours and entities; the lookahead skips words.
-  const ASCII_NOTE = /(?<![A-Za-z0-9#&])[A-G](?:bb?|##?)(?![A-Za-z])/g;
+  // leading group skips hex colours and entities; the lookahead skips words.
+  // It captures the preceding character rather than using a lookbehind, which
+  // Safari only parses from 16.4.
+  const ASCII_NOTE = /(^|[^A-Za-z0-9#&])([A-G](?:bb?|##?))(?![A-Za-z])/g;
 
   // HTML tags and their attributes are left untouched.
   function prettyAccidentals(text) {
-    const glyphs = (name) => spelledName(parseSpelled(name));
+    const glyphs = (_, before, name) => before + spelledName(parseSpelled(name));
     return String(text).split(/(<[^>]*>)/)
       .map((part, i) => (i % 2 ? part : part.replace(ASCII_NOTE, glyphs)))
       .join("");
@@ -109,11 +136,11 @@
 
   // Text read aloud: "B♭4" and "Bb4" both become "B flat 4", since a screen
   // reader voices "b" as a letter and "♭" as "music flat sign".
-  const ANY_NOTE = /(?<![A-Za-z0-9#&])([A-G])(bb?|##?|♯♯?|♭♭?|𝄪|𝄫)(?![A-Za-z])(\d?)/gu;
+  const ANY_NOTE = /(^|[^A-Za-z0-9#&])([A-G])(bb?|##?|♯♯?|♭♭?|𝄪|𝄫)(?![A-Za-z])(\d?)/gu;
   const ACCIDENTAL_WORD = { "2": "double sharp", "1": "sharp", "-1": "flat", "-2": "double flat" };
   function spokenAccidentals(text) {
-    return String(text).replace(ANY_NOTE, (_, letter, acc, octave) =>
-      [letter, ACCIDENTAL_WORD[parseSpelled(letter + acc).accidental], octave].filter(Boolean).join(" "));
+    return String(text).replace(ANY_NOTE, (_, before, letter, acc, octave) =>
+      before + [letter, ACCIDENTAL_WORD[parseSpelled(letter + acc).accidental], octave].filter(Boolean).join(" "));
   }
 
   function parseSpelled(name, octave = 4) {
@@ -149,6 +176,10 @@
   }
 
   // The accidental a key signature gives a letter: 1, -1 or 0.
+  function keyUsesFlats(tonic, mode) {
+    return keySignature(tonic, mode).type === "flat";
+  }
+
   function keyAccidental(sig, letter) {
     if (!sig || !sig.accidentals || sig.accidentals.indexOf(letter) === -1) return 0;
     return sig.type === "sharp" ? 1 : -1;
@@ -370,10 +401,10 @@
   const api = {
     LETTERS, LETTER_SEMITONES, ACCIDENTAL, DEGREE_NAMES, SCALE_STEPS,
     MAJOR_SIGNATURES, SHARP_ORDER, FLAT_ORDER,
-    noteToMidi, midiToFreq, noteToFreq,
+    noteToMidi, midiToFreq, noteToFreq, midiToName, midiToSpelled, pitchClass, scaleOffsets,
     spelled, spelledToMidi, spelledName, prettyAccidentals, spokenAccidentals, parseSpelled, sameSound,
     diatonic, fromDiatonic,
-    keySignature, keyAccidental, relativeMajorOf, relativeMinorOf,
+    keySignature, keyUsesFlats, keyAccidental, relativeMajorOf, relativeMinorOf,
     scale, interval, intervalQuality, intervalSemitones, invertInterval, semitoneCount,
     simpleNumber, ordinal, aOrAn, transpose, chordTriad, triad, triadQuality, byPitch, degreeName,
   };

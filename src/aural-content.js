@@ -100,18 +100,13 @@
   };
 
   // Notation helpers — render a treble-clef staff snippet inline in a prompt.
-  // midiToSpelled agrees with midiName, so a staff and its note names match.
-  function midiToSpelled(midi, useFlats) {
-    const names = useFlats ? NOTE_NAMES_FLAT : NOTE_NAMES_SHARP;
-    return global.MTT.music.parseSpelled(names[((midi % 12) + 12) % 12], Math.floor(midi / 12) - 1);
-  }
   function sequenceStaff(notes) {
     const N = global.MTT.notation;
     if (!N) return "";
     return `<div class="staff-wrap">${N.staffHTML({ clef: "treble", notes: notes })}</div>`;
   }
   function midiStaff(midiNotes, useFlats) {
-    return sequenceStaff(midiNotes.map((midi) => midiToSpelled(midi, useFlats)));
+    return sequenceStaff(midiNotes.map((midi) => global.MTT.music.midiToSpelled(midi, useFlats)));
   }
 
   function spellMelody(melody) {
@@ -160,8 +155,8 @@
     const M = global.MTT.music;
     return midiNotes.map(function (midi, i) {
       const spelled = spelledNotes && spelledNotes[i];
-      const name = spelled ? M.spelledName(spelled) + spelled.octave : midiName(midi, useFlats);
-      return { midi: midi, name: name, staffHtml: sequenceStaff([spelled || midiToSpelled(midi, useFlats)]) };
+      const name = spelled ? M.spelledName(spelled) + spelled.octave : M.midiToName(midi, useFlats);
+      return { midi: midi, name: name, staffHtml: sequenceStaff([spelled || M.midiToSpelled(midi, useFlats)]) };
     });
   }
 
@@ -182,33 +177,8 @@
     return O.mix(generators, select);
   }
 
-  // NOTE_NAMES indexed by semitone 0-11 (sharp and flat variants).
-  const NOTE_NAMES_SHARP = ["C", "C♯", "D", "D♯", "E", "F", "F♯", "G", "G♯", "A", "A♯", "B"];
-  const NOTE_NAMES_FLAT  = ["C", "D♭", "D", "E♭", "E", "F", "G♭", "G", "A♭", "A", "B♭", "B"];
-  function midiName(midi, useFlats) {
-    const names = useFlats ? NOTE_NAMES_FLAT : NOTE_NAMES_SHARP;
-    const octave = Math.floor(midi / 12) - 1;
-    return names[((midi % 12) + 12) % 12] + octave;
-  }
-
-  // Flat keys: F major and all keys whose names use the ♭ or lowercase-b
-  // notation (Bb, Eb, Ab, Db, Gb and their enharmonic equivalents).
-  // Used to pick the correct accidental spelling for note names in feedback.
-  const FLAT_KEY_RE = /^F(?:\s|$)|[A-G]b|♭/;
-  function keyUsesFlats(key) {
-    return key != null && FLAT_KEY_RE.test(key);
-  }
-
-  // Build a major scale starting at rootMidi (one octave).
-  function majorScale(rootMidi) {
-    const steps = [0, 2, 4, 5, 7, 9, 11, 12];
-    return steps.map((s) => rootMidi + s);
-  }
-
-  // Build a natural minor scale starting at rootMidi.
-  function minorScale(rootMidi) {
-    const steps = [0, 2, 3, 5, 7, 8, 10, 12];
-    return steps.map((s) => rootMidi + s);
+  function keyUsesFlats(melody) {
+    return global.MTT.music.keyUsesFlats(melody.key, melody.mode);
   }
 
   // --- Rhythmic meter patterns --------------------------------------------
@@ -498,7 +468,7 @@
       // Each melody is generated from the shared RNG so the sequence is
       // deterministic for the same seed.
       const m = auralGen().generateMelody(rng, MELODY_SPECS[specKey]);
-      const useFlats = keyUsesFlats(m.key);
+      const useFlats = keyUsesFlats(m);
       const spelled = spellMelody(m);
       // Capture m by value in the IIFE so each audioFn closes over its own notes.
       phrases.push((function (notes, durations, uf) {
@@ -637,7 +607,7 @@
   function g3TonalityQuestion(rng) {
     const isMajor = rng.bool();
     const root = MIDI.C4;
-    const scale = isMajor ? majorScale(root).slice(0, 5) : minorScale(root).slice(0, 5);
+    const scale = global.MTT.music.scaleOffsets(isMajor ? "major" : "naturalMinor").slice(0, 5).map((s) => root + s);
     const ans = isMajor ? "Major" : "Minor";
     return {
       prompt: `Listen to this short passage. Is it in a <strong>major</strong> or <strong>minor</strong> key?`,
@@ -665,7 +635,7 @@
     const gapMs = 900;
     // The mic opens after BOTH playings finish.
     const autoPlayAndRespondMs = Math.round(onePlayMs + gapMs + onePlayMs + 350);
-    const useFlats = keyUsesFlats(m.key);
+    const useFlats = keyUsesFlats(m);
     const spelled = spellMelody(m);
     return {
       prompt: `Listen to this ${MODE_LABEL[m.mode]}-key melody, played <strong>twice</strong>. Then <strong>sing it back from memory</strong> - there is no score to read.`,
@@ -694,7 +664,7 @@
   // Only tonic is played (for pitch reference). Student reads and sings in sequence.
   function g4SightSingQuestion(rng) {
     const m = auralGen().generateMelody(rng, MELODY_SPECS.g4SightSing);
-    const useFlats = keyUsesFlats(m.key);
+    const useFlats = keyUsesFlats(m);
     const spelled = spellMelody(m);
     return {
       prompt: `Listen to the tonic of <b>${m.key} major</b>, then <strong>sing each note</strong> shown in order. Start when you\'re ready.${sequenceStaff(spelled)}`,
@@ -703,7 +673,6 @@
         type: "sequence",
         useFlats: useFlats,
         targets: makeSequenceTargets(m.notes, useFlats, spelled),
-        minHoldMs: 500,
       },
       choices: ["I sang the phrase", "I couldn't manage it"],
       answer: "I sang the phrase",
@@ -798,7 +767,7 @@
   // dominant-to-tonic 4th.
   function g5SightSingQuestion(rng) {
     const m = auralGen().generateMelody(rng, MELODY_SPECS.g5SightSing);
-    const useFlats = keyUsesFlats(m.key);
+    const useFlats = keyUsesFlats(m);
     const spelled = spellMelody(m);
     return {
       prompt: `Listen to the tonic of <b>${m.key} major</b>, then <strong>sing each note</strong> shown in order. Take a moment to look before starting.${sequenceStaff(spelled)}`,
@@ -807,7 +776,6 @@
         type: "sequence",
         useFlats: useFlats,
         targets: makeSequenceTargets(m.notes, useFlats, spelled),
-        minHoldMs: 500,
       },
       choices: ["I sang the phrase", "I couldn't manage it"],
       answer: "I sang the phrase",
@@ -1144,7 +1112,7 @@
     const bottom = auralGen().generateCompanion(rng, m, { direction: "below" });
     const target = voice === "top" ? m.notes : bottom;
     const which = voice === "top" ? "upper" : "lower";
-    const useFlats = keyUsesFlats(m.key);
+    const useFlats = keyUsesFlats(m);
     return {
       prompt: `Listen to this two-part phrase, then sing back <strong>just the ${which} line</strong>. Your line stays hidden until afterwards - isolate it by ear.`,
       audio: playParts([m.notes, bottom], m.durations),
@@ -1167,7 +1135,7 @@
     const m = auralGen().generateMelody(rng, MULTI_PART_SPEC);
     const mid = auralGen().generateCompanion(rng, m, { direction: "below" });
     const bottom = auralGen().generateCompanion(rng, { notes: mid, key: m.key, mode: m.mode }, { direction: "below" });
-    const useFlats = keyUsesFlats(m.key);
+    const useFlats = keyUsesFlats(m);
     return {
       prompt: `Listen to this three-part phrase, then sing back <strong>just the lowest line</strong>. It stays hidden until afterwards - track it by ear.`,
       audio: playParts([m.notes, mid, bottom], m.durations),
@@ -1242,7 +1210,6 @@
         useFlats: useFlats,
         targets: makeSequenceTargets(m.notes, useFlats, notation.notes),
         notation: notation,
-        minHoldMs: 500,
       },
       choices: ["I sang the phrase", "I couldn't manage it"],
       answer: "I sang the phrase",
@@ -1333,7 +1300,6 @@
         targets: makeSequenceTargets(m.notes, useFlats, notation.notes),
         notation: notation,
         toleranceSemitones: SING_TOLERANCE_ADVANCED,
-        minHoldMs: 500,
       },
       choices: ["I sang the phrase", "I couldn't manage it"],
       answer: "I sang the phrase",
@@ -1412,7 +1378,6 @@
         targets: makeSequenceTargets(lower.notes, useFlats, notation.notes),
         notation: notation,
         toleranceSemitones: SING_TOLERANCE_ADVANCED,
-        minHoldMs: 500,
       },
       choices: ["I sang the phrase", "I couldn't manage it"],
       answer: "I sang the phrase",

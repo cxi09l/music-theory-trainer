@@ -95,7 +95,10 @@
       if (!raw) { navigate("home"); return; }
       const slash = raw.indexOf("/");
       const name = slash === -1 ? raw : raw.slice(0, slash);
-      const param = slash === -1 ? null : decodeURIComponent(raw.slice(slash + 1));
+      let param = null;
+      if (slash !== -1) {
+        try { param = decodeURIComponent(raw.slice(slash + 1)); } catch { param = null; }
+      }
       if (name === "quiz") { navigate("home"); return; }
       if (views[name]) navigate(name, param);
       else navigate("home");

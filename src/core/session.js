@@ -70,11 +70,11 @@
   // The combined domain pool a recipe draws from: theory topics plus aural
   // topics, both restricted to the chosen grade and below. Initial Grade
   // (aural grade 0) is a standalone entry section, not foundation review, so it
-  // only enters the pool when the session itself is Initial Grade.
+  // never enters the pool.
   function domainTopics(content, grade) {
     const g = grade || 4;
     return gradeTopics(content, grade)
-      .concat(auralTopics(content).filter((t) => t.grade <= g && (t.grade > 0 || g === 0)));
+      .concat(auralTopics(content).filter((t) => t.grade > 0 && t.grade <= g));
   }
 
   function objectiveUnits(topics) {
@@ -195,13 +195,12 @@
   // learner visiting the Aural tab. "Due" here is strict (seen and past dueAt),
   // unlike srs.isDue which also counts never-scheduled cards - so a learner
   // with no aural history gets a theory-only mix. Initial Grade (aural grade 0)
-  // is a standalone section, not foundation review, so it is admitted only when
-  // the session itself is Initial Grade.
+  // is a standalone section, not foundation review, so it is never admitted.
   function dueAuralTopics(content, grade, srsMap, now) {
     const g = grade || 4;
     const map = srsMap || {};
     const due = objectiveUnits(auralTopics(content)).filter((t) => {
-      if (!(t.grade <= g && (t.grade > 0 || g === 0))) return false;
+      if (!(t.grade > 0 && t.grade <= g)) return false;
       const card = unitCard(map, t);
       return !!(card && card.dueAt != null && card.dueAt <= now);
     });

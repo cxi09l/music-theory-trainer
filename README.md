@@ -14,6 +14,10 @@ from, why minor has three forms, modes beyond major/minor) as well as *what*.
 It is a **no-build, no-server static site**: the browser loads the source directly, with
 no bundler and no transpile step. It also has a real automated test suite and CI.
 
+It runs in current Chrome, Edge and Firefox, and in Safari from 15 (iPadOS 15 on iPad).
+Because nothing is transpiled, `npm run lint` rejects JavaScript syntax and built-ins
+that Safari 15 can't run.
+
 ## Running it
 
 Live at **https://pinin4fjords.github.io/music-theory-trainer/** - no install needed.

@@ -236,33 +236,10 @@
     return Math.max(0, Math.min(1, 0.6 * (1 - acc) + 0.4 * boxFactor));
   }
 
-  function aggregate(cards) {
-    const list = (cards || []).filter(Boolean).map(normalizeCard);
-    if (!list.length) return defaultCard();
-    const out = defaultCard();
-    out.box = Math.min(...list.map((card) => card.box));
-    out.seen = list.reduce((sum, card) => sum + card.seen, 0);
-    out.correct = list.reduce((sum, card) => sum + card.correct, 0);
-    out.streak = Math.min(...list.map((card) => card.streak));
-    out.lapses = list.reduce((sum, card) => sum + card.lapses, 0);
-    out.evidence = list.reduce((sum, card) => sum + card.evidence, 0);
-    out.earned = list.reduce((sum, card) => sum + card.earned, 0);
-    const timed = list.filter((card) => typeof card.avgMs === "number" && card.seen > 0);
-    out.avgMs = timed.length
-      ? Math.round(timed.reduce((sum, card) => sum + card.avgMs * card.seen, 0)
-        / timed.reduce((sum, card) => sum + card.seen, 0))
-      : null;
-    const lastSeen = list.map((card) => card.lastSeen).filter((value) => typeof value === "number");
-    out.lastSeen = lastSeen.length ? Math.max(...lastSeen) : null;
-    const dueAt = list.map((card) => card.dueAt).filter((value) => typeof value === "number");
-    out.dueAt = dueAt.length ? Math.min(...dueAt) : null;
-    return out;
-  }
-
   const api = {
     MAX_BOX, BOX_INTERVAL, DAY, CONFIRMED_EVIDENCE,
     defaultCard, normalizeCard, update, intervalMs, dueFrom, dayKey, startOfDay, accuracy, evidence, isConfirmed,
-    isDue, priority, weakness, aggregate, clampBox,
+    isDue, priority, weakness, clampBox,
   };
 
   global.MTT = global.MTT || {};

@@ -43,12 +43,9 @@
 (function (global) {
   "use strict";
 
-  const MAJOR_STEPS = [0, 2, 4, 5, 7, 9, 11];
-  const MINOR_STEPS = [0, 2, 3, 5, 7, 8, 10]; // natural minor
-  const KEY_PC = {
-    C: 0, "C#": 1, Db: 1, D: 2, "D#": 3, Eb: 3, E: 4, F: 5, "F#": 6,
-    Gb: 6, G: 7, "G#": 8, Ab: 8, A: 9, "A#": 10, Bb: 10, B: 11,
-  };
+  const M = global.MTT.music;
+  const MAJOR_STEPS = M.scaleOffsets("major");
+  const MINOR_STEPS = M.scaleOffsets("naturalMinor");
   const START_DEGREE = { tonic: 0, mediant: 2, dominant: 4 };
 
   // Semitone offset of an integer scale degree (0 = tonic) in the given mode,
@@ -165,7 +162,7 @@
     const durations = chooseRhythm(rng, spec);
     const n = durations.length;
     const degrees = walkDegrees(rng, n, spec, mode);
-    const tonicMidi = 60 + (KEY_PC[key] != null ? KEY_PC[key] : 0);
+    const tonicMidi = 60 + M.pitchClass(key);
     let notes = degrees.map((d) => tonicMidi + degreeSemitone(d, mode));
     notes = fitRegister(notes);
     return {
@@ -223,7 +220,7 @@
 
   function scalePcSet(key, mode) {
     const steps = mode === "minor" ? MINOR_STEPS : MAJOR_STEPS;
-    const tonic = KEY_PC[key] != null ? KEY_PC[key] : 0;
+    const tonic = M.pitchClass(key);
     return new Set(steps.map((s) => (tonic + s) % 12));
   }
 
@@ -283,9 +280,6 @@
     scalePcSet: scalePcSet,
     CONSONANT_SEMIS: CONSONANT_SEMIS,
     degreeSemitone: degreeSemitone,
-    MAJOR_STEPS: MAJOR_STEPS,
-    MINOR_STEPS: MINOR_STEPS,
-    KEY_PC: KEY_PC,
   };
 
   global.MTT = global.MTT || {};

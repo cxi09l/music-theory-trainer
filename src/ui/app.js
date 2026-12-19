@@ -272,7 +272,7 @@
           inputNames = e.inputs.map((i) => i.name).join(", ");
           render();
         } else if (e.type === "noteon") {
-          played = midi.held().map((n) => global.MTT.audioInput.midiToName(n)).join(" ");
+          played = midi.held().map((n) => global.MTT.music.midiToName(n)).join(" ");
           renderStatus();
         }
       });

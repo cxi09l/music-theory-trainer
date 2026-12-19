@@ -113,93 +113,6 @@
 
   // --- Mic task panel -------------------------------------------------------
 
-  // Single-pitch variant: detect one held note.
-  function renderMicPitch(view, q, C, ctx, onResult) {
-    const task = q.micTask;
-    const ai = global.MTT && global.MTT.audioInput;
-    let stopDetector = null;
-    let holdTimer = null;
-    let holdStarted = false;
-
-    const panel = C.el(`<div class="mic-panel"></div>`);
-    const meter = C.pitchMeter(task.targetName || "?");
-    const statusEl = C.el(`<p class="mic-status" aria-live="polite" aria-atomic="true"></p>`);
-
-    const startBtn = document.createElement("button");
-    startBtn.className = "btn mic-start-btn";
-    startBtn.type = "button";
-    startBtn.textContent = "🎤 Start singing";
-
-    function stop() {
-      if (holdTimer) { clearTimeout(holdTimer); holdTimer = null; }
-      if (stopDetector) { try { stopDetector(); } catch { /* ok */ } stopDetector = null; }
-      holdStarted = false;
-    }
-
-    if (!ai || !ai.isAvailable()) {
-      panel.appendChild(C.el(`<p class="muted" style="font-size:.9em">Microphone not available — listen and self-report below.</p>`));
-      view.appendChild(panel);
-      return stop;
-    }
-
-    startBtn.addEventListener("click", async function () {
-      startBtn.disabled = true;
-      startBtn.textContent = "🎤 Listening…";
-      statusEl.textContent = "Requesting microphone access…";
-
-      try {
-        stopDetector = await ai.startPitchDetection(function ({ midi, cents, clarity }) {
-          meter.update({ midi, cents, clarity });
-
-          if (midi == null) {
-            if (holdStarted) {
-              clearTimeout(holdTimer); holdTimer = null;
-              holdStarted = false;
-              statusEl.textContent = "Keep singing — hold the note steady.";
-            }
-            return;
-          }
-
-          const diff = Math.abs(exactMidi(midi, cents) - task.targetMidi);
-          const tol = task.toleranceSemitones != null ? task.toleranceSemitones : SG().DEFAULT_TOLERANCE;
-          const onPitch = diff <= tol;
-
-          if (onPitch) {
-            statusEl.textContent = "On pitch!";
-            if (!holdStarted) {
-              holdStarted = true;
-              const minHold = task.minHoldMs != null ? task.minHoldMs : 600;
-              holdTimer = setTimeout(function () {
-                stop();
-                startBtn.textContent = "🎤 Done";
-                statusEl.textContent = "Great — pitch detected correctly.";
-                onResult(q.answer);
-              }, minHold);
-            }
-          } else {
-            if (holdStarted) {
-              clearTimeout(holdTimer); holdTimer = null;
-              holdStarted = false;
-            }
-            const semis = midi - task.targetMidi;
-            statusEl.textContent = semis > 0 ? "A little too high — try coming down." : "A little too low — try coming up.";
-          }
-        });
-        statusEl.textContent = "Sing the note — hold it steady.";
-      } catch (err) {
-        startBtn.disabled = false;
-        startBtn.textContent = "🎤 Start singing";
-        statusEl.textContent = micErrorMessage(err);
-      }
-    });
-
-    panel.appendChild(meter);
-    panel.appendChild(startBtn);
-    panel.appendChild(statusEl);
-    view.appendChild(panel);
-    return stop;
-  }
-
   // Sequence variant: play phrase → listen → score.
   //
   // If task.autoPlayAndRespondMs is set (echo tasks): one "Hear & respond" button
@@ -222,7 +135,7 @@
     const ai = global.MTT && global.MTT.audioInput;
     const hasAutoPlay = !!(task.autoPlayAndRespondMs && q.audio);
 
-    const SILENCE_READINGS = 15; // ~1.2 s at POLL_MS/poll — a breath mid-phrase no longer ends the take
+    const SILENCE_READINGS = 15; // ~1.2 s at POLL_MS/poll, so a breath mid-phrase doesn't end the take
     const POLL_MS = 80;          // pitch detector polling interval in milliseconds (matches audio-input.js)
     const MIN_CLARITY = 0.78;
     const MAX_LISTEN_MS = 20000; // hard stop so an open mic can't stay live forever
@@ -301,8 +214,7 @@
     }
 
     function noteLabel(midi) {
-      const inp = global.MTT.audioInput;
-      return inp ? inp.midiToName(Math.round(midi), task.useFlats) : String(Math.round(midi));
+      return global.MTT.music.midiToName(Math.round(midi), task.useFlats);
     }
 
     const tolerance = task.toleranceSemitones != null ? task.toleranceSemitones : SG().DEFAULT_TOLERANCE;
@@ -1236,10 +1148,9 @@
   // Dispatches to the appropriate mic handler based on task type.
   function renderMicTask(view, q, C, ctx, onResult) {
     if (q.micTask.type === "multiEcho") return renderMultiEcho(view, q, C, ctx, onResult);
-    if (q.micTask.type === "sequence") return renderMicSequence(view, q, C, ctx, onResult);
     if (q.micTask.type === "pulse") return renderPulseTap(view, q, C, ctx, onResult);
     if (q.micTask.type === "clap") return renderClap(view, q, C, ctx, onResult);
-    return renderMicPitch(view, q, C, ctx, onResult);
+    return renderMicSequence(view, q, C, ctx, onResult);
   }
 
   // --- Resume support ---------------------------------------------------

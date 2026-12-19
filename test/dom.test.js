@@ -775,7 +775,7 @@ describe("DOM - reference", () => {
     tempo.click(); // navigates + re-renders
     const content = document.getElementById("ref-content").textContent;
     expect(content).toMatch(/Allegro/);
-    expect(content).not.toMatch(/Relative minor/); // key-sig section no longer shown
+    expect(content).not.toMatch(/Relative minor/); // the key-signature section is hidden
     // The re-rendered menu marks the chosen section active.
     expect(document.querySelector(".ref-menu-item.active").textContent).toBe("Tempo");
   });
@@ -821,6 +821,16 @@ describe("DOM - linkable pages (hash routing)", () => {
     const inst = app.boot({ document, storage: fakeStore(RETURNING), now: () => NOW, seed: "h2" });
     expect(inst.router.getCurrent()).toBe("learn");
     expect(document.querySelector("#main h1").textContent).toMatch(/Keys up to 5 sharps/);
+    window.location.hash = "";
+  });
+
+  it("a malformed percent-escape in the hash opens the page without its section", () => {
+    window.location.hash = "#learn/%E0%A4%A";
+    scaffold();
+    const inst = app.boot({ document, storage: fakeStore(RETURNING), now: () => NOW, seed: "h3" });
+    expect(inst.router.getCurrent()).toBe("learn");
+    expect(inst.router.getParam()).toBeNull();
+    expect(document.querySelector("#main").children.length).toBeGreaterThan(0);
     window.location.hash = "";
   });
 });
@@ -1257,7 +1267,7 @@ describe("DOM - slower replay for singing/memory tasks (issue #54)", () => {
         choices: ["I sang it correctly", "I did not"],
         answer: "I sang it correctly",
         audio: () => globalThis.MTT.audio.sequence([60, 62, 64], step, dur),
-        micTask: { type: "pitch", targetMidi: 60, targetName: "C4" },
+        micTask: { type: "sequence", targets: [{ midi: 60, name: "C4", staffHtml: "" }] },
       }, "test.mic-replay"),
     });
   }
@@ -1326,7 +1336,7 @@ describe("DOM - slower replay of multi-phase stimuli", () => {
           audio.sequence([60, 62], 0.4, 0.4);
           audio.after(() => audio.sequence([64, 65], 0.4, 0.4), 1000);
         },
-        micTask: { type: "pitch", targetMidi: 60, targetName: "C4" },
+        micTask: { type: "sequence", targets: [{ midi: 60, name: "C4", staffHtml: "" }] },
       }, "test.mic-replay-phases"),
     });
     vi.useFakeTimers();

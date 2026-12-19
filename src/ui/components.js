@@ -189,7 +189,7 @@
       needle.style.left = pct + "%";
       const onPitch = Math.abs(cents) < 25;
       needle.className = "pitch-needle" + (onPitch ? " on-pitch" : " off-pitch");
-      const midiName = global.MTT.audioInput ? global.MTT.audioInput.midiToName(midi) : String(midi);
+      const midiName = global.MTT.music.midiToName(midi);
       reading.textContent = midiName + (cents >= 0 ? "+" : "") + cents + "¢";
       bar.setAttribute("aria-valuenow", clamped);
     };

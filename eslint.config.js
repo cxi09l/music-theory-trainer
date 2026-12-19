@@ -1,4 +1,7 @@
+import esX from "eslint-plugin-es-x";
 import globals from "globals";
+
+const SHIPPED = ["src/**/*.js", "sw.js"];
 
 /**
  * Flat ESLint config. The app source in `src/` is authored as classic browser
@@ -37,6 +40,14 @@ export default [
       sourceType: "script",
       globals: globals.serviceworker,
     },
+  },
+  // Browser floor: Safari / iPadOS 15. That is ES2021 plus everything up to it
+  // except regex lookbehind, which Safari only parses from 16.4.
+  { ...esX.configs["flat/restrict-to-es2021"], files: SHIPPED },
+  {
+    files: SHIPPED,
+    plugins: { "es-x": esX },
+    rules: { "es-x/no-regexp-lookbehind-assertions": "error" },
   },
   {
     files: ["test/**/*.js", "scripts/**/*.mjs", "*.config.js"],
