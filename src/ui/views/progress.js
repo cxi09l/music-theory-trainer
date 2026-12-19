@@ -118,8 +118,6 @@
       view.appendChild(fc);
     }
 
-    // Slips the diagnoser has seen more than once, each with the rule behind
-    // it and practice of the topic it last came up in.
     const patterns = ctx.diagnose.patterns(st.misconceptionLog);
     if (patterns.length) {
       const pc = C.el(`<div class="card patterns-card"><h3 style="margin-top:0">Patterns in your mistakes</h3><p class="muted" style="margin-top:0">Slips that keep coming back, and the rule that fixes each.</p></div>`);

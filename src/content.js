@@ -48,7 +48,7 @@
   // note/pitch, so no two choices sound the same: F# is never a "wrong" choice
   // beside Gb, and C# and Db never both appear, which would mark both wrong.
   function choices(rng, correct, distractors, n = 4, { excludeEnharmonic = false } = {}) {
-    const key = excludeEnharmonic ? (name) => M.spelledToMidi(M.parseSpelled(name)) % 12 : undefined;
+    const key = excludeEnharmonic ? M.spelledPitchClass : undefined;
     return tieredChoices(rng, correct, [distractors], { n, key });
   }
 
@@ -77,14 +77,12 @@
     return { choices: list, distractors: tagsOn(list, correct, tagged) };
   }
 
-  // The tags in `tagged` whose wrong choice made it onto `list`.
   function tagsOn(list, correct, tagged) {
     const distractors = {};
     tagged.forEach(([c, id]) => { if (c !== correct && list.includes(c) && !(c in distractors)) distractors[c] = id; });
     return distractors;
   }
 
-  // The entry of `pool` that sounds the same as `note`, if any.
   function poolPitch(pool, note) {
     return pool.find((x) => M.sameSound(M.parseSpelled(x), note));
   }
@@ -108,11 +106,7 @@
 
   const cap = (s) => s[0].toUpperCase() + s.slice(1);
 
-  // "none", "1 sharp", "3 flats"...
-  function sigCount(sig) {
-    const n = Math.abs(sig.count);
-    return n === 0 ? "none" : `${n} ${sig.type}${n > 1 ? "s" : ""}`;
-  }
+  const sigCount = M.sigCount;
 
   // "F♯ C♯ G♯"
   function sigOrder(sig) { return sig.accidentals.map((l) => l + (sig.type === "sharp" ? "♯" : "♭")).join(" "); }
@@ -331,9 +325,9 @@
 
   // Letter-name choices led by what the note would be in each of `otherClefs`.
   function clefReadChoices(rng, clef, letter, octave, otherClefs) {
-    const misread = otherClefs.map((as) => [global.MTT.diagnose.letterInClef(letter, octave, clef, as), "clef-anchor"]);
+    const misread = otherClefs.map((as) => [M.letterInClef(letter, octave, clef, as), "clef-anchor"]);
     const { choices: list, distractors } = taggedChoices(rng, letter, misread, M.LETTERS);
-    return { choices: list, meta: { type: "clefRead", clef, letter, octave, otherClefs, distractors } };
+    return { choices: list, answer: letter, meta: { type: "clefRead", clef, letter, octave, otherClefs, distractors } };
   }
 
   const READ_RANGES = {
@@ -345,15 +339,12 @@
     const [letter, octave] = pick(rng, READ_RANGES[c]);
     const n = M.spelled(letter, 0, octave);
     const spec = { clef: c, notes: [n], accidentals: "none" };
-    const { choices: list, meta } = clefReadChoices(rng, c, letter, octave, [c === "treble" ? "bass" : "treble"]);
     return {
       prompt: `Name this note on the <b>${c} clef</b>:` + staffBlock(spec),
       a11yText: a11y(`Name this note on the ${c} clef.`, spec),
-      choices: list,
-      answer: letter,
+      ...clefReadChoices(rng, c, letter, octave, [c === "treble" ? "bass" : "treble"]),
       explanation: `This note is <b>${letter}</b> (${letter}${octave}) on the ${c} clef.`,
       audio: () => audio().note(n),
-      meta,
     };
   }
 
@@ -732,13 +723,10 @@
     const [letter, octave] = pick(rng, ALTO_NOTES);
     const n = M.spelled(letter, 0, octave);
     const spec = { clef: "alto", notes: [n], accidentals: "none" };
-    const { choices: list, meta } = clefReadChoices(rng, "alto", letter, octave, ["treble", "bass"]);
     return {
       prompt: `Name this note written on the <b>alto clef</b>:` + staffBlock(spec),
       a11yText: a11y("Name this note on the alto clef.", spec),
-      choices: list,
-      answer: letter,
-      meta,
+      ...clefReadChoices(rng, "alto", letter, octave, ["treble", "bass"]),
       explanation: `Middle C (C4) sits on the centre line of the alto clef, so this note is <b>${letter}</b> (${letter}${octave}).`,
       audio: () => audio().note(n),
     };
@@ -768,9 +756,8 @@
     const tagged = [];
     if (from.accidental !== 0) tagged.push([poolPitch(ENHARM_POOL, M.spelled(from.letter, 0, 4)), "accidental-ignored"]);
     if (Math.abs(from.accidental) === 2) tagged.push([poolPitch(ENHARM_POOL, M.spelled(from.letter, from.accidental / 2, 4)), "double-accidental-single"]);
-    const { choices: list, distractors } = taggedChoices(rng, e.b, tagged.filter(([c]) => c), ENHARM_POOL,
-      { key: (name) => M.spelledToMidi(M.parseSpelled(name)) % 12 });
-    return { choices: list, meta: { type: "enharmonic", from: e.a, distractors } };
+    const { choices: list, distractors } = taggedChoices(rng, e.b, tagged.filter(([c]) => c), ENHARM_POOL, { key: M.spelledPitchClass });
+    return { choices: list, answer: e.b, meta: { type: "enharmonic", from: e.a, distractors } };
   }
 
   function enharmonicQuestion(rng) {
@@ -782,7 +769,6 @@
     return {
       prompt: `Which note is the same pitch (the <b>enharmonic equivalent</b>) as <b>${e.a}</b>?`,
       ...enharmonicChoices(rng, e),
-      answer: e.b,
       explanation: `<b>${e.a}</b> and <b>${e.b}</b> are enharmonic - the same key on the piano spelled differently: ${e.why}. The spelling you choose depends on the key: every scale must use one of each letter name, which sometimes forces double accidentals (e.g. the leading note of G# minor is F𝄪, not G).` + staffBlock(spec) + kbBlock([M.spelledToMidi(noteA), M.spelledToMidi(noteB)]),
       audio: () => audio().note(M.noteToMidi(e.play)),
     };
@@ -940,13 +926,12 @@
   // Grade 1: a time signature is two stacked numbers, not a fraction. The top
   // counts the beats in a bar; the bottom names the beat (by how many fit a
   // semibreve: 2 = minim, 4 = crotchet, 8 = quaver).
-  const SIMPLE_BEAT_UNIT = { 2: "minim", 4: "crotchet", 8: "quaver" };
+  const SIMPLE_BEAT_UNIT = { 2: M.BEAT_UNIT[2], 4: M.BEAT_UNIT[4], 8: M.BEAT_UNIT[8] };
   const GRADE1_TIME_SIGS = ["2/4", "3/4", "4/4"];
   // Time-signature choices led by the answer the other number would give.
-  const BEAT_UNIT = { 2: "minim", 4: "crotchet", 8: "quaver", 16: "semiquaver" };
   function timesigChoices(rng, sig, ask, answer, pool) {
     const [top, bottom] = sig.split("/").map(Number);
-    const swapped = ask === "beats" ? String(bottom) : BEAT_UNIT[top];
+    const swapped = ask === "beats" ? String(bottom) : M.BEAT_UNIT[top];
     const tagged = top !== bottom && pool.includes(swapped) ? [[swapped, "timesig-top-bottom"]] : [];
     const { choices: list, distractors } = taggedChoices(rng, answer, tagged, pool);
     return { choices: list, answer, meta: { type: "timesig", sig, ask, distractors } };
@@ -1645,11 +1630,7 @@
     return {
       prompt: `Name this note on the <b>${clef} clef</b>:` + staffBlock(spec),
       a11yText: a11y(`Name this note on the ${clef} clef.`, spec),
-      ...(() => {
-        const { choices: list, meta } = clefReadChoices(rng, clef, letter, octave, CLEFS.filter((c) => c !== clef));
-        return { choices: list, meta };
-      })(),
-      answer: letter,
+      ...clefReadChoices(rng, clef, letter, octave, CLEFS.filter((c) => c !== clef)),
       explanation: `On the ${clef} clef, ${hint}; this note is <b>${letter}</b> (${letter}${octave}).`,
       audio: () => audio().note(n),
     };
@@ -1749,6 +1730,17 @@
     { name: "horn in F", number: 5, quality: "perfect", semis: -7, blurb: "sounds a perfect 5th lower than written" },
     { name: "cor anglais", number: 5, quality: "perfect", semis: -7, blurb: "sounds a perfect 5th lower than written (in F)" },
   ];
+  // Written-note choices led by the note transposed the wrong way.
+  function transposerChoices(rng, inst, concert, written, pool) {
+    const answer = M.spelledName(written);
+    const wrongWay = poolPitch(pool, M.transpose(concert, inst.number, inst.quality, -1));
+    const { choices: list, distractors } = taggedChoices(rng, answer, wrongWay ? [[wrongWay, "transposer-direction"]] : [], pool, { key: M.spelledPitchClass });
+    return {
+      choices: list, answer,
+      meta: { type: "transposer", instrument: inst.name, concert: M.spelledName(concert, { unicode: false }), number: inst.number, quality: inst.quality, distractors },
+    };
+  }
+
   function transposeInstrumentQuestion(rng) {
     const inst = pick(rng, TRANSPOSERS);
     const concert = M.parseSpelled(pick(rng, ["C", "D", "E", "F", "G", "A", "Bb", "Eb"]), 4);
@@ -1757,13 +1749,7 @@
     const pool = ["C", "D", "E", "F", "G", "A", "B", "Bb", "Eb", "F#", "Ab", "Db"];
     return {
       prompt: `A <b>${inst.name}</b> ${inst.blurb}. To sound concert <b>${M.spelledName(concert)}</b>, what note must be <i>written</i> for the player?`,
-      ...(() => {
-        const wrongWay = poolPitch(pool, M.transpose(concert, inst.number, inst.quality, -1));
-        const { choices: list, distractors } = taggedChoices(rng, M.spelledName(written), wrongWay ? [[wrongWay, "transposer-direction"]] : [], pool,
-          { key: (n) => M.spelledToMidi(M.parseSpelled(n)) % 12 });
-        return { choices: list, meta: { type: "transposer", instrument: inst.name, concert: M.spelledName(concert, { unicode: false }), number: inst.number, quality: inst.quality, distractors } };
-      })(),
-      answer: M.spelledName(written),
+      ...transposerChoices(rng, inst, concert, written, pool),
       explanation: `Since the instrument sounds lower than written, you write <i>higher</i> by the same interval: a ${inst.quality} ${M.ordinal(inst.number)} above ${M.spelledName(concert)} is <b>${M.spelledName(written)}</b>. Transposing instruments exist because 18th-century horns and trumpets were built for a single key and changed key by swapping crooks (extra lengths of tubing), while clarinettists switched between instruments in C, B♭ and A. Either way the fingering for a written note stayed the same, and when valves and keywork arrived, the notation convention stayed too.`,
     };
   }
@@ -2574,6 +2560,13 @@
   // tell-tale new accidental, naming the closely related keys, and reading a
   // pivot chord's function in the new key.
   const MOD_KEYS = ["C", "G", "D", "F", "Bb"];
+  // Related-key choices led by the dominant for the subdominant and vice versa.
+  function relatedKeyChoices(rng, answer, dominant, subdominant, pool) {
+    const mirror = { [dominant]: subdominant, [subdominant]: dominant }[answer];
+    const { choices: list, distractors } = taggedChoices(rng, answer, mirror ? [[mirror, "dominant-subdominant"]] : [], pool);
+    return { choices: list, answer, meta: { type: "modulation", form: "relation", dominant, subdominant, distractors } };
+  }
+
   function modulationQuestion(rng) {
     const home = pick(rng, MOD_KEYS);
     const sc = M.scale(home, "major");
@@ -2610,12 +2603,7 @@
       const pool = [`${dom} major`, `${sub} major`, `${rel} minor`, `${home} major`, `${M.relativeMinorOf(dom)} minor`];
       return {
         prompt: `Which key is the <b>${r.q}</b> of <b>${home} major</b>?`,
-        ...(() => {
-          const tagged = r.q === "dominant" ? [[`${sub} major`, "dominant-subdominant"]] : r.q === "subdominant" ? [[`${dom} major`, "dominant-subdominant"]] : [];
-          const { choices: list, distractors } = taggedChoices(rng, r.key, tagged, pool);
-          return { choices: list, meta: { type: "modulation", form: "relation", dominant: `${dom} major`, subdominant: `${sub} major`, distractors } };
-        })(),
-        answer: r.key,
+        ...relatedKeyChoices(rng, r.key, `${dom} major`, `${sub} major`, pool),
         explanation: `The ${r.q} of ${home} major is <b>${r.key}</b>. The dominant lies a 5th above the tonic, the subdominant a 4th above, and the relative minor a minor 3rd below - three of the five most closely related keys (the other two are the relative minors of the dominant and subdominant).`,
       };
     }

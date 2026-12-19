@@ -20,8 +20,6 @@
   // Recent-misses history is deliberately small: a glance-back list for
   // deliberate review, not a full answer log.
   const MISS_LOG_MAX = 20;
-  // Diagnosed slips kept for spotting repeats; older ones age out.
-  const MISCONCEPTION_LOG_MAX = 40;
   const storage = () => global.MTT.storage;
   const srs = () => global.MTT.srs;
 
@@ -169,7 +167,9 @@
     }
 
     // Append one wrong-answer record to a small bounded history (newest
-    // first), for the Progress view's "recent misses" review list.
+    // first), for the Progress view's "recent misses" review list. Diagnosed
+    // misconceptions go to their own longer log; returns how often each of
+    // this answer's now appears there.
     function recordMiss(entry) {
       const record = {
         topicId: entry.topicId,
@@ -183,21 +183,15 @@
         at: entry.at != null ? entry.at : clock(),
       };
       state.misses = [record].concat(state.misses || []).slice(0, MISS_LOG_MAX);
-      persist();
-      notify();
-    }
-
-    // Log the misconceptions diagnosed for one wrong answer (newest first) and
-    // return how often each now appears in the log.
-    function recordMisconceptions(ids, objectiveId, at) {
-      if (!ids || !ids.length) return {};
-      const when = at != null ? at : clock();
-      const entries = ids.map((id) => ({ id, objectiveId: objectiveId || "", at: when }));
-      state.misconceptionLog = entries.concat(state.misconceptionLog || []).slice(0, MISCONCEPTION_LOG_MAX);
-      persist();
-      notify();
+      const ids = entry.misconceptions || [];
       const counts = {};
-      ids.forEach((id) => { counts[id] = state.misconceptionLog.filter((e) => e.id === id).length; });
+      if (ids.length) {
+        const logged = ids.map((id) => ({ id, objectiveId: record.objectiveId || "", at: record.at }));
+        state.misconceptionLog = logged.concat(state.misconceptionLog || []).slice(0, storage().MISCONCEPTION_LOG_MAX);
+        state.misconceptionLog.forEach((e) => { if (ids.includes(e.id)) counts[e.id] = (counts[e.id] || 0) + 1; });
+      }
+      persist();
+      notify();
       return counts;
     }
 
@@ -222,7 +216,7 @@
 
     return {
       get, settings, srsMap, cardFor, subscribe,
-      setSetting, recordAnswer, recordSessionDay, doneToday, recordMiss, recordMisconceptions, saveLabNote,
+      setSetting, recordAnswer, recordSessionDay, doneToday, recordMiss, saveLabNote,
       restore, reset, hydrate, exportJSON,
       get storageOK() { return storageOK; },
       get saveOK() { return saveOK; },

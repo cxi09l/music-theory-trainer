@@ -157,6 +157,8 @@ describe("storage - untrusted progress files", () => {
     const s = S.normalize({ misconceptionLog: [{ id: "dot-ignored", objectiveId: 7, at: "x" }, { id: "" }, "junk", null] });
     expect(s.misconceptionLog).toEqual([{ id: "dot-ignored", objectiveId: "7", at: null }]);
     expect(S.normalize({ misconceptionLog: "junk" }).misconceptionLog).toEqual([]);
+    const long = Array.from({ length: 100 }, () => ({ id: "dot-ignored" }));
+    expect(S.normalize({ misconceptionLog: long }).misconceptionLog).toHaveLength(S.MISCONCEPTION_LOG_MAX);
   });
 
   it("drops __proto__ keys instead of replacing the state's prototype", () => {

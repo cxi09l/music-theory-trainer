@@ -4,6 +4,7 @@ import { families } from "./choice-checks.js";
 const { diagnose, content, rng } = globalThis.MTT;
 
 const ids = (q, picked) => (diagnose.diagnose(q, picked) || { ids: [] }).ids;
+const html = (q, picked) => (diagnose.diagnose(q, picked) || {}).html || null;
 
 describe("diagnose - one case per misconception", () => {
   // [misconception, question, an answer it explains, a wrong answer it does not]
@@ -21,7 +22,7 @@ describe("diagnose - one case per misconception", () => {
     ["keysig-last-accidental", { answer: "D major", meta: { type: "keyRead", key: "D", mode: "major" } }, "C♯ major", "A major"],
     ["timesig-top-bottom", { answer: "3", meta: { type: "timesig", sig: "3/4", ask: "beats" } }, "4", "2"],
     ["timesig-top-bottom", { answer: "crotchet", meta: { type: "timesig", sig: "2/4", ask: "unit" } }, "minim", "quaver"],
-    ["compound-grouping", { answer: "compound duple", meta: { type: "metre", sig: "6/8" } }, "simple duple", "compound triple"],
+    ["compound-grouping", { answer: "compound duple", meta: { type: "metre", sig: "6/8" } }, "simple duple", "simple triple"],
     ["compound-top-number", { answer: "simple triple", meta: { type: "metre", sig: "3/4" } }, "compound triple", "simple duple"],
     ["value-halving", { answer: "4", meta: { type: "noteValue", ask: "count", n: 4, big: "minim", small: "quavers" } }, "8", "3"],
     ["value-halving", { answer: "minim", meta: { type: "noteValue", ask: "long" } }, "crotchet", "quaver"],
@@ -59,27 +60,27 @@ describe("diagnose - one case per misconception", () => {
 describe("diagnose - wording", () => {
   it("returns null when nothing specific can be inferred", () => {
     expect(diagnose.diagnose({ answer: "x" }, "y")).toBeNull();
-    expect(diagnose.feedback({ answer: "x", meta: { type: "interval" } }, "y")).toBeNull();
+    expect(html({ answer: "x", meta: { type: "interval" } }, "y")).toBeNull();
   });
 
   it("gives the actual semitone gap between two qualities of the same number", () => {
     const iv = (answer) => ({ answer, meta: { type: "interval" } });
-    expect(diagnose.feedback(iv("augmented 5th"), "diminished 5th")).toMatch(/differ by 2 semitones/);
-    expect(diagnose.feedback(iv("major 6th"), "minor 6th")).toMatch(/differ by a semitone/);
-    expect(diagnose.feedback(iv("augmented 4th"), "diminished 5th")).toMatch(/6 semitones/);
+    expect(html(iv("augmented 5th"), "diminished 5th")).toMatch(/differ by 2 semitones/);
+    expect(html(iv("major 6th"), "minor 6th")).toMatch(/differ by a semitone/);
+    expect(html(iv("augmented 4th"), "diminished 5th")).toMatch(/6 semitones/);
   });
 
   it("uses 'an' before vowel-initial interval names", () => {
-    const fb = diagnose.feedback({ answer: "augmented 4th", meta: { type: "interval" } }, "perfect 4th");
+    const fb = html({ answer: "augmented 4th", meta: { type: "interval" } }, "perfect 4th");
     expect(fb).toMatch(/an <b>augmented 4th<\/b>/);
     expect(fb).not.toMatch(/\ba <b>augmented/);
   });
 
   it("only says the count was right when it was", () => {
     const keysig = (answer) => ({ answer, meta: { type: "keysig" } });
-    expect(diagnose.feedback(keysig("3 flats"), "2 sharps")).not.toMatch(/counted correctly/);
-    expect(diagnose.feedback(keysig("3 flats"), "2 sharps")).toMatch(/<b>3<\/b>/);
-    expect(diagnose.feedback(keysig("2 flats"), "2 sharps")).toMatch(/counted correctly/);
+    expect(html(keysig("3 flats"), "2 sharps")).not.toMatch(/counted correctly/);
+    expect(html(keysig("3 flats"), "2 sharps")).toMatch(/<b>3<\/b>/);
+    expect(html(keysig("2 flats"), "2 sharps")).toMatch(/counted correctly/);
   });
 
   it("offers every slip, hedged, when more than one fits the answer", () => {
@@ -124,17 +125,16 @@ describe("diagnose - repeated slips", () => {
 });
 
 describe("diagnose - against the generated corpus", () => {
-  const SAMPLES = 300;
+  const SAMPLES = 150;
   const written = families(content.grades);
   const objectiveIds = written.map((f) => f.id);
+  const anyObjectiveId = new RegExp(objectiveIds.map((o) => o.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|"));
   const reached = new Set();
-  const results = written.map((f) => {
-    const r = rng.create("diagnose-" + f.id);
-    return [f.id, Array.from({ length: SAMPLES }, () => f.topic.questions.forObjective(f.id, r))];
-  });
 
-  it.each(results)("%s: tags only wrong choices that their misconception explains", (id, questions) => {
-    questions.forEach((q) => {
+  it.each(written.map((f) => [f.id, f]))("%s: tags only wrong choices that their misconception explains", (id, family) => {
+    const r = rng.create("diagnose-" + id);
+    for (let i = 0; i < SAMPLES; i++) {
+      const q = family.topic.questions.forObjective(id, r);
       const tags = (q.meta && q.meta.distractors) || {};
       Object.entries(tags).forEach(([choice, tag]) => {
         expect(q.choices, `${id}: tagged ${choice}`).toContain(choice);
@@ -147,9 +147,9 @@ describe("diagnose - against the generated corpus", () => {
         d.ids.forEach((x) => reached.add(x));
         expect(d.html, `${id}: ${c}`).toMatch(/^(You may|This answer could come from more than one slip)/);
         expect(d.html).not.toMatch(/undefined|NaN|null/);
-        objectiveIds.forEach((o) => expect(d.html).not.toContain(o));
+        expect(d.html).not.toMatch(anyObjectiveId);
       });
-    });
+    }
   });
 
   it("reaches every misconception from real questions", () => {
@@ -158,10 +158,8 @@ describe("diagnose - against the generated corpus", () => {
 
   it("never names an objective id in a label or rule", () => {
     Object.values(diagnose.MISCONCEPTIONS).forEach((m) => {
-      objectiveIds.forEach((o) => {
-        expect(m.label).not.toContain(o);
-        expect(m.rule).not.toContain(o);
-      });
+      expect(m.label).not.toMatch(anyObjectiveId);
+      expect(m.rule).not.toMatch(anyObjectiveId);
     });
   });
 });

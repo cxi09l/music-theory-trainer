@@ -64,6 +64,11 @@
     return ((noteToMidi(name + "4") % 12) + 12) % 12;
   }
 
+  // Pitch class (0-11) of a note name with any accidental, such as "F𝄪" or "B♭".
+  function spelledPitchClass(name) {
+    return ((spelledToMidi(parseSpelled(name)) % 12) + 12) % 12;
+  }
+
   // Unspelled note name for a MIDI number ("C4", "B♭3"), for pitches that have
   // no musical context to spell them from. Flat keys pass useFlats.
   const NAMES_SHARP = ["C", "C♯", "D", "D♯", "E", "F", "F♯", "G", "G♯", "A", "A♯", "B"];
@@ -174,6 +179,12 @@
     return { count, accidentals: letters, type: count >= 0 ? "sharp" : "flat" };
   }
 
+  // "none", "1 sharp", "3 flats"...
+  function sigCount(sig) {
+    const n = Math.abs(sig.count);
+    return n === 0 ? "none" : `${n} ${sig.type}${n > 1 ? "s" : ""}`;
+  }
+
   function keyUsesFlats(tonic, mode) {
     return keySignature(tonic, mode).type === "flat";
   }
@@ -248,6 +259,16 @@
   // A staff position: one step per line or space, counted upward from C0.
   function diatonic(n) { return n.octave * 7 + LETTERS.indexOf(n.letter); }
   function fromDiatonic(d) { return spelled(LETTERS[((d % 7) + 7) % 7], 0, Math.floor(d / 7)); }
+
+  const CLEF_BOTTOM_LINE = { treble: ["E", 4], bass: ["G", 2], alto: ["F", 3], tenor: ["D", 3] };
+  const bottomLine = (clef) => diatonic(spelled(CLEF_BOTTOM_LINE[clef][0], 0, CLEF_BOTTOM_LINE[clef][1]));
+  // The letter a note on `clef` would be if its line or space were read in `asClef`.
+  function letterInClef(letter, octave, clef, asClef) {
+    return fromDiatonic(diatonic(spelled(letter, 0, octave)) - bottomLine(clef) + bottomLine(asClef)).letter;
+  }
+
+  // The note value a time signature's bottom number names.
+  const BEAT_UNIT = { 2: "minim", 4: "crotchet", 8: "quaver", 16: "semiquaver" };
 
   /** @returns {Interval} */
   function interval(low, high) {
@@ -399,11 +420,11 @@
 
   const api = {
     LETTERS, LETTER_SEMITONES, ACCIDENTAL, DEGREE_NAMES, SCALE_STEPS,
-    MAJOR_SIGNATURES, SHARP_ORDER, FLAT_ORDER,
-    noteToMidi, midiToFreq, noteToFreq, midiToName, midiToSpelled, pitchClass, scaleOffsets,
+    MAJOR_SIGNATURES, SHARP_ORDER, FLAT_ORDER, BEAT_UNIT,
+    noteToMidi, midiToFreq, noteToFreq, midiToName, midiToSpelled, pitchClass, spelledPitchClass, scaleOffsets,
     spelled, spelledToMidi, spelledName, prettyAccidentals, spokenAccidentals, parseSpelled, sameSound,
-    diatonic, fromDiatonic,
-    keySignature, keyUsesFlats, keyAccidental, relativeMajorOf, relativeMinorOf,
+    diatonic, fromDiatonic, letterInClef,
+    keySignature, sigCount, keyUsesFlats, keyAccidental, relativeMajorOf, relativeMinorOf,
     scale, interval, intervalQuality, intervalSemitones, invertInterval, semitoneCount,
     simpleNumber, ordinal, aOrAn, transpose, chordTriad, triad, triadQuality, byPitch, degreeName,
   };

@@ -23,20 +23,6 @@
   const withArticle = (word) => M.aOrAn(word) + " " + word;
   const withArticleBold = (word) => M.aOrAn(word) + " <b>" + word + "</b>";
 
-  // "minor 6th", "perfect 5th", "augmented 4th", "octave", "unison" -> { quality, number }.
-  function parseIntervalName(s) {
-    const str = String(s).trim().toLowerCase();
-    if (str === "octave") return { quality: "perfect", number: 8 };
-    if (str === "unison") return { quality: "perfect", number: 1 };
-    const m = /^(compound\s+)?(perfect|major|minor|augmented|diminished)\s+(\d+|unison|octave)(?:nd|rd|th)?$/.exec(str);
-    if (!m) return null;
-    let number;
-    if (m[3] === "octave") number = 8;
-    else if (m[3] === "unison") number = 1;
-    else number = parseInt(m[3], 10);
-    return { quality: m[2], number };
-  }
-
   // "2nd", "octave", "unison" -> 2, 8, 1.
   function parseOrdinal(s) {
     const str = String(s).trim().toLowerCase();
@@ -46,15 +32,19 @@
     return m ? parseInt(m[1], 10) : null;
   }
 
+  // "minor 6th", "perfect 5th", "augmented 4th", "octave", "unison" -> { quality, number }.
+  function parseIntervalName(s) {
+    const str = String(s).trim().toLowerCase();
+    if (str === "octave" || str === "unison") return { quality: "perfect", number: parseOrdinal(str) };
+    const m = /^(compound\s+)?(perfect|major|minor|augmented|diminished)\s+(\S+)$/.exec(str);
+    const number = m && parseOrdinal(m[3]);
+    return number ? { quality: m[2], number } : null;
+  }
+
   function parseSig(s) {
     if (/^none$/i.test(s)) return { count: 0, type: null };
     const m = /^(\d+)\s+(sharp|flat)/i.exec(s);
     return m ? { count: parseInt(m[1], 10), type: m[2].toLowerCase() } : null;
-  }
-
-  function sigText(sig) {
-    const n = Math.abs(sig.count);
-    return n === 0 ? "none" : `${n} ${sig.type}${n > 1 ? "s" : ""}`;
   }
 
   function tryParse(name) {
@@ -79,16 +69,6 @@
     const i = VALUE_LADDER.indexOf(a), j = VALUE_LADDER.indexOf(b);
     return i < 0 || j < 0 ? null : Math.abs(i - j);
   };
-
-  // Bottom staff line of each clef as a diatonic step (octave * 7 + letter).
-  const CLEF_BOTTOM = { treble: ["E", 4], bass: ["G", 2], alto: ["F", 3], tenor: ["D", 3] };
-  const bottomStep = (clef) => M.diatonic(M.spelled(CLEF_BOTTOM[clef][0], 0, CLEF_BOTTOM[clef][1]));
-
-  // The letter a note on `clef` would be if its line or space were read in `asClef`.
-  function letterInClef(letter, octave, clef, asClef) {
-    const step = M.diatonic(M.spelled(letter, 0, octave)) - bottomStep(clef) + bottomStep(asClef);
-    return M.fromDiatonic(step).letter;
-  }
 
   const CHORD_INVERSIONS = ["", "first inversion", "second inversion"];
   function parseChordLabel(s) {
@@ -193,7 +173,7 @@
         if (meta.type === "keysig") {
           let parallel;
           try { parallel = M.keySignature(meta.key, "major"); } catch { return null; }
-          if (picked !== sigText(parallel)) return null;
+          if (picked !== M.sigCount(parallel)) return null;
           return `You may have given the signature of ${name(M.parseSpelled(meta.key))} <i>major</i>, the major key on the same note (its parallel major). `
             + `A minor key shares its signature with its <b>relative</b> major, a minor 3rd above: ${name(M.parseSpelled(relMajor))} major, with ${answer}.`;
         }
@@ -231,12 +211,11 @@
         if (!meta.sig) return null;
         const [top, bottom] = meta.sig.split("/").map(Number);
         if (top === bottom) return null;
-        const UNIT = { 2: "minim", 4: "crotchet", 8: "quaver", 16: "semiquaver" };
         if (meta.ask === "beats" && picked === String(bottom)) {
           return `You may have read the bottom number. The <b>top</b> number counts the beats in a bar (${top}); the bottom names the beat.`;
         }
-        if (meta.ask === "unit" && picked === UNIT[top]) {
-          return `You may have read the top number as the beat value. The <b>bottom</b> number names the beat (${bottom} = ${UNIT[bottom]}); the top counts how many.`;
+        if (meta.ask === "unit" && picked === M.BEAT_UNIT[top]) {
+          return `You may have read the top number as the beat value. The <b>bottom</b> number names the beat (${bottom} = ${M.BEAT_UNIT[bottom]}); the top counts how many.`;
         }
         return null;
       },
@@ -245,7 +224,7 @@
       label: "Compound time: beats grouped in threes",
       rule: "In compound time the top number (6, 9 or 12) counts the small notes, which group in threes: divide it by 3 to get the beats.",
       check(meta, picked, answer) {
-        if (!meta.sig || !/^compound/.test(answer) || !/^simple/.test(picked)) return null;
+        if (!meta.sig || !/^compound/.test(answer) || picked !== answer.replace(/^compound/, "simple")) return null;
         const top = Number(meta.sig.split("/")[0]);
         return `You may have counted the beats as if this were simple time. In <b>${meta.sig}</b> the top number counts ${top} short notes, which group in threes, `
           + `so the bar has ${top / 3} dotted beats: <b>${answer}</b>.`;
@@ -281,7 +260,9 @@
       check(meta, picked) {
         const ignored = meta.type === "dotted" && meta.ask === "name" ? meta.base : String(meta.plain);
         if (meta.plain == null || picked !== ignored) return null;
-        return "You may have left out the dot. A dot adds half the note's value again, so a dotted note lasts half as long again as the plain one.";
+        return meta.type === "doubleDotted"
+          ? "You may have left out the dots. The first dot adds half the note's value and the second adds half of that again."
+          : "You may have left out the dot. A dot adds half the note's value again, so a dotted note lasts half as long again as the plain one.";
       },
     },
     "dot-doubles": {
@@ -336,7 +317,7 @@
       rule: "Anchor each clef on its own note: treble G on the second line, bass F on the fourth line, alto middle C on the middle line, tenor middle C on the fourth line.",
       check(meta, picked) {
         if (meta.type !== "clefRead" || !meta.clef) return null;
-        const as = (meta.otherClefs || []).find((c) => letterInClef(meta.letter, meta.octave, meta.clef, c) === picked);
+        const as = (meta.otherClefs || []).find((c) => M.letterInClef(meta.letter, meta.octave, meta.clef, c) === picked);
         if (!as) return null;
         return `You may have read the note as if it were on the <b>${as}</b> clef, where that line or space is ${picked}. `
           + `Find the ${meta.clef} clef's own anchor note first, then count from it.`;
@@ -465,12 +446,6 @@
     return { ids: found.map((f) => f.id), html };
   }
 
-  // HTML advice only, or null.
-  function feedback(question, picked) {
-    const d = diagnose(question, picked);
-    return d ? d.html : null;
-  }
-
   // Shown under a diagnosis once the same slip has come up `count` times.
   function repeatNote(id, count) {
     const m = MISCONCEPTIONS[id];
@@ -491,7 +466,7 @@
     return [...byId.values()].filter((p) => p.count >= min).sort((a, b) => b.count - a.count);
   }
 
-  const api = { diagnose, feedback, repeatNote, patterns, parseIntervalName, letterInClef, MISCONCEPTIONS, BY_TYPE, REPEAT_THRESHOLD };
+  const api = { diagnose, repeatNote, patterns, parseIntervalName, MISCONCEPTIONS, BY_TYPE, REPEAT_THRESHOLD };
 
   global.MTT = global.MTT || {};
   global.MTT.diagnose = api;
