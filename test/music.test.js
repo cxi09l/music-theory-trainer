@@ -26,6 +26,12 @@ describe("music - note <-> MIDI", () => {
     expect(M.parseSpelled("C#").accidental).toBe(1);
   });
 
+  it("spokenAccidentals reads note names aloud, from ASCII or glyphs", () => {
+    expect(M.spokenAccidentals("Bb4, F#4 and A4")).toBe("B flat 4, F sharp 4 and A4");
+    expect(M.spokenAccidentals("E♭ major, C𝄪 and D𝄫")).toBe("E flat major, C double sharp and D double flat");
+    expect(M.spokenAccidentals("Absolute Cbefore #Ebb")).toBe("Absolute Cbefore #Ebb");
+  });
+
   it("prettyAccidentals rewrites ASCII note names in prose but not words, tags or colours", () => {
     expect(M.prettyAccidentals("Bb major, C# minor, Ebb, F##4")).toBe("B♭ major, C♯ minor, E𝄫, F𝄪4");
     expect(M.prettyAccidentals("<b>Ab</b> to Db")).toBe("<b>A♭</b> to D♭");
