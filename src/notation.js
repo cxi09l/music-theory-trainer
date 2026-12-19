@@ -19,8 +19,8 @@
  *   autoHydrate(root)      -> hydrate now and whenever staves are added
  *   load() / isReady()     -> VexFlow loading
  *   render(host, spec)     -> draw synchronously (needs isReady()); returns
- *                             { svg, width, height, heads, columnX, diatonicAt,
- *                               yForDiatonic }
+ *                             { svg, width, height, heads, columnX, topY,
+ *                               diatonicAt, yForDiatonic }
  *                             for the first stave, in viewBox units
  *   noteName(note)         -> "F#4"
  *   isDynamicLetters(text) -> true for p, mf, sfz...; false for words
@@ -614,6 +614,7 @@ function render(host, spec) {
     svg, width, height,
     heads: first.notes[0].map((n) => (n.noteHeads || []).map((h) => svg.querySelector("#vf-" + h.getAttribute("id")))),
     columnX: first.notes[0].map((n) => n.getAbsoluteX()),
+    topY: stave.getYForLine(0),
     diatonicAt: (y) => topLine(first.clef) - Math.round((y - stave.getYForLine(0)) / half),
     yForDiatonic: (d) => stave.getYForLine(0) + (topLine(first.clef) - d) * half,
   };

@@ -1,0 +1,267 @@
+/* rhythm-model.js - time values and rhythm checks for constructed answers.
+ *
+ * A rhythm model is the plain, serializable answer the staff editor reads
+ * back (staffEditor `getModel()`):
+ *   { timeSignature: "3/4",
+ *     events: [{ notes: [spelled], duration: "q", dots: 0, rest: false, tie: false }],
+ *     barlines: [3, 7],          a bar line after each listed event
+ *     beams: [[0, 1], [4, 6]],   inclusive event ranges sharing a beam
+ *     tuplets: [[2, 4, 2]] }     [first, last, notesOccupied]
+ *
+ * Durations are counted in ticks, TICKS_PER_CROTCHET to the crotchet, a number
+ * that divides evenly by 3, 5 and 7 so tuplets and double dots stay whole.
+ *
+ * Each check returns { correct, marks, message }: `marks.columns[i]` and
+ * `marks.boundaries[i]` (the gap after event i) name what is wrong there, for
+ * the editor's setMarks().
+ *
+ * Default export: the module's API object.
+ */
+
+const TICKS_PER_CROTCHET = 10080;
+const CROTCHETS = { breve: 8, w: 4, h: 2, q: 1, 8: 0.5, 16: 0.25, 32: 0.125 };
+const VALUE_NAME = {
+  breve: "breve", w: "semibreve", h: "minim", q: "crotchet", 8: "quaver", 16: "semiquaver", 32: "demisemiquaver",
+};
+
+function valueTicks(duration, dots) {
+  const base = CROTCHETS[duration] * TICKS_PER_CROTCHET;
+  return base * (2 - 1 / 2 ** (dots || 0));
+}
+
+function valueName(ev) {
+  return ["", "dotted ", "double-dotted "][ev.dots || 0] + VALUE_NAME[ev.duration] + (ev.rest ? " rest" : "");
+}
+
+function beamable(ev) { return !ev.rest && CROTCHETS[ev.duration] <= 0.5; }
+
+// A tuplet fits `n` written notes into the time of `occupied`; VexFlow's
+// default is 2, which is a triplet's.
+function tupletScale(t) {
+  const n = t[1] - t[0] + 1;
+  return (t[2] || 2) / n;
+}
+
+// [start, end) of each event in ticks from the first.
+function spans(model) {
+  const scale = model.events.map(() => 1);
+  (model.tuplets || []).forEach((t) => { for (let i = t[0]; i <= t[1]; i++) scale[i] = tupletScale(t); });
+  let at = 0;
+  return model.events.map((ev, i) => {
+    const start = at;
+    at += valueTicks(ev.duration, ev.dots) * scale[i];
+    return [start, at];
+  });
+}
+
+function metre(sig) {
+  const [num, den] = sig.split("/").map(Number);
+  const unit = (4 / den) * TICKS_PER_CROTCHET;
+  const compound = num > 3 && num % 3 === 0;
+  return { num, den, unit, bar: num * unit, beat: compound ? 3 * unit : unit, compound };
+}
+
+function totalTicks(model) {
+  const s = spans(model);
+  return s.length ? s[s.length - 1][1] : 0;
+}
+
+// "a dotted crotchet", or a count of the smallest value that measures it.
+function describeTicks(ticks) {
+  for (const duration of Object.keys(VALUE_NAME)) {
+    for (let dots = 0; dots <= 2; dots++) {
+      if (valueTicks(duration, dots) === ticks) return "a " + valueName({ duration, dots });
+    }
+  }
+  for (const duration of ["8", "16", "32"]) {
+    const n = ticks / valueTicks(duration, 0);
+    if (Number.isInteger(n)) return `${n} ${VALUE_NAME[duration]}s`;
+  }
+  return "part of a beat";
+}
+
+function result(marks, message) {
+  const correct = !Object.keys(marks.columns).length && !Object.keys(marks.boundaries).length;
+  return { correct, marks, message: correct ? "" : message };
+}
+
+// --- Bar lines -------------------------------------------------------------
+
+// Where bar lines belong: after every event that ends a full bar, but not
+// after the last event.
+function expectedBarlines(model) {
+  const { bar } = metre(model.timeSignature);
+  const s = spans(model);
+  const out = [];
+  s.forEach(([, end], i) => { if (i < s.length - 1 && end % bar === 0) out.push(i); });
+  return out;
+}
+
+function checkBarlines(model) {
+  const want = new Set(expectedBarlines(model));
+  const have = new Set(model.barlines || []);
+  const marks = { columns: {}, boundaries: {} };
+  have.forEach((i) => { if (!want.has(i)) marks.boundaries[i] = "this bar line is in the wrong place"; });
+  want.forEach((i) => { if (!have.has(i)) marks.boundaries[i] = "a bar line is missing here"; });
+  const misplaced = [...have].filter((i) => !want.has(i)).length;
+  const missing = [...want].filter((i) => !have.has(i)).length;
+  const parts = [];
+  if (missing) parts.push(`${missing} bar line${missing === 1 ? " is" : "s are"} missing`);
+  if (misplaced) parts.push(`${misplaced} ${misplaced === 1 ? "is" : "are"} in the wrong place`);
+  return result(marks, parts.join(" and ") + ".");
+}
+
+// --- Bar totals ------------------------------------------------------------
+
+// Every bar, split at the model's own bar lines, holds exactly one bar of the
+// time signature. Over-long bars mark the events that spill past the end.
+function checkBarTotals(model) {
+  const { bar } = metre(model.timeSignature);
+  const s = spans(model);
+  const cuts = [...(model.barlines || [])].sort((a, b) => a - b).concat([s.length - 1]);
+  const marks = { columns: {}, boundaries: {} };
+  const notes = [];
+  let first = 0;
+  cuts.forEach((last) => {
+    if (last < first) return;
+    const start = s[first][0];
+    const total = s[last][1] - start;
+    if (total > bar) {
+      for (let i = first; i <= last; i++) {
+        if (s[i][1] - start > bar) marks.columns[i] = "this goes past the end of the bar";
+      }
+      notes.push(`a bar is ${describeTicks(total - bar)} too long`);
+    } else if (total < bar) {
+      marks.columns[last] = `the bar is ${describeTicks(bar - total)} short`;
+      notes.push(`a bar is ${describeTicks(bar - total)} short`);
+    }
+    first = last + 1;
+  });
+  return result(marks, notes.length ? cap(notes.join("; ")) + "." : "");
+}
+
+function cap(s) { return s.charAt(0).toUpperCase() + s.slice(1); }
+
+// --- Beaming ---------------------------------------------------------------
+
+// The ways each bar may be divided into beam units, each a list of unit
+// lengths in ticks. The beat is always a unit. A bar made only of quavers may
+// also be beamed whole in 2/4 and 3/4, and by half bar in 4/4 (never across
+// the middle). An irregular bar of quavers falls into any mix of 2s and 3s.
+function unitLayouts(sig, barEvents) {
+  const m = metre(sig);
+  const beats = Array.from({ length: m.bar / m.beat }, () => m.beat);
+  const plainQuavers = (evs) => evs.length > 0 && evs.every((e) => !e.ev.rest && e.ev.duration === "8" && !e.ev.dots);
+  if (m.den === 8 && (m.num === 5 || m.num === 7)) return compositions(m.num).map((parts) => parts.map((p) => p * m.unit));
+  const layouts = [beats];
+  if (m.den !== 4) return layouts;
+  if ((m.num === 2 || m.num === 3) && plainQuavers(barEvents)) layouts.push([m.bar]);
+  if (m.num === 4) {
+    const half = m.bar / 2;
+    const firstHalf = barEvents.filter((e) => e.start < half);
+    const secondHalf = barEvents.filter((e) => e.start >= half);
+    const a = plainQuavers(firstHalf), b = plainQuavers(secondHalf);
+    if (a) layouts.push([half, m.beat, m.beat]);
+    if (b) layouts.push([m.beat, m.beat, half]);
+    if (a && b) layouts.push([half, half]);
+  }
+  return layouts;
+}
+
+// Ordered splits of n quavers into groups of 2 and 3.
+function compositions(n) {
+  if (n === 0) return [[]];
+  const out = [];
+  [2, 3].forEach((p) => { if (p <= n) compositions(n - p).forEach((rest) => out.push([p].concat(rest))); });
+  return out;
+}
+
+// The joins (event i beamed to i + 1) a unit layout asks for: neighbouring
+// beamable events that start and end inside the same unit.
+function joinsFor(layout, barEvents, barStart) {
+  const unitOf = (tick) => {
+    let at = barStart;
+    for (let u = 0; u < layout.length; u++) {
+      if (tick < at + layout[u]) return u;
+      at += layout[u];
+    }
+    return layout.length;
+  };
+  const joins = new Set();
+  barEvents.forEach((e, k) => {
+    const next = barEvents[k + 1];
+    if (!next || !beamable(e.ev) || !beamable(next.ev)) return;
+    if (unitOf(e.start) === unitOf(next.start) && unitOf(e.end - 1) === unitOf(e.start)) joins.add(e.i);
+  });
+  return joins;
+}
+
+function joinSet(beams) {
+  const out = new Set();
+  (beams || []).forEach(([a, b]) => { for (let i = a; i < b; i++) out.add(i); });
+  return out;
+}
+
+function checkBeams(model) {
+  const m = metre(model.timeSignature);
+  const s = spans(model);
+  const have = joinSet(model.beams);
+  const marks = { columns: {}, boundaries: {} };
+  const unit = m.den === 8 && (m.num === 5 || m.num === 7) ? "group" : "beat";
+  let crossing = 0, splitting = 0;
+  for (let barStart = 0; barStart < (s.length ? s[s.length - 1][1] : 0); barStart += m.bar) {
+    const barEvents = model.events
+      .map((ev, i) => ({ ev, i, start: s[i][0], end: s[i][1] }))
+      .filter((e) => e.start >= barStart && e.start < barStart + m.bar);
+    if (!barEvents.length) continue;
+    const ids = barEvents.map((e) => e.i);
+    const inBar = (i) => ids.includes(i) && ids.includes(i + 1);
+    const mine = new Set([...have].filter(inBar));
+    const options = unitLayouts(model.timeSignature, barEvents).map((l) => joinsFor(l, barEvents, barStart));
+    const diff = (want) => [...mine].filter((i) => !want.has(i)).length + [...want].filter((i) => !mine.has(i)).length;
+    const best = options.reduce((a, b) => (diff(b) < diff(a) ? b : a));
+    mine.forEach((i) => {
+      if (!best.has(i)) { marks.boundaries[i] = `this beam joins notes from different ${unit}s`; crossing++; }
+    });
+    best.forEach((i) => {
+      if (!mine.has(i)) { marks.boundaries[i] = `these notes share a ${unit}, so beam them together`; splitting++; }
+    });
+  }
+  have.forEach((i) => {
+    if (marks.boundaries[i]) return;
+    const sameBar = Math.floor(s[i][0] / m.bar) === Math.floor(s[i + 1][0] / m.bar);
+    if (!sameBar) { marks.boundaries[i] = "a beam never crosses a bar line"; crossing++; }
+  });
+  const parts = [];
+  if (crossing) parts.push(`${crossing} beam${crossing === 1 ? " joins" : "s join"} notes that belong to different ${unit}s`);
+  if (splitting) parts.push(`${splitting} pair${splitting === 1 ? "" : "s"} of notes in the same ${unit} ${splitting === 1 ? "is" : "are"} left unbeamed`);
+  return result(marks, cap(parts.join(", and ")) + ".");
+}
+
+// --- Tuplets ---------------------------------------------------------------
+
+function checkTuplets(model, target) {
+  const key = (t) => t[0] + "-" + t[1];
+  const want = new Map(target.map((t) => [key(t), t]));
+  const have = new Map((model.tuplets || []).map((t) => [key(t), t]));
+  const marks = { columns: {}, boundaries: {} };
+  have.forEach((t, k) => { if (!want.has(k)) marks.columns[t[0]] = "this group does not need a tuplet sign"; });
+  want.forEach((t, k) => { if (!have.has(k)) marks.columns[t[0]] = "this group needs a tuplet sign"; });
+  return result(marks, "Some notes are grouped wrongly: check which beat holds too many or too few notes.");
+}
+
+// Dispatches a build task's `rhythm` spec ({ check, ... }) against a model.
+function check(spec, model) {
+  if (spec.check === "barlines") return checkBarlines(model);
+  if (spec.check === "bar-total") return checkBarTotals(model);
+  if (spec.check === "beams") return checkBeams(model);
+  if (spec.check === "tuplets") return checkTuplets(model, spec.tuplets);
+  throw new Error("Unknown rhythm check: " + spec.check);
+}
+
+const api = {
+  TICKS_PER_CROTCHET, VALUE_NAME, valueTicks, valueName, beamable, spans, metre, totalTicks,
+  expectedBarlines, checkBarlines, checkBarTotals, checkBeams, checkTuplets, check, unitLayouts,
+};
+
+export default api;

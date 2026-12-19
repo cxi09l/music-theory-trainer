@@ -1,16 +1,31 @@
 /* staff-editor.js - an interactive, keyboard-first music staff.
  *
- * Draws through notation.js's render (VexFlow) and turns every editable
- * notehead into a focusable `.note-slot` so a learner can CONSTRUCT an answer
- * on the staff rather than pick from a list:
+ * Draws through notation.js's render (VexFlow) and turns every selectable
+ * notehead (or rest) into a focusable `.note-slot` so a learner can CONSTRUCT
+ * an answer on the staff rather than pick from a list:
  *   - Up / Down           shift the focused note by one staff step (pitch)
  *   - Shift + Up / Down   raise / lower its accidental (sharps & flats)
- *   - Left / Right        move between editable notes
+ *   - Left / Right        move between selectable notes
  *   - click               select a note; in a resizable editor, click an empty
  *                         line or space to add one. A touch within a step of
  *                         a note selects it, since a finger is wider than a step
- *   - Delete / Backspace  remove the selected note (resizable editors)
+ *   - Delete / Backspace  remove the selected note (resizable editors) or the
+ *                         selected beat (the "insert" tool)
  *   - R                   respell the selected note (F♯ -> G♭ -> E𝄪 ...)
+ * Rhythm tools, each on only when listed in `tools`:
+ *   - duration  2-7 set the value, as notation software numbers them:
+ *               7 semibreve, 6 minim, 5 crotchet, 4 quaver, 3 semiquaver,
+ *               2 demisemiquaver
+ *   - dot       . cycles the dots (up to `maxDots`)
+ *   - rest      0 turns a note into a rest and back, keeping its pitch
+ *   - tie       T ties the note to the next, which takes its pitch
+ *   - insert    I (or Insert) adds a note after the selected one
+ *   - barline   B adds or removes a bar line after the selected note
+ *   - beam      G beams the selected note to the next, or splits them
+ *   - tuplet    U groups `tuplet.notes` equal values from the selected note
+ *               as a tuplet, or ungroups it
+ * Bar lines, beams and tuplets may be placed on fixed notes; the other tools
+ * change only editable ones.
  * play(midis) writes notes played on a piano: a chord replaces a resizable
  * column, otherwise each note fills the selected slot and moves to the next.
  * toggle(midi) adds or removes one pitch in a resizable column, for a piano
@@ -18,33 +33,48 @@
  * A compact on-screen control row mirrors those keys for touch/pointer users.
  *
  * Notes are plain `music.js` spelled-note objects ({letter, accidental,
- * octave}); the editor's `columns` array IS the answer state, so reading it back
- * needs no parsing. `setValidity` styles individual notes (e.g. flag a wrong
- * interval red, marked ✗ and labelled) for a real-time feedback loop.
- * `destroy()` freezes the editor once the question is answered, leaving the
- * staff visible.
+ * octave}); `getNotes()` reads them back. `getModel()` reads the whole answer,
+ * rhythm included, as a rhythm-model.js model. `setValidity` styles
+ * individual notes (e.g. flag a wrong interval red, marked ✗ and labelled)
+ * for a real-time feedback loop; `setMarks` marks whole events and the gaps
+ * between them. `destroy()` freezes the editor once the question is answered,
+ * leaving the staff visible.
  *
  * Default export: the module's API object.
- *   create(options) -> { el, getNotes, setValidity, focusFirst, play, toggle, takesChord, destroy }
+ *   create(options) -> { el, getNotes, getModel, setValidity, setMarks, focusFirst,
+ *                        play, toggle, takesChord, destroy }
  *   grade(notes, target, opts) -> boolean
  *   slotValidity(notes, target, opts) -> ("ok"|"error")[]
  *
+ * @typedef {{ duration: string, dots?: number, rest?: boolean, tie?: boolean }} Beat
  * @typedef {{ clef?: string, keySignature?: object|null,
  *   columns: Array<Array<object>>, editableCols?: number[],
  *   range?: { minMidi: number, maxMidi: number }, allowAccidentals?: boolean,
- *   resizable?: boolean, onChange?: Function, label?: string }} EditorOptions
+ *   resizable?: boolean, onChange?: Function, label?: string,
+ *   rhythm?: Beat[], timeSignature?: string, barlines?: number[],
+ *   beams?: number[][], tuplets?: number[][], tools?: string[],
+ *   durations?: string[], maxDots?: number,
+ *   tuplet?: { notes: number, occupied: number }, endBar?: string }} EditorOptions
  * `resizable` lets editable columns gain and lose notes (one to MAX_PER_COLUMN);
  * it defaults to true when exactly one column is editable, i.e. a chord.
+ * `rhythm` gives each column a value; without it every column is a crotchet.
  */
 import M from "./music.js";
 import N from "./notation.js";
+import RM from "./rhythm-model.js";
 
 const MAX_PER_COLUMN = 6;
+const MAX_COLUMNS = 24;
 const TOUCH_SNAP_STEPS = 1;
 const SVG_NS = "http://www.w3.org/2000/svg";
 const VALIDITY_LABEL = { ok: "fits the answer", error: "not in the answer" };
 const MARK_DX = 16; // clears a notehead and its stem
 const MARK_DY = 4; // centres the glyph on the line or space
+const MARK_ABOVE = 14; // a column or gap mark, above the top line
+const DURATION_KEYS = { 7: "w", 6: "h", 5: "q", 4: "8", 3: "16", 2: "32" };
+const DURATION_GLYPH = { w: "semibreve", h: "minim", q: "crotchet", 8: "quaver", 16: "semiquaver", 32: "demisemiquaver" };
+const RHYTHM_TOOLS = ["duration", "dot", "rest", "tie", "insert", "barline", "beam", "tuplet"];
+const SHAPE_TOOLS = ["barline", "beam", "tuplet"];
 
 // A staff step lands on the adjacent line/space with a natural accidental;
 // sharps and flats are added separately, as when writing by hand.
@@ -84,6 +114,10 @@ function plainSpelling(midi, allowAccidentals) {
 
 function copyNote(n) { return { letter: n.letter, accidental: n.accidental, octave: n.octave }; }
 function sameNote(a, b) { return a.letter === b.letter && a.accidental === b.accidental && a.octave === b.octave; }
+function sameNotes(a, b) { return a.length === b.length && a.every((n, i) => sameNote(n, b[i])); }
+function copyBeat(b) {
+  return { duration: b.duration || "q", dots: b.dots || 0, rest: !!b.rest, tie: !!b.tie };
+}
 
 // --- Grading (pure; shared by quiz + content authoring) -------------------
 
@@ -140,14 +174,28 @@ function create(options) {
   const range = opts.range || null;
   const allowAccidentals = opts.allowAccidentals !== false;
   const onChange = typeof opts.onChange === "function" ? opts.onChange : null;
+  const tools = new Set((opts.tools || []).filter((t) => RHYTHM_TOOLS.includes(t)));
+  const rhythmic = !!opts.rhythm || tools.size > 0;
+  const shapes = SHAPE_TOOLS.some((t) => tools.has(t));
+  const durations = (opts.durations || ["w", "h", "q", "8", "16"]).filter((d) => DURATION_GLYPH[d]);
+  const maxDots = opts.maxDots === undefined ? 1 : opts.maxDots;
+  const tupletShape = opts.tuplet || { notes: 3, occupied: 2 };
+  const timeSignature = opts.timeSignature || null;
+
   const columns = (opts.columns || []).map((col) => col.map(copyNote));
-  const editableCols = opts.editableCols
-    ? new Set(opts.editableCols)
-    : new Set(columns.map((_, i) => i));
-  const resizable = opts.resizable !== undefined ? !!opts.resizable : editableCols.size === 1;
+  const rhythm = rhythmic ? columns.map((_, i) => copyBeat((opts.rhythm || [])[i] || {})) : null;
+  const seedEditable = opts.editableCols ? new Set(opts.editableCols) : null;
+  const editable = columns.map((_, i) => (seedEditable ? seedEditable.has(i) : true));
+  const editableCount = editable.filter(Boolean).length;
+  const resizable = !rhythmic && (opts.resizable !== undefined ? !!opts.resizable : editableCount === 1);
+  const barlines = new Set(opts.barlines || []);
+  const joins = new Set();
+  (opts.beams || []).forEach(([a, b]) => { for (let i = a; i < b; i++) joins.add(i); });
+  let tuplets = (opts.tuplets || []).map((t) => [t[0], t[1], t[2] || 2]);
 
   let active = null;
   let validity = null; // last flat "ok"/"error" array, re-applied after re-render
+  let marks = null; // last { columns, boundaries }, re-applied after re-render
   let layout = null;
   let focusWhenDrawn = false;
   let coarsePointer = false;
@@ -158,9 +206,7 @@ function create(options) {
 
   const help = document.createElement("p");
   help.className = "staff-editor-help muted";
-  help.textContent = "Use ↑ ↓ to change pitch, ← → to move between notes, Shift+↑ ↓ for sharps & flats"
-    + (allowAccidentals ? ", R to respell (F♯ as G♭)." : ".")
-    + (resizable ? " Click a line or space to add a note; Delete removes the selected one." : "");
+  help.textContent = helpText();
   el.appendChild(help);
 
   const stage = document.createElement("div");
@@ -181,6 +227,32 @@ function create(options) {
   status.setAttribute("aria-live", "polite");
   el.appendChild(status);
 
+  function helpText() {
+    const parts = [];
+    if (editableCount > 0) {
+      parts.push("Use ↑ ↓ to change pitch, ← → to move between notes"
+        + (allowAccidentals ? ", Shift+↑ ↓ for sharps & flats, R to respell (F♯ as G♭)" : ""));
+    } else {
+      parts.push("Use ← → to move between notes");
+    }
+    if (resizable) parts.push("Click a line or space to add a note; Delete removes the selected one");
+    if (tools.has("duration")) {
+      const keys = Object.keys(DURATION_KEYS).filter((k) => durations.includes(DURATION_KEYS[k]))
+        .sort((a, b) => b - a).map((k) => `${k} ${DURATION_GLYPH[DURATION_KEYS[k]]}`);
+      parts.push("Keys " + keys.join(", ") + " set the value");
+    }
+    if (tools.has("dot")) parts.push(". adds a dot");
+    if (tools.has("rest")) parts.push("0 swaps note and rest");
+    if (tools.has("tie")) parts.push("T ties to the next note");
+    if (tools.has("insert")) parts.push("I adds a note after this one, Delete removes it");
+    if (tools.has("barline")) parts.push("B adds or removes a bar line after the selected note");
+    if (tools.has("beam")) parts.push("G beams the selected note to the next, or splits them");
+    if (tools.has("tuplet")) parts.push(`U marks ${tupletShape.notes} notes from here as a ${tupletName()}`);
+    return parts.join(". ") + ".";
+  }
+
+  function tupletName() { return tupletShape.notes === 2 ? "duplet" : tupletShape.notes === 3 ? "triplet" : "tuplet"; }
+
   function ctlBtn(glyph, aria, fn) {
     const b = document.createElement("button");
     b.type = "button";
@@ -191,24 +263,44 @@ function create(options) {
     return b;
   }
   const ACC_CHAR = { sharp: "♯", natural: "♮", flat: "♭" };
-  function accBtn(sign, aria, fn) {
+  function glyphBtn(sign, fallback, aria, fn) {
     const b = ctlBtn("", aria, fn);
-    b.innerHTML = N.glyph(sign, { fallback: ACC_CHAR[sign] });
+    b.innerHTML = N.glyph(sign, { fallback });
     return b;
   }
   controls.appendChild(ctlBtn("◀", "Previous note", () => moveActive(-1)));
   controls.appendChild(ctlBtn("▶", "Next note", () => moveActive(1)));
-  controls.appendChild(ctlBtn("▲", "Raise pitch a step", () => nudgeActive(1)));
-  controls.appendChild(ctlBtn("▼", "Lower pitch a step", () => nudgeActive(-1)));
-  if (allowAccidentals) {
-    controls.appendChild(accBtn("sharp", "Sharpen", () => accidentalActive(1)));
-    controls.appendChild(accBtn("natural", "Natural", () => naturalActive()));
-    controls.appendChild(accBtn("flat", "Flatten", () => accidentalActive(-1)));
-    controls.appendChild(ctlBtn("⇄", "Respell: same pitch, another letter name", () => respellActive()));
+  if (editableCount > 0) {
+    controls.appendChild(ctlBtn("▲", "Raise pitch a step", () => nudgeActive(1)));
+    controls.appendChild(ctlBtn("▼", "Lower pitch a step", () => nudgeActive(-1)));
+    if (allowAccidentals) {
+      ["sharp", "natural", "flat"].forEach((sign) => {
+        const aria = { sharp: "Sharpen", natural: "Natural", flat: "Flatten" }[sign];
+        const fn = sign === "natural" ? () => naturalActive() : () => accidentalActive(sign === "sharp" ? 1 : -1);
+        controls.appendChild(glyphBtn(sign, ACC_CHAR[sign], aria, fn));
+      });
+      controls.appendChild(ctlBtn("⇄", "Respell: same pitch, another letter name", () => respellActive()));
+    }
   }
   if (resizable) {
     controls.appendChild(ctlBtn("+", "Add a note", () => addToActiveColumn()));
     controls.appendChild(ctlBtn("✕", "Remove note", () => removeActive()));
+  }
+  if (tools.has("duration")) {
+    durations.forEach((d) => controls.appendChild(
+      glyphBtn(DURATION_GLYPH[d], DURATION_GLYPH[d], "Make it a " + DURATION_GLYPH[d], () => setDuration(d))));
+  }
+  if (tools.has("dot")) controls.appendChild(ctlBtn("•", "Add or remove a dot", () => cycleDots()));
+  if (tools.has("rest")) controls.appendChild(ctlBtn("Rest", "Swap between note and rest", () => toggleRest()));
+  if (tools.has("tie")) controls.appendChild(ctlBtn("⁀", "Tie to the next note", () => toggleTie()));
+  if (tools.has("insert")) {
+    controls.appendChild(ctlBtn("+", "Add a note after this one", () => insertAfter()));
+    controls.appendChild(ctlBtn("✕", "Remove this note", () => removeColumn()));
+  }
+  if (tools.has("barline")) controls.appendChild(ctlBtn("|", "Add or remove a bar line after this note", () => toggleBarline()));
+  if (tools.has("beam")) controls.appendChild(ctlBtn("Beam", "Beam to the next note, or split the beam", () => toggleBeam()));
+  if (tools.has("tuplet")) {
+    controls.appendChild(ctlBtn(String(tupletShape.notes), `Mark ${tupletShape.notes} notes as a ${tupletName()}, or remove it`, () => toggleTuplet()));
   }
 
   stage.addEventListener("keydown", onKeydown);
@@ -217,58 +309,77 @@ function create(options) {
 
   function onPointerDown(e) { coarsePointer = e.pointerType === "touch" || e.pointerType === "pen"; }
 
+  function isRest(ci) { return !!(rhythm && rhythm[ci].rest); }
+  function selectable(ci) { return editable[ci] || shapes; }
+
   // Column-major order shared by getNotes / setValidity, so a flat validity
-  // array lines up with the notes read back.
+  // array lines up with the notes read back. A rest shows one slot.
   function flatSlots() {
     const out = [];
-    columns.forEach((col, ci) => col.forEach((_, ni) => out.push({ col: ci, note: ni })));
+    columns.forEach((col, ci) => {
+      if (isRest(ci)) out.push({ col: ci, note: 0 });
+      else col.forEach((_, ni) => out.push({ col: ci, note: ni }));
+    });
     return out;
   }
-  function editableSlots() { return flatSlots().filter((s) => editableCols.has(s.col)); }
+  function selectableSlots() { return flatSlots().filter((s) => selectable(s.col)); }
 
-  active = editableSlots()[0] || null;
+  normalize();
+  active = selectableSlots()[0] || null;
   if (N.isReady()) render();
   else N.load().then(render, () => { surface.textContent = opts.label || ""; });
 
   function activeIndex() {
     if (!active) return -1;
-    return editableSlots().findIndex((s) => s.col === active.col && s.note === active.note);
+    return selectableSlots().findIndex((s) => s.col === active.col && s.note === active.note);
   }
 
   function onKeydown(e) {
     const slot = e.target.closest && e.target.closest(".note-slot");
-    if (!slot || slot.classList.contains("fixed")) return;
+    if (!slot || slot.classList.contains("fixed") || e.metaKey || e.ctrlKey || e.altKey) return;
     active = { col: +slot.dataset.col, note: +slot.dataset.note };
     const k = e.key;
+    const lower = k.length === 1 ? k.toLowerCase() : k;
+    let handled = true;
     if (k === "ArrowUp" || k === "ArrowDown") {
-      e.preventDefault();
       const dir = k === "ArrowUp" ? 1 : -1;
       if (e.shiftKey && allowAccidentals) accidentalActive(dir); else nudgeActive(dir);
-    } else if (k === "ArrowLeft") {
-      e.preventDefault(); moveActive(-1);
-    } else if (k === "ArrowRight") {
-      e.preventDefault(); moveActive(1);
-    } else if ((k === "r" || k === "R") && allowAccidentals && !e.metaKey && !e.ctrlKey) {
-      e.preventDefault(); respellActive();
-    } else if ((k === "Delete" || k === "Backspace") && resizable) {
-      e.preventDefault(); removeActive();
-    }
+    } else if (k === "ArrowLeft") moveActive(-1);
+    else if (k === "ArrowRight") moveActive(1);
+    else if (lower === "r" && allowAccidentals) respellActive();
+    else if ((k === "Delete" || k === "Backspace") && resizable) removeActive();
+    else if ((k === "Delete" || k === "Backspace") && tools.has("insert")) removeColumn();
+    else if (tools.has("duration") && DURATION_KEYS[k] && durations.includes(DURATION_KEYS[k])) setDuration(DURATION_KEYS[k]);
+    else if (k === "." && tools.has("dot")) cycleDots();
+    else if (k === "0" && tools.has("rest")) toggleRest();
+    else if (lower === "t" && tools.has("tie")) toggleTie();
+    else if ((lower === "i" || k === "Insert") && tools.has("insert")) insertAfter();
+    else if (lower === "b" && tools.has("barline")) toggleBarline();
+    else if (lower === "g" && tools.has("beam")) toggleBeam();
+    else if (lower === "u" && tools.has("tuplet")) toggleTuplet();
+    else handled = false;
+    if (handled) e.preventDefault();
   }
 
-  // Maps a click to a staff position: the nearest editable column, and the
+  // Maps a click to a staff position: the nearest selectable column, and the
   // diatonic step under the pointer.
   function onClick(e) {
     const svg = surface.querySelector("svg");
-    if (!layout || !svg) return;
+    if (!layout || !svg || locked) return;
     const box = svg.getBoundingClientRect();
     if (!box.width || !box.height) return;
     const x = (e.clientX - box.left) * (layout.width / box.width);
     const y = (e.clientY - box.top) * (layout.height / box.height);
     let col = -1, best = Infinity;
     layout.columnX.forEach((cx, ci) => {
-      if (editableCols.has(ci) && Math.abs(cx - x) < best) { best = Math.abs(cx - x); col = ci; }
+      if (selectable(ci) && Math.abs(cx - x) < best) { best = Math.abs(cx - x); col = ci; }
     });
     if (col === -1) return;
+    if (isRest(col) || rhythmic) {
+      active = { col, note: 0 };
+      focusActive();
+      return;
+    }
     const d = layout.diatonicAt(y);
     const gap = (i) => Math.abs(M.diatonic(columns[col][i]) - d);
     const nearest = columns[col].reduce((b, _, i) => (gap(i) < gap(b) ? i : b), 0);
@@ -281,13 +392,14 @@ function create(options) {
   }
 
   function changed() {
+    normalize();
     render();
     focusActive();
     if (onChange) onChange(getNotes());
   }
 
   function moveActive(dir) {
-    const slots = editableSlots();
+    const slots = selectableSlots();
     if (!slots.length) return;
     let i = activeIndex();
     i = i === -1 ? 0 : Math.max(0, Math.min(slots.length - 1, i + dir));
@@ -299,8 +411,10 @@ function create(options) {
     return columns[col].some((n, i) => i !== exceptIndex && M.diatonic(n) === d);
   }
 
+  function editableActive() { return active && editable[active.col] && !locked; }
+
   function setActiveNote(next) {
-    if (!active || next == null) return;
+    if (!editableActive() || next == null || isRest(active.col)) return;
     if (sameNote(next, columns[active.col][active.note]) || !inRange(next, range)) return;
     if (occupied(active.col, M.diatonic(next), active.note)) return;
     columns[active.col][active.note] = next;
@@ -332,6 +446,140 @@ function create(options) {
     setActiveNote(next);
   }
 
+  // --- Rhythm tools ---------------------------------------------------------
+
+  function setDuration(d) {
+    if (!editableActive()) return;
+    const beat = rhythm[active.col];
+    if (beat.duration === d) return;
+    beat.duration = d;
+    changed();
+  }
+
+  function cycleDots() {
+    if (!editableActive()) return;
+    const beat = rhythm[active.col];
+    beat.dots = ((beat.dots || 0) + 1) % (maxDots + 1);
+    changed();
+  }
+
+  function toggleRest() {
+    if (!editableActive()) return;
+    rhythm[active.col].rest = !rhythm[active.col].rest;
+    active = { col: active.col, note: 0 };
+    changed();
+  }
+
+  function toggleTie() {
+    if (!editableActive()) return;
+    const c = active.col;
+    const beat = rhythm[c];
+    if (beat.tie) { beat.tie = false; changed(); return; }
+    if (c + 1 >= columns.length || beat.rest || rhythm[c + 1].rest) return;
+    if (!sameNotes(columns[c], columns[c + 1])) {
+      if (!editable[c + 1]) return;
+      columns[c + 1] = columns[c].map(copyNote);
+    }
+    beat.tie = true;
+    changed();
+  }
+
+  // Shifts every index-keyed mark after `at` by `by` (+1 insert, -1 delete).
+  function shiftAfter(at, by) {
+    const move = (set) => {
+      const next = [...set].map((i) => (i > at ? i + by : i)).filter((i) => i >= 0);
+      set.clear();
+      next.forEach((i) => set.add(i));
+    };
+    move(barlines);
+    move(joins);
+    tuplets = tuplets.map(([a, b, o]) => [a > at ? a + by : a, b > at ? b + by : b, o]);
+  }
+
+  function insertAfter() {
+    if (!editableActive() || columns.length >= MAX_COLUMNS) return;
+    const c = active.col;
+    shiftAfter(c, 1);
+    if (joins.has(c)) joins.add(c + 1);
+    if (barlines.has(c)) { barlines.delete(c); barlines.add(c + 1); }
+    columns.splice(c + 1, 0, columns[c].map(copyNote));
+    rhythm.splice(c + 1, 0, Object.assign(copyBeat(rhythm[c]), { tie: false }));
+    editable.splice(c + 1, 0, true);
+    tuplets = tuplets.filter(([a, b]) => !(a <= c && b > c));
+    active = { col: c + 1, note: 0 };
+    changed();
+  }
+
+  function removeColumn() {
+    if (!editableActive() || editable.filter(Boolean).length <= 1) return;
+    const c = active.col;
+    tuplets = tuplets.filter(([a, b]) => c < a || c > b);
+    const barAfter = barlines.delete(c);
+    joins.delete(c);
+    joins.delete(c - 1);
+    if (c > 0) rhythm[c - 1].tie = false;
+    columns.splice(c, 1);
+    rhythm.splice(c, 1);
+    editable.splice(c, 1);
+    shiftAfter(c, -1);
+    if (barAfter && c > 0) barlines.add(c - 1);
+    const slots = selectableSlots();
+    active = slots.find((s) => s.col === Math.min(c, columns.length - 1)) || slots[slots.length - 1] || null;
+    changed();
+  }
+
+  function toggleBarline() {
+    if (!active || locked || active.col >= columns.length - 1) return;
+    if (barlines.has(active.col)) barlines.delete(active.col); else barlines.add(active.col);
+    changed();
+  }
+
+  function canBeam(c) {
+    return c + 1 < columns.length && RM.beamable(rhythm[c]) && RM.beamable(rhythm[c + 1]);
+  }
+
+  function toggleBeam() {
+    if (!active || locked) return;
+    const c = active.col;
+    if (joins.has(c)) joins.delete(c);
+    else if (canBeam(c)) joins.add(c);
+    else return;
+    changed();
+  }
+
+  function toggleTuplet() {
+    if (!active || locked) return;
+    const c = active.col;
+    const at = tuplets.findIndex(([a, b]) => c >= a && c <= b);
+    if (at !== -1) { tuplets.splice(at, 1); changed(); return; }
+    const last = c + tupletShape.notes - 1;
+    if (last >= columns.length) return;
+    const first = rhythm[c];
+    for (let i = c; i <= last; i++) {
+      if (rhythm[i].duration !== first.duration || rhythm[i].dots !== first.dots) return;
+      if (tuplets.some(([a, b]) => i >= a && i <= b)) return;
+    }
+    tuplets.push([c, last, tupletShape.occupied]);
+    tuplets.sort((a, b) => a[0] - b[0]);
+    changed();
+  }
+
+  // Drops beams, ties, bar lines and tuplets that no longer fit the notes.
+  function normalize() {
+    if (!rhythm) return;
+    [...joins].forEach((i) => { if (!canBeam(i)) joins.delete(i); });
+    [...barlines].forEach((i) => { if (i < 0 || i >= columns.length - 1) barlines.delete(i); });
+    rhythm.forEach((beat, i) => {
+      if (!beat.tie) return;
+      const next = rhythm[i + 1];
+      if (!next || beat.rest || next.rest || !sameNotes(columns[i], columns[i + 1])) beat.tie = false;
+    });
+    tuplets = tuplets.filter(([a, b]) => a >= 0 && b < columns.length
+      && rhythm.slice(a, b + 1).every((r) => r.duration === rhythm[a].duration && r.dots === rhythm[a].dots));
+  }
+
+  // --- Piano input ---------------------------------------------------------
+
   // Moves a played pitch by octaves into the editor's range.
   function fitRange(midi) {
     if (!range) return midi;
@@ -353,12 +601,14 @@ function create(options) {
       .find((s) => !taken.has(M.diatonic(s))) || null;
   }
 
+  function editableSlots() { return flatSlots().filter((s) => editable[s.col]); }
+
   function play(midis) {
     if (locked) return;
     const pitches = [...new Set(midis.map(fitRange).filter((m) => m !== null))].sort((a, b) => a - b);
     if (!pitches.length) return;
     if (resizable) {
-      const col = active ? active.col : [...editableCols][0];
+      const col = active ? active.col : editable.indexOf(true);
       const taken = new Set();
       const notes = [];
       pitches.slice(0, MAX_PER_COLUMN).forEach((m) => {
@@ -374,14 +624,15 @@ function create(options) {
       return;
     }
     pitches.forEach((m) => {
-      if (!active) moveActive(0);
+      if (!active || !editable[active.col]) active = editableSlots()[0] || null;
       if (!active) return;
       const others = new Set(columns[active.col].filter((_, i) => i !== active.note).map(M.diatonic));
       const n = spellPlayed(m, [columns[active.col][active.note]], others);
       if (!n) return;
       columns[active.col][active.note] = n;
+      if (rhythm) rhythm[active.col].rest = false;
       const slots = editableSlots();
-      const i = activeIndex();
+      const i = slots.findIndex((s) => s.col === active.col && s.note === active.note);
       if (i < slots.length - 1) active = slots[i + 1];
     });
     changed();
@@ -393,7 +644,7 @@ function create(options) {
     if (!resizable) { play([midi]); return; }
     const m = fitRange(midi);
     if (m === null) return;
-    const col = active ? active.col : [...editableCols][0];
+    const col = active ? active.col : editable.indexOf(true);
     const at = columns[col].findIndex((n) => M.spelledToMidi(n) === m);
     if (at !== -1) {
       if (columns[col].length <= 1) return;
@@ -407,7 +658,7 @@ function create(options) {
   }
 
   function addNote(col, n) {
-    if (!resizable || !editableCols.has(col) || columns[col].length >= MAX_PER_COLUMN) return;
+    if (!resizable || !editable[col] || columns[col].length >= MAX_PER_COLUMN) return;
     if (!inRange(n, range) || occupied(col, M.diatonic(n), -1)) return;
     columns[col].push(n);
     active = { col, note: columns[col].length - 1 };
@@ -417,8 +668,8 @@ function create(options) {
   // Adds a 3rd above the column's highest note, or below its lowest when
   // that would leave the range.
   function addToActiveColumn() {
-    const col = active ? active.col : [...editableCols][0];
-    if (col === undefined || !columns[col]) return;
+    const col = active ? active.col : editable.indexOf(true);
+    if (col === -1 || !columns[col]) return;
     const steps = columns[col].map(M.diatonic);
     const up = M.fromDiatonic(Math.max(...steps) + 2);
     const down = M.fromDiatonic(Math.min(...steps) - 2);
@@ -432,16 +683,43 @@ function create(options) {
     changed();
   }
 
+  // --- Drawing -------------------------------------------------------------
+
+  function beamRanges() {
+    const out = [];
+    [...joins].sort((a, b) => a - b).forEach((i) => {
+      const last = out[out.length - 1];
+      if (last && last[1] === i) last[1] = i + 1; else out.push([i, i + 1]);
+    });
+    return out;
+  }
+
+  function staffSpec() {
+    const spec = { clef, keySignature, accidentals: rhythmic ? "bar" : "all" };
+    if (!rhythmic) return Object.assign(spec, { notes: columns });
+    spec.notes = columns.map((col, i) => {
+      const r = rhythm[i];
+      const head = Object.assign(copyNote(col[0]), { duration: r.duration, dots: r.dots, rest: r.rest, tieToNext: r.tie });
+      return r.rest ? [head] : [head].concat(col.slice(1).map(copyNote));
+    });
+    if (timeSignature) spec.timeSignature = timeSignature;
+    spec.barlines = [...barlines].sort((a, b) => a - b);
+    spec.beams = beamRanges();
+    spec.tuplets = tuplets.map((t) => t.slice());
+    if (opts.endBar) spec.endBar = opts.endBar;
+    return spec;
+  }
+
   function render() {
     if (!N.isReady()) return;
-    layout = N.render(surface, { clef, keySignature, notes: columns, accidentals: "all" });
-    columns.forEach((col, ci) => col.forEach((n, ni) => {
+    layout = N.render(surface, staffSpec());
+    flatSlots().forEach(({ col: ci, note: ni }) => {
       const head = layout.heads[ci][ni];
       if (!head) return;
       head.classList.add("note-slot");
       head.dataset.col = String(ci);
       head.dataset.note = String(ni);
-      if (editableCols.has(ci) && !locked) {
+      if (selectable(ci) && !locked) {
         head.setAttribute("tabindex", "0");
         head.setAttribute("role", "button");
       } else {
@@ -450,19 +728,39 @@ function create(options) {
       }
       head.setAttribute("aria-label", slotLabel(ci, ni));
       if (active && active.col === ci && active.note === ni) head.classList.add("active");
-    }));
+    });
     layout.svg.removeAttribute("aria-hidden");
     if (validity) applyValidity(validity);
+    if (marks) applyMarks();
     if (focusWhenDrawn) { focusWhenDrawn = false; focusActive(); }
   }
 
   function noteName(n) { return M.spokenAccidentals(N.noteName(n)); }
 
+  function slotName(ci, ni) {
+    if (!rhythm) return noteName(columns[ci][ni]);
+    const r = rhythm[ci];
+    if (r.rest) return RM.valueName(r);
+    const parts = [noteName(columns[ci][ni])];
+    if (ni === 0) {
+      parts.push(RM.valueName(r));
+      if (r.tie) parts.push("tied to the next");
+      if (joins.has(ci)) parts.push("beamed to the next");
+      if (tuplets.some(([a, b]) => ci >= a && ci <= b)) parts.push("in a " + tupletName());
+      if (barlines.has(ci)) parts.push("then a bar line");
+    }
+    return parts.join(", ");
+  }
+
   function slotLabel(ci, ni, mark) {
-    const name = noteName(columns[ci][ni]);
     const extra = [];
-    if (!editableCols.has(ci)) extra.push("fixed");
+    if (!selectable(ci)) extra.push("fixed");
     if (VALIDITY_LABEL[mark]) extra.push(VALIDITY_LABEL[mark]);
+    if (marks && ni === 0) {
+      if (marks.columns[ci]) extra.push(marks.columns[ci]);
+      if (marks.boundaries[ci]) extra.push("after it, " + marks.boundaries[ci]);
+    }
+    const name = slotName(ci, ni);
     return extra.length ? `${name} (${extra.join(", ")})` : name;
   }
 
@@ -481,15 +779,24 @@ function create(options) {
     }
   }
 
+  function markText(x, y, cls) {
+    const t = document.createElementNS(SVG_NS, "text");
+    t.setAttribute("x", String(x));
+    t.setAttribute("y", String(y));
+    t.setAttribute("class", cls);
+    t.textContent = "✗";
+    return t;
+  }
+
   // Colour alone can't carry right/wrong: a wrong note is also marked ✗
   // beside its head and named in its label.
   function applyValidity(arr) {
     if (!layout) return;
     const old = layout.svg.querySelector(".validity-marks");
     if (old) old.remove();
-    const marks = document.createElementNS(SVG_NS, "g");
-    marks.setAttribute("class", "validity-marks");
-    marks.setAttribute("aria-hidden", "true");
+    const group = document.createElementNS(SVG_NS, "g");
+    group.setAttribute("class", "validity-marks");
+    group.setAttribute("aria-hidden", "true");
     flatSlots().forEach((s, i) => {
       const node = layout.heads[s.col][s.note];
       if (!node) return;
@@ -497,14 +804,37 @@ function create(options) {
       if (arr[i] === "error" || arr[i] === "ok") node.classList.add(arr[i]);
       node.setAttribute("aria-label", slotLabel(s.col, s.note, arr[i]));
       if (arr[i] !== "error") return;
-      const t = document.createElementNS(SVG_NS, "text");
-      t.setAttribute("x", String(layout.columnX[s.col] + MARK_DX));
-      t.setAttribute("y", String(layout.yForDiatonic(M.diatonic(columns[s.col][s.note])) + MARK_DY));
-      t.setAttribute("class", "validity-mark");
-      t.textContent = "✗";
-      marks.appendChild(t);
+      const y = isRest(s.col) ? layout.topY + 2 * MARK_DY : layout.yForDiatonic(M.diatonic(columns[s.col][s.note])) + MARK_DY;
+      group.appendChild(markText(layout.columnX[s.col] + MARK_DX, y, "validity-mark"));
     });
-    layout.svg.appendChild(marks);
+    layout.svg.appendChild(group);
+  }
+
+  // Marks whole events (a ✗ above the column) and the gaps between them (a ✗
+  // above the gap), each also named in the neighbouring slot's label.
+  function applyMarks() {
+    if (!layout) return;
+    const old = layout.svg.querySelector(".rhythm-marks");
+    if (old) old.remove();
+    const group = document.createElementNS(SVG_NS, "g");
+    group.setAttribute("class", "rhythm-marks");
+    group.setAttribute("aria-hidden", "true");
+    const y = layout.topY - MARK_ABOVE;
+    Object.keys(marks.columns).forEach((i) => {
+      const node = layout.heads[i] && layout.heads[i][0];
+      if (node) node.classList.add("error");
+      group.appendChild(markText(layout.columnX[i] + 2, y, "validity-mark"));
+    });
+    Object.keys(marks.boundaries).forEach((k) => {
+      const i = +k;
+      const x = layout.columnX[i + 1] !== undefined ? (layout.columnX[i] + layout.columnX[i + 1]) / 2 + MARK_DX / 2 : layout.columnX[i] + MARK_DX;
+      group.appendChild(markText(x, y, "validity-mark gap-mark"));
+    });
+    flatSlots().forEach((s) => {
+      const node = layout.heads[s.col][s.note];
+      if (node) node.setAttribute("aria-label", slotLabel(s.col, s.note));
+    });
+    layout.svg.appendChild(group);
   }
 
   // Names the selected note's verdict, so a screen reader hears what the
@@ -527,9 +857,20 @@ function create(options) {
     return flatSlots().map((s) => copyNote(columns[s.col][s.note]));
   }
 
+  function getModel() {
+    return {
+      timeSignature,
+      events: columns.map((col, i) => Object.assign({ notes: col.map(copyNote) }, rhythm ? copyBeat(rhythm[i]) : copyBeat({}))),
+      barlines: [...barlines].sort((a, b) => a - b),
+      beams: beamRanges(),
+      tuplets: tuplets.map((t) => t.slice()),
+    };
+  }
+
   return {
     el,
     getNotes,
+    getModel,
     play,
     toggle,
     takesChord: resizable,
@@ -539,8 +880,15 @@ function create(options) {
       applyValidity(validity || []);
       if (validity) announceActive(validity);
     },
+    // Accepts { columns: {i: reason}, boundaries: {i: reason} } and an
+    // optional message to announce, or null to clear.
+    setMarks(next, message) {
+      marks = next ? { columns: Object.assign({}, next.columns), boundaries: Object.assign({}, next.boundaries) } : null;
+      render();
+      if (message) status.textContent = message;
+    },
     focusFirst() {
-      const first = editableSlots()[0];
+      const first = selectableSlots()[0];
       if (first) { active = first; focusActive(); }
     },
     destroy() {

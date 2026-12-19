@@ -58,6 +58,42 @@ function buildQ(spec) {
   };
 }
 
+// A rhythm build task: the learner edits a melody's rhythm (values, bar
+// lines, beams or tuplets) and src/rhythm-model.js grades the result by
+// `spec.check`. Live checking is off, since it would give the answer away.
+function rhythmBuildQ(spec) {
+  const clef = spec.clef || "treble";
+  return {
+    prompt: spec.prompt,
+    a11yText: spec.a11yText,
+    choices: ["Correct", "Not yet"],
+    answer: "Correct",
+    explanation: spec.explanation,
+    audio: spec.audio,
+    meta: spec.meta,
+    buildTask: {
+      clef,
+      columns: spec.columns,
+      editableCols: spec.editableCols,
+      range: EDITOR_RANGE[clef] || EDITOR_RANGE.treble,
+      allowAccidentals: false,
+      liveValidate: false,
+      rhythm: spec.rhythm,
+      timeSignature: spec.timeSignature,
+      barlines: spec.barlines || [],
+      beams: spec.beams || [],
+      tuplets: spec.tuplets || [],
+      tools: spec.tools,
+      durations: spec.durations,
+      tuplet: spec.tuplet,
+      endBar: "final",
+      check: spec.check,
+      answerText: spec.answerText,
+      label: spec.a11yText || spec.prompt,
+    },
+  };
+}
+
 // "Build the note X on the <clef> staff." Exact letter, any octave.
 function buildNoteQuestion(rng, clef) {
   const c = clef || pick(rng, SCOPE[1].clefs);
@@ -177,7 +213,7 @@ function buildDominantSeventhQuestion(rng, keys) {
   });
 }
 
-const api = { EDITOR_RANGE, buildNoteQuestion, pickKeyAndMode, pickScopeKey, buildTonicTriadQuestion,
+const api = { EDITOR_RANGE, rhythmBuildQ, buildNoteQuestion, pickKeyAndMode, pickScopeKey, buildTonicTriadQuestion,
   buildIntervalAboveQuestion, buildIntervalQ, buildHarmonicSeventhQuestion,
   buildDominantSeventhQuestion };
 

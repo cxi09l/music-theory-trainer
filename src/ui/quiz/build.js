@@ -10,16 +10,18 @@
  * Default export: the registered mode.
  */
 import staffEditor from "../../staff-editor.js";
+import rhythmModel from "../../rhythm-model.js";
 import answerModes from "./answer-modes.js";
 import pianoCapture from "./piano-capture.js";
 
 const { pianoInput } = pianoCapture;
 
 // Constructed-answer questions (q.buildTask): the learner builds the answer on
-// an interactive staff instead of choosing from a list. `onResult(correct)` is
-// called when they press "Check answer". With task.liveValidate on, each note
-// outside the target set is flagged red as it is placed - the real-time
-// feedback loop from issue #21. Returns a teardown that destroys the editor.
+// an interactive staff instead of choosing from a list.
+// `onResult(correct, detail)` is called when they press "Check answer". With
+// task.liveValidate on, each note outside the target set is flagged red as it
+// is placed. A rhythm task (task.check) is graded by rhythm-model.js, which
+// marks where each error is. Returns a teardown that destroys the editor.
 function renderBuildTask(view, q, C, ctx, onResult) {
   const task = q.buildTask;
   const SE = staffEditor;
@@ -34,16 +36,31 @@ function renderBuildTask(view, q, C, ctx, onResult) {
     range: task.range,
     allowAccidentals: task.allowAccidentals,
     label: task.label,
+    rhythm: task.rhythm,
+    timeSignature: task.timeSignature,
+    barlines: task.barlines,
+    beams: task.beams,
+    tuplets: task.tuplets,
+    tools: task.tools,
+    durations: task.durations,
+    tuplet: task.tuplet,
+    endBar: task.endBar,
     onChange: task.liveValidate
       ? function (notes) { editor.setValidity(SE.slotValidity(notes, task.target, gradeOpts)); }
       : null,
   });
   panel.appendChild(editor.el);
-  const stopPiano = buildFromPiano(panel, editor, task, C, ctx);
+  const stopPiano = task.check ? function () {} : buildFromPiano(panel, editor, task, C, ctx);
 
   const actionRow = C.el(`<div class="build-actions"></div>`);
   const checkBtn = C.button("Check answer", function () {
-    onResult(SE.grade(editor.getNotes(), task.target, gradeOpts));
+    if (!task.check) {
+      onResult(SE.grade(editor.getNotes(), task.target, gradeOpts), null);
+      return;
+    }
+    const result = rhythmModel.check(task.check, editor.getModel());
+    editor.setMarks(result.correct ? null : result.marks, result.message);
+    onResult(result.correct, result.message || null);
   });
   actionRow.appendChild(checkBtn);
   panel.appendChild(actionRow);
@@ -129,8 +146,8 @@ const mode = answerModes.register({
   claims: function (q) { return !!q.buildTask; },
   render: renderBuildTask,
   mount: function (view, q, C, ctx, reveal) {
-    const stop = renderBuildTask(view, q, C, ctx, function (correct) {
-      reveal(correct ? "correct" : "wrong", null);
+    const stop = renderBuildTask(view, q, C, ctx, function (correct, detail) {
+      reveal(correct ? "correct" : "wrong", null, detail || null);
     });
     const idkBtn = document.createElement("button");
     idkBtn.className = "idk-btn";
@@ -144,18 +161,19 @@ const mode = answerModes.register({
   numberKeys: false,
   countsChoices: false,
   unscoredConfidence: null,
-  yourAnswer: function (kind) {
-    return kind === "idk" ? "(said I don't know)" : "(built the wrong notes)";
+  yourAnswer: function (kind, pickedBtn, detail) {
+    if (kind === "idk") return "(said I don't know)";
+    return detail || "(built the wrong notes)";
   },
   correctAnswer: function (q) {
     return q.buildTask.answerText || "(constructed on the staff)";
   },
-  verdict: function (kind) {
+  verdict: function (kind, q, detail) {
     return kind === "wrong"
-      ? `<span class="no">✗ Not quite.</span>`
+      ? `<span class="no">✗ Not quite.</span>` + (detail ? ` ${detail}` : "")
       : `<span class="idk-label">Here's how it's built.</span>`;
   },
-  missAnnouncement: function () { return "Not quite. "; },
+  missAnnouncement: function (q, detail) { return "Not quite. " + (detail ? detail + " " : ""); },
   revealHtml: function () { return ""; },
 });
 

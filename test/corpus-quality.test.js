@@ -39,8 +39,15 @@ function sample(family) {
 const chosen = all.filter((f) => f.taskKind !== "perform"
   && !f.topic.questions.forObjective(f.id, rng.create("probe-" + f.id)).buildTask);
 
+// A build task's item is the staff it starts from as well as its prompt.
+function itemKey(q) {
+  const bt = q.buildTask;
+  const staff = bt ? JSON.stringify([bt.columns, bt.rhythm, bt.timeSignature, bt.barlines, bt.beams]) : "";
+  return q.prompt + "\u0000" + q.answer + "\u0000" + staff;
+}
+
 function distinctItems(family) {
-  return new Set(sample(family).map((q) => q.prompt + "\u0000" + q.answer)).size;
+  return new Set(sample(family).map(itemKey)).size;
 }
 
 describe("corpus quality - pool depth", () => {

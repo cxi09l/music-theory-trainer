@@ -2,6 +2,19 @@
 
 ## Unreleased
 
+- Rhythm can now be written on the staff, not just chosen from a list. New
+  drills ask you to add the bar lines to a melody (Grades 1-5, in the time
+  signatures each grade adds), beam notes by the beat (simple time at Grade 1,
+  compound time at Grade 3, dotted-quaver beats at Grade 4, 5/8 and 7/8 at
+  Grade 5), complete a bar with notes and rests (Grade 1), and mark the
+  triplets, duplets and irregular divisions in a melody (Grades 2, 4 and 5).
+  When you check, each mistake is marked where it is, with a short reason: a
+  missing bar line, a beam that joins two beats, a bar that is a quaver short.
+  A whole bar of quavers may be beamed as one in 2/4 and 3/4, and in half bars
+  in 4/4. The staff editor gains note values, dots, rests, ties, inserting and
+  deleting notes, bar lines, beams and tuplets, all from the keyboard (7
+  semibreve down to 2 demisemiquaver, as notation software numbers them) or
+  from buttons.
 - Motif can no longer be opened straight from a file on disk: open it from the
   hosted site, or serve a downloaded copy with a local web server (`npm start`
   in the project folder). Browsers won't run the app's code from a file, so a
