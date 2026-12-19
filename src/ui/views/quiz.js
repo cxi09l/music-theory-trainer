@@ -60,6 +60,30 @@
     return "Could not access the microphone — use self-report below.";
   }
 
+  // The microphone can't tell the learner from sound in the room, so a take
+  // that overlapped app playback or (for singing) a piano note is not scored.
+  const BLEED_TEXT = {
+    playback: "The app played sound while the mic was listening, so this take can't be scored. Try again and let the mic hear only you.",
+    piano: "The piano sounded while the mic was listening, so this take can't be scored as singing. Find the notes first, then sing without playing.",
+  };
+
+  // Calls onBleed("playback" | "piano") whenever the app starts a sound or,
+  // with watchPiano, a connected MIDI piano plays a note. Returns a stop
+  // function.
+  function watchBleed(ctx, watchPiano, onBleed) {
+    const stops = [];
+    if (ctx.audio && ctx.audio.onSound) stops.push(ctx.audio.onSound(function () { onBleed("playback"); }));
+    const midi = watchPiano && connectedPiano(ctx);
+    if (midi) stops.push(midi.subscribe(function (e) { if (e.type === "noteon") onBleed("piano"); }));
+    return function () { stops.forEach(function (stop) { stop(); }); };
+  }
+
+  // Best-effort: a stale audio graph that can't be cancelled cleanly during
+  // rapid replays or view switches must not stop the next sound.
+  function silence(ctx) {
+    if (ctx.audio && ctx.audio.cancel) { try { ctx.audio.cancel(); } catch { /* ok */ } }
+  }
+
   // --- Slower replay ---------------------------------------------------------
 
   // Factor by which a "Replay slower" press stretches note timing.
@@ -129,7 +153,7 @@
   // alongside pitch; sight-singing tasks are graded on pitch only.
   //
   // task.targets = [{midi, name, staffHtml}, ...]
-  function renderMicSequence(view, q, C, ctx, onResult) {
+  function renderMicSequence(view, q, C, ctx, onResult, lockPlayback) {
     const task = q.micTask;
     const targets = task.targets;
     const N = targets.length;
@@ -143,6 +167,7 @@
     const PIANO_QUIET_MS = 2000;
 
     let stopDetector = null;
+    let stopBleedWatch = null;
     let openTimer = null;
     let maxTimer = null; // auto-stop watchdog
     let listening = false; // gated: ignore readings during playback
@@ -199,7 +224,15 @@
     function stopMic() {
       if (openTimer) { clearTimeout(openTimer); openTimer = null; }
       if (maxTimer) { clearTimeout(maxTimer); maxTimer = null; }
+      if (stopBleedWatch) { stopBleedWatch(); stopBleedWatch = null; }
       if (stopDetector) { try { stopDetector(); } catch { /* ok */ } stopDetector = null; }
+      lockTake(false);
+    }
+
+    let practiceBtn = null;
+    function lockTake(locked) {
+      if (lockPlayback) lockPlayback(locked);
+      if (practiceBtn) practiceBtn.disabled = locked;
     }
 
     // End the take and score whatever was captured. Called on trailing silence,
@@ -261,7 +294,7 @@
       const result = C.el(`<div class="mic-seq-result piano-practice-result"></div>`);
       result.hidden = true;
       const label = hasAutoPlay ? "🎹 Hear & find it on the piano" : "🎹 Play it on the piano";
-      const btn = C.button(label, async function () {
+      const btn = practiceBtn = C.button(label, async function () {
         if (cancelPiano) cancelPiano();
         btn.disabled = true;
         result.hidden = true;
@@ -346,6 +379,19 @@
       const pass = g.pass;
       let scoreDetail = null;
       if (!pass) scoreDetail = detected ? summaryParts.join(", ") + ". " + g.feedback : noTakeText;
+      const actRow = retryRow();
+      actRow.appendChild(C.button("Score it", function () {
+        stopMic();
+        // Report the actual match result, not an automatic "correct" — the reveal
+        // step compares this against q.answer to grade the question. On a wrong
+        // result also pass the component scores so the reveal can explain
+        // *why* it was wrong instead of echoing the self-report sentinel answer.
+        onResult(pass ? q.answer : q.choices.find(function (c) { return c !== q.answer; }), scoreDetail, g.quality);
+      }, { className: pass ? "" : "ghost" }));
+      panel.appendChild(actRow);
+    }
+
+    function retryRow() {
       const actRow = C.el(`<div class="seq-btn-row"></div>`);
       actRow.appendChild(C.button("↺ Try again", function () {
         resultEl.hidden = true;
@@ -360,15 +406,19 @@
         startBtn.textContent = hasAutoPlay ? "▶ Hear & respond" : "🎤 Sing again";
         statusEl.textContent = hasAutoPlay ? "" : "Press start, then sing the full phrase.";
       }));
-      actRow.appendChild(C.button("Score it", function () {
-        stopMic();
-        // Report the actual match result, not an automatic "correct" — the reveal
-        // step compares this against q.answer to grade the question. On a wrong
-        // result also pass the component scores so the reveal can explain
-        // *why* it was wrong instead of echoing the self-report sentinel answer.
-        onResult(pass ? q.answer : q.choices.find(function (c) { return c !== q.answer; }), scoreDetail, g.quality);
-      }, { className: pass ? "" : "ghost" }));
-      panel.appendChild(actRow);
+      return actRow;
+    }
+
+    function voidTake(reason) {
+      if (finished) return;
+      finished = true;
+      stopMic();
+      startBtn.classList.remove("mic-singing");
+      startBtn.textContent = "🎤 Done";
+      statusEl.textContent = "";
+      resultEl.innerHTML = `<p class="seq-score bad">${BLEED_TEXT[reason]}</p>`;
+      resultEl.hidden = false;
+      panel.appendChild(retryRow());
     }
 
     if (!ai || !ai.isAvailable()) {
@@ -420,6 +470,7 @@
         stopDetector = stopTake;
         return true;
       } catch (err) {
+        lockTake(false);
         startBtn.disabled = false;
         lockClefChoice(false);
         startBtn.textContent = hasAutoPlay ? "▶ Hear & respond" : "🎤 Start singing";
@@ -428,9 +479,18 @@
       }
     }
 
+    function startListening() {
+      listening = true;
+      stopBleedWatch = watchBleed(ctx, true, voidTake);
+      armWatchdog();
+    }
+
     startBtn.addEventListener("click", async function () {
       startBtn.disabled = true;
       lockClefChoice(true);
+      lockTake(true);
+      if (cancelPiano) { cancelPiano(); cancelPiano = null; }
+      silence(ctx);
       readings = [];
       hasSang = false;
       finished = false;
@@ -438,7 +498,7 @@
       listening = false;
 
       if (hasAutoPlay) {
-        if (!(await soundReady(ctx, statusEl))) return;
+        if (!(await soundReady(ctx, statusEl))) { lockTake(false); return; }
         // Phase 1: play the phrase with the mic CLOSED. On Android, getUserMedia
         // switches the OS audio session to communication mode, which ducks/cuts
         // any sound currently playing — even on a separate AudioContext — so the
@@ -456,16 +516,14 @@
           readings = [];
           hasSang = false;
           silenceCount = 0;
-          listening = true;
-          armWatchdog();
+          startListening();
           startBtn.textContent = "🎤 Sing now!";
           startBtn.classList.add("mic-singing");
           statusEl.textContent = "Sing the phrase — stop when done.";
         }, task.autoPlayAndRespondMs);
       } else {
         if (!(await beginListening())) return;
-        listening = true;
-        armWatchdog();
+        startListening();
         statusEl.textContent = "Sing the whole phrase, then pause — it will score automatically.";
       }
     });
@@ -485,7 +543,7 @@
   //
   // Each phrase descriptor: { targets, durations, audioFn, autoPlayAndRespondMs,
   //   toleranceSemitones, useFlats, revealStaffHtml }
-  function renderMultiEcho(view, q, C, ctx, onResult) {
+  function renderMultiEcho(view, q, C, ctx, onResult, lockPlayback) {
     const phrases = q.micTask.phrases;
     const N = phrases.length;
     const ai = global.MTT && global.MTT.audioInput;
@@ -523,7 +581,7 @@
         if (stopPractice) stopPractice();
         panel.innerHTML = "";
         panel.appendChild(phraseCounter(idx));
-        stopPractice = renderMicSequence(panel, phraseQuestion(idx), C, ctx, function () {});
+        stopPractice = renderMicSequence(panel, phraseQuestion(idx), C, ctx, function () {}, lockPlayback);
         if (idx < N - 1) {
           const row = C.el(`<div class="seq-btn-row"></div>`);
           row.appendChild(C.button(`Phrase ${idx + 2} of ${N} →`, function () { practise(idx + 1); }, { className: "ghost" }));
@@ -584,7 +642,7 @@
         }
 
         if (!actRow) panel.appendChild(row);
-      });
+      }, lockPlayback);
     }
 
     showPhrase(0);
@@ -850,7 +908,7 @@
   //
   // task = { type:"clap", targetIOIs, beatsPerBar, autoPlayAndRespondMs }; the
   // rhythm plays via the question's top-level q.audio.
-  function renderClap(view, q, C, ctx, onResult) {
+  function renderClap(view, q, C, ctx, onResult, lockPlayback) {
     const task = q.micTask;
     const ai = global.MTT && global.MTT.audioInput;
 
@@ -861,6 +919,7 @@
     const quietMs = Math.max(SILENCE_MS, Math.max.apply(null, task.targetIOIs.concat([0])) * 1.5);
 
     let stopDetector = null;
+    let stopBleedWatch = null;
     let openTimer = null;
     let maxTimer = null;
     let finished = false;
@@ -883,8 +942,28 @@
     function stopMic() {
       if (openTimer) { clearTimeout(openTimer); openTimer = null; }
       if (maxTimer) { clearTimeout(maxTimer); maxTimer = null; }
+      if (stopBleedWatch) { stopBleedWatch(); stopBleedWatch = null; }
       if (stopDetector) { try { stopDetector(); } catch { /* ok */ } stopDetector = null; }
       listening = false;
+      lockTake(false);
+    }
+
+    let pianoTap = null;
+    function lockTake(locked) {
+      if (lockPlayback) lockPlayback(locked);
+      if (pianoTap) pianoTap.disabled = locked;
+    }
+
+    function voidTake(reason) {
+      if (finished) return;
+      finished = true;
+      stopMic();
+      startBtn.disabled = false;
+      startBtn.textContent = "▶ Hear & clap back";
+      pulseDot.classList.remove("clap-pulse-hit");
+      statusEl.textContent = "";
+      resultEl.innerHTML = `<p class="seq-score bad">${BLEED_TEXT[reason]}</p>`;
+      resultEl.hidden = false;
     }
 
     function teardown() {
@@ -896,13 +975,13 @@
     // Tapping the rhythm on a piano key exercises the same skill as clapping it,
     // so a piano take is graded and scored like a clapped one.
     function pianoTapBtn() {
-      const btn = C.button("🎹 Hear & tap it on the piano", async function () {
+      const btn = pianoTap = C.button("🎹 Hear & tap it on the piano", async function () {
         if (cancelPiano) cancelPiano();
         btn.disabled = true;
         resultEl.hidden = true;
         if (!(await soundReady(ctx, statusEl))) { btn.disabled = false; return; }
         statusEl.textContent = "Listen carefully…";
-        if (ctx.audio && ctx.audio.cancel) { try { ctx.audio.cancel(); } catch { /* ok */ } }
+        silence(ctx);
         try { q.audio(); } catch { /* ignore */ }
         cancelPiano = capturePiano(piano.source(), {
           delayMs: task.autoPlayAndRespondMs || 1500,
@@ -971,6 +1050,7 @@
         stopDetector = stopTake;
         return true;
       } catch (err) {
+        lockTake(false);
         startBtn.disabled = false;
         startBtn.textContent = "▶ Hear & clap back";
         statusEl.textContent = micErrorMessage(err);
@@ -980,13 +1060,15 @@
 
     startBtn.addEventListener("click", async function () {
       startBtn.disabled = true;
+      lockTake(true);
+      if (cancelPiano) { cancelPiano(); cancelPiano = null; }
       finished = false; listening = false; hasClapped = false;
       maxEnergy = 0; frames = []; lastLoudT = 0;
       resultEl.hidden = true;
-      if (!(await soundReady(ctx, statusEl))) return;
+      if (!(await soundReady(ctx, statusEl))) { lockTake(false); return; }
       startBtn.textContent = "▶ Playing…";
       statusEl.textContent = "Listen carefully…";
-      if (ctx.audio && ctx.audio.cancel) { try { ctx.audio.cancel(); } catch { /* ok */ } }
+      silence(ctx);
       try { q.audio(); } catch { /* ignore */ }
 
       // Open the mic only after playback ends: on Android getUserMedia ducks any
@@ -998,6 +1080,9 @@
         if (!(await beginListening())) return;
         frames = []; hasClapped = false; maxEnergy = 0;
         listening = true;
+        // Piano taps through the speakers are the rhythm itself, so only app
+        // playback voids a clap take.
+        stopBleedWatch = watchBleed(ctx, false, voidTake);
         maxTimer = global.setTimeout(finishAttempt, MAX_LISTEN_MS);
         startBtn.textContent = "👏 Clap now!";
         statusEl.textContent = "Clap the rhythm back, then stop.";
@@ -1146,11 +1231,13 @@
   }
 
   // Dispatches to the appropriate mic handler based on task type.
-  function renderMicTask(view, q, C, ctx, onResult) {
-    if (q.micTask.type === "multiEcho") return renderMultiEcho(view, q, C, ctx, onResult);
+  // lockPlayback(locked) disables the question's own replay buttons while a
+  // microphone take is open.
+  function renderMicTask(view, q, C, ctx, onResult, lockPlayback) {
+    if (q.micTask.type === "multiEcho") return renderMultiEcho(view, q, C, ctx, onResult, lockPlayback);
     if (q.micTask.type === "pulse") return renderPulseTap(view, q, C, ctx, onResult);
-    if (q.micTask.type === "clap") return renderClap(view, q, C, ctx, onResult);
-    return renderMicSequence(view, q, C, ctx, onResult);
+    if (q.micTask.type === "clap") return renderClap(view, q, C, ctx, onResult, lockPlayback);
+    return renderMicSequence(view, q, C, ctx, onResult, lockPlayback);
   }
 
   // --- Resume support ---------------------------------------------------
@@ -1206,11 +1293,7 @@
       : ctx.session.build({ content: ctx.content, settings, srsMap: srsSnapshot, rng, now, length: sessionLength });
 
     function playQuestionAudio(q, slower) {
-      if (ctx.audio && ctx.audio.cancel) {
-        // Best-effort only: replay should still continue if a stale audio graph
-        // can't be cancelled cleanly during rapid replays or view switches.
-        try { ctx.audio.cancel(); } catch { /* ok */ }
-      }
+      silence(ctx);
       if (slower) withStretchedAudio(SLOW_REPLAY_FACTOR, function () { safe(q.audio); });
       else safe(q.audio);
     }
@@ -1402,10 +1485,12 @@
       }
       view.appendChild(prompt);
 
+      const replayButtons = [];
       if (q.audio) {
         const ab = C.playButton("Hear it", () => playQuestionAudio(q));
         ab.setAttribute("aria-label", "Replay the sound for this question");
         view.appendChild(ab);
+        replayButtons.push(ab);
         // Singing/memory tasks (micTask) are where a slower repeat is most
         // requested - the learner is trying to capture exact pitches/rhythm,
         // not just recognise a sound.
@@ -1414,6 +1499,7 @@
           slowBtn.setAttribute("aria-label", "Replay the sound more slowly");
           slowBtn.style.marginLeft = "8px";
           view.appendChild(slowBtn);
+          replayButtons.push(slowBtn);
         }
         if (ctx.audio.isEnabled()) {
           playQuestionAudio(q);
@@ -1452,6 +1538,8 @@
       } else if (q.micTask) {
         stopMic = renderMicTask(view, q, C, ctx, function (detected, scoreDetail, quality) {
           if (!answered) reveal(detected === q.answer ? "correct" : "wrong", null, scoreDetail, quality);
+        }, function (locked) {
+          replayButtons.forEach(function (b) { b.disabled = locked; });
         });
         activeStopMic = stopMic;
         const selfReport = C.el(`<div class="mic-self-report"></div>`);

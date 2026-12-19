@@ -460,6 +460,12 @@ main { max-width: var(--maxw); margin: 0 auto; padding: clamp(18px, 3.5vw, 40px)
 .staff { color: var(--ink); max-width: 100%; }
 .staff svg { display: block; max-width: 100%; height: auto; }
 .staff[data-staff]:not([data-rendered]) { min-height: 132px; }
+.music-glyph { white-space: nowrap; }
+.music-glyph-sign { display: none; font-family: Bravura; font-style: normal; font-weight: normal; line-height: 1; margin: 0 .08em; }
+.music-glyph-fallback { font-style: italic; }
+.music-font .music-glyph-sign { display: inline; }
+.music-font .music-glyph-fallback { display: none; }
+.ref-sign { margin-left: .4em; }
 .staff-failed { font-size: .9rem; color: var(--ink-soft); padding: 8px 0; }
 
 /* Interactive staff editor (src/staff-editor.js). */

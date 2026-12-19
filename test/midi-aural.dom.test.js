@@ -1,52 +1,11 @@
 // @vitest-environment jsdom
 import { describe, it, expect, afterEach, vi } from "vitest";
 
-const { app, midiInput } = globalThis.MTT;
+import { bootApp, connectedPiano, openQuestion, buttonByText } from "./app-harness.js";
 
-function scaffold() {
-  document.body.innerHTML = `
-    <header class="appbar">
-      <nav class="tabs"><button type="button" data-tab="home" class="active">Home</button></nav>
-      <select id="grade-select"></select>
-    </header>
-    <main id="main" tabindex="-1"></main>`;
-}
+const { midiInput } = globalThis.MTT;
 
-function fakeStore() {
-  const m = new Map([["mtt.v1", JSON.stringify({ stateVersion: 2, srs: {}, settings: { grade: 4, gradeChosen: true, sound: false } })]]);
-  return { getItem: (k) => (m.has(k) ? m.get(k) : null), setItem: (k, v) => m.set(k, String(v)), removeItem: (k) => m.delete(k) };
-}
-
-async function connectedPiano() {
-  const port = { id: "kbd", name: "Piano", manufacturer: "", state: "connected", onmidimessage: null };
-  const midi = midiInput.create({
-    navigator: { requestMIDIAccess: () => Promise.resolve({ inputs: new Map([["kbd", port]]), onstatechange: null }) },
-  });
-  await midi.connect();
-  const press = (note, velocity, time) => {
-    port.onmidimessage({ data: Uint8Array.from([0x90, note, velocity]), timeStamp: time });
-    port.onmidimessage({ data: Uint8Array.from([0x80, note, 0]), timeStamp: time + 100 });
-  };
-  return { midi, press };
-}
-
-function bootWith(midi) {
-  scaffold();
-  localStorage.removeItem(globalThis.MTT.quizResume.KEY);
-  window.location.hash = "";
-  return app.boot({ document, storage: fakeStore(), seed: "midi-aural", midi });
-}
-
-function topicById(inst, id) {
-  return inst.ctx.content.auralGrades.flatMap((ag) => ag.topics).find((t) => t.id === id);
-}
-
-function openQuestion(inst, topicId, pick) {
-  const topic = topicById(inst, topicId);
-  const q = pick(topic);
-  inst.router.navigate("quiz", { single: Object.assign({}, topic, { questions: () => q }) });
-  return q;
-}
+const bootWith = (midi) => bootApp({ seed: "midi-aural", midi });
 
 const FAKED = ["setTimeout", "clearTimeout", "setInterval", "clearInterval", "Date", "performance"];
 
@@ -56,7 +15,6 @@ function tapKey(root, midi) {
   key.dispatchEvent(new MouseEvent("pointerup", { bubbles: true, button: 0 }));
 }
 
-const buttonByText = (re) => [...document.querySelectorAll("button")].find((b) => re.test(b.textContent));
 
 describe("piano practice on sing-back tasks", () => {
   afterEach(() => { vi.useRealTimers(); });

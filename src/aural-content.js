@@ -227,19 +227,8 @@
 
   const BEAT_NAMES = { 0.5: "quaver", 1: "crotchet", 1.5: "dotted crotchet", 2: "minim" };
 
-  function beatGlyph(beats) {
-    const helpers = global.MTT.content && global.MTT.content.helpers;
-    const glyph = helpers && helpers.noteValueGlyph;
-    if (!glyph) return String(beats);
-    if (beats === 1.5) return glyph("crotchet") + `<span aria-hidden="true" style="margin-left:-7px;font-weight:bold">.</span>`;
-    return glyph(BEAT_NAMES[beats] || "crotchet");
-  }
-
-  // The glyphs are aria-hidden SVGs, so the spoken names keep notation choices
-  // that share a time signature distinguishable to screen readers.
   function patternGlyphs(pattern) {
-    const spoken = pattern.map((beats) => BEAT_NAMES[beats]).join(", ");
-    return pattern.map(beatGlyph).join(" ") + `<span class="sr-only">${spoken}</span>`;
+    return pattern.map((beats) => global.MTT.notation.glyph(BEAT_NAMES[beats])).join(" ");
   }
 
   function patternLabel(signature, pattern) {
@@ -1192,6 +1181,8 @@
 
   function g6EchoTwoPartQuestion(rng) { return twoPartEchoQuestion(rng, "top", "Grade 6"); }
 
+  const SOLO_TAKE_NOTE = "The other part stops when you start singing, so the mic hears only you; in the exam it plays along.";
+
   function g6SightSingQuestion(rng) {
     const m = auralGen().generateMelody(rng, MELODY_SPECS.g6SightSing);
     const companion = auralGen().generateCompanion(rng, m, { direction: "below" });
@@ -1202,7 +1193,7 @@
     const useFlats = melodyUsesFlats(m);
     const keyLabel = keyModeLabel(m);
     return {
-      prompt: `Choose treble or bass clef. Listen to the tonic of <b>${keyLabel}</b>, then <strong>sing each note</strong> shown while the accompaniment plays underneath.`,
+      prompt: `Choose treble or bass clef. Listen to the tonic of <b>${keyLabel}</b> and the accompaniment, then <strong>sing each note</strong> shown. ${SOLO_TAKE_NOTE}`,
       audio: function () {
         const a = audio();
         a.note(m.tonicMidi, tonicDurSec);
@@ -1291,7 +1282,7 @@
     const useFlats = melodyUsesFlats(m);
     const keyLabel = keyModeLabel(m);
     return {
-      prompt: `Choose treble or bass clef. Listen to the tonic of <b>${keyLabel}</b>, then <strong>sing the upper part</strong> shown while the lower part plays underneath.`,
+      prompt: `Choose treble or bass clef. Listen to the tonic of <b>${keyLabel}</b> and the lower part, then <strong>sing the upper part</strong> shown. ${SOLO_TAKE_NOTE}`,
       audio: function () {
         const a = audio();
         a.note(m.tonicMidi, tonicDurSec);
@@ -1369,7 +1360,7 @@
     const useFlats = melodyUsesFlats(lower);
     const keyLabel = keyModeLabel(lower);
     return {
-      prompt: `Choose treble or bass clef. Listen to the tonic of <b>${keyLabel}</b>, then <strong>sing the lower part</strong> shown while the upper part plays above.`,
+      prompt: `Choose treble or bass clef. Listen to the tonic of <b>${keyLabel}</b> and the upper part, then <strong>sing the lower part</strong> shown. ${SOLO_TAKE_NOTE}`,
       audio: function () {
         const a = audio();
         a.note(lower.tonicMidi, tonicDurSec);
@@ -1899,7 +1890,7 @@
           id: "g6-aural-sight-sing",
           title: "Aural: sight-sing (octave range)",
           why: "Grade 6 sight-singing spans no more than an octave in a major or minor key with up to 3 sharps or flats, with an accompaniment playing underneath. You may choose treble or bass clef.",
-          what: "<p>Choose the clef you read most confidently. Look through the whole phrase before you start, find its highest and lowest notes, and notice its larger intervals. The line does not have to begin or end on the tonic. Keep it steady against the accompaniment.</p>",
+          what: "<p>Choose the clef you read most confidently. Look through the whole phrase before you start, find its highest and lowest notes, and notice its larger intervals. The line does not have to begin or end on the tonic. In the exam, keep it steady against the accompaniment.</p>",
           questions: Q("aural-pitch.sight-sing.perform.g6", "Sight-sing with accompaniment", "aural-pitch", "perform", 6, g6SightSingQuestion),
           tags: ["aural"],
         },

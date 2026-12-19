@@ -752,6 +752,14 @@ describe("DOM - progress view", () => {
 });
 
 describe("DOM - reference", () => {
+  it("a search keeps each table row's sign with its row", () => {
+    const { reference: view } = globalThis.MTT.ui.views;
+    const values = globalThis.MTT.content.reference.find((s) => s.id === "values");
+    const hit = view.matches(values, "sixteenth");
+    expect(hit.rows.map((r) => r[0])).toEqual(["Semiquaver (sixteenth)"]);
+    expect(hit.glyphs[hit.rows[0][0]]).toBe("semiquaver");
+  });
+
   it("renders a grouped menu and shows the first section by default", () => {
     instance.router.navigate("reference");
     expect(document.querySelector("#main h1").textContent).toMatch(/Reference/);

@@ -1,8 +1,10 @@
 /* audio-input.js - microphone input for aural training.
  *
  * Provides pitch detection (for sing-back tasks) using the autocorrelation
- * method (YIN-inspired), running on a small periodic sample rather than an
- * AudioWorklet so it stays compatible with the no-build-step architecture.
+ * method (YIN-inspired) and an energy envelope (for clap-back onsets). Audio is
+ * cut into evenly spaced frames by an AudioWorklet (src/audio-capture-worklet.js)
+ * so a busy main thread can't drop or shift them; where the worklet can't run,
+ * an AnalyserNode is polled instead.
  *
  * Public surface: global `MTT.audioInput`.
  *
@@ -30,7 +32,12 @@
   // reject it.
   const MIN_RMS = 0.005;
 
-  // The live take: { stream, ctx, source, timer }. Each take owns its stream and
+  // Same-origin file rather than a Blob URL: the page CSP only allows 'self'
+  // scripts, and worklet modules count as scripts.
+  const WORKLET_URL = "src/audio-capture-worklet.js";
+  const WORKLET_LOAD_MS = 3000;
+
+  // The live take: { stream, ctx, source, timer, node }. Each take owns its stream and
   // context, so a stale stop function from an earlier take can't end a newer one.
   let current = null;
   // Bumped by every stop() and start, so a start still waiting on getUserMedia
@@ -131,6 +138,10 @@
 
   function endTake(take) {
     if (take.timer) clearInterval(take.timer);
+    if (take.node) {
+      take.node.port.onmessage = null;
+      try { take.node.disconnect(); } catch { /* ok */ }
+    }
     try { take.source.disconnect(); } catch { /* ok */ }
     take.stream.getTracks().forEach((t) => t.stop());
     if (take.ctx.close) take.ctx.close().catch(() => { /* already closed */ });
@@ -142,10 +153,47 @@
     if (current) endTake(current);
   }
 
-  // Opens the mic with an analyser of `fftSize` samples and calls
-  // `onBuffer(buf, sampleRate)` with them every `pollMs`. Resolves to the take's
-  // own stop function, or to a no-op if stop() or another start came first.
-  async function openTake(fftSize, pollMs, onBuffer) {
+  function clock() {
+    return global.performance && global.performance.now ? global.performance.now() : Date.now();
+  }
+
+  // Resolves to a capture node fed by `source`, or null where AudioWorklet is
+  // missing or its module won't load (file://, a blocked fetch, a hung load).
+  async function workletNode(ctx, source, windowSize, hopMs, mode) {
+    if (!ctx.audioWorklet || typeof global.AudioWorkletNode !== "function") return null;
+    let timer = null;
+    try {
+      await Promise.race([
+        ctx.audioWorklet.addModule(WORKLET_URL),
+        new Promise((_, reject) => { timer = setTimeout(() => reject(new Error("worklet load timed out")), WORKLET_LOAD_MS); }),
+      ]);
+      clearTimeout(timer);
+      const node = new global.AudioWorkletNode(ctx, "mtt-capture", {
+        numberOfInputs: 1,
+        numberOfOutputs: 1,
+        processorOptions: { windowSize, hopSize: Math.round(ctx.sampleRate * hopMs / 1000), mode },
+      });
+      // WebKit only renders nodes that reach the destination; a zero gain keeps
+      // the mic out of the speakers.
+      const mute = ctx.createGain();
+      mute.gain.value = 0;
+      source.connect(node);
+      node.connect(mute);
+      mute.connect(ctx.destination);
+      return node;
+    } catch {
+      clearTimeout(timer);
+      return null;
+    }
+  }
+
+  // Opens the mic and calls `onFrame({ t, buf }, sampleRate)` (mode "samples":
+  // the last `windowSize` samples) or `onFrame({ t, energy }, sampleRate)` (mode
+  // "energy": their RMS) every `hopMs`, where `t` is milliseconds since the take started. Frames come
+  // from an AudioWorklet, timed by the audio clock, where available, else from
+  // polling an analyser. Resolves to the take's own stop function, or to a no-op
+  // if stop() or another start came first.
+  async function openTake(windowSize, hopMs, mode, onFrame) {
     if (!isAvailable()) throw new Error("Microphone not available in this browser.");
     stop();
     const mine = generation;
@@ -166,31 +214,50 @@
     // MediaStreamSource to the playback context switches the audio route to
     // voice-comm mode, which cuts off any melody already playing.
     const AC = global.AudioContext || global.webkitAudioContext;
-    const ctx = new AC();
-    // Created after an await, so WebKit may not count it as user-initiated.
-    if (ctx.state === "suspended" && ctx.resume) ctx.resume().catch(() => { /* ok */ });
+    let ctx, source;
+    try {
+      ctx = new AC();
+      // Created after an await, so WebKit may not count it as user-initiated.
+      if (ctx.state === "suspended" && ctx.resume) ctx.resume().catch(() => { /* ok */ });
+      source = ctx.createMediaStreamSource(stream);
+    } catch (err) {
+      stream.getTracks().forEach((t) => t.stop());
+      if (ctx && ctx.close) ctx.close().catch(() => { /* ok */ });
+      throw err;
+    }
+    const take = { stream, ctx, source, timer: null, node: null };
+    current = take;
+
+    const node = await workletNode(ctx, source, windowSize, hopMs, mode);
+    if (current !== take) {
+      endTake(take);
+      return () => {};
+    }
+    if (node) {
+      take.node = node;
+      node.port.onmessage = (e) => { if (current === take) onFrame(e.data, ctx.sampleRate); };
+      return () => endTake(take);
+    }
 
     const analyser = ctx.createAnalyser();
-    analyser.fftSize = fftSize;
+    analyser.fftSize = windowSize;
     analyser.smoothingTimeConstant = 0;
-    const source = ctx.createMediaStreamSource(stream);
     // Not connected to the destination, so the mic doesn't feed back.
     source.connect(analyser);
-
-    const take = { stream, ctx, source, timer: null };
-    current = take;
-    const buf = new Float32Array(fftSize);
+    const buf = new Float32Array(windowSize);
+    const t0 = clock();
     take.timer = setInterval(() => {
       analyser.getFloatTimeDomainData(buf);
-      onBuffer(buf, ctx.sampleRate);
-    }, pollMs);
+      const t = clock() - t0;
+      onFrame(mode === "energy" ? { t, energy: rms(buf) } : { t, buf }, ctx.sampleRate);
+    }, hopMs);
     return () => endTake(take);
   }
 
   // Starts pitch detection. Calls `onPitch({ midi, cents, clarity, hz })` on
   // each frame. Resolves to a stop function. Rejects if permission is denied.
   function startPitchDetection(onPitch) {
-    return openTake(BUFFER_SIZE, POLL_MS, (buf, sampleRate) => {
+    return openTake(BUFFER_SIZE, POLL_MS, "samples", ({ buf }, sampleRate) => {
       const { hz, clarity } = detectPitch(buf, sampleRate);
       if (clarity < MIN_CLARITY || hz <= 0) {
         onPitch({ midi: null, cents: 0, clarity, hz: 0 });
@@ -214,12 +281,7 @@
   // at a time, so this cannot run alongside pitch detection.
   function startOnsetDetection(onFrame, opts) {
     const hopMs = (opts && opts.hopMs) || ONSET_HOP_MS;
-    const clock = () => (global.performance && global.performance.now ? global.performance.now() : Date.now());
-    let t0 = null;
-    return openTake(1024, hopMs, (buf) => {
-      if (t0 == null) t0 = clock();
-      onFrame({ t: clock() - t0, energy: rms(buf) });
-    });
+    return openTake(1024, hopMs, "energy", onFrame);
   }
 
   const api = {

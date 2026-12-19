@@ -24,6 +24,11 @@
     return items.length ? Object.assign({}, section, { items }) : null;
   }
 
+  function signs(names) {
+    if (!names) return "";
+    return `<span class="ref-sign">${[].concat(names).map(global.MTT.notation.glyphBeside).join(" ")}</span>`;
+  }
+
   function render(main, ctx, arg) {
     const C = ctx.C;
     const sections = ctx.content.reference || [];
@@ -81,10 +86,12 @@
       if (s.note) card.appendChild(C.el(`<p class="ref-note">${s.note}</p>`));
       if (s.type === "table") {
         const head = s.columns.map((c) => `<th>${c}</th>`).join("");
-        const body = s.rows.map((r) => `<tr>${r.map((cell, i) => `<td${i === 0 ? ' class="ref-key"' : ""}>${cell}</td>`).join("")}</tr>`).join("");
+        const body = s.rows.map((r) => `<tr>${r.map((cell, i) => (i === 0
+          ? `<td class="ref-key">${cell}${signs(s.glyphs && s.glyphs[cell])}</td>`
+          : `<td>${cell}</td>`)).join("")}</tr>`).join("");
         card.appendChild(C.el(`<div class="ref-table-wrap"><table class="ref-table"><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table></div>`));
       } else {
-        const items = s.items.map((it) => `<div class="ref-term"><dt>${it.term}</dt><dd>${it.def}</dd></div>`).join("");
+        const items = s.items.map((it) => `<div class="ref-term"><dt>${it.term}${signs(it.glyph)}</dt><dd>${it.def}</dd></div>`).join("");
         card.appendChild(C.el(`<dl class="ref-glossary">${items}</dl>`));
       }
       return card;

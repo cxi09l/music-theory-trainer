@@ -278,23 +278,6 @@
     });
   }
 
-  // Inline SVG glyph for a note value (semibreve, minim, crotchet, quaver, semiquaver).
-  function noteValueGlyph(name) {
-    const cfg = { semibreve: [true, false, 0], minim: [true, true, 0], crotchet: [false, true, 0], quaver: [false, true, 1], semiquaver: [false, true, 2], demisemiquaver: [false, true, 3] }[name];
-    if (!cfg) return "";
-    const [open, hasStem, flags] = cfg;
-    const H = hasStem ? 40 : 18;
-    const cy = hasStem ? 33 : 9;
-    const headAttr = open ? `fill="none" stroke="currentColor" stroke-width="1.5"` : `fill="currentColor"`;
-    let g = `<ellipse cx="8" cy="${cy}" rx="6.5" ry="4.5" transform="rotate(-20 8 ${cy})" ${headAttr}/>`;
-    if (hasStem) g += `<line x1="14" y1="${cy - 4}" x2="14" y2="4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>`;
-    for (let f = 0; f < flags; f++) {
-      const fy = 4 + f * 7;
-      g += `<path d="M14,${fy} C21,${fy + 4} 21,${fy + 14} 14,${fy + 18}" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>`;
-    }
-    return `<svg viewBox="0 0 22 ${H}" height="${hasStem ? "1.5em" : "0.9em"}" style="vertical-align:${hasStem ? "-0.55em" : "-0.1em"};display:inline-block;margin:0 3px" aria-hidden="true">${g}</svg>`;
-  }
-
   function intervalContrast(iv) {
     const noun = M.ordinal(iv.number);
     if ([1, 4, 5, 8].indexOf(M.simpleNumber(iv.number)) !== -1) {
@@ -363,14 +346,14 @@
     const set = pairs || VALUE_PAIRS;
     const [big, small, n] = pick(rng, set);
     const smallSingular = small.replace(/s$/, "");
-    const explanation = `A ${big} lasts <b>${n} ${small}</b>. ${noteValueGlyph(big)} = ${n} × ${noteValueGlyph(smallSingular)}`;
+    const explanation = `A ${big} lasts <b>${n} ${small}</b>. ${N.glyph(big)} = ${n} × ${N.glyph(smallSingular)}`;
     if (rng.bool()) {
       const names = [...new Set(set.flatMap(([b, s]) => [b, s.replace(/s$/, "")]))];
       // With one long value in the set, asking for it would always have the
       // same answer, so ask for the short one instead.
       if (set.every(([b]) => b === big)) {
         return {
-          prompt: `Which note fits exactly <b>${n}</b> times into a <b>${noteValueGlyph(big)}${big}</b>?`,
+          prompt: `Which note fits exactly <b>${n}</b> times into a <b>${N.glyphBeside(big)}${big}</b>?`,
           a11yText: `Which note fits exactly ${n} times into a ${big}?`,
           choices: choices(rng, smallSingular, names.filter((v) => v !== big)),
           answer: smallSingular,
@@ -378,7 +361,7 @@
         };
       }
       return {
-        prompt: `Which single note lasts as long as <b>${n} ${noteValueGlyph(smallSingular)}${small}</b>?`,
+        prompt: `Which single note lasts as long as <b>${n} ${N.glyphBeside(smallSingular)}${small}</b>?`,
         a11yText: `Which single note lasts as long as ${n} ${small}?`,
         choices: choices(rng, big, names.filter((v) => v !== smallSingular)),
         answer: big,
@@ -386,7 +369,7 @@
       };
     }
     return {
-      prompt: `How many <b>${noteValueGlyph(smallSingular)}${small}</b> fit in a <b>${noteValueGlyph(big)}${big}</b>?`,
+      prompt: `How many <b>${N.glyphBeside(smallSingular)}${small}</b> fit in a <b>${N.glyphBeside(big)}${big}</b>?`,
       a11yText: `How many ${small} fit in a ${big}?`,
       choices: choices(rng, String(n), ["1", "2", "3", "4", "6", "8", "16", "32"]),
       answer: String(n),
@@ -700,11 +683,11 @@
   }
 
   const ENHARM = [
-    { a: "F𝄪", b: "G", play: "G", why: "a double sharp (𝄪) raises a note two semitones, so F𝄪 is two above F" },
+    { a: "F𝄪", b: "G", play: "G", why: `a double sharp ${N.glyphBeside("double sharp")} raises a note two semitones, so F𝄪 is two above F` },
     { a: "C𝄪", b: "D", play: "D", why: "C𝄪 is two semitones above C" },
     { a: "G𝄪", b: "A", play: "A", why: "G𝄪 is two semitones above G" },
     { a: "A𝄪", b: "B", play: "B", why: "A𝄪 is two semitones above A" },
-    { a: "B𝄫", b: "A", play: "A", why: "a double flat (𝄫) lowers a note two semitones" },
+    { a: "B𝄫", b: "A", play: "A", why: `a double flat ${N.glyphBeside("double flat")} lowers a note two semitones` },
     { a: "D𝄫", b: "C", play: "C", why: "D𝄫 is two semitones below D" },
     { a: "E♯", b: "F", play: "F", why: "E to F is already only a semitone, so E♯ is F" },
     { a: "B♯", b: "C", play: "C", _oct: [4, 5], why: "B to C is only a semitone, so B♯ is C" },
@@ -775,7 +758,7 @@
     const rest = DOTTED_RESTS.includes(base) && rng.bool(0.6);
     const plainValue = rest ? `${base} rest` : base;
     const whole = `dotted ${plainValue}`;
-    const glyph = rest ? "" : noteValueGlyph(base) + "<b>.</b> ";
+    const glyph = N.glyphBeside(whole) + " ";
     const explanation = `A ${plainValue} lasts ${(n * 2) / 3} ${small}, and the dot adds half as much again (${n / 3} more), so a ${whole} lasts <b>${n} ${small}</b>.`
       + (rest ? " Rests take dots exactly as notes do." : "");
     if (!rest && rng.bool()) {
@@ -1760,25 +1743,25 @@
     { term: "Più mosso", lang: "It.", meaning: "more movement, faster", cat: "tempochange",
       note: "<i>Più</i> 'more' plus <i>mosso</i> 'moved': a new, faster speed at once, unlike the gradual <i>accelerando</i>." },
     // Dynamics.
-    { term: "pp (pianissimo)", lang: "It.", meaning: "very quiet", cat: "dynamics", loud: 1,
+    { term: "pp (pianissimo)", glyph: "pianissimo", lang: "It.", meaning: "very quiet", cat: "dynamics", loud: 1,
       note: "<i>Piano</i> with the superlative '-issimo': 'most quiet'." },
-    { term: "p (piano)", lang: "It.", meaning: "quiet", cat: "dynamics", loud: 2,
+    { term: "p (piano)", glyph: "piano", lang: "It.", meaning: "quiet", cat: "dynamics", loud: 2,
       note: "'Soft' or 'level'. The instrument's full name, <i>pianoforte</i> ('soft-loud'), boasted that unlike the harpsichord it could play both." },
-    { term: "mp (mezzo-piano)", lang: "It.", meaning: "moderately quiet", cat: "dynamics", loud: 3,
+    { term: "mp (mezzo-piano)", glyph: "mezzo-piano", lang: "It.", meaning: "moderately quiet", cat: "dynamics", loud: 3,
       note: "<i>Mezzo</i> means 'half': half-quiet, a shade louder than <i>p</i>." },
-    { term: "mf (mezzo-forte)", lang: "It.", meaning: "moderately loud", cat: "dynamics", loud: 4,
+    { term: "mf (mezzo-forte)", glyph: "mezzo-forte", lang: "It.", meaning: "moderately loud", cat: "dynamics", loud: 4,
       note: "'Half-loud': a shade quieter than <i>f</i>, and the everyday middle dynamic." },
-    { term: "f (forte)", lang: "It.", meaning: "loud", cat: "dynamics", loud: 5,
+    { term: "f (forte)", glyph: "forte", lang: "It.", meaning: "loud", cat: "dynamics", loud: 5,
       note: "Literally 'strong', as in 'fortress' and 'fortify'." },
-    { term: "ff (fortissimo)", lang: "It.", meaning: "very loud", cat: "dynamics", loud: 6,
+    { term: "ff (fortissimo)", glyph: "fortissimo", lang: "It.", meaning: "very loud", cat: "dynamics", loud: 6,
       note: "<i>Forte</i> with the superlative '-issimo': 'most loud'." },
-    { term: "Crescendo (cresc.)", lang: "It.", meaning: "gradually getting louder", cat: "dynamics",
+    { term: "Crescendo (cresc.)", glyph: "crescendo hairpin", lang: "It.", meaning: "gradually getting louder", cat: "dynamics",
       note: "'Growing', the root of 'crescent', the growing moon. In music it is the growing, not the climax it leads to. An opening hairpin (&lt;) says the same." },
-    { term: "Diminuendo (dim.)", lang: "It.", meaning: "gradually getting quieter", cat: "dynamics", same: "quieter",
+    { term: "Diminuendo (dim.)", glyph: "diminuendo hairpin", lang: "It.", meaning: "gradually getting quieter", cat: "dynamics", same: "quieter",
       note: "'Diminishing'. <i>Decrescendo</i> means the same, and a closing hairpin (&gt;) shows it as a sign." },
-    { term: "sfz (sforzando)", lang: "It.", meaning: "a sudden strong accent", cat: "dynamics",
+    { term: "sfz (sforzando)", glyph: "sforzando", lang: "It.", meaning: "a sudden strong accent", cat: "dynamics",
       note: "'Forcing': one note or chord is forced out, then the music returns to its surrounding level." },
-    { term: "fp (fortepiano)", lang: "It.", meaning: "loud, then immediately quiet", cat: "dynamics",
+    { term: "fp (fortepiano)", glyph: "fortepiano", lang: "It.", meaning: "loud, then immediately quiet", cat: "dynamics",
       note: "<i>Forte</i> then <i>piano</i> in one breath: strike loud and drop at once, unlike a gradual <i>diminuendo</i>." },
     { term: "Calando", lang: "It.", meaning: "getting quieter and slower", cat: "dynamics", same: "quieter",
       note: "'Lowering' or 'sinking': quieter and slower together, where <i>diminuendo</i> changes only the volume." },
@@ -1791,13 +1774,13 @@
     // Articulation & touch.
     { term: "Legato", lang: "It.", meaning: "smoothly, notes connected", cat: "articulation",
       note: "'Bound' or 'tied together' (<i>legare</i>, to bind, as in 'ligament'): each note joins the next with no gap." },
-    { term: "Staccato", lang: "It.", meaning: "short and detached", cat: "articulation",
+    { term: "Staccato", glyph: "staccato", lang: "It.", meaning: "short and detached", cat: "articulation",
       note: "'Detached' (<i>staccare</i>, to detach): the opposite of legato. Written as a dot above or below the note." },
-    { term: "Staccatissimo", lang: "It.", meaning: "very short and detached", cat: "articulation",
+    { term: "Staccatissimo", glyph: "staccatissimo", lang: "It.", meaning: "very short and detached", cat: "articulation",
       note: "<i>Staccato</i> with the superlative '-issimo': shorter still, written as a small wedge." },
-    { term: "Tenuto (ten.)", lang: "It.", meaning: "held for its full value", cat: "articulation", same: "held",
+    { term: "Tenuto (ten.)", glyph: "tenuto", lang: "It.", meaning: "held for its full value", cat: "articulation", same: "held",
       note: "'Held' (<i>tenere</i>, to hold): give the note its whole length, often with slight weight. Written as a short line." },
-    { term: "Marcato", lang: "It.", meaning: "marked and accented", cat: "articulation",
+    { term: "Marcato", glyph: "marcato", lang: "It.", meaning: "marked and accented", cat: "articulation",
       note: "'Marked': every note stands out. As a sign (^) it is a stronger accent than &gt;." },
     { term: "Pizzicato (pizz.)", lang: "It.", meaning: "plucked (strings)", cat: "articulation",
       note: "'Pinched' (<i>pizzicare</i>, to pinch): string players pluck with a finger instead of bowing. <i>Arco</i> cancels it." },
@@ -1831,15 +1814,15 @@
     { term: "Simile (sim.)", lang: "It.", meaning: "continue in the same manner", cat: "expression",
       note: "'Similar': carry on the articulation or pedalling just marked, so it need not be written on every note." },
     // Navigation / structure.
-    { term: "Da capo (D.C.)", lang: "It.", meaning: "from the beginning", cat: "navigation",
+    { term: "Da capo (D.C.)", glyph: "da capo", lang: "It.", meaning: "from the beginning", cat: "navigation",
       note: "Literally 'from the head': go back to the top of the piece, often <i>al Fine</i>, as far as <i>Fine</i>." },
-    { term: "Dal segno (D.S.)", lang: "It.", meaning: "from the sign", cat: "navigation",
-      note: "'From the sign': go back to the 𝄋 sign, not to the beginning." },
+    { term: "Dal segno (D.S.)", glyph: "dal segno", lang: "It.", meaning: "from the sign", cat: "navigation",
+      note: `'From the sign': go back to the ${N.glyph("segno")} sign, not to the beginning.` },
     { term: "Fine", lang: "It.", meaning: "the end", cat: "navigation",
       note: "'End', as in 'finish': after a D.C. or D.S., stop here." },
-    { term: "Coda", lang: "It.", meaning: "a closing section", cat: "navigation",
+    { term: "Coda", glyph: "coda", lang: "It.", meaning: "a closing section", cat: "navigation",
       note: "Literally 'tail': a section added after the main structure to round the piece off." },
-    { term: "Fermata (pause)", lang: "It.", meaning: "hold the note or rest longer than written", cat: "navigation",
+    { term: "Fermata (pause)", glyph: "fermata", lang: "It.", meaning: "hold the note or rest longer than written", cat: "navigation",
       note: "'Stop' (<i>fermare</i>, to stop): the performer decides how long. In concertos it once marked where the soloist improvised a cadenza." },
     { term: "Tacet", lang: "Lat.", meaning: "silent, do not play", cat: "navigation",
       note: "Latin for 'it is silent': the part rests for a whole movement or section." },
@@ -2082,10 +2065,10 @@
   const articulated = (articulation, every = 1) => (rng) =>
     ({ clef: "treble", notes: phrase(rng, 4, (i) => (i % every === 0 ? { articulation } : {})) });
   const SIGNS = [
-    { id: "staccato", name: "staccato", lvl: 1, meaning: "play the notes short and detached",
+    { id: "staccato", name: "staccato", glyph: "staccato", lvl: 1, meaning: "play the notes short and detached",
       note: "Italian for 'detached'. The dot shortens the sound, not the beat: the next note still starts on time.",
       spec: articulated("staccato") },
-    { id: "accent", name: "accent", lvl: 1, meaning: "play the note with extra emphasis",
+    { id: "accent", name: "accent", glyph: "accent", lvl: 1, meaning: "play the note with extra emphasis",
       note: "From Latin <i>accentus</i>, 'added to the song': the wedge opens like a small hairpin, a burst of extra weight that dies away.",
       spec: articulated("accent", 2) },
     { id: "slur", name: "slur", lvl: 1, meaning: "play the notes smoothly, joined in one gesture",
@@ -2094,19 +2077,19 @@
     { id: "tie", name: "tie", lvl: 1, meaning: "hold the note for both values without playing it again",
       note: "A tie joins two notes of the <b>same</b> pitch into one sound, usually because the length crosses a bar line or cannot be written as a single note value.",
       spec: (rng) => tieSpec(rng) },
-    { id: "cresc", name: "crescendo hairpin", lvl: 1, meaning: "gradually get louder",
+    { id: "cresc", name: "crescendo hairpin", glyph: "crescendo hairpin", lvl: 1, meaning: "gradually get louder",
       note: "The opening wedge widens as the sound grows, and shows exactly where the change starts and ends, which the word <i>cresc.</i> cannot.",
       spec: (rng) => ({ clef: "treble", notes: phrase(rng, 4), hairpins: [[0, 3, "cresc"]] }) },
-    { id: "dim", name: "diminuendo hairpin", lvl: 1, meaning: "gradually get quieter",
+    { id: "dim", name: "diminuendo hairpin", glyph: "diminuendo hairpin", lvl: 1, meaning: "gradually get quieter",
       note: "The closing wedge narrows as the sound fades: the sign for <i>diminuendo</i> or <i>decrescendo</i>.",
       spec: (rng) => ({ clef: "treble", notes: phrase(rng, 4), hairpins: [[0, 3, "dim"]] }) },
-    { id: "repeat", name: "repeat marks", lvl: 1, meaning: "play the music between the marks twice",
+    { id: "repeat", name: "repeat marks", glyph: ["start repeat", "end repeat"], lvl: 1, meaning: "play the music between the marks twice",
       note: "The dots face the music to be repeated. With no start mark, go back to the beginning. Dance forms played each half twice, and the marks save writing the music out again.",
       spec: (rng) => ({ clef: "treble", timeSignature: "2/4", barlines: [1], startBar: "repeat-begin", endBar: "repeat-end", notes: phrase(rng, 4) }) },
-    { id: "tenuto", name: "tenuto", lvl: 2, meaning: "hold each note for its full value, with slight weight",
+    { id: "tenuto", name: "tenuto", glyph: "tenuto", lvl: 2, meaning: "hold each note for its full value, with slight weight",
       note: "Italian for 'held'. The line asks for the whole length of the note, the opposite of staccato's dot.",
       spec: articulated("tenuto") },
-    { id: "fermata", name: "pause (fermata)", lvl: 2, meaning: "hold the note longer than its written value",
+    { id: "fermata", name: "pause (fermata)", glyph: "fermata", lvl: 2, meaning: "hold the note longer than its written value",
       note: "Italian <i>fermata</i>, 'stop'. How long is the performer's choice; in concertos it once marked where the soloist improvised a cadenza.",
       spec: (rng) => {
         const notes = phrase(rng, 4);
@@ -2121,7 +2104,7 @@
         return { clef: "treble", timeSignature: "2/4", barlines: [1, 3], barStyles: { 3: "repeat-end" }, endBar: "final",
           voltas: [[2, 3, "1."], [4, 4, "2.", true]], notes: [...n, end] };
       } },
-    { id: "pedal", name: "pedal marking", lvl: 2, meaning: "press the sustaining pedal, releasing where the bracket ends",
+    { id: "pedal", name: "pedal marking", glyph: ["pedal", "pedal release"], lvl: 2, meaning: "press the sustaining pedal, releasing where the bracket ends",
       note: "The right pedal lifts every damper, so strings keep sounding after the keys are released. <i>Ped.</i> marks where it goes down; the end of the bracket (or an asterisk) where it comes up.",
       spec: (rng) => {
         const root = pick(rng, [["C", 4], ["D", 4], ["F", 4], ["G", 4]]);
@@ -2129,13 +2112,13 @@
         const a = [r, diatonicShift(r, 2), diatonicShift(r, 4)];
         return { clef: "treble", notes: [a, a.map((x) => diatonicShift(x, 1)), a.map((x) => diatonicShift(x, -1)), a], pedal: [[0, 3]] };
       } },
-    { id: "staccatissimo", name: "staccatissimo", lvl: 3, meaning: "play the notes very short and detached",
+    { id: "staccatissimo", name: "staccatissimo", glyph: "staccatissimo", lvl: 3, meaning: "play the notes very short and detached",
       note: "<i>Staccato</i> with the superlative '-issimo': the wedge asks for even shorter notes than the dot.",
       spec: articulated("staccatissimo") },
-    { id: "marcato", name: "marcato", lvl: 3, meaning: "play the note with a strong accent, stronger than >",
+    { id: "marcato", name: "marcato", glyph: "marcato", lvl: 3, meaning: "play the note with a strong accent, stronger than >",
       note: "Italian for 'marked'. The upright wedge is a heavier accent than the sideways one.",
       spec: articulated("marcato", 2) },
-    { id: "ottava", name: "8va (ottava)", lvl: 3, meaning: "play an octave higher than written",
+    { id: "ottava", name: "8va (ottava)", glyph: "ottava", lvl: 3, meaning: "play an octave higher than written",
       note: "Short for <i>all'ottava</i>, 'at the octave'. It spares the reader a ladder of ledger lines; the line shows how far it lasts. Below the notes (<i>8vb</i>) it means an octave lower.",
       spec: (rng) => ({ clef: "treble", notes: phrase(rng, 4).map((n) => diatonicShift(n, 3)), ottava: [[0, 3]] }) },
   ];
@@ -3060,7 +3043,7 @@
         {
           id: "g4-double-acc", title: "Double sharps/flats & enharmonics",
           why: "Double accidentals keep spelling consistent inside a key - the leading note of G# minor is F𝄪, not G, because every scale needs one of each letter name.",
-          what: "<p>A <b>double sharp (𝄪)</b> raises a note two semitones; a <b>double flat (𝄫)</b> lowers it two. Two notes that sound identical but are spelled differently - like F𝄪 and G, or G♯ and A♭ - are <b>enharmonic equivalents</b>. Which spelling you use depends on the key and the musical direction.</p>",
+          what: `<p>A <b>double sharp</b> ${N.glyphBeside("double sharp")} raises a note two semitones; a <b>double flat</b> ${N.glyphBeside("double flat")} lowers it two. Two notes that sound identical but are spelled differently - like F𝄪 and G, or G♯ and A♭ - are <b>enharmonic equivalents</b>. Which spelling you use depends on the key and the musical direction.</p>`,
           questions: Q("notation.enharmonic.double-accidentals", "Resolve double accidentals and enharmonics", "notation", "calculate", 4, enharmonicQuestion),
         },
         {
@@ -3410,7 +3393,7 @@
     { term: "Order of flats", def: "B♭ E♭ A♭ D♭ G♭ C♭ F♭ - the order of sharps reversed" },
   ];
 
-  const glossary = (list, key = "term") => list.map((t) => ({ term: t[key], def: cap(t.meaning) + ". " + t.note }));
+  const glossary = (list, key = "term") => list.map((t) => ({ term: t[key], def: cap(t.meaning) + ". " + t.note, glyph: t.glyph }));
   const termsBy = (cat) => glossary(TERMS.filter((t) => t.cat === cat && (t.lang === "It." || t.lang === "Lat.")));
   const termsIn = (lang) => glossary(TERMS.filter((t) => t.lang === lang));
 
@@ -3459,7 +3442,8 @@
     { id: "keys", group: "Pitch & keys", title: "Key signatures", type: "table", columns: ["Key", "Signature", "Accidentals", "Relative minor"], rows: keySignatureRows() },
     { id: "clefs", group: "Pitch & keys", title: "Clefs", type: "table",
       note: "<b>Clefs are stylised letters.</b> In medieval manuscripts a scribe fixed pitch by writing a plain letter on one staff line. Those letters hardened into today's symbols: the treble clef is an ornate <b>G</b> curling around the G line, the bass clef an <b>F</b> with two dots flanking the F line, and the alto and tenor clefs a <b>C</b> centred on whichever line carries middle C.",
-      columns: ["Clef", "Reference point", "Used by"], rows: CLEF_REF },
+      columns: ["Clef", "Reference point", "Used by"], rows: CLEF_REF,
+      glyphs: { "Treble (G)": "treble clef", "Bass (F)": "bass clef", "Alto (C)": "C clef", "Tenor (C)": "C clef" } },
     { id: "order", group: "Pitch & keys", title: "Order of sharps & flats", type: "glossary",
       note: "The order is not arbitrary: each new sharp sits a perfect 5th above the last (F♯→C♯→G♯→D♯…), the very interval that generates the keys around the circle of fifths. The flats run in the exact reverse.",
       items: ORDER_REF },
@@ -3497,7 +3481,9 @@
     // Rhythm & metre
     { id: "values", group: "Rhythm & metre", title: "Note values", type: "table",
       note: "The names are medieval fossils. The <b>breve</b> ('short') was once the basic beat; a <b>semibreve</b> is half of it; the <b>minim</b> took its name from Latin <i>minima</i>, 'the smallest', because it was the shortest note written when it first appeared. <b>Crotchet</b> comes from French <i>crochet</i> (a little hook - the name first described a note with a hooked flag on its stem) and <b>quaver</b> from an old word for trembling. The American names - whole, half, quarter, eighth - just count the halving.",
-      columns: ["Note", "Worth (in 4/4)", "Divides into"], rows: VALUE_REF },
+      columns: ["Note", "Worth (in 4/4)", "Divides into"], rows: VALUE_REF,
+      glyphs: { "Semibreve (whole note)": "semibreve", "Minim (half note)": "minim", "Crotchet (quarter note)": "crotchet",
+        "Quaver (eighth note)": "quaver", "Semiquaver (sixteenth)": "semiquaver", "Dotted note": "dotted crotchet" } },
     { id: "time", group: "Rhythm & metre", title: "Time signatures", type: "table",
       note: "Medieval notation called triple time <i>tempus perfectum</i> - 'perfect', drawn as a full circle - because three stood for the Holy Trinity; duple time was <i>imperfect</i>, a broken circle. That broken circle survives as the <b>C</b> we still write for 4/4 (it is not an abbreviation for 'common'). Compound metres like 6/8 carry the swing of sung and danced music - the jig, the barcarolle.",
       columns: ["Signature", "Type", "Feel"], rows: TIMES.map((t) => [t.sig, t.cat, t.why]) },
@@ -3520,7 +3506,7 @@
       items: glossary(SIGNS, "name") },
     { id: "ornaments", group: "Tempo & expression", title: "Ornaments", type: "glossary",
       note: "Ornaments are relics of the harpsichord, whose plucked strings decay at once and cannot swell. Players alternated notes rapidly to keep a long note alive and to mark important beats - decoration the performer once improvised. The piano sustains by itself, so ornaments survive today as purely expressive gestures.",
-      items: ORNAMENTS.map((o) => ({ term: o.name, def: o.desc + (o.ety ? ` (${o.ety})` : ` (also called ${o.alias})`) })) },
+      items: ORNAMENTS.map((o) => ({ term: o.name, glyph: o.name, def: o.desc + (o.ety ? ` (${o.ety})` : ` (also called ${o.alias})`) })) },
     // French & German
     { id: "french", group: "French & German", title: "French terms", type: "glossary",
       note: "French and German terms appear because not every composer wrote in Italian. Some Romantic composers - Debussy, Fauré, Ravel - deliberately marked their scores in French as a point of national pride.",
@@ -3545,7 +3531,7 @@
   const api = {
     grades, explainers, reference,
     helpers: {
-      choices, pick, staffBlock, noteValueGlyph,
+      choices, pick, staffBlock,
       buildNoteQuestion, buildTonicTriadQuestion, buildIntervalAboveQuestion,
       buildHarmonicSeventhQuestion, buildDominantSeventhQuestion,
       terms: Object.freeze(TERMS), signs: Object.freeze(SIGNS), synonyms,
