@@ -66,6 +66,57 @@ describe("music - intervals", () => {
     expect(M.invertInterval(2, "augmented")).toMatchObject({ number: 7, quality: "diminished" });
   });
 
+  it.each([
+    ["C", "B#", "augmented 7th"],
+    ["Cbb", "Bb", "augmented 7th"],
+    ["C", "Bbb", "diminished 7th"],
+    ["Cbb", "C", "doubly augmented unison"],
+    ["C", "F##", "doubly augmented 4th"],
+    ["C", "Gbb", "doubly diminished 5th"],
+    ["C#", "Ebb", "doubly diminished 3rd"],
+  ])("%s up to %s within the octave is a %s", (lo, hi, name) => {
+    expect(M.interval(M.parseSpelled(lo, 4), M.parseSpelled(hi, 4)).name).toBe(name);
+  });
+
+  it("names doubly altered octaves and compound intervals", () => {
+    expect(M.interval(M.spelled("F", 0, 4), M.spelled("E", 1, 5)).name).toBe("augmented 7th");
+    expect(M.interval(M.spelled("C", 0, 4), M.spelled("C", -2, 5)).name).toBe("doubly diminished octave");
+    expect(M.interval(M.spelled("C", 0, 4), M.spelled("B", 1, 5)).name).toBe("augmented 14th");
+  });
+
+  it("measures quality in the written direction when the pitches cross", () => {
+    // B#3 sounds above Cb4, but is written a 2nd below it.
+    expect(M.interval(M.spelled("B", 1, 3), M.spelled("C", -1, 4)).name).toBe("doubly diminished 2nd");
+    expect(M.interval(M.spelled("C", -1, 4), M.spelled("B", 1, 3)).name).toBe("doubly diminished 2nd");
+  });
+
+  it("falls back to the semitone count past doubly augmented or diminished", () => {
+    const iv = M.interval(M.spelled("C", -2, 4), M.spelled("B", 2, 4));
+    expect(iv.quality).toBeNull();
+    expect(iv.name).toBe("7th of 15 semitones");
+  });
+
+  it("every pair of notes with up to double accidentals is named, never with a placeholder", () => {
+    const letters = ["C", "D", "E", "F", "G", "A", "B"];
+    const notes = [];
+    for (const octave of [4, 5]) for (const l of letters) for (let acc = -2; acc <= 2; acc++) notes.push(M.spelled(l, acc, octave));
+    for (const a of notes) for (const b of notes) {
+      const iv = M.interval(a, b);
+      const label = `${M.spelledName(a)}${a.octave} to ${M.spelledName(b)}${b.octave}`;
+      expect(iv.name, label).toMatch(/^((doubly )?(augmented|diminished)|perfect|major|minor) \S+$|^\S+ of \d+ semitones?$/);
+      if (!iv.quality) continue;
+      const writtenUp = b.octave * 7 + letters.indexOf(b.letter) > a.octave * 7 + letters.indexOf(a.letter);
+      if (writtenUp) expect(M.intervalSemitones(iv.number, iv.quality)).toBe(iv.semitones);
+    }
+  });
+
+  it("inverts doubly altered intervals", () => {
+    expect(M.invertInterval(4, "doubly augmented")).toMatchObject({ number: 5, quality: "doubly diminished" });
+    expect(M.invertInterval(3, "doubly diminished")).toMatchObject({ number: 6, quality: "doubly augmented" });
+    expect(M.intervalSemitones(7, "augmented")).toBe(12);
+    expect(M.intervalSemitones(3, "doubly diminished")).toBe(1);
+  });
+
   it("inverting twice returns the original simple interval", () => {
     for (const [n, q] of [[2, "major"], [3, "minor"], [4, "perfect"], [6, "minor"], [7, "major"]]) {
       const back = M.invertInterval(M.invertInterval(n, q).number, M.invertInterval(n, q).quality);

@@ -13,7 +13,7 @@
  * Public surface: global `MTT.music` (also `module.exports` for tests).
  *
  * @typedef {{ letter: string, accidental: number, octave: number }} SpelledNote
- * @typedef {{ number: number, semitones: number, quality: string, name: string,
+ * @typedef {{ number: number, semitones: number, quality: string|null, name: string,
  *             compound: boolean }} Interval
  * @typedef {{ count: number, accidentals: string[], type: "sharp"|"flat" }} KeySig
  */
@@ -212,59 +212,73 @@
     const a = typeof low === "string" ? parseSpelled(low) : low;
     const b = typeof high === "string" ? parseSpelled(high) : high;
     const semis = spelledToMidi(b) - spelledToMidi(a);
-    const number = Math.abs(diatonic(b) - diatonic(a)) + 1;
-    const quality = intervalQuality(number, ((Math.abs(semis) % 12) + 12) % 12);
+    const steps = diatonic(b) - diatonic(a);
+    const number = Math.abs(steps) + 1;
+    // Measured in the written direction, so B#3 up to Cb4 is a doubly
+    // diminished 2nd even though it sounds a semitone lower.
+    const writtenSemis = steps === 0 ? Math.abs(semis) : Math.sign(steps) * semis;
+    const quality = intervalQuality(number, writtenSemis);
     const compound = number > 8;
     return {
       number,
       semitones: semis,
       quality,
       compound,
-      name: quality + " " + ordinal(number),
+      name: quality
+        ? quality + " " + ordinal(number)
+        : `${ordinal(number)} of ${Math.abs(semis)} semitone${Math.abs(semis) === 1 ? "" : "s"}`,
     };
   }
 
+  const PERFECT_SEMIS = { 1: 0, 4: 5, 5: 7, 8: 12 };
+  const MAJOR_SEMIS = { 2: 2, 3: 4, 6: 9, 7: 11 };
+  const MULTIPLIERS = ["", "doubly "];
+
+  // Quality for an interval `offset` semitones wider (+) or narrower (-) than
+  // its perfect or major form. Null past doubly: names like "triply
+  // augmented" exist but are too rare to be worth teaching.
+  function qualityName(perfectClass, offset) {
+    if (offset === 0) return perfectClass ? "perfect" : "major";
+    if (!perfectClass && offset === -1) return "minor";
+    const times = offset > 0 ? offset : perfectClass ? -offset : -offset - 1;
+    if (times > MULTIPLIERS.length) return null;
+    return MULTIPLIERS[times - 1] + (offset > 0 ? "augmented" : "diminished");
+  }
+
+  function qualityOffset(perfectClass, quality) {
+    for (let o = -6; o <= 6; o++) if (qualityName(perfectClass, o) === quality) return o;
+    return null;
+  }
+
+  // `semis` may be any whole number of octaves out (callers pass it mod 12 or
+  // unreduced); the deviation is wrapped to the nearest octave.
+  /** @returns {string|null} */
   function intervalQuality(number, semis) {
     const simple = simpleNumber(number);
-    const PERFECT = { 1: 0, 4: 5, 5: 7, 8: 0 };
-    const MAJOR = { 2: 2, 3: 4, 6: 9, 7: 11 };
-    if (simple in PERFECT) {
-      const diff = semis - PERFECT[simple];
-      if (diff === 0) return "perfect";
-      if (diff === 1 || diff === -11) return "augmented";
-      if (diff === -1 || diff === 11) return "diminished";
-    } else {
-      const diff = semis - MAJOR[simple];
-      if (diff === 0) return "major";
-      if (diff === -1) return "minor";
-      if (diff === 1) return "augmented";
-      if (diff === -2) return "diminished";
-    }
-    return "?";
+    const perfectClass = simple in PERFECT_SEMIS;
+    const base = perfectClass ? PERFECT_SEMIS[simple] : MAJOR_SEMIS[simple];
+    const offset = ((((semis - base) % 12) + 18) % 12) - 6;
+    return qualityName(perfectClass, offset);
   }
 
   function intervalSemitones(number, quality) {
     const simple = simpleNumber(number);
     const octaves = Math.floor((number - simple) / 7);
-    const PERFECT = { 1: 0, 4: 5, 5: 7, 8: 12 };
-    const MAJOR = { 2: 2, 3: 4, 6: 9, 7: 11 };
-    let base;
-    if (simple in PERFECT) {
-      base = PERFECT[simple] + ({ perfect: 0, augmented: 1, diminished: -1 }[quality] || 0);
-    } else {
-      base = MAJOR[simple] + ({ major: 0, minor: -1, augmented: 1, diminished: -2 }[quality] || 0);
-    }
-    return base + octaves * 12;
+    const perfectClass = simple in PERFECT_SEMIS;
+    const base = perfectClass ? PERFECT_SEMIS[simple] : MAJOR_SEMIS[simple];
+    return base + (qualityOffset(perfectClass, quality) || 0) + octaves * 12;
   }
 
   // Invert a simple interval: the number becomes 9 - number, and quality flips
-  // (major<->minor, augmented<->diminished, perfect stays perfect).
+  // (major<->minor, augmented<->diminished, doubly augmented<->doubly
+  // diminished, perfect stays perfect).
   /** @returns {{ number: number, quality: string, name: string }} */
   function invertInterval(number, quality) {
     const simple = simpleNumber(number);
-    const FLIP = { major: "minor", minor: "major", augmented: "diminished", diminished: "augmented", perfect: "perfect" };
+    const perfectClass = simple in PERFECT_SEMIS;
     const invNumber = 9 - simple;
-    const invQuality = FLIP[quality] || quality;
+    const offset = qualityOffset(perfectClass, quality);
+    const invQuality = offset === null ? quality : qualityName(perfectClass, perfectClass ? -offset : -1 - offset);
     return { number: invNumber, quality: invQuality, name: invQuality + " " + ordinal(invNumber) };
   }
 
