@@ -132,7 +132,7 @@ describe("nothing a question asks comes from a later grade", () => {
     for (const f of fams) {
       for (let i = 0; i < 300; i++) {
         const q = f.topic.questions.forObjective(f.id, r);
-        for (const spec of staves(q.prompt)) {
+        for (const spec of staves(q.prompt).flatMap((sp) => sp.staves || [sp])) {
           spec.notes.forEach((n) => [n.text, n.dynamic].filter(Boolean).forEach((mark) => fits(termsBy.get(mark), mark)));
           signsDrawn(spec).forEach((s) => expect(s.lvl, `Grade ${grade}: ${s.id}`).toBeLessThanOrEqual(grade));
         }

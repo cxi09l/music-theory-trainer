@@ -29,6 +29,20 @@ const INSTRUMENTS = [
   { name: "xylophone", family: "percussion", clef: "treble" },
   { name: "snare drum", family: "percussion" },
 ];
+// Sounding ranges in ordinary orchestral writing, [lowest, highest] as
+// [note, octave]. Each top is the conservative usual limit rather than the
+// furthest a virtuoso reaches; the B♭ trumpet's is its written F♯3-C6 a
+// major 2nd lower. Sources are in FACT-CHECK.md.
+const SOUNDING_RANGES = {
+  violin: [["G", 3], ["E", 7]],
+  flute: [["C", 4], ["C", 7]],
+  oboe: [["B♭", 3], ["G", 6]],
+  trumpet: [["E", 3], ["B♭", 5]],
+  bassoon: [["B♭", 1], ["C", 5]],
+  trombone: [["E", 2], ["D", 5]],
+  tuba: [["F", 1], ["C", 4]],
+  "double bass": [["E", 1], ["G", 3]],
+};
 const FAMILY_SOUND = {
   strings: "a bowed or plucked string",
   brass: "the player's lips buzzing in a cup mouthpiece",
@@ -63,6 +77,6 @@ const VOICES = [
   { name: "bass", note: "lowest male voice", why: "from Italian <i>basso</i> (low) - the foundation the harmony is built up from" },
 ];
 
-const api = { TRANSPOSERS, INSTRUMENTS, FAMILY_SOUND, CLEF_WHY, FAMILIES, FAMILY_ADJECTIVE, FAMILY_EXTREMES, FAMILY_WHY, VOICES };
+const api = { TRANSPOSERS, INSTRUMENTS, SOUNDING_RANGES, FAMILY_SOUND, CLEF_WHY, FAMILIES, FAMILY_ADJECTIVE, FAMILY_EXTREMES, FAMILY_WHY, VOICES };
 
 export default api;

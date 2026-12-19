@@ -103,7 +103,7 @@ function gradeVocabulary(grade) {
 }
 
 // How to approach a set of questions on one extract, for every grade's set.
-const READ_AN_EXTRACT = "<p>Take in the whole extract before answering anything. Check the <b>clef</b>, the <b>key signature</b> and the <b>time signature</b> first: most of the later questions depend on them. A sharp or flat in the key signature applies to every note with that letter name, in every octave. Bars are counted from the first, and notes within a bar left to right, leaving out rests.</p>";
+const READ_AN_EXTRACT = "<p>Take in the whole extract before answering anything. Check the <b>clef</b>, the <b>key signature</b> and the <b>time signature</b> first: most of the later questions depend on them. A sharp or flat in the key signature applies to every note with that letter name, in every octave. Bars are counted from the first, and notes within a bar left to right, leaving out rests.</p><p>Some questions are statements to mark true or false, or sentences to finish with one of several endings; others want a number, such as how many times a note appears or which bar holds something. For a count, go bar by bar and tick off each one, since one missed note changes the answer.</p>";
 const MELODY_WHY = "A melody is where keys, rhythms and signs meet. Reading them together is what lets you play or sing it, and it shows how the pieces depend on each other: the same key signature means one key or another depending on the notes it governs.";
 
 const grades = [
@@ -174,7 +174,7 @@ const grades = [
       {
         id: "g1-melody", title: "Questions on a melody",
         why: "Each drill so far isolates one skill, but music never arrives that way: the same few bars carry a key, a metre, note names, intervals and performance directions all at once. Reading a melody means taking them in together, and noticing how they connect, such as a key signature that changes how every F is played.",
-        exam: "The paper sets a group of short questions on one printed melody, drawing on everything in the grade.",
+        exam: "The last section of the paper prints one short melody and asks five one-mark questions on it, drawing on everything in the grade: a true-or-false statement, a question with one answer to choose, and sentences to complete.",
         what: READ_AN_EXTRACT + "<p>To name the key, read the key signature, then look at the last note: a melody usually ends on its key note. A <b>tie</b> joins two notes of the same pitch; a <b>slur</b> joins different pitches.</p>",
         questions: Q("analysis.extract.g1", "Answer questions on a melody", "notation", "analyse", 1, (rng) => extractQuestion(rng, 1)),
       },
@@ -248,7 +248,7 @@ const grades = [
       {
         id: "g2-melody", title: "Questions on a melody",
         why: MELODY_WHY,
-        exam: "As at Grade 1, a group of short questions on one printed melody, now with this grade's keys, metres and signs.",
+        exam: "As at Grade 1, five one-mark questions on one printed melody, now with this grade's keys, metres and signs, and a number to find, such as how often a note occurs.",
         what: READ_AN_EXTRACT + "<p>From this grade a key signature can stand for a major key or its <b>relative minor</b>. A minor melody almost always shows the leading note, its raised 7th, as an accidental, so look for it: if it is there, the key is minor; if not, and the melody ends on the major key note, it is major.</p>",
         questions: Q("analysis.extract.g2", "Answer questions on a melody", "notation", "analyse", 2, (rng) => extractQuestion(rng, 2)),
       },
@@ -325,7 +325,7 @@ const grades = [
       {
         id: "g3-melody", title: "Questions on a melody",
         why: MELODY_WHY,
-        exam: "As at Grades 1 and 2, a group of short questions on one printed melody, now with this grade's keys, compound metres and interval types.",
+        exam: "As at Grades 1 and 2, five one-mark questions on one printed melody, now with this grade's keys, compound metres and interval types.",
         what: READ_AN_EXTRACT + "<p>In <b>compound time</b> the top number divides by 3 and the beat is a dotted note: 6/8 has two dotted-crotchet beats, not six quaver beats. Intervals between the key note and a note above it now take a <b>type</b> as well as a number: major, minor or perfect.</p>",
         questions: Q("analysis.extract.g3", "Answer questions on a melody", "notation", "analyse", 3, (rng) => extractQuestion(rng, 3)),
       },
@@ -435,11 +435,11 @@ const grades = [
         questions: Q("terminology.instruments.passage", "Answer questions on a passage's instrument", "terminology", "recognise", 4, instrumentPassageQuestion),
       },
       {
-        id: "g4-passage", title: "Questions on a passage",
+        id: "g4-passage", title: "Questions on a melody or passage",
         why: "A part is written for someone to play. Knowing the instrument tells you why the passage sits where it does, which clef it uses and which instruments share its family, and the theory of the grade explains what the player is asked to do.",
-        exam: "A group of questions on a passage for an orchestral instrument, including a question about the instrument itself.",
-        what: READ_AN_EXTRACT + "<p>The passage is written in the clef its instrument reads, which may be the <b>alto clef</b> for the viola. Degrees now have their <b>technical names</b> (tonic, supertonic, mediant and so on), any two neighbouring notes can be asked as an interval, and an <b>ornament</b> sign may appear on a note.</p>",
-        questions: Q("analysis.extract.g4", "Answer questions on a passage", "notation", "analyse", 4, (rng) => extractQuestion(rng, 4)),
+        exam: "The section doubles to ten one-mark questions, on a melody or on a passage for a named orchestral instrument (with a question on the instrument itself): mostly numbers to find, such as a count or a bar number, then statements to mark true or false and answers to choose.",
+        what: READ_AN_EXTRACT + "<p>A passage is written in the clef its instrument reads, which may be the <b>alto clef</b> for the viola. Degrees now have their <b>technical names</b> (tonic, supertonic, mediant and so on), any two neighbouring notes can be asked as an interval, or counted (how many times the music moves by a perfect 4th), and an <b>ornament</b> sign may appear on a note.</p>",
+        questions: Q("analysis.extract.g4", "Answer questions on a melody or passage", "notation", "analyse", 4, (rng) => extractQuestion(rng, 4)),
       },
     ],
   },
@@ -535,11 +535,11 @@ const grades = [
         ], (rng) => rng.int(0, 4)),
       },
       {
-        id: "g5-passage", title: "Questions on a passage",
+        id: "g5-passage", title: "Questions on a piano piece or passage",
         why: "Theory exists to explain real music. A passage brings every grade's material together on one page, and noticing things across it, such as a rhythm that comes back or the highest point of a phrase, is how a player starts to see its shape rather than just its notes.",
-        exam: "A group of questions on a passage for an orchestral instrument, testing general musical observation as well as the grade's theory.",
-        what: READ_AN_EXTRACT + "<p>A cello, bassoon or trombone part may move into the <b>tenor clef</b> for its higher notes. Look across the passage as well as at single notes: which bar repeats a rhythm, where the highest note falls, what the signs ask for. Any key up to six sharps or flats, and any metre of the grade, may appear.</p>",
-        questions: Q("analysis.extract.g5", "Answer questions on a passage", "notation", "analyse", 5, (rng) => extractQuestion(rng, 5)),
+        exam: "Ten one-mark questions on a short piano piece or a passage for an orchestral instrument, testing general musical observation as well as the grade's theory: mostly statements to mark true or false, with numbers to find and answers to choose, including which instrument could play part of a piano piece.",
+        what: READ_AN_EXTRACT + "<p>Piano music sits on two staves joined by a brace: the right hand reads the upper, usually treble, the left hand the lower, usually bass. Notes struck together line up vertically, so an interval between the hands is read from one stave to the other, and is often more than an octave (a <b>compound</b> interval). To say whether an instrument could play a phrase at the same pitch, find the phrase's lowest and highest notes and compare them with the instrument's range: a violin cannot go below the G below middle C, and a double bass or tuba rarely rises far above middle C. A cello, bassoon or trombone part may move into the <b>tenor clef</b> for its higher notes. Look across the passage as well as at single notes: which bar repeats a rhythm, where the highest note falls, what the signs ask for. Any key up to six sharps or flats, and any metre of the grade, may appear.</p>",
+        questions: Q("analysis.extract.g5", "Answer questions on a piano piece or passage", "notation", "analyse", 5, (rng) => extractQuestion(rng, 5)),
       },
     ],
   },
