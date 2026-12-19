@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- The app now suggests a change of working grade from your practice. Once
+  you're solid through your grade, the end of a daily session offers the next
+  one; if you're struggling at your grade and the one below isn't secure, it
+  offers a step down. Nothing changes until you accept, and a declined
+  suggestion stays quiet until your results point somewhere new. Progress
+  shows the same suggestion and a "Re-check my level" link to the placement
+  check.
 - A wrong answer now names the slip that probably caused it, for many more
   question types: note values and dots, which number of a time signature is
   which, simple and compound time, relative and parallel minor keys, reading a

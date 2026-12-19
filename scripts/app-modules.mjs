@@ -77,6 +77,7 @@ export const UI_MODULES = [
   "ui/components.js",
   "ui/keyboard.js",
   "ui/curriculum-dashboard.js",
+  "ui/grade-suggestion.js",
   "ui/lab-visuals.js",
   "ui/lab.js",
   "ui/router.js",

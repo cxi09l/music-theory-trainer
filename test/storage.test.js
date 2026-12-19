@@ -130,6 +130,14 @@ describe("storage - backup / restore", () => {
     expect(s.settings.grade).toBe(4);
     expect(s.settings.mode).toBe("daily");
   });
+
+  it("normalize keeps a well-formed declined grade suggestion and drops anything else", () => {
+    expect(storage.normalize({ settings: { gradeSuggestionDismissed: "4>5" } }).settings.gradeSuggestionDismissed).toBe("4>5");
+    ["9>1", "<b>", 45, {}].forEach((bad) => {
+      expect(storage.normalize({ settings: { gradeSuggestionDismissed: bad } }).settings.gradeSuggestionDismissed).toBeNull();
+    });
+    expect(storage.normalize({}).settings.gradeSuggestionDismissed).toBeNull();
+  });
 });
 
 describe("storage - untrusted progress files", () => {

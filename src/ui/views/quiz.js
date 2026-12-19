@@ -513,6 +513,11 @@
         view.appendChild(card);
       }
 
+      if (!single) {
+        const suggestion = global.MTT.ui.gradeSuggestion.card(ctx, { respectDismissal: true });
+        if (suggestion) view.appendChild(suggestion);
+      }
+
       const row = C.el(`<div style="display:flex;gap:10px;flex-wrap:wrap"></div>`);
       row.appendChild(C.button("Practise again", () => render(main, ctx, single ? { single } : undefined)));
       row.appendChild(C.button("Back home", () => ctx.router.navigate("home"), { className: "ghost" }));

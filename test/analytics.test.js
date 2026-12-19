@@ -232,3 +232,69 @@ describe("analytics - confidence-weighted accuracy", () => {
     ])[1].accuracy).toBeCloseTo(1 / 3);
   });
 });
+
+describe("analytics - grade suggestion", () => {
+  function failedCard() {
+    let c = srs.defaultCard();
+    for (let i = 0; i < 4; i++) c = srs.update(c, { correct: false, now: i * 30 * srs.DAY });
+    return c;
+  }
+  // Every objective at `grade` answered wrong repeatedly, on top of `base`.
+  function failingAt(grade, base = {}) {
+    const map = Object.assign({}, base);
+    analytics.uniqueObjectives(topics).forEach((objective) => {
+      if (objective.grade === grade) map[objective.id] = failedCard();
+    });
+    return map;
+  }
+
+  it("suggests nothing with no data", () => {
+    expect(analytics.gradeSuggestion({}, topics, 4)).toBeNull();
+  });
+
+  it("suggests the next grade once the working grade is demonstrated", () => {
+    const s = analytics.gradeSuggestion(masterUpTo(4), topics, 4);
+    expect(s).toMatchObject({ direction: "up", from: 4, grade: 5, key: "4>5" });
+    expect(s.reason).toMatch(/solid through Grade 4/);
+  });
+
+  it("jumps to the grade after the estimate, not just one step", () => {
+    expect(analytics.gradeSuggestion(masterUpTo(3), topics, 1)).toMatchObject({ direction: "up", grade: 4 });
+  });
+
+  it("can point past the assessable cap, but never suggests from above it", () => {
+    const all = masterUpTo(Infinity);
+    expect(analytics.gradeSuggestion(all, topics, 5)).toMatchObject({ direction: "up", grade: 6 });
+    expect(analytics.gradeSuggestion(all, topics, 6)).toBeNull();
+    expect(analytics.gradeSuggestion(all, topics, 8)).toBeNull();
+  });
+
+  it("stays quiet while the working grade is still being learnt", () => {
+    expect(analytics.gradeSuggestion(masterUpTo(3), topics, 4)).toBeNull();
+  });
+
+  it("suggests one grade down when the working grade is going badly and the one below is not secure", () => {
+    const map = failingAt(5);
+    const s = analytics.gradeSuggestion(map, topics, 5);
+    expect(s).toMatchObject({ direction: "down", from: 5, grade: 4, key: "5>4" });
+    expect(s.reason).toMatch(/Grade 4 isn't secure/);
+  });
+
+  it("does not suggest stepping down when the grade below is secure", () => {
+    expect(analytics.gradeSuggestion(failingAt(4, masterUpTo(3)), topics, 4)).toBeNull();
+  });
+
+  it("does not suggest stepping down on thin evidence", () => {
+    const map = {};
+    const g5 = analytics.uniqueObjectives(topics).filter((objective) => objective.grade === 5);
+    let c = srs.defaultCard();
+    c = srs.update(c, { correct: false, now: 0 });
+    map[g5[0].id] = c;
+    expect(analytics.byGrade(map, topics)[5].evidence).toBeLessThan(analytics.STRUGGLE_MIN_EVIDENCE);
+    expect(analytics.gradeSuggestion(map, topics, 5)).toBeNull();
+  });
+
+  it("never suggests below Grade 1", () => {
+    expect(analytics.gradeSuggestion(failingAt(1), topics, 1)).toBeNull();
+  });
+});
