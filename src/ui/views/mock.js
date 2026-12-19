@@ -309,11 +309,11 @@ function render(main, ctx, arg) {
     function screen(s, opts) {
       const item = p.items[s.item];
       const q = item.q;
-      const label = screenLabel(s);
+      const label = `Question ${s.item + 1} of ${p.items.length}${s.parts > 1 ? `, part ${s.part + 1} of ${s.parts}` : ""}`;
       const view = C.el(`<div class="view mock-sitting"></div>`);
-      view.appendChild(bar(`<b>Grade ${p.grade} mock</b> · ${label} of ${p.items.length}`
+      view.appendChild(bar(`<b>Grade ${p.grade} mock</b> · ${label}`
         + ` · ${mock.sectionTitle(p.grade, item.section)} · ${marksText(item.value / s.parts)}`));
-      view.appendChild(C.el(`<h1 class="sr-only" tabindex="-1">${label} of ${p.items.length}</h1>`));
+      view.appendChild(C.el(`<h1 class="sr-only" tabindex="-1">${label}</h1>`));
       const prompt = C.el(`<div class="quiz-prompt" tabindex="-1"></div>`);
       prompt.innerHTML = q.prompt;
       if (q.a11yText) { prompt.setAttribute("aria-label", q.a11yText); prompt.setAttribute("role", "group"); }
