@@ -27,9 +27,18 @@
   let _instrument = null;
   let _vendorRequested = false;
 
-  function isReady() {
+  function vendorLoaded() {
     return typeof global.WebAudioFontPlayer === "function" &&
            typeof global[PRESET_GLOBAL] !== "undefined";
+  }
+
+  // The player decodes each sample zone asynchronously and silently drops any
+  // note queued before its zone has a buffer, so the piano only counts as
+  // ready once every zone is decoded. Asking starts the decode; until it
+  // finishes, MTT.audio plays the synth instead.
+  function isReady() {
+    if (!vendorLoaded() || !createEngine()) return false;
+    return _instrument.zones.every(function (zone) { return !!zone.buffer; });
   }
 
   // Inject the vendor <script> tags on first use instead of loading them
@@ -37,7 +46,7 @@
   // async=false on dynamically-created scripts preserves execution order
   // without blocking the parser (unlike a plain synchronous <script> tag).
   function loadVendor() {
-    if (_vendorRequested || isReady()) return;
+    if (_vendorRequested || vendorLoaded()) return;
     const doc = global.document;
     if (!doc || !doc.body) return;
     _vendorRequested = true;
@@ -49,26 +58,34 @@
     });
   }
 
-  function ensure() {
-    loadVendor();
-    if (!isReady()) return null;
+  function createEngine() {
+    if (_ctx) return _ctx;
     const AC = global.AudioContext || global.webkitAudioContext;
     if (!AC) return null;
     try {
-      if (!_ctx) {
-        _ctx = new AC();
-        _masterGain = _ctx.createGain();
-        _masterGain.gain.value = 0.8;
-        _masterGain.connect(_ctx.destination);
-        _player = new global.WebAudioFontPlayer();
-        _instrument = global[PRESET_GLOBAL];
-        _player.adjustPreset(_ctx, _instrument);
-      }
-      if (_ctx.state === "suspended" && _ctx.resume) _ctx.resume();
+      _ctx = new AC();
+      _masterGain = _ctx.createGain();
+      _masterGain.gain.value = 0.8;
+      _masterGain.connect(_ctx.destination);
+      _player = new global.WebAudioFontPlayer();
+      _instrument = global[PRESET_GLOBAL];
+      _player.adjustPreset(_ctx, _instrument);
       return _ctx;
     } catch {
+      _ctx = null;
       return null;
     }
+  }
+
+  function ensure() {
+    loadVendor();
+    if (!vendorLoaded()) return null;
+    const ctx = createEngine();
+    if (ctx && ctx.state === "suspended" && ctx.resume) {
+      const p = ctx.resume();
+      if (p && typeof p.catch === "function") p.catch(function () {});
+    }
+    return ctx;
   }
 
   function toMidi(n) {
@@ -156,11 +173,7 @@
   }
 
   function unlock() {
-    const ctx = ensure();
-    if (ctx && ctx.state === "suspended" && ctx.resume) {
-      const p = ctx.resume();
-      if (p && typeof p.catch === "function") p.catch(function () {});
-    }
+    ensure();
   }
 
   const api = {
