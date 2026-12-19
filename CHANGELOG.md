@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- A MIDI keyboard can be connected from Settings in browsers with Web MIDI
+  (desktop Chrome, Edge and Firefox; on iPad, a Web MIDI browser such as
+  MIDIWeb). The row names the connected inputs and the last note played, and
+  reconnects at start-up. Pianos that send each key press over both USB and
+  Bluetooth are heard once.
 - The sampled piano in aural tasks uses the FluidR3 GM soundfont, so it sounds a
   little different. Its MIT licence is documented in `THIRD_PARTY_NOTICES.md`.
 - Aural metre and modulation tasks follow the practical specification. Grades 1

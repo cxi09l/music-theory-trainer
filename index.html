@@ -81,6 +81,11 @@
             <span>Theme</span>
             <button type="button" class="theme-toggle" id="theme-toggle" aria-label="Switch colour theme">🌗</button>
           </div>
+          <div class="menu-row" id="midi-row" hidden>
+            <span>Piano (MIDI)</span>
+            <button type="button" class="menu-btn" id="midi-toggle">Connect</button>
+          </div>
+          <p class="menu-row menu-note" id="midi-status" role="status" hidden></p>
           <label class="menu-row">
             <span>Session length</span>
             <select id="session-length-select" aria-label="Number of questions per practice session">
@@ -116,6 +121,7 @@
   <script src="src/audio.js"></script>
   <script src="src/audio-piano.js"></script>
   <script src="src/audio-input.js"></script>
+  <script src="src/midi-input.js"></script>
   <script src="src/rhythm-grade.js"></script>
   <script src="src/sing-grade.js"></script>
   <script src="src/core/srs.js"></script>

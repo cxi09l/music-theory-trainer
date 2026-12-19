@@ -52,6 +52,7 @@
     });
 
     const gist = global.MTT.gist || null;
+    const midi = opts.midi || global.MTT.midiInput;
 
     const ctx = {
       store,
@@ -65,6 +66,7 @@
       storage: global.MTT.storage,
       persist,
       gist,
+      midi,
       rng: global.MTT.rng,
       router,
       C: components,
@@ -226,6 +228,48 @@
       sessionLengthSelect.addEventListener("change", () => {
         store.setSetting("sessionLength", parseInt(sessionLengthSelect.value, 10));
       });
+    }
+
+    wireMidi();
+    function wireMidi() {
+      const row = doc.getElementById("midi-row");
+      const toggle = doc.getElementById("midi-toggle");
+      const status = doc.getElementById("midi-status");
+      if (!row || !toggle || !status || !midi.isAvailable()) return;
+      row.hidden = false;
+      let lastNote = null;
+
+      const render = () => {
+        const connected = midi.isConnected();
+        toggle.textContent = connected ? "Disconnect" : "Connect";
+        toggle.setAttribute("aria-label", connected ? "Disconnect MIDI keyboard" : "Connect a MIDI keyboard");
+        status.hidden = !connected;
+        if (!connected) return;
+        const names = midi.inputs().map((i) => i.name);
+        const heard = lastNote == null ? "" : " · last note " + global.MTT.audioInput.midiToName(lastNote);
+        status.textContent = (names.length ? names.join(", ") : "No MIDI inputs found") + heard;
+      };
+      midi.subscribe((e) => {
+        if (e.type === "noteon") lastNote = e.midi;
+        if (e.type === "noteon" || e.type === "inputs") render();
+      });
+
+      const connect = () => midi.connect().then(render, (err) => {
+        store.setSetting("midi", false);
+        status.hidden = false;
+        status.textContent = "Could not connect: " + (err && err.message ? err.message : "MIDI access was refused.");
+      });
+      toggle.addEventListener("click", () => {
+        if (midi.isConnected()) {
+          midi.disconnect();
+          store.setSetting("midi", false);
+          render();
+        } else {
+          store.setSetting("midi", true);
+          connect();
+        }
+      });
+      if (store.settings().midi) connect();
     }
 
     // Theme toggle (cycles light -> dark -> system; system follows the OS).
