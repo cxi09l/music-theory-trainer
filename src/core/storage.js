@@ -26,6 +26,7 @@ const MISCONCEPTION_LOG_MAX = 40;
 // Recent-misses history is deliberately small: a glance-back list for
 // deliberate review, not a full answer log.
 const MISS_LOG_MAX = 20;
+const MOCK_LOG_MAX = 20;
 const NEWER_VERSION_MESSAGE = "This progress was saved by a newer version of Motif. Reload the app to update it.";
 
 function defaultState() {
@@ -40,6 +41,9 @@ function defaultState() {
     answersTodayDay: null,
     misses: [],
     misconceptionLog: [],
+    // Finished mock papers, newest first (see core/mock.js record). Kept
+    // apart from the SRS so a mock never counts as practice.
+    mocks: [],
     srs: {}, // objectiveId -> Card (see core/srs.js)
     legacyTopicSrs: {},
     labNotes: {},
@@ -185,6 +189,10 @@ function str(v) {
   return v == null ? "" : String(v);
 }
 
+function gradeOrNull(v) {
+  return Number.isInteger(v) && v >= 1 && v <= 8 ? v : null;
+}
+
 function normalizeMiss(m) {
   if (!isPlainObject(m)) return null;
   return {
@@ -192,7 +200,7 @@ function normalizeMiss(m) {
     topicTitle: str(m.topicTitle),
     objectiveId: str(m.objectiveId),
     objectiveTitle: str(m.objectiveTitle),
-    grade: Number.isInteger(m.grade) && m.grade >= 1 && m.grade <= 8 ? m.grade : null,
+    grade: gradeOrNull(m.grade),
     prompt: str(m.prompt),
     yourAnswer: str(m.yourAnswer),
     correctAnswer: str(m.correctAnswer),
@@ -203,6 +211,42 @@ function normalizeMiss(m) {
 function normalizeMisconception(m) {
   if (!isPlainObject(m) || typeof m.id !== "string" || !m.id) return null;
   return { id: m.id, objectiveId: str(m.objectiveId), at: Number.isFinite(m.at) ? m.at : null };
+}
+
+const MOCK_ITEMS_MAX = 40;
+const MOCK_PARTS_MAX = 12;
+
+function texts(list) {
+  return Array.isArray(list) ? list.slice(0, MOCK_PARTS_MAX).map(str) : [];
+}
+
+function picks(list) {
+  return Array.isArray(list) ? list.slice(0, MOCK_PARTS_MAX).map((t) => (t == null ? null : str(t))) : [];
+}
+
+// A stored mock record (core/mock.js record), or null if it is unusable.
+function normalizeMock(m) {
+  if (!isPlainObject(m) || !Number.isFinite(m.seed) || !Array.isArray(m.items)) return null;
+  const grade = gradeOrNull(m.grade);
+  if (grade == null) return null;
+  return {
+    seed: m.seed,
+    grade,
+    startedAt: Number.isFinite(m.startedAt) ? m.startedAt : null,
+    finishedAt: Number.isFinite(m.finishedAt) ? m.finishedAt : null,
+    limitMin: count(m.limitMin),
+    timedOut: m.timedOut === true,
+    earned: Math.min(count(m.earned), count(m.marks)),
+    marks: count(m.marks),
+    items: m.items.slice(0, MOCK_ITEMS_MAX).filter(isPlainObject).map((it) => ({
+      objectiveId: str(it.objectiveId),
+      topicId: str(it.topicId),
+      marks: count(it.marks),
+      earned: Math.min(count(it.earned), count(it.marks)),
+      picks: picks(it.picks),
+      answers: texts(it.answers),
+    })),
+  };
 }
 
 // Merge onto defaults so a partial or hand-edited object never has missing
@@ -230,6 +274,7 @@ function normalizeClean(data) {
   out.lastDay = dayOrNull(out.lastDay);
   out.answersTodayDay = dayOrNull(out.answersTodayDay);
   out.misses = Array.isArray(data.misses) ? data.misses.map(normalizeMiss).filter(Boolean).slice(0, MISS_LOG_MAX) : [];
+  out.mocks = Array.isArray(data.mocks) ? data.mocks.map(normalizeMock).filter(Boolean).slice(0, MOCK_LOG_MAX) : [];
   out.misconceptionLog = Array.isArray(data.misconceptionLog) ? data.misconceptionLog.map(normalizeMisconception).filter(Boolean).slice(0, MISCONCEPTION_LOG_MAX) : [];
   if (!Number.isFinite(out.savedAt)) delete out.savedAt;
   if (!Number.isFinite(out.resetAt)) delete out.resetAt;
@@ -255,6 +300,7 @@ function hasHistory(s) {
   return !!s && (count(s.totalAnswered) > 0 || !!s.lastDay || count(s.streak) > 0
     || (isPlainObject(s.srs) && Object.keys(s.srs).length > 0)
     || (Array.isArray(s.misses) && s.misses.length > 0)
+    || (Array.isArray(s.mocks) && s.mocks.length > 0)
     || (isPlainObject(s.labNotes) && Object.keys(s.labNotes).length > 0));
 }
 
@@ -356,8 +402,8 @@ function importJSON(text) {
 }
 
 const api = {
-  KEY, CURRENT_VERSION, MIGRATIONS, NEWER_VERSION_MESSAGE, MISCONCEPTION_LOG_MAX, MISS_LOG_MAX,
-  defaultState, probe, migrate, normalize, load, readRaw, save,
+  KEY, CURRENT_VERSION, MIGRATIONS, NEWER_VERSION_MESSAGE, MISCONCEPTION_LOG_MAX, MISS_LOG_MAX, MOCK_LOG_MAX,
+  defaultState, probe, migrate, normalize, normalizeMock, load, readRaw, save,
   exportJSON, importJSON, validateImport,
   isBlank, holdsProgress, outranks, isFromNewerVersion,
 };

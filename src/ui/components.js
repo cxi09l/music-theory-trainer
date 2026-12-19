@@ -227,6 +227,28 @@ function pitchMeter(targetName, options) {
   return wrap;
 }
 
-const api = { el, escapeHtml, clear, announce, ensureLiveRegion, focus, cardButton, button, playButton, openExplainerModal, closeModals, pitchMeter };
+// One row of a score breakdown: ✓ all right, ✗ none right, • some.
+function scoreRow(title, got, total) {
+  const all = got === total;
+  const mark = all ? "✓" : got === 0 ? "✗" : "•";
+  const cls = all ? "ok" : got === 0 ? "bad" : "part";
+  return el(`<div class="breakdown-row ${cls}"><span class="breakdown-mark" aria-hidden="true">${mark}</span>`
+    + `<span class="breakdown-title">${title}</span><span class="breakdown-score">${got}/${total}</span></div>`);
+}
+
+// A note offering to pick up an interrupted session. `actions` are
+// [label, onClick, className?] triples, laid out in one row.
+function resumeBox(heading, line, actions) {
+  const panel = el(`<div class="why-box resume-box" role="note">
+      <p style="margin:0 0 8px"><strong>▶ ${heading}</strong></p>
+      <p style="margin:0 0 10px">${line}</p>
+    </div>`);
+  const row = el(`<div class="button-row"></div>`);
+  actions.forEach(([label, onClick, className]) => row.appendChild(button(label, onClick, { className: className || "" })));
+  panel.appendChild(row);
+  return panel;
+}
+
+const api = { el, escapeHtml, clear, announce, ensureLiveRegion, focus, cardButton, button, playButton, openExplainerModal, closeModals, pitchMeter, scoreRow, resumeBox };
 
 export default api;

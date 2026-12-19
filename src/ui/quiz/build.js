@@ -22,15 +22,18 @@ const { IDK_TEXT } = answerModes;
 // `onResult(correct, detail)` is called when they press "Check answer". With
 // task.liveValidate on, each note outside the target set is flagged red as it
 // is placed. A task with a `check` spec is graded by staff-check.js, which
-// marks where each error is. Returns a teardown that destroys the editor.
-function renderBuildTask(view, q, C, ctx, onResult) {
+// marks where each error is. `opts.quiet` (a mock paper) shows neither, and
+// the button submits rather than checks. Returns a teardown that destroys the
+// editor.
+function renderBuildTask(view, q, C, ctx, onResult, lockPlayback, opts) {
   const task = q.buildTask;
   const SE = staffEditor;
+  const quiet = !!(opts && opts.quiet);
   const gradeOpts = { spelling: task.spelling, ignoreOctave: task.ignoreOctave, ordered: task.ordered };
 
   const panel = C.el(`<div class="build-panel"></div>`);
   const editor = SE.create(Object.assign({}, task, {
-    onChange: task.liveValidate
+    onChange: task.liveValidate && !quiet
       ? function (notes) { editor.setValidity(SE.slotValidity(notes, task.target, gradeOpts)); }
       : null,
   }));
@@ -38,13 +41,13 @@ function renderBuildTask(view, q, C, ctx, onResult) {
   const stopPiano = task.piano === false ? function () {} : buildFromPiano(panel, editor, task, C, ctx);
 
   const actionRow = C.el(`<div class="build-actions"></div>`);
-  const checkBtn = C.button("Check answer", function () {
+  const checkBtn = C.button(quiet ? "Submit answer" : "Check answer", function () {
     if (!task.check) {
       onResult(SE.grade(editor.getNotes(), task.target, gradeOpts), null);
       return;
     }
     const result = staffCheck.check(task.check, editor.getModel());
-    editor.setMarks(result.correct ? null : result.marks, result.message);
+    if (!quiet) editor.setMarks(result.correct ? null : result.marks, result.message);
     onResult(result.correct, result.message || null);
   });
   actionRow.appendChild(checkBtn);

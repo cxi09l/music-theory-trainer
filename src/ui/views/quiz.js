@@ -216,7 +216,7 @@ function render(main, ctx, arg) {
   let score = resuming ? Math.max(0, saved.score | 0) : 0;
   let questionStart = ctx.now();
   let activeStopMic = null; // teardown for the current question's mic, if any
-  let activeKeyHandler = null; // document keydown listener for number-key answers
+  let activeKeyHandler = null; // detaches the number-key listener
   // True while there's a live, resumable session to protect - cleared once
   // finish() runs (it clears the resume snapshot itself), so the leaving cue
   // never fires for a completed session's summary screen.
@@ -242,7 +242,7 @@ function render(main, ctx, arg) {
   }
 
   function detachKeyHandler() {
-    if (activeKeyHandler) { document.removeEventListener("keydown", activeKeyHandler); activeKeyHandler = null; }
+    if (activeKeyHandler) { activeKeyHandler(); activeKeyHandler = null; }
   }
 
   // Saved at the start of each question and again as soon as an answer is
@@ -385,19 +385,8 @@ function render(main, ctx, arg) {
     // Keyboard shortcuts: 1-9 pick a choice while unanswered (only for standard
     // choice questions). The listener lives on `document`, not the view element,
     // because focus is rarely on the view — a listener there would never fire.
-    function onKeydown(e) {
-      if (answered) return;
-      if (e.target && /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) return;
-      const n = parseInt(e.key, 10);
-      if (n >= 1 && n <= choiceButtons.length) {
-        e.preventDefault();
-        const btn = choiceButtons[n - 1];
-        reveal(btn._choice === q.answer ? "correct" : "wrong", btn);
-      }
-    }
     if (mode.numberKeys) {
-      activeKeyHandler = onKeydown;
-      document.addEventListener("keydown", onKeydown);
+      activeKeyHandler = modes.numberKeys(choiceButtons, (btn) => reveal(btn._choice === q.answer ? "correct" : "wrong", btn));
     }
 
     function reveal(kind, pickedBtn, scoreDetail, quality) {
@@ -507,16 +496,7 @@ function render(main, ctx, arg) {
     if (rows.length) {
       const card = C.el(`<div class="card"><h2 class="card-title">By topic</h2></div>`);
       const list = C.el(`<div class="breakdown"></div>`);
-      rows.forEach((r) => {
-        const all = r.correct === r.total;
-        const mark = all ? "✓" : r.correct === 0 ? "✗" : "•";
-        const cls = all ? "ok" : r.correct === 0 ? "bad" : "part";
-        const item = C.el(`<div class="breakdown-row ${cls}">`
-          + `<span class="breakdown-mark" aria-hidden="true">${mark}</span>`
-          + `<span class="breakdown-title">${r.title}</span>`
-          + `<span class="breakdown-score">${r.correct}/${r.total}</span></div>`);
-        list.appendChild(item);
-      });
+      rows.forEach((r) => list.appendChild(C.scoreRow(r.title, r.correct, r.total)));
       card.appendChild(list);
       // Point weak topics at their next practice.
       const weak = rows.filter((r) => r.correct < r.total);

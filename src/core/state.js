@@ -191,6 +191,16 @@ function create(opts) {
     return counts;
   }
 
+  // Keep a finished mock paper (core/mock.js record), newest first. It
+  // touches neither the SRS nor the answer totals.
+  function recordMock(entry) {
+    const record = storage.normalizeMock(entry);
+    if (!record) return;
+    state.mocks = [record].concat(state.mocks).slice(0, storage.MOCK_LOG_MAX);
+    persist();
+    notify();
+  }
+
   function saveLabNote(labId, note) {
     const prediction = (note.prediction || "").trim();
     const observation = (note.observation || "").trim();
@@ -212,7 +222,7 @@ function create(opts) {
 
   return {
     get, settings, srsMap, cardFor, subscribe,
-    setSetting, recordAnswer, recordSessionDay, doneToday, recordMiss, saveLabNote,
+    setSetting, recordAnswer, recordSessionDay, doneToday, recordMiss, recordMock, saveLabNote,
     restore, reset, hydrate, exportJSON,
     get storageOK() { return storageOK; },
     get saveOK() { return saveOK; },

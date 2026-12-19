@@ -45,6 +45,7 @@ const APP_ICONS = {
   aural: ICONS.ear,
   reference: `<path d="M5 5.5c3-.7 5.3-.2 7 1.4v12c-1.7-1.6-4-2.1-7-1.4v-12Z"/><path d="M19 5.5c-3-.7-5.3-.2-7 1.4v12c1.7-1.6 4-2.1 7-1.4v-12Z"/>`,
   progress: `<path d="M4 19V9"/><path d="M10 19V5"/><path d="M16 19v-7"/><path d="M22 19V3"/><path d="m4 12 6-4 6 2 6-5"/>`,
+  mock: `<rect x="5" y="3" width="14" height="18" rx="1.5"/><path d="M8.5 8h7"/><path d="M8.5 12h7"/><path d="M8.5 16h4"/>`,
 };
 
 // A topic's id normally encodes its category well enough on its own, except

@@ -13,7 +13,7 @@
  */
 import answerModes from "./answer-modes.js";
 
-const { stripTags, choiceControls, missVerdict, IDK_TEXT } = answerModes;
+const { stripTags, choiceControls, numberKeys, missVerdict, IDK_TEXT } = answerModes;
 
 const FEEDBACK_CLASS = { correct: "good", wrong: "bad", idk: "idk" };
 
@@ -24,11 +24,7 @@ function mount(view, q, C, ctx, reveal) {
   const picked = [];
   const panel = C.el(`<div class="extract-panel"></div>`);
   view.appendChild(panel);
-  let onKey = null;
-
-  function detachKeys() {
-    if (onKey) { document.removeEventListener("keydown", onKey); onKey = null; }
-  }
+  let detachKeys = () => {};
 
   function finish() {
     const right = picked.filter((p, i) => p === parts[i].answer).length;
@@ -51,15 +47,7 @@ function mount(view, q, C, ctx, reveal) {
     panel.appendChild(box);
     C.focus(ask);
 
-    onKey = function (e) {
-      if (e.target && /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) return;
-      const n = parseInt(e.key, 10);
-      if (n >= 1 && n <= buttons.length) {
-        e.preventDefault();
-        buttons[n - 1].click();
-      }
-    };
-    document.addEventListener("keydown", onKey);
+    detachKeys = numberKeys(buttons, (b) => b.click());
 
     function answer(choice, btn) {
       detachKeys();
@@ -92,7 +80,7 @@ function mount(view, q, C, ctx, reveal) {
   }
 
   show(0);
-  return { stop: detachKeys, choiceButtons: [], idkBtn: null };
+  return { stop: () => detachKeys(), choiceButtons: [], idkBtn: null };
 }
 
 const mode = answerModes.register({

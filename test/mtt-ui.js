@@ -20,6 +20,7 @@ import takes from "../src/ui/quiz/takes.js";
 import performedMode from "../src/ui/quiz/performed.js";
 import quizView from "../src/ui/views/quiz.js";
 import placementView from "../src/ui/views/placement.js";
+import mockView from "../src/ui/views/mock.js";
 import explainers from "../src/ui/explainers/registry.js";
 import explainerView from "../src/ui/views/explainer.js";
 import playgroundView from "../src/ui/views/playground.js";
@@ -40,7 +41,7 @@ export default {
     icons, components, keyboard, curriculumDashboard, gradeSuggestion, labVisuals, lab, router,
     answerModes, pianoCapture, takes, performedMode, explainers,
     views: {
-      data: dataView, home: homeView, learn: learnView, quiz: quizView, placement: placementView,
+      data: dataView, home: homeView, learn: learnView, quiz: quizView, placement: placementView, mock: mockView,
       explainer: explainerView, playground: playgroundView, progress: progressView,
       reference: referenceView, aural: auralView,
     },
