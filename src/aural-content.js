@@ -147,7 +147,7 @@
   }
 
   // Build a targets array for a sequence micTask.
-  // Each entry: { midi, name, staffHtml } — quiz.js uses staffHtml to show the
+  // Each entry: { midi, name, staffHtml } — ui/quiz/mic-sequence.js uses staffHtml to show the
   // current note to sing and midi/name for pitch comparison and meter label.
   // useFlats should be true for flat keys so note names spell correctly
   // (e.g. "B♭4" not "A♯4") in the Expected and You-sang feedback rows.
@@ -286,8 +286,8 @@
     return Math.round(total * beatSec * 1000 + 350);
   }
 
-  // micTask payload for a tap-the-pulse interaction (quiz.js type "pulse"). The
-  // pulse plays via `playFn`; quiz.js captures taps and grades stability, tempo,
+  // micTask payload for a tap-the-pulse interaction (answer mode "pulse"). The
+  // pulse plays via `playFn`; ui/quiz/pulse-tap.js captures taps and grades stability, tempo,
   // and downbeat accents through MTT.rhythmGrade.gradeTaps.
   function buildPulseMicTask(beatsPerBar, bars, beatSec, notes, velocities, gradeAccents) {
     return {
@@ -300,9 +300,9 @@
     };
   }
 
-  // micTask payload for a clap-back interaction (quiz.js type "clap"). The target
+  // micTask payload for a clap-back interaction (answer mode "clap"). The target
   // rhythm plays via the question's top-level `audio` (so the match-the-notation
-  // fallback still hears it when no mic is available); quiz.js detects the clapped
+  // fallback still hears it when no mic is available); ui/quiz/clap.js detects the clapped
   // onsets and grades the inter-onset intervals against `targetIOIs` (in ms). The
   // final note carries no following onset, so only the gaps between notes count.
   function buildClapMicTask(durations, beatSec, beatsPerBar) {
@@ -449,7 +449,7 @@
   // Multi-phrase echo generator: presents PHRASE_COUNT distinct phrases in
   // sequence, matching the real exam-board exam format where the examiner plays
   // three different phrases and the candidate sings each one back immediately.
-  // quiz.js renders these one at a time via the "multiEcho" mic task type.
+  // ui/quiz/multi-echo.js renders these one at a time (mic task type "multiEcho").
   const ECHO_PHRASE_COUNT = 3;
   function multiEchoMelodyQuestion(rng, specKey, copy) {
     const beatSec = 0.55;
