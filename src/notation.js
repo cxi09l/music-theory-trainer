@@ -19,6 +19,7 @@
  *                             { svg, width, height, heads, columnX, diatonicAt }
  *                             for the first stave, in viewBox units
  *   noteName(note)         -> "F#4"
+ *   isDynamicLetters(text) -> true for p, mf, sfz...; false for words
  *   keyboardHTML(midiSet)  -> read-only one-octave keyboard SVG
  *
  * @typedef {{ letter: string, accidental: number, octave: number,
@@ -153,12 +154,16 @@
       let t = columnText(col, lowest && spec.figures ? spec.figures[i] : null);
       if (tupletCols.has(i)) t += " (" + tupletCols.get(i) + ")";
       items.push(t);
-      if (styles[i] && i < columns.length - 1) items.push(BAR_STYLE[styles[i]].looks);
-      else if (bars.has(i) && i < columns.length - 1) items.push("bar line");
+      if (i === columns.length - 1) return;
+      if (styles[i]) items.push(BAR_STYLE[styles[i]].looks);
+      else if (bars.has(i)) items.push("bar line");
     });
     if (first && spec.endBar) items.push(BAR_STYLE[spec.endBar].looks);
     return items.join(", ");
   }
+
+  const span = (a, b) => "notes " + (a + 1) + "-" + (b + 1);
+  const isDynamicLetters = (text) => /^[pmfrsz]+$/.test(text);
 
   // "Treble clef, key signature 2 sharps. Notes: D4, F#4, A4."
   function describeStave(spec) {
@@ -183,13 +188,12 @@
       parts.push("Notes: " + voiceText(voices[0], spec, true, true));
     }
     if (spec.beams && spec.beams.length) {
-      parts.push("Beamed groups: " + spec.beams.map(([a, b]) => "notes " + (a + 1) + "-" + (b + 1)).join(", "));
+      parts.push("Beamed groups: " + spec.beams.map(([a, b]) => span(a, b)).join(", "));
     }
     spans(spec).forEach((s) => parts.push(s));
     return parts.join(". ") + ".";
   }
 
-  const span = (a, b) => "notes " + (a + 1) + "-" + (b + 1);
   function spans(spec) {
     const out = [];
     (spec.slurs || []).forEach(([a, b]) => out.push("A curved line joins " + span(a, b)));
@@ -328,7 +332,7 @@
         .setVerticalJustification(VF.Annotation.VerticalJustify.TOP), 0);
     }
     if (head.dynamic) {
-      const letters = /^[pmfrsz]+$/.test(head.dynamic);
+      const letters = isDynamicLetters(head.dynamic);
       note.addModifier(new VF.Annotation(head.dynamic).setFont("Academico", letters ? 16 : 14, letters ? "bold" : "normal", "italic")
         .setVerticalJustification(VF.Annotation.VerticalJustify.BOTTOM), 0);
     }
@@ -421,9 +425,11 @@
     })));
     const figureRows = Math.max(0, ...(spec.figures || []).map((f) => (f ? f.length : 0)));
     const heads = columns.flatMap((cols) => cols.map((col) => col[0]));
-    const signAbove = heads.some((h) => h.ornament || h.mark || h.text || h.articulation === "fermata")
-      || (spec.ottava || []).length || (spec.voltas || []).length ? 2.5 : 0;
-    const signBelow = heads.some((h) => h.dynamic) || (spec.hairpins || []).length || (spec.pedal || []).length ? 3 : 0;
+    const hasAbove = heads.some((h) => h.ornament || h.mark || h.text || h.articulation === "fermata")
+      || !!(spec.ottava || []).length || !!(spec.voltas || []).length;
+    const hasBelow = heads.some((h) => h.dynamic) || !!(spec.hairpins || []).length || !!(spec.pedal || []).length;
+    const signAbove = hasAbove ? 2.5 : 0;
+    const signBelow = hasBelow ? 3 : 0;
     return {
       spec, clef, sig, columns, notes, voices, extras,
       above: Math.max(3.5, -hi + 3.5) + signAbove, below: Math.max(3.5, lo - 4 + 3.5) + figureRows * 1.6 + signBelow,
@@ -638,7 +644,7 @@
 
   const api = {
     staff, staffHTML, describe, hydrate, autoHydrate, load, isReady, render,
-    noteName, keyboardHTML,
+    noteName, keyboardHTML, isDynamicLetters,
   };
 
   global.MTT = global.MTT || {};

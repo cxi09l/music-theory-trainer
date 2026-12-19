@@ -45,10 +45,21 @@
   // note/pitch, so a distractor that is the same pitch class as the answer
   // (e.g. F# when the answer is Gb) is never offered as a "wrong" choice.
   function choices(rng, correct, distractors, n = 4, { excludeEnharmonic = false } = {}) {
-    let candidates = [...new Set(distractors)].filter((d) => d !== correct);
-    if (excludeEnharmonic) candidates = candidates.filter((d) => !M.sameSound(d, correct));
-    const pool = rng.shuffle(candidates);
-    return rng.shuffle([correct, ...pool.slice(0, n - 1)]);
+    const candidates = excludeEnharmonic ? distractors.filter((d) => !M.sameSound(d, correct)) : distractors;
+    return tieredChoices(rng, correct, [candidates], n);
+  }
+
+  // Up to n - 1 distractors taken tier by tier, so the first tiers (the closest
+  // relatives of the answer) are used up before the later ones are touched.
+  function tieredChoices(rng, correct, tiers, n = 4) {
+    const out = [];
+    for (const tier of tiers) {
+      for (const d of rng.shuffle([...new Set(tier)].filter((x) => x !== correct))) {
+        if (out.length >= n - 1) break;
+        if (out.indexOf(d) === -1) out.push(d);
+      }
+    }
+    return rng.shuffle([correct, ...out]);
   }
 
   function staffBlock(spec) {
@@ -1702,25 +1713,11 @@
   });
 
   const LANG_NAME = { "It.": "Italian", "Fr.": "French", "Ger.": "German", "Lat.": "Latin" };
-  const termsUpTo = (maxLvl) => (maxLvl ? TERMS.filter((x) => x.lvl <= maxLvl) : TERMS);
+  const termsUpTo = (maxLvl) => TERMS.filter((x) => x.lvl <= maxLvl);
   const groupsOf = (t) => [].concat(t.same || []);
   const synonyms = (a, b) => a === b || a.meaning === b.meaning || groupsOf(a).some((g) => groupsOf(b).indexOf(g) !== -1);
 
-  // Up to n - 1 distractors taken tier by tier, so the first tiers (the closest
-  // relatives of the answer) are used up before the later ones are touched.
-  function tieredChoices(rng, correct, tiers, n = 4) {
-    const out = [];
-    for (const tier of tiers) {
-      for (const d of rng.shuffle([...new Set(tier)])) {
-        if (out.length >= n - 1) break;
-        if (d !== correct && out.indexOf(d) === -1) out.push(d);
-      }
-    }
-    return rng.shuffle([correct, ...out]);
-  }
-
-  // Same job and language first (French tempo words beside French tempo
-  // words), then the same job in any language, then anything at the level.
+  // Closest relatives first: French tempo words beside French tempo words.
   function relatedTerms(t, pool) {
     const others = pool.filter((x) => !synonyms(x, t));
     return [
@@ -1737,7 +1734,7 @@
     const m = /^(.*?) \((.+)\)$/.exec(t.term);
     let word = t.term;
     if (m) {
-      if (/^[pmfsz]+$/.test(m[1])) return m[1];
+      if (N.isDynamicLetters(m[1])) return m[1];
       word = /\.$|^mouvt$/.test(m[2]) ? m[2] : m[1];
     }
     return t.cat === "tempo" ? word : word[0].toLowerCase() + word.slice(1);
@@ -1768,9 +1765,7 @@
   // dynamics below the stave, words above.
   const CONTEXT_CATS = ["tempo", "tempochange", "dynamics", "articulation", "expression"];
   function termInContextQuestion(rng, t, pool) {
-    const start = M.fromDiatonic(M.diatonic(M.spelled("E", 0, 4)) + rng.int(0, 5));
-    const dir = rng.bool() ? 1 : -1;
-    const notes = [0, 1, 2, 1].map((s) => M.fromDiatonic(M.diatonic(start) + dir * s));
+    const notes = phrase(rng, 4);
     const mark = writtenForm(t);
     notes[0] = Object.assign({}, notes[0], t.cat === "dynamics" ? { dynamic: mark } : { text: mark });
     const spec = { clef: "treble", timeSignature: "4/4", notes };
@@ -1782,6 +1777,11 @@
     });
   }
 
+  const RANKS = {
+    pace: { low: "slowest", high: "fastest", order: "From slow to fast" },
+    loud: { low: "quietest", high: "loudest", order: "From quiet to loud" },
+  };
+
   // "Which is the slowest?": four terms of four different ranks.
   function extremeQuestion(rng, pool, key) {
     const ranked = pool.filter((x) => x[key]);
@@ -1791,9 +1791,8 @@
     const options = rng.shuffle([...byRank.values()]).slice(0, 4).sort((a, b) => a[key] - b[key]);
     const low = rng.bool();
     const answer = low ? options[0] : options[options.length - 1];
-    const word = key === "pace" ? (low ? "slowest" : "fastest") : (low ? "quietest" : "loudest");
-    const order = (key === "pace" ? "From slow to fast" : "From quiet to loud") + ": "
-      + options.map((x) => `<b>${x.term}</b> (${x.meaning})`).join(", ") + ".";
+    const word = low ? RANKS[key].low : RANKS[key].high;
+    const order = RANKS[key].order + ": " + options.map((x) => `<b>${x.term}</b> (${x.meaning})`).join(", ") + ".";
     return {
       prompt: `Which of these is the <b>${word}</b>?`,
       choices: rng.shuffle(options.map((x) => x.term)),
@@ -1815,21 +1814,20 @@
     return termMeaningQuestion(rng, t, pool);
   }
 
-  // Signs drawn on the staff. `looks` is how the sign appears, for answers
-  // that must not name it.
-  const step = (from, n) => M.fromDiatonic(M.diatonic(from) + n);
-  const phrase = (rng, n, extra) => {
-    const start = M.fromDiatonic(M.diatonic(M.spelled("E", 0, 4)) + rng.int(0, 5));
+  function phrase(rng, n, extra) {
+    const start = diatonicShift(M.spelled("E", 0, 4), rng.int(0, 5));
     const dir = rng.bool() ? 1 : -1;
-    return Array.from({ length: n }, (_, i) => Object.assign(step(start, dir * [0, 1, 2, 1, 0, 1][i]), extra ? extra(i) : {}));
-  };
+    return Array.from({ length: n }, (_, i) => Object.assign(diatonicShift(start, dir * [0, 1, 2, 1, 0, 1][i]), extra ? extra(i) : {}));
+  }
+  const articulated = (articulation, every = 1) => (rng) =>
+    ({ clef: "treble", notes: phrase(rng, 4, (i) => (i % every === 0 ? { articulation } : {})) });
   const SIGNS = [
     { id: "staccato", name: "staccato", lvl: 1, meaning: "play the notes short and detached",
       note: "Italian for 'detached'. The dot shortens the sound, not the beat: the next note still starts on time.",
-      spec: (rng) => ({ clef: "treble", notes: phrase(rng, 4, () => ({ articulation: "staccato" })) }) },
+      spec: articulated("staccato") },
     { id: "accent", name: "accent", lvl: 1, meaning: "play the note with extra emphasis",
       note: "From Latin <i>accentus</i>, 'added to the song': the wedge opens like a small hairpin, a burst of extra weight that dies away.",
-      spec: (rng) => ({ clef: "treble", notes: phrase(rng, 4, (i) => (i === 0 || i === 2 ? { articulation: "accent" } : {})) }) },
+      spec: articulated("accent", 2) },
     { id: "slur", name: "slur", lvl: 1, meaning: "play the notes smoothly, joined in one gesture",
       note: "A slur joins <b>different</b> notes into one smooth gesture: one bow stroke for strings, one breath for wind, legato for keyboard. A tie looks the same but joins two notes of the <b>same</b> pitch.",
       spec: (rng) => ({ clef: "treble", notes: phrase(rng, 4), slurs: [[0, 3]] }) },
@@ -1847,13 +1845,13 @@
       spec: (rng) => ({ clef: "treble", timeSignature: "2/4", barlines: [1], startBar: "repeat-begin", endBar: "repeat-end", notes: phrase(rng, 4) }) },
     { id: "tenuto", name: "tenuto", lvl: 2, meaning: "hold each note for its full value, with slight weight",
       note: "Italian for 'held'. The line asks for the whole length of the note, the opposite of staccato's dot.",
-      spec: (rng) => ({ clef: "treble", notes: phrase(rng, 4, () => ({ articulation: "tenuto" })) }) },
+      spec: articulated("tenuto") },
     { id: "fermata", name: "pause (fermata)", lvl: 2, meaning: "hold the note longer than its written value",
       note: "Italian <i>fermata</i>, 'stop'. How long is the performer's choice; in concertos it once marked where the soloist improvised a cadenza.",
       spec: (rng) => {
         const notes = phrase(rng, 4);
         notes[3] = Object.assign({}, notes[3], { duration: "h", articulation: "fermata" });
-        return { clef: "treble", timeSignature: "4/4", notes: notes.slice(0, 3).concat([notes[3]]) };
+        return { clef: "treble", timeSignature: "4/4", notes };
       } },
     { id: "voltas", name: "first- and second-time bars", lvl: 2, meaning: "on the repeat, skip the 1st-time bar and play the 2nd-time bar",
       note: "From Italian <i>prima volta</i> and <i>seconda volta</i>, 'first time' and 'second time': two endings for one repeated passage.",
@@ -1861,25 +1859,25 @@
         const n = phrase(rng, 4);
         const end = Object.assign({}, n[0], { duration: "h" });
         return { clef: "treble", timeSignature: "2/4", barlines: [1, 3], barStyles: { 3: "repeat-end" }, endBar: "final",
-          voltas: [[2, 3, "1."], [4, 4, "2.", true]], notes: [n[0], n[1], n[2], n[3], end] };
+          voltas: [[2, 3, "1."], [4, 4, "2.", true]], notes: [...n, end] };
       } },
     { id: "pedal", name: "pedal marking", lvl: 2, meaning: "press the sustaining pedal, releasing where the bracket ends",
       note: "The right pedal lifts every damper, so strings keep sounding after the keys are released. <i>Ped.</i> marks where it goes down; the end of the bracket (or an asterisk) where it comes up.",
       spec: (rng) => {
         const root = pick(rng, [["C", 4], ["D", 4], ["F", 4], ["G", 4]]);
-        const triad = (l, o) => { const r = M.spelled(l, 0, o); return [r, step(r, 2), step(r, 4)]; };
-        const a = triad(root[0], root[1]);
-        return { clef: "treble", notes: [a, a.map((x) => step(x, 1)), a.map((x) => step(x, -1)), a], pedal: [[0, 3]] };
+        const r = M.spelled(root[0], 0, root[1]);
+        const a = [r, diatonicShift(r, 2), diatonicShift(r, 4)];
+        return { clef: "treble", notes: [a, a.map((x) => diatonicShift(x, 1)), a.map((x) => diatonicShift(x, -1)), a], pedal: [[0, 3]] };
       } },
     { id: "staccatissimo", name: "staccatissimo", lvl: 3, meaning: "play the notes very short and detached",
       note: "<i>Staccato</i> with the superlative '-issimo': the wedge asks for even shorter notes than the dot.",
-      spec: (rng) => ({ clef: "treble", notes: phrase(rng, 4, () => ({ articulation: "staccatissimo" })) }) },
+      spec: articulated("staccatissimo") },
     { id: "marcato", name: "marcato", lvl: 3, meaning: "play the note with a strong accent, stronger than >",
       note: "Italian for 'marked'. The upright wedge is a heavier accent than the sideways one.",
-      spec: (rng) => ({ clef: "treble", notes: phrase(rng, 4, (i) => (i % 2 === 0 ? { articulation: "marcato" } : {})) }) },
+      spec: articulated("marcato", 2) },
     { id: "ottava", name: "8va (ottava)", lvl: 3, meaning: "play an octave higher than written",
       note: "Short for <i>all'ottava</i>, 'at the octave'. It spares the reader a ladder of ledger lines; the line shows how far it lasts. Below the notes (<i>8vb</i>) it means an octave lower.",
-      spec: (rng) => ({ clef: "treble", notes: phrase(rng, 4).map((n) => step(n, 3)), ottava: [[0, 3]] }) },
+      spec: (rng) => ({ clef: "treble", notes: phrase(rng, 4).map((n) => diatonicShift(n, 3)), ottava: [[0, 3]] }) },
   ];
 
   // Two crotchet-minim bars with a curve between bars: a tie (same pitch) or a
@@ -1887,7 +1885,7 @@
   function tieSpec(rng, slur) {
     const n = phrase(rng, 3);
     const held = Object.assign({}, n[1], { duration: "h" });
-    const next = slur ? step(n[1], 1) : n[1];
+    const next = slur ? diatonicShift(n[1], 1) : n[1];
     return {
       clef: "treble", timeSignature: "3/4", barlines: [1],
       notes: [n[0], slur ? held : Object.assign(held, { tieToNext: true }), next, Object.assign({}, n[2], { duration: "h" })],
@@ -1928,19 +1926,20 @@
     }
     const spec = s.spec(rng);
     const named = roll < 0.7;
+    const field = named ? "name" : "meaning";
     const ask = named ? "What is the sign marked on this music called?" : "What does the sign marked on this music tell the player?";
     return {
       prompt: ask + staffBlock(spec),
       a11yText: a11y(ask, spec),
-      choices: choices(rng, named ? s.name : s.meaning, pool.map((x) => (named ? x.name : x.meaning))),
-      answer: named ? s.name : s.meaning,
+      choices: choices(rng, s[field], pool.map((x) => x[field])),
+      answer: s[field],
       explanation: signLabel(s),
     };
   }
 
   function termsAndSigns(grade) {
     return QM([
-      Q(`terminology.terms.g${grade}`, `Recognise Grade ${grade} terms`, "terminology", "recognise", grade, (rng) => termQuestion(rng, grade < 5 ? grade : 0)),
+      Q(`terminology.terms.g${grade}`, `Recognise Grade ${grade} terms`, "terminology", "recognise", grade, (rng) => termQuestion(rng, grade)),
       Q(`terminology.signs.g${grade}`, `Read Grade ${grade} signs`, "terminology", "recognise", grade, (rng) => signQuestion(rng, grade)),
     ], (rng) => (rng.bool(0.6) ? 0 : 1));
   }
@@ -3061,7 +3060,7 @@
     { term: "Order of flats", def: "B♭ E♭ A♭ D♭ G♭ C♭ F♭ - the order of sharps reversed" },
   ];
 
-  const glossary = (list) => list.map((t) => ({ term: t.term, def: cap(t.meaning) + ". " + t.note }));
+  const glossary = (list, key = "term") => list.map((t) => ({ term: t[key], def: cap(t.meaning) + ". " + t.note }));
   const termsBy = (cat) => glossary(TERMS.filter((t) => t.cat === cat && (t.lang === "It." || t.lang === "Lat.")));
   const termsIn = (lang) => glossary(TERMS.filter((t) => t.lang === lang));
 
@@ -3168,7 +3167,7 @@
       note: "Small words that modify the terms around them: <i>poco rit.</i>, <i>molto cresc.</i>, <i>Allegro ma non troppo</i>.",
       items: termsBy("qualifier") },
     { id: "signs", group: "Tempo & expression", title: "Signs", type: "glossary",
-      items: SIGNS.map((x) => ({ term: x.name, def: cap(x.meaning) + ". " + x.note })) },
+      items: glossary(SIGNS, "name") },
     { id: "ornaments", group: "Tempo & expression", title: "Ornaments", type: "glossary",
       note: "Ornaments are relics of the harpsichord, whose plucked strings decay at once and cannot swell. Players alternated notes rapidly to keep a long note alive and to mark important beats - decoration the performer once improvised. The piano sustains by itself, so ornaments survive today as purely expressive gestures.",
       items: ORNAMENTS.map((o) => ({ term: o.name, def: o.desc + (o.ety ? ` (${o.ety})` : ` (also called ${o.alias})`) })) },
@@ -3199,7 +3198,7 @@
       choices, pick, staffBlock, noteValueGlyph,
       buildNoteQuestion, buildTonicTriadQuestion, buildIntervalAboveQuestion,
       buildHarmonicSeventhQuestion, buildDominantSeventhQuestion,
-      terms: TERMS, signs: SIGNS, synonyms,
+      terms: Object.freeze(TERMS), signs: Object.freeze(SIGNS), synonyms,
     },
   };
 
