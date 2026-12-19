@@ -12,16 +12,18 @@ function flatWithCols(columns) {
   return out;
 }
 
+// The last field says whether the task builds a chord, whose column takes
+// extra notes from a click or a piano.
 const GENERATORS = [
-  ["buildNoteQuestion", (r) => H.buildNoteQuestion(r)],
-  ["buildTonicTriadQuestion", (r) => H.buildTonicTriadQuestion(r, 2)],
-  ["buildIntervalAboveQuestion", (r) => H.buildIntervalAboveQuestion(r, 3)],
-  ["buildHarmonicSeventhQuestion", (r) => H.buildHarmonicSeventhQuestion(r)],
-  ["buildDominantSeventhQuestion", (r) => H.buildDominantSeventhQuestion(r, ["C", "G", "F", "D"])],
+  ["buildNoteQuestion", (r) => H.buildNoteQuestion(r), false],
+  ["buildTonicTriadQuestion", (r) => H.buildTonicTriadQuestion(r, 2), true],
+  ["buildIntervalAboveQuestion", (r) => H.buildIntervalAboveQuestion(r, 3), false],
+  ["buildHarmonicSeventhQuestion", (r) => H.buildHarmonicSeventhQuestion(r), false],
+  ["buildDominantSeventhQuestion", (r) => H.buildDominantSeventhQuestion(r, ["C", "G", "F", "D"]), true],
 ];
 
 describe("content - build-task generators", () => {
-  for (const [name, gen] of GENERATORS) {
+  for (const [name, gen, chord] of GENERATORS) {
     it(`${name} produces valid, solvable build tasks`, () => {
       const r = rng.create("build-" + name);
       for (let i = 0; i < 60; i++) {
@@ -54,8 +56,6 @@ describe("content - build-task generators", () => {
           }
         });
 
-        // Only a chord column takes extra notes, from a click or a piano.
-        const chord = bt.editableCols.some((c) => bt.columns[c].length > 1);
         expect(bt.resizable).toBe(chord);
 
         // The target grades itself as correct under its own policy.
