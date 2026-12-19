@@ -9,10 +9,51 @@ import M from "../../../music.js";
 import helpers from "../../helpers.js";
 import chordsData from "../../data/chords.js";
 import auralHelpers from "../helpers.js";
+import stimulus from "../stimulus.js";
+import performance from "../performance.js";
 
-const { pick, stack, placeFrom } = helpers;
-const { auralAudio: audio, later, auralChoices: choices } = auralHelpers;
+const { pick, placeFrom } = helpers;
+const { auralAudio: audio, auralChoices: choices } = auralHelpers;
 const { CADENCES } = chordsData;
+const S = stimulus;
+
+function meta(stage, stim) {
+  const source = stim ? stim.source : { kind: "generated" };
+  return { stimulus: { class: "contextual", stage, source: source.kind,
+    excerptId: source.kind === "excerpt" ? source.excerpt.id : undefined } };
+}
+
+// The key chord, a pause, then the passage: the order in which a cadence
+// question is presented, so the key is set before the phrase begins.
+function withKeyChord(tonicChord, stim, perf) {
+  const rendered = performance.render(stim.score, perf);
+  const lead = [{ at: 0, beats: 1.1, notes: tonicChord, vel: 0.6, sound: 1 }];
+  const all = lead.concat(rendered.map((e) => Object.assign({}, e, { at: e.at + 1.8 })));
+  return function () { audio().events(all, 1); };
+}
+
+const PHRASE_PERF = { tempo: { bpm: 88 }, articulation: "legato", dynamics: { level: "mf" } };
+const CADENCE_DEGREES = { perfect: [5, 1], imperfect: [null, 5], interrupted: [5, 6], plagal: [4, 1] };
+const POSITION_INVERSION = { a: 0, b: 1, c: 2 };
+
+// A four-bar plan whose last two chords are `last`, each a Roman numeral with
+// an optional position letter ("V7", "Ib").
+function planEnding(rng, romans, positions) {
+  const chords = romans.map((r, i) => ({
+    degree: M.romanDegree(r), seventh: /7$/.test(r), inversion: POSITION_INVERSION[(positions && positions[i]) || "a"],
+  }));
+  const fillers = [1, 4, 6, 2].filter((d) => d !== chords[0].degree);
+  const lead = [{ degree: 1 }];
+  while (lead.length + chords.length < 4) lead.push({ degree: pick(rng, fillers) });
+  return lead.concat(chords);
+}
+
+function cadenceOf(romans) {
+  const last = M.romanDegree(romans[romans.length - 1]);
+  if (last === 5) return "imperfect";
+  if (last === 6) return "interrupted";
+  return M.romanDegree(romans[romans.length - 2]) === 4 ? "plagal" : "perfect";
+}
 
 // Cadences, chord progressions and modulation are transposed to a different
 // key per question, so students don't only ever hear C major. The minor
@@ -91,52 +132,44 @@ function cadencesIn(key, mode) {
   });
 }
 
-// Play a cadence the way exam-board presents it: sound the key chord (the tonic)
-// first to establish the tonality, a short gap, then the cadence chords. Pass
-// tonicChord to prepend it; omit for a bare cadence.
-function playCadence(chordPair, tonicChord) {
-  return function () {
-    const a = audio();
-    let t = 0;
-    if (tonicChord) { a.chord(tonicChord, 0.85); t = 1250; }
-    later(function () { a.chord(chordPair[0], 0.9); }, t);
-    later(function () { a.chord(chordPair[1], 1.1); }, t + 950);
-  };
-}
-
 // Shared cadence-ID generator: pick from the first `count` cadence types
 // (perfect/imperfect at Grade 6, +interrupted at 7, +plagal at 8), in a
-// randomly-chosen key — major or minor — so students hear cadences in both
-// modes, as required by the exam-board Grade 6–7 syllabus. At Grade 8 (count 4)
-// the major-key cadence chords may appear in inversion, per the official
-// chord vocabulary — the cadence label to identify doesn't change, but
-// recognising it now has to survive an inverted bass.
-function auralCadenceQuestion(rng, count) {
-  const minor = rng.bool();
-  const mode = minor ? "minor" : "major";
-  const key = pick(rng, minor ? MINOR_KEYS : MAJOR_KEYS);
-  const pool = cadencesIn(key, mode).slice(0, count);
-  let c = pick(rng, pool);
-  if (!minor && count === 4) {
-    c = Object.assign({}, c, {
-      chords: c.romans.map((r) => keyChord(key, mode, r, pick(rng, G8_CHORD_POSITIONS[r]))),
-    });
+// major or minor key, as a phrase that ends on the cadence. At Grade 8 the
+// chord before the cadence may stand in inversion, so recognising the
+// cadence has to survive a moving bass. From the transfer stage the phrase is
+// a real excerpt whose cadence a human analysis labels.
+function auralCadenceQuestion(rng, count, grade) {
+  const types = AURAL_CADENCES.slice(0, count).map((c) => c.type);
+  const excerpts = S.excerpts.matching("cadence", (ex) => types.indexOf(ex.facts.cadence.type) !== -1);
+  const stage = S.chooseStage(rng, grade, ["generalise"].concat(excerpts.length ? ["transfer"] : []));
+  let stim, key, mode, type;
+  if (stage === "transfer") {
+    const ex = pick(rng, excerpts);
+    stim = S.excerptStimulus(ex);
+    key = ex.facts.cadence.key || ex.key;
+    mode = ex.facts.cadence.mode || ex.mode;
+    type = ex.facts.cadence.type;
+  } else {
+    const minor = rng.bool();
+    mode = minor ? "minor" : "major";
+    key = pick(rng, minor ? MINOR_KEYS : MAJOR_KEYS);
+    type = pick(rng, types);
+    const degrees = CADENCE_DEGREES[type];
+    const approach = degrees[0] == null ? pick(rng, [1, 4, 2]) : degrees[0];
+    const romans = [approach, degrees[1]].map((d) => (mode === "minor" && d === 2 ? 4 : d)).map((d) => (d === 5 ? "V" : M.romanNumeral(key, mode, d)));
+    const plan = planEnding(rng, romans);
+    if (count === 4 && rng.bool(0.5)) plan[1] = Object.assign({}, plan[1], { inversion: 1 });
+    stim = S.phrase(rng, { key, mode, plan, cadence: type, metre: pick(rng, ["3/4", "4/4"]), accompaniment: "block" });
   }
+  const pool = cadencesIn(key, mode).slice(0, count);
+  const c = pool.find((x) => x.type === type);
   return {
-    prompt: `Listen: the key chord of <b>${key} ${mode}</b> sounds first, then a two-chord cadence. Which cadence is it?`,
-    audio: playCadence(c.chords, keyChord(key, mode, M.romanNumeral(key, mode, 1))),
+    prompt: `Listen: the key chord of <b>${key} ${mode}</b> sounds first, then a phrase. Which <strong>cadence</strong> ends it?`,
+    audio: withKeyChord(keyChord(key, mode, M.romanNumeral(key, mode, 1)), stim, stage === "transfer" ? { tempo: { bpm: (stim.score.tempo && stim.score.tempo.bpm) || 80 } } : PHRASE_PERF),
     choices: choices(rng, c.label, pool.map((x) => x.label), count),
     answer: c.label,
-    explanation: c.explanation,
-  };
-}
-
-function playChordSequence(chordSeq, tonicChord) {
-  return function () {
-    const a = audio();
-    let t0 = 0;
-    if (tonicChord) { a.chord(tonicChord, 0.85); t0 = 1250; }
-    chordSeq.forEach(function (ch, i) { later(function () { a.chord(ch, 1.0); }, t0 + i * 950); });
+    explanation: c.explanation + S.credit(stim),
+    meta: meta(stage, stim),
   };
 }
 
@@ -160,54 +193,61 @@ function g7ChordCadenceQuestion(rng) {
   const chosen = pick(rng, G7_CADENCE_PAIRS);
   const distractors = G7_CADENCE_PAIRS.filter((p) => p !== chosen).map((p) => pairLabel(p.pair));
   const ans = pairLabel(chosen.pair);
+  const stim = S.phrase(rng, { key, mode: "major", plan: planEnding(rng, chosen.pair), cadence: cadenceOf(chosen.pair), metre: pick(rng, ["3/4", "4/4"]), accompaniment: "block" });
   return {
-    prompt: `Listen: the key chord of <b>${key} major</b> sounds first, then a cadence. Which two chords formed the cadence, in order?`,
-    audio: playCadence(chosen.pair.map((r) => keyChord(key, "major", r)), keyChord(key, "major", "I")),
+    prompt: `Listen: the key chord of <b>${key} major</b> sounds first, then a phrase. Which two chords form the cadence at its end, in order?`,
+    audio: withKeyChord(keyChord(key, "major", "I"), stim, PHRASE_PERF),
+    meta: meta("generalise", stim),
     choices: choices(rng, ans, distractors, 4),
     answer: ans,
     explanation: `That was <b>${ans}</b> - ${chosen.gloss}. In the exam you may answer with the Roman numerals (${chosen.pair[0]}-${chosen.pair[1]}), the technical names (${technicalName(chosen.pair[0])}, ${technicalName(chosen.pair[1])}), or the letter-name chords - all three are accepted.`,
   };
 }
 
-// The note that signals each modulation is always the same *scale-degree*
+// The note that signals each modulation is always the same scale degree
 // relative to the starting key: a raised 4th announces the dominant's
-// leading note, a lowered 7th (the flat 7th of the home key, which is the 4th
-// of the new key) announces the subdominant, and a raised 5th announces the
-// relative minor's leading note — true in any key.
+// leading note, a lowered 7th (the 4th of the new key) announces the
+// subdominant, and a raised 5th announces the relative minor's leading note.
 //
-// Each stimulus establishes the home key with a tonic arpeggio, then pivots
-// into a genuine cadence in the destination key (not just a scale run that
-// happens to contain the accidental), so the signal note is heard as a
-// chord tone resolving home, the way it would in real modulating music.
-const DOMINANT_SEVENTH = [[3, "major"], [5, "perfect"], [7, "minor"]];
+// Each passage is two phrases: four bars that settle in the home key with a
+// perfect cadence, then four that start on a chord the two keys share and
+// close with a perfect cadence in the new key, so the signal note arrives as
+// part of the harmony, the way it does in real modulating music.
 const fifthAbove = (n) => M.transpose(n, 5, "perfect");
-const chordOn = (root, quality) => midis(M.chordTriad(root, quality));
+const asciiKey = (n) => M.spelledName(n, { unicode: false });
+
+// Joins two phrases into one score, the second starting where the first ends.
+function joinPhrases(a, b) {
+  const barLen = a.beatsPerBar * a.beatUnit;
+  return {
+    beatsPerBar: a.beatsPerBar, beatUnit: a.beatUnit,
+    events: a.events.concat(b.events.map((e) => Object.assign({}, e, { at: e.at + a.bars * barLen }))),
+  };
+}
+
+// The home phrase, then a phrase in `to` that opens on `pivot` (a chord of
+// both keys, as a chord in the new key) and ends with a perfect cadence.
+function modulatingPassage(rng, home, to, pivot) {
+  const metre = pick(rng, ["3/4", "4/4"]);
+  const a = S.phrase(rng, { key: home.key, mode: home.mode, metre, bars: 4, cadence: "perfect", accompaniment: "block" }).score;
+  const middle = to.mode === "minor" ? 4 : pick(rng, [2, 4]);
+  const plan = [pivot, { degree: middle }, { degree: 5 }, { degree: 1 }];
+  const b = S.phrase(rng, { key: to.key, mode: to.mode, metre, plan, cadence: "perfect", accompaniment: "block",
+    startNear: a.melody.notes[a.melody.notes.length - 1] }).score;
+  return { score: joinPhrases(a, b), source: { kind: "generated" }, facts: { from: home, to } };
+}
 
 function modulationsForKey(key) {
   const sc = M.scale(key, "major");
   const alter = (n, delta) => M.spelled(n.letter, n.accidental + delta, n.octave);
-  const dominantNote = M.spelledName(alter(sc[3], 1));
-  const subdominantNote = M.spelledName(alter(sc[6], -1));
-  const relativeMinorNote = M.spelledName(alter(sc[4], 1));
-  const relativeMinorName = M.relativeMinorOf(key);
-  const home = placeTonic(key, TONIC_FLOOR.major);
-  const establish = midis(M.triad(key, "major", 1, 0, home.octave).concat([M.transpose(home, 8, "perfect")]));
-  const dominant = fifthAbove(home);
-  const subdominant = M.transpose(home, 4, "perfect");
-  const relativeMinor = M.transpose(home, 3, "minor", -1);
-  const move = (label, accidentalNote, chords) => ({ label, accidentalNote, play: function () {
-    const a = audio();
-    a.sequence(establish, 0.42, 0.4);
-    later(function () { a.chord(chords[0], 0.9); }, 1900);
-    later(function () { a.chord(chords[1], 1.1); }, 2850);
-  } });
+  const home = M.parseSpelled(key, 4);
   return [
-    move("Modulates to the dominant", dominantNote,
-      [chordOn(fifthAbove(dominant), "major"), chordOn(dominant, "major")]),
-    move("Modulates to the subdominant", subdominantNote,
-      [midis(stack(home, DOMINANT_SEVENTH)), chordOn(subdominant, "major")]),
-    move("Modulates to the relative minor", `${relativeMinorNote} (leading note of ${relativeMinorName} minor)`,
-      [chordOn(fifthAbove(relativeMinor), "major"), chordOn(relativeMinor, "minor")]),
+    { label: "Modulates to the dominant", accidentalNote: M.spelledName(alter(sc[3], 1)),
+      to: { key: asciiKey(fifthAbove(home)), mode: "major" }, pivot: { degree: 4 } },
+    { label: "Modulates to the subdominant", accidentalNote: M.spelledName(alter(sc[6], -1)),
+      to: { key: asciiKey(M.transpose(home, 4, "perfect")), mode: "major" }, pivot: { degree: 5, seventh: true } },
+    { label: "Modulates to the relative minor", accidentalNote: `${M.spelledName(alter(sc[4], 1))} (leading note of ${M.relativeMinorOf(key)} minor)`,
+      to: { key: M.relativeMinorOf(key), mode: "minor" }, pivot: { degree: 1 } },
   ];
 }
 
@@ -215,78 +255,73 @@ function modulationQuestion(rng) {
   const key = pick(rng, MAJOR_KEYS);
   const pool = modulationsForKey(key);
   const m = pick(rng, pool);
+  const stim = modulatingPassage(rng, { key, mode: "major" }, m.to, m.pivot);
   return {
-    prompt: `Listen — this passage starts in <b>${key} major</b>, then <strong>modulates</strong> (changes key). Where does it move to?`,
-    audio: m.play,
+    prompt: `Listen: this passage starts in <b>${key} major</b>, then <strong>modulates</strong> (changes key). Where does it move to?`,
+    audio: S.playable(stim, PHRASE_PERF),
     choices: choices(rng, m.label, pool.map((x) => x.label), 3),
     answer: m.label,
-    explanation: `${m.label} — listen for <b>${m.accidentalNote}</b>, the note that signals the new key has arrived. Modulation to the dominant, subdominant, or relative minor are the three most common moves from a major key.`,
+    explanation: `${m.label}: listen for <b>${m.accidentalNote}</b> in the second phrase, the note that tells you the new key has arrived, confirmed by the perfect cadence that ends there. The dominant, the subdominant and the relative minor are the three most common moves from a major key.`,
+    meta: meta("generalise", stim),
   };
 }
 
-// exam-board 8C: a passage that *starts in a minor key* and modulates to the
-// relative major, the dominant (minor) or the subdominant (minor). Each move
-// is a perfect cadence in the new key, so the cadence's leading note is the
-// tell: none for the relative major (it shares the key signature), the raised
-// 4th of the home key for the dominant, and the raised 3rd of the home tonic
-// (which turns into a dominant 7th) for the subdominant. Signals are spelled
-// per key because MIDI alone cannot tell E♯ from F.
+// A passage that starts in a minor key and modulates to the relative major,
+// the dominant (minor) or the subdominant (minor). The cadence's leading
+// note is the tell: none for the relative major (it shares the key
+// signature), the raised 4th of the home key for the dominant, and the raised
+// 3rd of the home tonic (which turns into a dominant 7th) for the
+// subdominant. Signals are spelled per key because MIDI alone cannot tell E♯
+// from F.
 const MINOR_START_KEYS = ["A", "E", "B", "D", "G"];
-const MINOR_START_FLOOR = M.spelled("G", 0, 3);
 
 // Names of a minor starting key and the keys and signal notes it modulates
 // through. A signal the key signature would flatten carries a natural sign.
 function minorStart(key) {
-  const tonic = placeTonic(key, MINOR_START_FLOOR);
+  const tonic = M.parseSpelled(key, 4);
   const sig = M.keySignature(key, "minor");
   const signal = (n) => M.spelledName(n) + (n.accidental === 0 && M.keyAccidental(sig, n.letter) ? "♮" : "");
   const keyName = (n, mode) => `${M.spelledName(n)} ${mode}`;
   return {
-    tonic,
     minor: keyName(tonic, "minor"),
     relative: keyName(M.transpose(tonic, 3, "minor"), "major"),
+    relativeKey: asciiKey(M.transpose(tonic, 3, "minor")),
     dominant: keyName(fifthAbove(tonic), "minor"),
+    dominantKey: asciiKey(fifthAbove(tonic)),
     subdominant: keyName(M.transpose(tonic, 4, "perfect"), "minor"),
+    subdominantKey: asciiKey(M.transpose(tonic, 4, "perfect")),
     dominantSignal: signal(M.transpose(tonic, 4, "augmented")),
     subdominantSignal: signal(M.transpose(tonic, 3, "major")),
   };
 }
 function minorModulationQuestion(rng) {
-  const k = minorStart(pick(rng, MINOR_START_KEYS));
-  const t = k.tonic;
-  const relative = M.transpose(t, 3, "minor");
-  const dominant = fifthAbove(t);
-  const subdominant = M.transpose(t, 4, "perfect");
+  const key = pick(rng, MINOR_START_KEYS);
+  const k = minorStart(key);
   const moves = [
-    { label: "Modulates to the relative major", chords: [chordOn(fifthAbove(relative), "major"), chordOn(relative, "major")],
-      explanation: `Modulates to the <b>relative major</b> (${k.relative}), the minor's brighter partner a minor 3rd above. It shares the key signature, so no new accidental appears: the music just turns from dark to bright as it settles onto the major chord.` },
-    { label: "Modulates to the dominant", chords: [chordOn(M.transpose(dominant, 4, "perfect", -1), "major"), chordOn(dominant, "minor")],
+    { label: "Modulates to the relative major", to: { key: k.relativeKey, mode: "major" }, pivot: { degree: 6 },
+      explanation: `Modulates to the <b>relative major</b> (${k.relative}), the minor's brighter partner a minor 3rd above. It shares the key signature, so no new accidental appears: the music turns from dark to bright as the second phrase settles on its major tonic.` },
+    { label: "Modulates to the dominant", to: { key: k.dominantKey, mode: "minor" }, pivot: { degree: 4 },
       explanation: `Modulates to the <b>dominant</b> (${k.dominant}). Listen for <b>${k.dominantSignal}</b>, the leading note of the new key and a sharpened 4th of ${k.minor}.` },
-    { label: "Modulates to the subdominant", chords: [midis(stack(t, DOMINANT_SEVENTH)), chordOn(subdominant, "minor")],
+    { label: "Modulates to the subdominant", to: { key: k.subdominantKey, mode: "minor" }, pivot: { degree: 5, seventh: true },
       explanation: `Modulates to the <b>subdominant</b> (${k.subdominant}). The home tonic chord turns major with an added 7th: its <b>${k.subdominantSignal}</b> becomes the leading note of the new key, and the chord resolves like a dominant 7th onto ${k.subdominant}.` },
   ];
   const m = pick(rng, moves);
-  const establish = midis(M.chordTriad(t, "minor").concat([M.transpose(t, 8, "perfect")]));
-  const play = function () {
-    const a = audio();
-    a.sequence(establish, 0.32, 0.3);
-    later(function () { a.chord(m.chords[0], 0.9); }, 1500);
-    later(function () { a.chord(m.chords[1], 1.2); }, 2450);
-  };
+  const stim = modulatingPassage(rng, { key, mode: "minor" }, m.to, m.pivot);
   return {
-    prompt: `Listen — this passage starts in <b>${k.minor}</b>, then <strong>modulates</strong>. Where does it move to?`,
-    audio: play,
+    prompt: `Listen: this passage starts in <b>${k.minor}</b>, then <strong>modulates</strong>. Where does it move to?`,
+    audio: S.playable(stim, PHRASE_PERF),
     choices: rng.shuffle(moves.map((x) => x.label)),
     answer: m.label,
     explanation: m.explanation,
+    meta: meta("generalise", stim),
   };
 }
 
-function g6CadenceQuestion(rng) { return auralCadenceQuestion(rng, 2); }
-function g7CadenceQuestion(rng) { return auralCadenceQuestion(rng, 3); }
+function g6CadenceQuestion(rng) { return auralCadenceQuestion(rng, 2, 6); }
+function g7CadenceQuestion(rng) { return auralCadenceQuestion(rng, 3, 7); }
 function g7ModulationQuestion(rng) { return modulationQuestion(rng); }
 
-function g8CadenceQuestion(rng) { return auralCadenceQuestion(rng, 4); }
+function g8CadenceQuestion(rng) { return auralCadenceQuestion(rng, 4, 8); }
 
 // exam-board 8A(iii): name all three chords of a cadential progression (approach
 // chord + the two cadence chords), drawn from the Grade 8 vocabulary.
@@ -312,10 +347,12 @@ function g8ChordProgressionQuestion(rng) {
   const ans = positionedProgressionLabel(chosen.seq, positions);
   const distractors = G8_CADENTIAL_PROGRESSIONS.filter((p) => p !== chosen)
     .map((p) => positionedProgressionLabel(p.seq, positionsFor(rng, p.seq)));
-  const audioChords = chosen.seq.map((r, i) => keyChord(key, "major", r, positions[i]));
+  const plan = [{ degree: 1 }].concat(chosen.seq.map((r, i) => ({ degree: M.romanDegree(r), seventh: /7$/.test(r), inversion: POSITION_INVERSION[positions[i]] })));
+  const stim = S.phrase(rng, { key, mode: "major", plan, cadence: cadenceOf(chosen.seq), metre: pick(rng, ["3/4", "4/4"]), accompaniment: "block" });
   return {
-    prompt: `Listen: the key chord of <b>${key} major</b> sounds first, then a three-chord progression ending with a cadence. Name the three chords in order, including each chord's position (root position, or first/second inversion).`,
-    audio: playChordSequence(audioChords, keyChord(key, "major", "I")),
+    prompt: `Listen: the key chord of <b>${key} major</b> sounds first, then a phrase. Name the <strong>last three chords</strong> in order, including each chord's position (root position, or first/second inversion).`,
+    audio: withKeyChord(keyChord(key, "major", "I"), stim, PHRASE_PERF),
+    meta: meta("generalise", stim),
     choices: choices(rng, ans, distractors, 4),
     answer: ans,
     explanation: `That was <b>${ans}</b> - ${chosen.gloss}. Follow the bass note of each chord: if it's the chord's root that's root position (a); the 3rd above the root is first inversion (b); the 5th above is second inversion (c). You may answer with Roman numeral + position letter (e.g. "Vb"), technical name + position (e.g. "dominant, first inversion"), or the letter-name chord + position - all are accepted.`,

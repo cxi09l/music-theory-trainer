@@ -2,8 +2,8 @@
  *
  * Playback routing (sampled piano when ready, synth otherwise), the
  * cancellable scheduler for multi-part stimuli, staff and sung-target
- * builders for mic tasks, the click-track and rhythm-accent builders, and the
- * aural answer-choice shuffler.
+ * builders for mic tasks, the rhythm-accent builders, and the aural
+ * answer-choice shuffler.
  */
 import music from "../../music.js";
 import notation from "../../notation.js";
@@ -12,7 +12,7 @@ import audioPiano from "../../audio-piano.js";
 import melodyEngine from "./melody-engine.js";
 import auralData from "./data.js";
 
-const { MIDI, BEAT_NAMES, MULTI_BEAT } = auralData;
+const { BEAT_NAMES, MULTI_BEAT } = auralData;
 
 function audio() {
   const main = audioEngine;
@@ -102,44 +102,7 @@ function melodyUsesFlats(melody) {
   return music.keyUsesFlats(melody.key, melody.mode);
 }
 
-// --- Rhythmic meter patterns --------------------------------------------
-// Play a metrically clear "click track" to establish the pulse. Accent is
-// carried by BOTH pitch and loudness so two-time and four-time are actually
-// distinguishable: the downbeat is high (E5) and loudest; in four-time beat 3
-// gets a medium accent (the secondary stress); every other beat is soft and
-// low (E4). Returns parallel `notes` and `velocities` arrays for sequence().
-// Playing 3 bars makes the pattern unmistakable.
-function meterNotes(beatsPerBar, bars) {
-  bars = bars || 3;
-  const notes = [];
-  const velocities = [];
-  for (let b = 0; b < bars; b++) {
-    for (let beat = 0; beat < beatsPerBar; beat++) {
-      if (beat === 0) { notes.push(MIDI.E5); velocities.push(1.0); }
-      else if (beatsPerBar === 4 && beat === 2) { notes.push(MIDI.E4); velocities.push(0.66); }
-      else { notes.push(MIDI.E4); velocities.push(0.34); }
-    }
-  }
-  return { notes: notes, velocities: velocities };
-}
-
-// 6/8 compound click: two dotted-crotchet main beats per bar, each divided
-// into three quavers (STRONG-weak-weak, medium-weak-weak). Played at quaver
-// speed so the lilting "1-and-a 2-and-a" grouping is audibly distinct from
-// the two even clicks of simple two-time.
-function compoundSixEightNotes(bars) {
-  bars = bars || 3;
-  const notes = [];
-  const velocities = [];
-  for (let b = 0; b < bars; b++) {
-    for (let q = 0; q < 6; q++) {
-      if (q === 0) { notes.push(MIDI.E5); velocities.push(1.0); }
-      else if (q === 3) { notes.push(MIDI.E5); velocities.push(0.66); }
-      else { notes.push(MIDI.E4); velocities.push(0.34); }
-    }
-  }
-  return { notes: notes, velocities: velocities };
-}
+// --- Rhythm patterns ------------------------------------------------------
 
 function patternGlyphs(pattern) {
   return pattern.map((beats) => notation.glyph(BEAT_NAMES[beats])).join(" ");
@@ -185,20 +148,6 @@ function echoRespondMs(durations, beatSec) {
   return Math.round(total * beatSec * 1000 + 350);
 }
 
-// micTask payload for a tap-the-pulse interaction (answer mode "pulse"). The
-// pulse plays via `playFn`; ui/quiz/pulse-tap.js captures taps and grades stability, tempo,
-// and downbeat accents through rhythm-grade.js's gradeTaps.
-function buildPulseMicTask(beatsPerBar, bars, beatSec, notes, velocities, gradeAccents) {
-  return {
-    type: "pulse",
-    beatsPerBar: beatsPerBar,
-    totalBeats: beatsPerBar * bars,
-    beatMs: beatSec * 1000,
-    gradeAccents: gradeAccents !== false,
-    playFn: function () { audio().sequence(notes, beatSec, 0.12, velocities); },
-  };
-}
-
 // micTask payload for a clap-back interaction (answer mode "clap"). The target
 // rhythm plays via the question's top-level `audio` (so the match-the-notation
 // fallback still hears it when no mic is available); ui/quiz/clap.js detects the clapped
@@ -224,7 +173,7 @@ function playParts(lines, durations) {
 
 const api = { auralAudio: audio, later, auralGen, sequenceStaff, midiStaff, spellMelody,
   sightSingNotation, keyModeLabel, auralChoices: choices, makeSequenceTargets, melodyUsesFlats,
-  meterNotes, compoundSixEightNotes, patternGlyphs, patternLabel, rhythmAccents,
-  compoundRhythmAccents, echoRespondMs, buildPulseMicTask, buildClapMicTask, playParts };
+  patternGlyphs, patternLabel, rhythmAccents,
+  compoundRhythmAccents, echoRespondMs, buildClapMicTask, playParts };
 
 export default api;

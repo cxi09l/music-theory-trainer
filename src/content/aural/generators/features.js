@@ -2,330 +2,578 @@
  * aural-features strand: dynamics, articulation, tempo, tonality, texture,
  * structure, character and style.
  *
- * A generator takes the seeded rng and returns a fresh Question (see
- * core/validate.js); content/aural/curriculum.js wires it to its topics.
+ * Every question here is about music in context, so each plays a harmonised
+ * phrase or a public-domain excerpt (content/aural/stimulus.js), never a bare
+ * scale. The feature asked about is set by the performance or is a fact of the
+ * excerpt; every other parameter is drawn independently of the answer, so
+ * tempo, register or loudness cannot give it away.
+ *
+ * Generators are built per grade, since the mix of generated and real music
+ * shifts with the grade. Each takes the seeded rng and returns a Question
+ * (see core/validate.js) whose meta.stimulus records its class and stage.
  */
-import music from "../../../music.js";
+import M from "../../../music.js";
 import helpers from "../../helpers.js";
-import auralData from "../data.js";
 import auralHelpers from "../helpers.js";
+import stimulus from "../stimulus.js";
+import auralData from "../data.js";
 
 const { pick } = helpers;
-const { auralAudio: audio, later, auralGen, auralChoices: choices, playParts } = auralHelpers;
-const { MIDI, MULTI_PART_SPEC, MULTI_BEAT } = auralData;
+const { auralAudio: audio, auralGen, auralChoices: choices } = auralHelpers;
+const S = stimulus;
+const { MULTI_PART_SPEC } = auralData;
 
-// Test 1D: Identify dynamics (loud / quiet).
-function g1DynamicsQuestion(rng) {
-  if (rng.bool()) {
-    // Crescendo (getting louder) vs diminuendo (getting quieter): use same melody,
-    // first softly then loudly (or vice versa), ask which direction.
-    const isGrow = rng.bool();
-    const notes = [MIDI.C4, MIDI.D4, MIDI.E4, MIDI.F4, MIDI.G4, MIDI.A4, MIDI.G4, MIDI.E4];
-    const lo = 0.22, hi = 1.0;
-    const ramp = notes.map(function (_, i) {
-      const frac = i / (notes.length - 1);
-      return isGrow ? lo + (hi - lo) * frac : hi - (hi - lo) * frac;
-    });
-    const ans = isGrow ? "Getting louder (crescendo)" : "Getting quieter (diminuendo)";
+const TEMPO_BPM = { slow: 60, moderate: 92, fast: 132 };
+
+function tempoWord(bpm) {
+  if (bpm < 76) return "slow";
+  if (bpm <= 112) return "moderate";
+  return "fast";
+}
+
+function meta(stage, stim, cls) {
+  const source = stim ? stim.source : { kind: "generated" };
+  return { stimulus: { class: cls || "contextual", stage, source: source.kind,
+    excerptId: source.kind === "excerpt" ? source.excerpt.id : undefined } };
+}
+
+// Performance settings unrelated to the question, drawn from the rng so
+// they vary freely and never track the answer.
+function freeTempo(rng) { return { bpm: rng.int(80, 116) }; }
+function freeArticulation(rng) { return pick(rng, ["legato", "detached"]); }
+function freeLevel(rng) { return pick(rng, ["mp", "mf"]); }
+
+// A short credit naming the excerpt, for the explanation (never the prompt,
+// where a composer's name could give away a style or period answer).
+function creditLine(stim) {
+  const c = S.credit(stim);
+  return c ? ` ${c}` : "";
+}
+
+// The excerpt's own tempo, or a moderate one.
+function excerptTempo(ex) {
+  return { bpm: (ex.tempo && ex.tempo.bpm) || 96 };
+}
+
+// --- Dynamics ----------------------------------------------------------------
+
+const LOUD = "Loud (forte)";
+const QUIET = "Quiet (piano)";
+const CRESC = "Getting louder (crescendo)";
+const DIM = "Getting quieter (diminuendo)";
+
+function levelQuestion(rng, grade) {
+  const excerpts = S.excerpts.matching("dynamics", (ex) => ["p", "f"].indexOf(ex.facts.dynamics.level) !== -1 && !ex.facts.dynamics.change);
+  const allowed = ["discriminate", "generalise"].concat(grade <= 1 ? ["introduce"] : [], excerpts.length ? ["transfer"] : []);
+  const stage = S.chooseStage(rng, grade, allowed);
+  if (stage === "discriminate") {
+    const [a, b] = S.twins(rng, {}, {}, {});
+    const refLoud = rng.bool();
+    const loud = rng.bool();
+    const shared = { tempo: freeTempo(rng), articulation: freeArticulation(rng) };
+    const ans = loud ? LOUD : QUIET;
     return {
-      prompt: `Listen — does this music get <strong>louder</strong> or <strong>quieter</strong>?`,
-      audio: function () { audio().sequence(notes, 0.42, 0.4, ramp); },
-      choices: choices(rng, ans, ["Getting louder (crescendo)", "Getting quieter (diminuendo)"], 2),
+      prompt: `Listen: first the tune is played <strong>${refLoud ? "loud (forte)" : "quiet (piano)"}</strong>. Then it is played again. Is the <strong>second</strong> playing loud or quiet?`,
+      audio: S.playableSequence([
+        { stimulus: a, perf: Object.assign({ dynamics: { level: refLoud ? "f" : "p" } }, shared) },
+        { stimulus: b, perf: Object.assign({ dynamics: { level: loud ? "f" : "p" } }, shared) },
+      ]),
+      choices: choices(rng, ans, [LOUD, QUIET], 2),
       answer: ans,
-      explanation: `That was a <b>${isGrow ? "crescendo" : "diminuendo"}</b> — the volume changed <em>gradually</em> across the phrase, note by note (marked ${isGrow ? "<em>cresc.</em> or a widening hairpin &lt;" : "<em>dim.</em>/<em>decresc.</em> or a narrowing hairpin &gt;"} in the score), not as a sudden step between two levels.`,
+      explanation: `The second playing was <b>${loud ? "forte" : "piano"}</b>, ${loud ? "loud" : "quiet"}${loud === refLoud ? ", the same as the first" : ", the opposite of the first"}. Nothing else changed: same notes, same speed, same touch. Loudness on its own is the feature called <em>dynamics</em>.`,
+      meta: meta(stage, a),
     };
   }
-  return loudQuietQuestion(rng);
-}
-
-function loudQuietQuestion(rng) {
-  const isLoud = rng.bool();
-  const notes = [MIDI.C4, MIDI.E4, MIDI.G4, MIDI.E4];
-  const ans = isLoud ? "Loud (forte)" : "Quiet (piano)";
+  const loud = rng.bool();
+  let stim, level;
+  if (stage === "transfer") {
+    const ex = pick(rng, excerpts);
+    stim = S.excerptStimulus(ex);
+    level = ex.facts.dynamics.level;
+  } else {
+    stim = S.phrase(rng, {});
+    level = stage === "introduce" ? (loud ? "ff" : "pp") : (loud ? "f" : "p");
+  }
+  const isLoud = level === "f" || level === "ff";
+  const ans = isLoud ? LOUD : QUIET;
   return {
-    prompt: `Listen — is this music <strong>loud</strong> or <strong>quiet</strong>?`,
-    audio: function () { audio().sequenceAt(notes, isLoud ? 0.75 : 0.12, 0.5, 0.45); },
-    choices: choices(rng, ans, ["Loud (forte)", "Quiet (piano)"], 2),
+    prompt: `Listen: is this music <strong>loud</strong> or <strong>quiet</strong>?`,
+    audio: S.playable(stim, { dynamics: { level }, tempo: stage === "transfer" ? excerptTempo(stim.score) : freeTempo(rng), articulation: freeArticulation(rng) }),
+    choices: choices(rng, ans, [LOUD, QUIET], 2),
     answer: ans,
-    explanation: isLoud
-      ? `That was <b>forte</b> (f) — loud. The marking <em>f</em> appears at the start of a loud passage.`
-      : `That was <b>piano</b> (p) — quiet. The marking <em>p</em> appears at the start of a quiet passage.`,
+    explanation: (isLoud
+      ? `That was <b>forte</b> (<em>f</em>): loud throughout. The marking appears where a loud passage begins.`
+      : `That was <b>piano</b> (<em>p</em>): quiet throughout. The marking appears where a quiet passage begins.`)
+      + (stage === "transfer" ? ` The composer marked this passage <em>${level}</em>.` : "") + creditLine(stim),
+    meta: meta(stage, stim),
   };
 }
 
-// Test 1D (alt): Identify articulation (smooth vs detached).
-function g1ArticulationQuestion(rng) {
-  const isLegato = rng.bool();
-  const notes = [MIDI.C4, MIDI.D4, MIDI.E4, MIDI.F4, MIDI.G4];
-  const ans = isLegato ? "Smooth (legato)" : "Detached (staccato)";
+function changeQuestion(rng, grade) {
+  const excerpts = S.excerpts.matching("dynamics", (ex) => ex.facts.dynamics.change === "cresc" || ex.facts.dynamics.change === "dim");
+  const allowed = ["generalise"].concat(grade <= 1 ? ["introduce"] : [], excerpts.length ? ["transfer"] : []);
+  const stage = S.chooseStage(rng, grade, allowed);
+  let stim, change, from;
+  if (stage === "transfer") {
+    const ex = pick(rng, excerpts);
+    stim = S.excerptStimulus(ex);
+    change = ex.facts.dynamics.change;
+    from = ex.facts.dynamics.from || 0;
+  } else {
+    stim = S.phrase(rng, {});
+    change = rng.bool() ? "cresc" : "dim";
+    from = stage === "introduce" ? 0 : rng.pick([0, 0.25]);
+  }
+  const grow = change === "cresc";
+  const ans = grow ? CRESC : DIM;
+  const levels = stage === "introduce" ? { cresc: ["pp", "ff"], dim: ["ff", "pp"] } : { cresc: ["p", "f"], dim: ["f", "p"] };
   return {
-    prompt: `Listen — are these notes played <strong>smoothly</strong> or <strong>detached</strong>?`,
-    audio: function () { audio().sequence(notes, 0.5, isLegato ? 0.55 : 0.08); },
-    choices: choices(rng, ans, ["Smooth (legato)", "Detached (staccato)"], 2),
+    prompt: `Listen: does this music get <strong>louder</strong> or <strong>quieter</strong>?`,
+    audio: S.playable(stim, {
+      dynamics: { level: levels[change][0], change, to: levels[change][1], from },
+      tempo: stage === "transfer" ? excerptTempo(stim.score) : freeTempo(rng),
+      articulation: freeArticulation(rng),
+    }),
+    choices: choices(rng, ans, [CRESC, DIM], 2),
     answer: ans,
-    explanation: isLegato
-      ? `That was <b>legato</b> — the notes are connected smoothly, flowing into each other. A slur mark (a curved line over the notes) tells a player to do this.`
-      : `That was <b>staccato</b> — the notes are clipped short and separated. Dots above or below the noteheads signal staccato in the score.`,
+    explanation: `That was a <b>${grow ? "crescendo" : "diminuendo"}</b>: the music grew ${grow ? "louder" : "quieter"} <em>gradually</em> as the phrase went on (marked ${grow ? "<em>cresc.</em> or a widening hairpin &lt;" : "<em>dim.</em>/<em>decresc.</em> or a narrowing hairpin &gt;"}), not in one sudden step.${creditLine(stim)}`,
+    meta: meta(stage, stim),
   };
 }
 
-// Tempo question: is the piece speeding up, slowing down, or staying the same?
-function g2TempoQuestion(rng) {
-  const options = [
-    { type: "accelerando", label: "Getting faster", play: function () {
-      const notes = [MIDI.C4, MIDI.D4, MIDI.E4, MIDI.F4, MIDI.G4, MIDI.A4];
-      // Play at slow step then faster step to simulate accel.
-      audio().sequence(notes.slice(0, 3), 0.7, 0.65);
-      later(function () { audio().sequence(notes.slice(3), 0.3, 0.28); }, 3 * 700 + 400);
-    }},
-    { type: "ritardando", label: "Getting slower", play: function () {
-      const notes = [MIDI.C4, MIDI.D4, MIDI.E4, MIDI.F4, MIDI.G4, MIDI.A4];
-      audio().sequence(notes.slice(0, 3), 0.3, 0.28);
-      later(function () { audio().sequence(notes.slice(3), 0.7, 0.65); }, 3 * 300 + 400);
-    }},
-    { type: "steady", label: "Staying the same", play: function () {
-      audio().sequence([MIDI.C4, MIDI.D4, MIDI.E4, MIDI.F4, MIDI.G4, MIDI.A4], 0.45, 0.42);
-    }},
-  ];
-  const opt = pick(rng, options);
-  return {
-    prompt: `Listen — is the <strong>tempo</strong> (speed) getting faster, slower, or staying the same?`,
-    audio: opt.play,
-    choices: choices(rng, opt.label, ["Getting faster", "Getting slower", "Staying the same"], 3),
-    answer: opt.label,
-    explanation: {
-      accelerando: `That was an <b>accelerando</b> (accel.) — the music was gradually speeding up.`,
-      ritardando: `That was a <b>ritardando</b> (rit.) — the music was gradually slowing down.`,
-      steady: `The tempo stayed <b>steady</b> throughout — no acceleration or slowing down.`,
-    }[opt.type],
+function dynamicsQuestion(grade) {
+  return function (rng) {
+    return rng.bool() ? changeQuestion(rng, grade) : levelQuestion(rng, grade);
   };
 }
 
-// Test 3D: Major or minor?
-function g3TonalityQuestion(rng) {
-  const isMajor = rng.bool();
-  const root = MIDI.C4;
-  const steps = music.scaleOffsets(isMajor ? "major" : "naturalMinor");
-  const scale = steps.slice(0, 5).map((s) => root + s);
-  const ans = isMajor ? "Major" : "Minor";
-  return {
-    prompt: `Listen to this short passage. Is it in a <strong>major</strong> or <strong>minor</strong> key?`,
-    audio: function () { audio().sequence(scale, 0.45, 0.42); },
-    choices: choices(rng, ans, ["Major", "Minor"], 2),
-    answer: ans,
-    explanation: isMajor
-      ? `That was <b>major</b> — it uses a major scale. Major keys tend to sound bright, confident, and stable. The key note and the 3rd above it (a <em>major</em> 3rd) are the clearest signal.`
-      : `That was <b>minor</b> — it uses a minor scale. The lowered 3rd (a semitone closer to the root than in major) gives the characteristic darker sound.`,
+// --- Articulation ------------------------------------------------------------
+
+const LEGATO = "Smooth (legato)";
+const STACCATO = "Detached (staccato)";
+
+function articulationQuestion(grade) {
+  return function (rng) {
+    const excerpts = S.excerpts.matching("articulation", (ex) => ex.facts.articulation === "legato" || ex.facts.articulation === "staccato");
+    const allowed = ["discriminate", "generalise"].concat(grade <= 1 ? ["introduce"] : [], excerpts.length ? ["transfer"] : []);
+    const stage = S.chooseStage(rng, grade, allowed);
+    const level = freeLevel(rng);
+    if (stage === "discriminate") {
+      const [a, b] = S.twins(rng, {}, {}, {});
+      const refLegato = rng.bool();
+      const legato = rng.bool();
+      const tempo = freeTempo(rng);
+      const ans = legato ? LEGATO : STACCATO;
+      return {
+        prompt: `Listen: first the tune is played <strong>${refLegato ? "smoothly (legato)" : "detached (staccato)"}</strong>. Then it is played again. Is the <strong>second</strong> playing smooth or detached?`,
+        audio: S.playableSequence([
+          { stimulus: a, perf: { articulation: refLegato ? "legato" : "staccato", tempo, dynamics: { level } } },
+          { stimulus: b, perf: { articulation: legato ? "legato" : "staccato", tempo, dynamics: { level } } },
+        ]),
+        choices: choices(rng, ans, [LEGATO, STACCATO], 2),
+        answer: ans,
+        explanation: `The second playing was <b>${legato ? "legato" : "staccato"}</b>${legato === refLegato ? ", the same as the first" : ", the opposite of the first"}: ${legato ? "each note joined to the next" : "each note clipped short, with silence after it"}. Same notes, same speed: only the <em>articulation</em> can differ.`,
+        meta: meta(stage, a),
+      };
+    }
+    let stim, articulation;
+    if (stage === "transfer") {
+      const ex = pick(rng, excerpts);
+      stim = S.excerptStimulus(ex);
+      articulation = ex.facts.articulation;
+    } else {
+      stim = S.phrase(rng, {});
+      articulation = rng.bool() ? "legato" : "staccato";
+    }
+    const legato = articulation === "legato";
+    const ans = legato ? LEGATO : STACCATO;
+    return {
+      prompt: `Listen: are these notes played <strong>smoothly</strong> or <strong>detached</strong>?`,
+      audio: S.playable(stim, { articulation, tempo: stage === "transfer" ? excerptTempo(stim.score) : freeTempo(rng), dynamics: { level } }),
+      choices: choices(rng, ans, [LEGATO, STACCATO], 2),
+      answer: ans,
+      explanation: (legato
+        ? `That was <b>legato</b>: each note flows into the next with no gap. A slur (a curved line over the notes) asks for this.`
+        : `That was <b>staccato</b>: each note is short, with a little silence after it. Dots above or below the noteheads ask for this.`)
+        + (stage === "transfer" ? ` The composer's markings in this passage ask for ${legato ? "slurred, legato" : "staccato"} playing.` : "") + creditLine(stim),
+      meta: meta(stage, stim),
+    };
   };
 }
 
-// Test 5C in the exam asks for style and period, but a handful of notes can't
-// honestly pin down a historical period. Rather than fabricate excerpts of
-// named works, this drill asks which *description* matches the audible texture
-// and devices. Each option plays a genuine textbook device and the answer
-// describes what that device sounds like - no period label is claimed over an
-// invented tune. The explanation names the associated era as context, always
-// caveated that a few notes cannot identify a period on their own.
-function styleDescriptionQuestion(rng) {
-  const devices = [
-    {
-      desc: "A melody decorated with a <b>turn</b> ornament, each little figure a step lower than the last (a descending <b>sequence</b>), at a strict, even tempo",
-      audio: function () { audio().sequence([76, 77, 76, 74, 76, 74, 76, 74, 72, 74, 72, 74, 72, 71, 72], 0.22, 0.2); },
-      era: "the ornamented, sequential writing common in Baroque music",
-    },
-    {
-      desc: "A tune over a broken-chord <b>Alberti bass</b> (a low-high-middle-high accompaniment figure) moving through a clear cadence",
-      audio: function () { audio().sequence([60, 67, 64, 67, 65, 72, 69, 72, 67, 74, 71, 74, 60, 67, 64, 67], 0.22, 0.2); },
-      era: "the Alberti-bass accompaniment common in Classical-era music",
-    },
-    {
-      desc: "A flowing melody with a <b>chromatic</b> passing note, stretching and relaxing the tempo (<b>rubato</b>) under a broad dynamic swell",
-      audio: function () {
-        audio().sequenceRhythm(
-          [60, 64, 67, 72, 71, 69, 66, 67, 64, 62, 60],
-          [1.5, 0.5, 1, 2, 0.5, 1.5, 0.5, 1, 1, 1, 2],
-          0.5,
-          [0.3, 0.45, 0.65, 1.0, 0.85, 0.6, 0.5, 0.45, 0.5, 0.6, 0.35]
-        );
-      },
-      era: "the chromatic, rubato-driven melody common in Romantic music",
-    },
-    {
-      desc: "A scale of equal <b>whole-tone</b> steps (no semitones at all), played with deliberately irregular note-lengths and accents",
-      audio: function () {
-        audio().sequenceRhythm(
-          [60, 62, 64, 66, 68, 70, 72, 70, 66, 62, 60],
-          [0.5, 0.5, 0.5, 0.75, 0.25, 1, 0.75, 0.25, 0.5, 1, 1.5],
-          0.45,
-          [0.5, 0.4, 0.5, 0.4, 0.9, 0.5, 0.6, 0.9, 0.5, 0.4, 0.6]
-        );
-      },
-      era: "the whole-tone colour explored by early-twentieth-century composers",
-    },
-  ];
-  const d = pick(rng, devices);
-  return {
-    prompt: `Listen to this short passage. Which <strong>description</strong> best matches what you hear?`,
-    audio: d.audio,
-    choices: choices(rng, d.desc, devices.map((x) => x.desc), 4),
-    answer: d.desc,
-    explanation: `You heard ${d.desc.charAt(0).toLowerCase() + d.desc.slice(1)}. That kind of writing is associated with ${d.era}, but describing the texture is what trains your ear - a few notes can't identify a period on their own, so listen to full repertoire to hear how the eras really sound.`,
+// --- Tempo -------------------------------------------------------------------
+
+const TEMPO_LABEL = { accel: "Getting faster", rit: "Getting slower", steady: "Staying the same" };
+
+function tempoQuestion(grade) {
+  return function (rng) {
+    const excerpts = S.excerpts.matching("tempoChange");
+    const allowed = ["generalise"].concat(excerpts.length ? ["transfer"] : []);
+    const stage = S.chooseStage(rng, grade, allowed);
+    let stim, change, from, bpm;
+    if (stage === "transfer") {
+      const ex = pick(rng, excerpts);
+      stim = S.excerptStimulus(ex);
+      change = ex.facts.tempoChange.change;
+      from = ex.facts.tempoChange.from || 0;
+      bpm = excerptTempo(ex).bpm;
+    } else {
+      stim = S.phrase(rng, { bars: 8 });
+      change = pick(rng, ["accel", "rit", "steady"]);
+      from = 0.4;
+      bpm = rng.int(84, 108);
+    }
+    const ans = TEMPO_LABEL[change];
+    return {
+      prompt: `Listen: is the <strong>tempo</strong> (speed) getting faster, getting slower, or staying the same?`,
+      audio: S.playable(stim, { tempo: { bpm, change, from, amount: 0.4 }, articulation: freeArticulation(rng), dynamics: { level: freeLevel(rng) } }),
+      choices: choices(rng, ans, Object.values(TEMPO_LABEL), 3),
+      answer: ans,
+      explanation: {
+        accel: `That was an <b>accelerando</b> (<em>accel.</em>): partway through, the beat began to come gradually sooner.`,
+        rit: `That was a <b>ritardando</b> (<em>rit.</em>): partway through, the beat began to stretch out, gradually slowing.`,
+        steady: `The tempo stayed <b>steady</b>: the beat kept the same speed from start to finish, even where the notes were shorter or longer.`,
+      }[change] + creditLine(stim),
+      meta: meta(stage, stim),
+    };
   };
 }
 
-// Texture question (Grade 6+): single line, melody+accompaniment, or two
-// independent moving lines. The "two independent lines" option plays a
-// genuine counterpoint (independent contour), not parallel thirds.
-function textureQuestion(rng) {
-  const m = auralGen().generateMelody(rng, MULTI_PART_SPEC);
-  const companion = auralGen().generateCompanion(rng, m, { direction: "below" });
-  const totalSec = m.durations.reduce(function (s, d) { return s + d; }, 0) * MULTI_BEAT;
-  const drone = m.tonicMidi - 12;
-  const options = [
-    { type: "single", label: "A single melodic line", play: function () { audio().sequenceRhythm(m.notes, m.durations, MULTI_BEAT); } },
-    { type: "accompanied", label: "A melody with a sustained accompaniment", play: function () {
-      const a = audio();
-      a.sequenceRhythm(m.notes, m.durations, MULTI_BEAT);
-      a.note(drone, totalSec + 0.3);
-    } },
-    { type: "twoLines", label: "Two independent moving lines", play: playParts([m.notes, companion], m.durations) },
-  ];
-  const opt = pick(rng, options);
-  return {
-    prompt: `Listen to the <strong>texture</strong> — is it a single line, a melody with accompaniment, or two independent moving lines?`,
-    audio: opt.play,
-    choices: choices(rng, opt.label, options.map((x) => x.label), 3),
-    answer: opt.label,
-    explanation: `That was <b>${opt.label.toLowerCase()}</b>. Texture questions ask how many independent things are happening at once — a bare tune, a tune over a held accompaniment, or two lines moving independently against each other.`,
+// --- Tonality ----------------------------------------------------------------
+
+// Spelled name of a key's tonic and of the 3rd above it.
+function tonicAndThird(key, mode) {
+  const sc = M.scale(key, mode === "minor" ? "naturalMinor" : "major");
+  return { tonic: M.spelledName(sc[0]), third: M.spelledName(sc[2]) };
+}
+
+function tonalityEvidence(facts) {
+  const { tonic, third } = tonicAndThird(facts.key, facts.mode);
+  const cadence = facts.cadence === "perfect" || (facts.cadence && facts.cadence.type === "perfect")
+    ? ` The closing chords, the dominant then the tonic, make a perfect cadence that confirms ${tonic} as home.` : "";
+  return `The music keeps returning to <b>${tonic}</b>, its home note.${cadence} The 3rd above ${tonic} is <b>${third}</b>, ${facts.mode === "minor" ? "a <b>minor</b> 3rd (three semitones)" : "a <b>major</b> 3rd (four semitones)"}, and that 3rd is what makes the key ${facts.mode}.`;
+}
+
+function tonalityQuestion(grade) {
+  return function (rng) {
+    const excerpts = S.excerpts.matching("tonality");
+    const allowed = ["discriminate", "generalise"].concat(grade <= 3 ? ["introduce"] : [], excerpts.length ? ["transfer"] : []);
+    const stage = S.chooseStage(rng, grade, allowed);
+    const perf = { tempo: freeTempo(rng), articulation: freeArticulation(rng), dynamics: { level: freeLevel(rng) } };
+    if (stage === "discriminate") {
+      const key = pick(rng, S.PARALLEL_TONICS);
+      const refMinor = rng.bool();
+      const minor = rng.bool();
+      const base = { key, bars: 4, cadence: "perfect", metre: pick(rng, ["2/4", "3/4", "4/4"]) };
+      const [a, b] = S.twins(rng, base, { mode: refMinor ? "minor" : "major" }, { mode: minor ? "minor" : "major" });
+      const ans = minor ? "Minor" : "Major";
+      const { third: majorThird } = tonicAndThird(key, "major");
+      const { third: minorThird } = tonicAndThird(key, "minor");
+      return {
+        prompt: `Listen: first a tune in <strong>${key} ${refMinor ? "minor" : "major"}</strong>. Then the same tune again, still centred on ${key}. Is the <strong>second</strong> version major or minor?`,
+        audio: S.playableSequence([{ stimulus: a, perf }, { stimulus: b, perf }]),
+        choices: choices(rng, ans, ["Major", "Minor"], 2),
+        answer: ans,
+        explanation: `The second version was in ${key} ${ans.toLowerCase()}${minor === refMinor ? ", like the first" : ", unlike the first"}. Both centre on ${key}; what changes is the 3rd above it: ${majorThird} in major, a semitone lower (${minorThird}) in minor. That 3rd colours every chord built on the home note.`,
+        meta: meta(stage, a),
+      };
+    }
+    let stim;
+    if (stage === "transfer") {
+      stim = S.excerptStimulus(pick(rng, excerpts));
+    } else {
+      const mode = rng.bool() ? "major" : "minor";
+      stim = S.phrase(rng, { key: pick(rng, S.PARALLEL_TONICS), mode, bars: stage === "introduce" ? 4 : 8, cadence: "perfect" });
+    }
+    const facts = stage === "transfer" ? { key: stim.score.key, mode: stim.facts.tonality, cadence: stim.facts.cadence } : stim.facts;
+    const ans = facts.mode === "minor" ? "Minor" : "Major";
+    return {
+      prompt: `Listen to this passage. Is it in a <strong>major</strong> or a <strong>minor</strong> key?`,
+      audio: S.playable(stim, stage === "transfer" ? Object.assign({}, perf, { tempo: excerptTempo(stim.score) }) : perf),
+      choices: choices(rng, ans, ["Major", "Minor"], 2),
+      answer: ans,
+      explanation: `That was <b>${ans.toLowerCase()}</b>. ${tonalityEvidence(facts)}${creditLine(stim)}`,
+      meta: meta(stage, stim),
+    };
   };
 }
 
-// These families are driven by controllable stimulus parameters, so what is
-// heard genuinely supports the answer: tempo maps to playback speed,
-// articulation to note length, mode to the generated scale, register to an
-// octave shift. The learner decodes the description from the sound rather
-// than from a label asserted over an arbitrary tune.
+// --- Character ---------------------------------------------------------------
 
-const TEMPO_STEP = { slow: 0.62, moderate: 0.44, fast: 0.26 };
-const ARTIC_DUR = { legato: 1.05, detached: 0.55, staccato: 0.26 };
-const ARTIC_WORD = { legato: "smoothly connected (legato)", detached: "lightly detached", staccato: "crisply separated (staccato)" };
-const REGISTER_SHIFT = { low: -12, mid: 0, high: 12 };
-
-const CHARACTER_SPEC = { keys: ["C", "G", "F"], mode: "major", range: { above: 4, below: 2 }, bars: 2, beatsPerBar: 4, rhythmPalette: [[1, 1, 1, 1], [2, 1, 1], [1, 1, 2]], maxLeap: 2, startsOn: "tonic", endsOn: "tonic" };
-
-// Each character is a point in {tempo, articulation, mode, register} space,
-// chosen so the four are mutually distinguishable by ear.
+// Each character is a point in {tempo, articulation, mode, register, metre,
+// accompaniment} space, chosen so the four are distinguishable by ear.
 const CHARACTERS = [
-  { name: "march-like", tempo: "moderate", articulation: "detached", mode: "major", register: "mid",
-    why: "a steady moderate tempo with firm, detached notes in a major key - the even tread of a march" },
-  { name: "playful", tempo: "fast", articulation: "staccato", mode: "major", register: "high",
-    why: "a quick tempo, light staccato notes and a high, bright register - skipping and impish" },
-  { name: "songful", tempo: "moderate", articulation: "legato", mode: "major", register: "mid",
-    why: "a flowing moderate tempo with smooth, connected notes in a warm major key - like a sung melody" },
-  { name: "solemn", tempo: "slow", articulation: "legato", mode: "minor", register: "low",
-    why: "a slow tempo, smoothly connected notes, a low register and a minor key - grave and weighty" },
+  { name: "march-like", tempo: "moderate", articulation: "detached", mode: "major", transpose: 0, metre: "2/4", accompaniment: "march", level: "f",
+    why: "a steady, moderate two-in-a-bar tread with firm, detached notes over an oom-pah bass, in a major key" },
+  { name: "playful", tempo: "fast", articulation: "staccato", mode: "major", transpose: 12, metre: "6/8", accompaniment: "compound", level: "mp",
+    why: "a quick, skipping 6/8 lilt with light staccato notes in a high, bright register" },
+  { name: "songful", tempo: "moderate", articulation: "legato", mode: "major", transpose: 0, metre: "3/4", accompaniment: "block", level: "mp",
+    why: "a flowing tune with every note joined to the next over sustained chords, like a song" },
+  { name: "solemn", tempo: "slow", articulation: "legato", mode: "minor", transpose: -12, metre: "4/4", accompaniment: "block", level: "p",
+    why: "a slow, low, minor-key tune over held chords: grave and weighty" },
 ];
 
-// Play a generated phrase at a named tempo/articulation/register so the
-// stimulus embodies the feature vector being asked about.
-function playFeatures(notes, tempo, articulation, register) {
-  const step = TEMPO_STEP[tempo];
-  const dur = step * ARTIC_DUR[articulation];
-  const shift = REGISTER_SHIFT[register] || 0;
-  const shifted = shift ? notes.map((n) => n + shift) : notes;
-  return function () { audio().sequence(shifted, step, dur); };
-}
-
-// Grade 4+: "describe the character". The phrase is generated, then played
-// back with the tempo, articulation, register and mode of the chosen
-// character, so the word is earned by what is heard.
-function characterQuestion(rng) {
-  const ch = pick(rng, CHARACTERS);
-  const m = auralGen().generateMelody(rng, Object.assign({}, CHARACTER_SPEC, { mode: ch.mode }));
-  return {
-    prompt: `Listen to this short passage. Which word best describes its <strong>character</strong>?`,
-    audio: playFeatures(m.notes, ch.tempo, ch.articulation, ch.register),
-    choices: choices(rng, ch.name, CHARACTERS.map((c) => c.name), 4),
-    answer: ch.name,
-    explanation: `That was <b>${ch.name}</b>: ${ch.why}. Character comes from the combination of tempo, articulation, register and mode - describe the whole effect, not just one feature.`,
+function characterQuestion(grade) {
+  return function (rng) {
+    const excerpts = S.excerpts.matching("character", (ex) => CHARACTERS.some((c) => c.name === ex.facts.character.word));
+    const allowed = ["generalise"].concat(excerpts.length ? ["transfer"] : []);
+    const stage = S.chooseStage(rng, grade, allowed);
+    if (stage === "transfer") {
+      const ex = pick(rng, excerpts);
+      const stim = S.excerptStimulus(ex);
+      const ch = CHARACTERS.find((c) => c.name === ex.facts.character.word);
+      return {
+        prompt: `Listen to this passage. Which word best describes its <strong>character</strong>?`,
+        audio: S.playable(stim, { tempo: excerptTempo(ex), articulation: ex.facts.articulation || ch.articulation, dynamics: { level: (ex.facts.dynamics && ex.facts.dynamics.level) || ch.level } }),
+        choices: choices(rng, ch.name, CHARACTERS.map((c) => c.name), 4),
+        answer: ch.name,
+        explanation: `<b>${ch.name}</b>. The composer's own heading is <em>${ex.facts.character.marking}</em>, and you can hear why: ${ex.facts.character.evidence}.${creditLine(stim)}`,
+        meta: meta(stage, stim),
+      };
+    }
+    const ch = pick(rng, CHARACTERS);
+    const stim = S.phrase(rng, { mode: ch.mode, metre: ch.metre, accompaniment: ch.accompaniment, bars: 4, keys: S.MAJOR_KEYS, minorKeys: S.MINOR_KEYS });
+    return {
+      prompt: `Listen to this passage. Which word best describes its <strong>character</strong>?`,
+      audio: S.playable(stim, { tempo: { bpm: TEMPO_BPM[ch.tempo] }, articulation: ch.articulation, transpose: ch.transpose, dynamics: { level: ch.level } }),
+      choices: choices(rng, ch.name, CHARACTERS.map((c) => c.name), 4),
+      answer: ch.name,
+      explanation: `That was <b>${ch.name}</b>: ${ch.why}. Character comes from several features together (tempo, articulation, register, key, metre and accompaniment), so describe the whole effect, not one feature.`,
+      meta: meta(stage, stim),
+    };
   };
 }
 
-// Grade 6+: micro-form structure. Two contrasting phrases (A in mid register,
-// B an octave lower) are assembled into AB, ABA or AABA and the learner names
-// the form - i.e. hears whether and how the opening returns.
-const STRUCTURE_A_SPEC = { keys: ["C", "G", "F"], mode: "major", range: { above: 4, below: 0 }, bars: 1, beatsPerBar: 4, rhythmPalette: [[1, 1, 1, 1], [2, 1, 1], [1, 1, 2]], maxLeap: 2, startsOn: "tonic", endsOn: "tonic" };
-const STRUCTURE_B_SPEC = { range: { above: 4, below: 0 }, bars: 1, beatsPerBar: 4, rhythmPalette: [[1, 1, 1, 1], [1, 2, 1], [0.5, 0.5, 1, 1, 1]], maxLeap: 2, startsOn: "dominant", endsOn: "free" };
-const STRUCTURE_FORMS = [
-  { name: "AB (binary)", seq: ["A", "B"], gloss: "two different phrases one after the other, with no return - <b>binary</b> form", returned: false },
-  { name: "ABA (ternary)", seq: ["A", "B", "A"], gloss: "the opening phrase, a contrasting middle, then the opening again - <b>ternary</b> form", returned: true },
-  { name: "AABA (song form)", seq: ["A", "A", "B", "A"], gloss: "the opening stated twice, a contrasting bridge, then the opening once more - the 32-bar <b>song form</b>", returned: true },
+// --- Style and period --------------------------------------------------------
+
+// Each option plays a genuine textbook device; the answer describes the device
+// and the explanation names the era it is associated with.
+const DEVICES = [
+  {
+    desc: "A melody decorated with a <b>turn</b> ornament, each little figure a step lower than the last (a descending <b>sequence</b>), at a strict, even tempo",
+    audio: function () { audio().sequence([76, 77, 76, 74, 76, 74, 76, 74, 72, 74, 72, 74, 72, 71, 72], 0.22, 0.2); },
+    era: "the ornamented, sequential writing common in Baroque music",
+  },
+  {
+    desc: "A tune over a broken-chord <b>Alberti bass</b> (a low-high-middle-high accompaniment figure) moving through a clear cadence",
+    audio: function () { audio().sequence([60, 67, 64, 67, 65, 72, 69, 72, 67, 74, 71, 74, 60, 67, 64, 67], 0.22, 0.2); },
+    era: "the Alberti-bass accompaniment common in Classical-era music",
+  },
+  {
+    desc: "A flowing melody with a <b>chromatic</b> passing note, stretching and relaxing the tempo (<b>rubato</b>) under a broad dynamic swell",
+    audio: function () {
+      audio().sequenceRhythm([60, 64, 67, 72, 71, 69, 66, 67, 64, 62, 60], [1.5, 0.5, 1, 2, 0.5, 1.5, 0.5, 1, 1, 1, 2], 0.5,
+        [0.3, 0.45, 0.65, 1.0, 0.85, 0.6, 0.5, 0.45, 0.5, 0.6, 0.35]);
+    },
+    era: "the chromatic, rubato-driven melody common in Romantic music",
+  },
+  {
+    desc: "A scale of equal <b>whole-tone</b> steps (no semitones at all), played with deliberately irregular note-lengths and accents",
+    audio: function () {
+      audio().sequenceRhythm([60, 62, 64, 66, 68, 70, 72, 70, 66, 62, 60], [0.5, 0.5, 0.5, 0.75, 0.25, 1, 0.75, 0.25, 0.5, 1, 1.5], 0.45,
+        [0.5, 0.4, 0.5, 0.4, 0.9, 0.5, 0.6, 0.9, 0.5, 0.4, 0.6]);
+    },
+    era: "the whole-tone colour explored by early-twentieth-century composers",
+  },
 ];
 
-// Concatenate phrases into one note/duration stream with a one-beat rest
-// between them, so a single sequenceRhythm call plays the whole form.
-function assembleForm(parts, gapBeats) {
-  const notes = [];
-  const durations = [];
-  parts.forEach(function (p, i) {
-    if (i > 0) { notes.push(null); durations.push(gapBeats); }
-    p.notes.forEach(function (n, k) { notes.push(n); durations.push(p.durations[k]); });
+const PERIODS = ["Baroque", "Classical", "Romantic", "Twentieth century"];
+
+function styleQuestion(grade) {
+  return function (rng) {
+    const excerpts = S.excerpts.matching("period", (ex) => PERIODS.indexOf(ex.facts.period.name) !== -1);
+    const stage = excerpts.length && rng.bool(0.7) ? "transfer" : "introduce";
+    if (stage === "transfer") {
+      const ex = pick(rng, excerpts);
+      const stim = S.excerptStimulus(ex);
+      const period = ex.facts.period;
+      return {
+        prompt: `Listen to this passage. Which <strong>period</strong> does it come from?`,
+        audio: S.playable(stim, { tempo: excerptTempo(ex), articulation: ex.facts.articulation || "legato", dynamics: { level: (ex.facts.dynamics && ex.facts.dynamics.level) || "mf" } }),
+        choices: rng.shuffle(PERIODS.slice()),
+        answer: period.name,
+        explanation: `<b>${period.name}</b>. Listen for ${period.evidence}.${creditLine(stim)}`,
+        meta: meta(stage, stim),
+      };
+    }
+    const d = pick(rng, DEVICES);
+    return {
+      prompt: `Listen to this short passage. Which <strong>description</strong> best matches what you hear?`,
+      audio: d.audio,
+      choices: choices(rng, d.desc, DEVICES.map((x) => x.desc), 4),
+      answer: d.desc,
+      explanation: `You heard ${d.desc.charAt(0).toLowerCase() + d.desc.slice(1)}. That kind of writing is associated with ${d.era}. A single device is a clue, not proof: real pieces combine several, which is why the later questions use real music.`,
+      meta: meta("introduce", null, "scaffolded"),
+    };
+  };
+}
+
+// --- Texture -----------------------------------------------------------------
+
+const TEXTURES = {
+  single: "A single melodic line",
+  accompanied: "A melody with chordal accompaniment",
+  twoLines: "Two independent moving lines",
+};
+
+// The companion counterpoint line under a generated melody, as score events.
+function twoLineScore(rng) {
+  const m = auralGen().generateMelody(rng, Object.assign({}, MULTI_PART_SPEC, { bars: 4 }));
+  const companion = auralGen().generateCompanion(rng, m, { direction: "below" });
+  const events = [];
+  let at = 0;
+  m.notes.forEach(function (n, i) {
+    events.push({ at, beats: m.durations[i], notes: [n], voice: "melody" });
+    events.push({ at, beats: m.durations[i], notes: [companion[i]], voice: "inner" });
+    at += m.durations[i];
   });
-  return { notes: notes, durations: durations };
+  return { beatsPerBar: m.beatsPerBar, beatUnit: 1, events, key: m.key, mode: m.mode };
 }
 
-function structureQuestion(rng) {
-  const a = auralGen().generateMelody(rng, STRUCTURE_A_SPEC);
-  const bRaw = auralGen().generateMelody(rng, Object.assign({}, STRUCTURE_B_SPEC, { keys: [a.key], mode: a.mode }));
-  const b = { notes: bRaw.notes.map((n) => n - 12), durations: bRaw.durations };
-  const form = pick(rng, STRUCTURE_FORMS);
-  const asm = assembleForm(form.seq.map((s) => (s === "A" ? a : b)), 1);
-  return {
-    prompt: `Listen to this passage, built from short phrases with a brief gap between them. What is its <strong>structure</strong>?`,
-    audio: function () { audio().sequenceRhythm(asm.notes, asm.durations, 0.5); },
-    choices: choices(rng, form.name, STRUCTURE_FORMS.map((f) => f.name), 3),
-    answer: form.name,
-    explanation: `That was <b>${form.name}</b>: ${form.gloss}. Label each phrase as you hear it and ask whether the opening comes back - here the opening ${form.returned ? "did return" : "did not return"}.`,
+function textureQuestion(grade) {
+  return function (rng) {
+    const excerpts = S.excerpts.matching("texture", (ex) => TEXTURES[ex.facts.texture] != null);
+    const allowed = ["generalise"].concat(excerpts.length ? ["transfer"] : []);
+    const stage = S.chooseStage(rng, grade, allowed);
+    let stim, type;
+    if (stage === "transfer") {
+      const ex = pick(rng, excerpts);
+      stim = S.excerptStimulus(ex);
+      type = ex.facts.texture;
+    } else {
+      type = pick(rng, Object.keys(TEXTURES));
+      if (type === "twoLines") stim = { score: twoLineScore(rng), source: { kind: "generated" } };
+      else {
+        const p = S.phrase(rng, { accompaniment: pick(rng, ["block", "waltz", "alberti"]), metre: pick(rng, ["3/4", "4/4"]) });
+        if (type === "single") p.score = Object.assign({}, p.score, { events: p.score.events.filter((e) => e.voice === "melody") });
+        stim = p;
+      }
+    }
+    const ans = TEXTURES[type];
+    return {
+      prompt: `Listen to the <strong>texture</strong>: is it a single line, a melody with accompaniment, or two independent moving lines?`,
+      audio: S.playable(stim, { tempo: stage === "transfer" ? excerptTempo(stim.score) : freeTempo(rng), articulation: "legato", dynamics: { level: "mf" } }),
+      choices: choices(rng, ans, Object.values(TEXTURES), 3),
+      answer: ans,
+      explanation: {
+        single: `That was <b>a single melodic line</b>: one note at a time, with nothing underneath (a <em>monophonic</em> texture).`,
+        accompanied: `That was <b>a melody with chordal accompaniment</b>: one line leads while the others fill in chords beneath it (a <em>homophonic</em> texture).`,
+        twoLines: `That was <b>two independent lines</b>: each has its own shape, often moving in opposite directions, and neither is just accompanying the other (a <em>contrapuntal</em> texture).`,
+      }[type] + creditLine(stim),
+      meta: meta(stage, stim),
+    };
   };
 }
 
-// Grade 8: one richer stimulus, then a single combined description covering
-// three features at once - the drillable approximation of the open-ended
-// "describe the piece". Every distractor is itself a valid full description,
-// so the learner must decode key, tempo and articulation together.
+// --- Structure ---------------------------------------------------------------
+
+const FORMS = [
+  { name: "AB (binary)", seq: ["A", "B"], gloss: "two different sections one after the other, with no return: <b>binary</b> form", returned: false },
+  { name: "ABA (ternary)", seq: ["A", "B", "A"], gloss: "an opening section, a contrasting middle, then the opening again: <b>ternary</b> form", returned: true },
+  { name: "AABA (song form)", seq: ["A", "A", "B", "A"], gloss: "the opening stated twice, a contrasting middle, then the opening once more: the 32-bar <b>song form</b> in miniature", returned: true },
+];
+
+// The dominant of a major key, or the relative major of a minor key: where a
+// contrasting middle section usually goes.
+function contrastKey(key, mode) {
+  if (mode === "minor") return { key: M.relativeMajorOf(key), mode: "major" };
+  return { key: M.spelledName(M.transpose(M.parseSpelled(key, 4), 5, "perfect"), { unicode: false }), mode: "major" };
+}
+
+// Sections laid end to end into one score.
+function joinSections(sections) {
+  const events = [];
+  let offset = 0;
+  sections.forEach(function (s) {
+    const barLen = s.beatsPerBar * s.beatUnit;
+    s.events.forEach((e) => events.push(Object.assign({}, e, { at: e.at + offset })));
+    offset += s.bars * barLen;
+  });
+  return { beatsPerBar: sections[0].beatsPerBar, beatUnit: sections[0].beatUnit, events };
+}
+
+function structureQuestion(grade) {
+  return function (rng) {
+    const excerpts = S.excerpts.matching("structure", (ex) => FORMS.some((f) => f.name === ex.facts.structure.form));
+    const allowed = ["generalise"].concat(excerpts.length ? ["transfer"] : []);
+    const stage = S.chooseStage(rng, grade, allowed);
+    let stim, form;
+    if (stage === "transfer") {
+      const ex = pick(rng, excerpts);
+      stim = S.excerptStimulus(ex);
+      form = FORMS.find((f) => f.name === ex.facts.structure.form);
+    } else {
+      form = pick(rng, FORMS);
+      const metre = pick(rng, ["2/4", "3/4", "4/4"]);
+      const a = S.phrase(rng, { metre, mode: "major", bars: 4, cadence: "perfect" }).score;
+      const other = contrastKey(a.key, a.mode);
+      const b = S.phrase(rng, { metre, key: other.key, mode: other.mode, bars: 4, cadence: "imperfect", accompaniment: a.metre === "3/4" ? "block" : "alberti" }).score;
+      stim = { score: joinSections(form.seq.map((s) => (s === "A" ? a : b))), source: { kind: "generated" } };
+    }
+    return {
+      prompt: `Listen to this passage, made of short sections. What is its <strong>structure</strong>?`,
+      audio: S.playable(stim, { tempo: stage === "transfer" ? excerptTempo(stim.score) : freeTempo(rng), articulation: "legato", dynamics: { level: "mf" } }),
+      choices: choices(rng, form.name, FORMS.map((f) => f.name), 3),
+      answer: form.name,
+      explanation: `That was <b>${form.name}</b>: ${form.gloss}. Label each section as you hear it and ask whether the opening comes back: here it ${form.returned ? "did" : "did not"}.${creditLine(stim)}`,
+      meta: meta(stage, stim),
+    };
+  };
+}
+
+// --- Grade 8: several features at once ---------------------------------------
+
+const ARTIC_WORD = { legato: "smoothly connected (legato)", staccato: "crisply separated (staccato)" };
+
 function featureDescription(v) {
   return `${v.mode === "minor" ? "Minor" : "Major"} key, ${v.tempo} tempo, ${ARTIC_WORD[v.articulation]}`;
 }
-function describeFeaturesQuestion(rng) {
-  const mode = pick(rng, ["major", "minor"]);
-  const tempo = pick(rng, ["slow", "moderate", "fast"]);
-  const articulation = pick(rng, ["legato", "detached", "staccato"]);
-  const m = auralGen().generateMelody(rng, Object.assign({}, CHARACTER_SPEC, { mode: mode }));
-  const correct = featureDescription({ mode: mode, tempo: tempo, articulation: articulation });
+
+function allDescriptions() {
   const all = [];
-  ["major", "minor"].forEach(function (mo) {
-    ["slow", "moderate", "fast"].forEach(function (te) {
-      ["legato", "detached", "staccato"].forEach(function (ar) {
-        all.push(featureDescription({ mode: mo, tempo: te, articulation: ar }));
-      });
+  ["major", "minor"].forEach(function (mode) {
+    ["slow", "moderate", "fast"].forEach(function (tempo) {
+      Object.keys(ARTIC_WORD).forEach(function (articulation) { all.push(featureDescription({ mode, tempo, articulation })); });
     });
   });
-  return {
-    prompt: `Listen to this passage, then pick the description that matches <strong>all three</strong> of its features - key, tempo and articulation.`,
-    audio: playFeatures(m.notes, tempo, articulation, "mid"),
-    choices: choices(rng, correct, all, 4),
-    answer: correct,
-    explanation: `It was in a ${correct.charAt(0).toLowerCase() + correct.slice(1)}. Check each feature in turn - major or minor, how fast, and whether the notes are joined or separated - and find the option that gets all three right.`,
+  return all;
+}
+
+function describeFeaturesQuestion(grade) {
+  return function (rng) {
+    const excerpts = S.excerpts.matching("tonality", (ex) => ARTIC_WORD[ex.facts.articulation] != null && ex.tempo && ex.tempo.bpm);
+    const allowed = ["generalise"].concat(excerpts.length ? ["transfer"] : []);
+    const stage = S.chooseStage(rng, grade, allowed);
+    let stim, v, bpm;
+    if (stage === "transfer") {
+      const ex = pick(rng, excerpts);
+      stim = S.excerptStimulus(ex);
+      bpm = ex.tempo.bpm;
+      v = { mode: ex.facts.tonality, tempo: tempoWord(bpm), articulation: ex.facts.articulation };
+    } else {
+      v = { mode: pick(rng, ["major", "minor"]), tempo: pick(rng, ["slow", "moderate", "fast"]), articulation: pick(rng, Object.keys(ARTIC_WORD)) };
+      stim = S.phrase(rng, { key: pick(rng, S.PARALLEL_TONICS), mode: v.mode, bars: 8 });
+      bpm = TEMPO_BPM[v.tempo];
+    }
+    const correct = featureDescription(v);
+    return {
+      prompt: `Listen to this passage, then pick the description that matches <strong>all three</strong> of its features: key, tempo and articulation.`,
+      audio: S.playable(stim, { tempo: { bpm }, articulation: v.articulation, dynamics: { level: "mf" } }),
+      choices: choices(rng, correct, allDescriptions(), 4),
+      answer: correct,
+      explanation: `It was in a ${correct.charAt(0).toLowerCase() + correct.slice(1)}. Check each feature in turn (major or minor, how fast the beat goes, joined or separated notes) and find the option that gets all three right.${creditLine(stim)}`,
+      meta: meta(stage, stim),
+    };
   };
 }
 
 // Initial Test D: one feature question (loud/quiet or smooth/detached).
 function g0FeatureQuestion(rng) {
-  return rng.bool() ? loudQuietQuestion(rng) : g1ArticulationQuestion(rng);
+  return rng.bool() ? levelQuestion(rng, 0) : articulationQuestion(0)(rng);
 }
 
-const api = { g1DynamicsQuestion, g1ArticulationQuestion, g2TempoQuestion, g3TonalityQuestion,
-  styleDescriptionQuestion, textureQuestion, characterQuestion, structureQuestion,
-  describeFeaturesQuestion, g0FeatureQuestion };
+const api = { dynamicsQuestion, articulationQuestion, tempoQuestion, tonalityQuestion, styleQuestion,
+  textureQuestion, characterQuestion, structureQuestion, describeFeaturesQuestion, g0FeatureQuestion,
+  CHARACTERS, TEXTURES, FORMS, PERIODS, tempoWord };
 
 export default api;

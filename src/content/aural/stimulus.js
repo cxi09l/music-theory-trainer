@@ -1,0 +1,109 @@
+/* content/aural/stimulus.js - the musical material contextual aural questions
+ * play.
+ *
+ * A question that asks about music in context (its key, metre, dynamics,
+ * cadence, texture...) draws a stimulus from here rather than playing a scale
+ * or a click. A stimulus is { score, facts, source }: a score for
+ * content/aural/performance.js, the musical facts a question may ask about,
+ * and where the notes came from - a generated phrase, or a public-domain
+ * excerpt from content/aural/excerpts.js.
+ *
+ * Questions move through four stages:
+ *   introduce    - one feature exaggerated in a short generated phrase
+ *   discriminate - the same generated phrase twice, differing in that feature
+ *   generalise   - varied generated phrases
+ *   transfer     - real excerpts, where several features coexist
+ * A question records its stage and stimulus class in meta.stimulus, and the
+ * stage mix shifts towards real music as the grade rises.
+ *
+ * Default export: the module's API object.
+ */
+import R from "../../core/rng.js";
+import phraseEngine from "./phrase-engine.js";
+import performance from "./performance.js";
+import excerpts from "./excerpts.js";
+import auralHelpers from "./helpers.js";
+
+const { auralAudio: audio } = auralHelpers;
+
+// Keys whose major and minor forms both have a signature of at most four
+// accidentals, so a major/minor question can draw both modes from the same
+// tonics and register cannot give the answer away.
+const PARALLEL_TONICS = ["C", "G", "D", "A", "E", "F"];
+const MAJOR_KEYS = ["C", "G", "D", "A", "F", "Bb", "Eb"];
+const MINOR_KEYS = ["A", "E", "B", "D", "G", "C", "F#"];
+
+const STAGES = ["introduce", "discriminate", "generalise", "transfer"];
+
+// Weights for [introduce, discriminate, generalise, transfer] by grade.
+function stageWeights(grade) {
+  if (grade <= 1) return [0.2, 0.25, 0.25, 0.3];
+  if (grade <= 3) return [0, 0.2, 0.4, 0.4];
+  if (grade <= 5) return [0, 0.1, 0.35, 0.55];
+  return [0, 0.05, 0.3, 0.65];
+}
+
+// The stage for one question. `allowed` lists the stages the family offers;
+// transfer is only offered when an excerpt fits.
+function chooseStage(rng, grade, allowed) {
+  const weights = stageWeights(grade);
+  const offered = STAGES.filter((s) => allowed.indexOf(s) !== -1);
+  if (!offered.length) throw new Error("No stage offered");
+  return rng.pickWeighted(offered, (s) => weights[STAGES.indexOf(s)] || 0.0001);
+}
+
+// A sub-rng seeded from `rng`, so two phrases built from it match bar for
+// bar except where their specs differ.
+function twinSeed(rng) {
+  return "twin-" + rng.int(0, 1e9);
+}
+
+function phrase(rng, spec) {
+  const p = phraseEngine.generatePhrase(rng, Object.assign({
+    keys: MAJOR_KEYS, minorKeys: MINOR_KEYS, mode: "either",
+    metre: rng.pick(["2/4", "3/4", "4/4", "6/8"]), bars: 4, cadence: "perfect",
+  }, spec));
+  return { score: p, facts: p, source: { kind: "generated" } };
+}
+
+// Two phrases from one seed, identical in everything but the overrides.
+function twins(rng, base, overridesA, overridesB) {
+  const seed = twinSeed(rng);
+  const a = phrase(R.create(seed), Object.assign({}, base, overridesA));
+  const b = phrase(R.create(seed), Object.assign({}, base, overridesB));
+  return [a, b];
+}
+
+function excerptStimulus(ex) {
+  return { score: ex, facts: ex.facts, source: { kind: "excerpt", excerpt: ex } };
+}
+
+function playable(stimulus, perf) {
+  const rendered = performance.render(stimulus.score, perf);
+  return function () { audio().events(rendered, 1); };
+}
+
+// Two performances one after the other with a short silence between.
+function playableSequence(parts, gapSec) {
+  const gap = gapSec == null ? 1.0 : gapSec;
+  const all = [];
+  let offset = 0;
+  parts.forEach(function (part) {
+    const rendered = performance.render(part.stimulus.score, part.perf);
+    rendered.forEach((e) => all.push(Object.assign({}, e, { at: e.at + offset })));
+    offset += performance.duration(rendered) + gap;
+  });
+  return function () { audio().events(all, 1); };
+}
+
+// Learner-facing credit for an excerpt: composer, work and date.
+function credit(stimulus) {
+  if (!stimulus || stimulus.source.kind !== "excerpt") return "";
+  const ex = stimulus.source.excerpt;
+  return `<p class="muted excerpt-credit">${ex.composer}: ${ex.work} (${ex.date})</p>`;
+}
+
+const api = { STAGES, PARALLEL_TONICS, MAJOR_KEYS, MINOR_KEYS, stageWeights, chooseStage, phrase, twins,
+  excerptStimulus, excerpts, playable, playableSequence, credit };
+
+export default api;

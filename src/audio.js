@@ -272,10 +272,17 @@ function chord(notes, dur = 1.1) {
 
 // Overlapping groups of notes in one sound: each event is { at, beats, notes },
 // timed in beats from the start, so a melody and its chords stay together.
+// An optional `vel` (0-1) sets the event's loudness, and an optional `sound`
+// (0-1) the fraction of its length that sounds (default 0.88), so a rendered
+// performance can carry dynamics and articulation.
 function events(list, beatSec = 0.5) {
   dispatch((p) => p.events(list, beatSec), (c) => {
     const t0 = c.currentTime + 0.04;
-    list.forEach((e) => freqList(e.notes).forEach((f) => tone(f, t0 + e.at * beatSec, e.beats * beatSec * 0.88, e.notes.length > 1 ? 0.18 : 0.25)));
+    list.forEach((e) => {
+      const gain = e.vel != null ? 0.32 * e.vel : (e.notes.length > 1 ? 0.18 : 0.25);
+      const sound = e.sound != null ? e.sound : 0.88;
+      freqList(e.notes).forEach((f) => tone(f, t0 + e.at * beatSec, e.beats * beatSec * sound, gain));
+    });
   });
 }
 

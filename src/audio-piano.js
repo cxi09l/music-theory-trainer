@@ -180,7 +180,9 @@ function events(list, beatSec) {
   if (!ctx) return;
   const t0 = ctx.currentTime + 0.04;
   list.forEach(function (e) {
-    e.notes.forEach(function (n) { queueNote(ctx, toMidi(n), t0 + e.at * beatSec, e.beats * beatSec * 0.88, e.notes.length > 1 ? 0.7 : 1.0); });
+    const vol = e.vel != null ? e.vel : (e.notes.length > 1 ? 0.7 : 1.0);
+    const sound = e.sound != null ? e.sound : 0.88;
+    e.notes.forEach(function (n) { queueNote(ctx, toMidi(n), t0 + e.at * beatSec, e.beats * beatSec * sound, vol); });
   });
 }
 

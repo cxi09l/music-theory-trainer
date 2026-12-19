@@ -29,7 +29,7 @@ import auralHarmonyGenerators from "./generators/harmony.js";
 import auralFeaturesGenerators from "./generators/features.js";
 
 const { Q, QM } = helpers;
-const { g1TimeSigQuestion, g1PulseTapQuestion, g3PulseTapQuestion, g3TimeSigQuestion,
+const { metreQuestion, g1PulseTapQuestion, g3PulseTapQuestion,
   g7TimeSigQuestion, simpleMetreQuestions, g7ClapBackQuestion, g0PulseClapQuestion,
   g0EchoClapQuestion } = auralRhythmGenerators;
 const { g1SpotChangeQuestion, g1EchoMelodyQuestion, g2ChangeTypeQuestion, g3ChangeTypeQuestion,
@@ -39,9 +39,9 @@ const { g1SpotChangeQuestion, g1EchoMelodyQuestion, g2ChangeTypeQuestion, g3Chan
   g0EchoSingQuestion } = auralPitchGenerators;
 const { g7ChordCadenceQuestion, g6CadenceQuestion, g7CadenceQuestion, g7ModulationQuestion,
   g8CadenceQuestion, g8ChordProgressionQuestion, g8ModulationQuestion } = auralHarmonyGenerators;
-const { g1DynamicsQuestion, g1ArticulationQuestion, g2TempoQuestion, g3TonalityQuestion,
-  styleDescriptionQuestion, textureQuestion, characterQuestion, structureQuestion,
-  describeFeaturesQuestion, g0FeatureQuestion } = auralFeaturesGenerators;
+const { dynamicsQuestion, articulationQuestion, tempoQuestion, tonalityQuestion, styleQuestion,
+  textureQuestion, characterQuestion, structureQuestion, describeFeaturesQuestion,
+  g0FeatureQuestion } = auralFeaturesGenerators;
 
 const tree = [
   {
@@ -97,7 +97,7 @@ const tree = [
         what: "<p>Listen for the <b>strong beat</b> — the beat that sounds slightly heavier or more accented. Count how many beats pass before the next strong beat arrives. That count is the time signature's top number.</p><p class=\"muted\" style=\"font-size:.9em\">In 2/4 the pattern feels like a <em>march</em> (ONE two, ONE two). In 3/4 it feels like a <em>waltz</em> (ONE two three, ONE two three).</p>",
         questions: QM([
           Q("aural-rhythm.pulse.perform.g1", "Tap a steady pulse with downbeats", "aural-rhythm", "perform", 1, g1PulseTapQuestion),
-          Q("aural-rhythm.metre.identify.g1", "Identify two and three time", "aural-rhythm", "recognise", 1, g1TimeSigQuestion),
+          Q("aural-rhythm.metre.identify.g1", "Identify two and three time", "aural-rhythm", "recognise", 1, metreQuestion(1, [2, 3])),
         ], (rng) => rng.bool() ? 0 : 1),
         tags: ["aural"],
       },
@@ -117,8 +117,8 @@ const tree = [
         exam: "The examiner asks two questions about a short piece, drawn from dynamics (loud/quiet) and articulation (smooth/detached).",
         what: "<p><b>Dynamics:</b> forte (f) = loud; piano (p) = quiet; crescendo = getting louder; diminuendo = getting quieter.<br><b>Articulation:</b> legato = smooth and connected; staccato = short and detached.</p>",
         questions: QM([
-          Q("aural-features.dynamics.g1", "Identify dynamics and dynamic change", "aural-features", "recognise", 1, g1DynamicsQuestion),
-          Q("aural-features.articulation.g1", "Identify articulation", "aural-features", "recognise", 1, g1ArticulationQuestion),
+          Q("aural-features.dynamics.g1", "Identify dynamics and dynamic change", "aural-features", "recognise", 1, dynamicsQuestion(1)),
+          Q("aural-features.articulation.g1", "Identify articulation", "aural-features", "recognise", 1, articulationQuestion(1)),
         ], (rng) => rng.bool() ? 0 : 1),
         tags: ["aural"],
       },
@@ -144,7 +144,7 @@ const tree = [
         what: "<p>Keep listening for the <b>strong beat</b> and counting how many beats pass before it repeats. This should now feel quick and confident, since new tasks this grade — tempo changes and pitch/rhythm change spotting — need that spare attention.</p>",
         questions: QM([
           Q("aural-rhythm.pulse.perform.g2", "Tap a steady pulse with downbeats", "aural-rhythm", "perform", 2, g1PulseTapQuestion),
-          Q("aural-rhythm.metre.identify.g2", "Identify two and three time", "aural-rhythm", "recognise", 2, g1TimeSigQuestion),
+          Q("aural-rhythm.metre.identify.g2", "Identify two and three time", "aural-rhythm", "recognise", 2, metreQuestion(2, [2, 3])),
         ], (rng) => rng.bool() ? 0 : 1),
         tags: ["aural"],
       },
@@ -164,9 +164,9 @@ const tree = [
         exam: "Test D asks about two features: dynamics or articulation, then tempo. You should be able to hear loudness, smooth or detached playing, and whether the speed changes.",
         what: "<p><b>Dynamics:</b> loud, quiet, or changing gradually. <b>Articulation:</b> smooth and joined, or short and detached. <b>Tempo:</b> steady, speeding up (accelerando), or slowing down (ritardando).</p>",
         questions: QM([
-          Q("aural-features.dynamics.g2", "Identify dynamics and dynamic change", "aural-features", "recognise", 2, g1DynamicsQuestion),
-          Q("aural-features.articulation.g2", "Identify articulation", "aural-features", "recognise", 2, g1ArticulationQuestion),
-          Q("aural-features.tempo.g2", "Identify tempo and tempo change", "aural-features", "recognise", 2, g2TempoQuestion),
+          Q("aural-features.dynamics.g2", "Identify dynamics and dynamic change", "aural-features", "recognise", 2, dynamicsQuestion(2)),
+          Q("aural-features.articulation.g2", "Identify articulation", "aural-features", "recognise", 2, articulationQuestion(2)),
+          Q("aural-features.tempo.g2", "Identify tempo and tempo change", "aural-features", "recognise", 2, tempoQuestion(2)),
         ], (rng) => rng.int(0, 2)),
         tags: ["aural"],
       },
@@ -192,7 +192,7 @@ const tree = [
         what: "<p>In 4/4, there are two 'groups' of two within each bar: a strong-weak-strong-weak pattern. Compare: 2/4 = march (ONE two), 3/4 = waltz (ONE two three), 4/4 = strong stride (ONE two THREE four). Compound time (6/8) doesn't appear until much later.</p>",
         questions: QM([
           Q("aural-rhythm.pulse.perform.g3", "Tap a steady pulse with downbeats", "aural-rhythm", "perform", 3, g3PulseTapQuestion),
-          Q("aural-rhythm.metre.identify.g3", "Identify two, three and four time", "aural-rhythm", "recognise", 3, g3TimeSigQuestion),
+          Q("aural-rhythm.metre.identify.g3", "Identify two, three and four time", "aural-rhythm", "recognise", 3, metreQuestion(3, [2, 3, 4])),
         ], (rng) => rng.bool() ? 0 : 1),
         tags: ["aural"],
       },
@@ -202,7 +202,7 @@ const tree = [
         why: "Major and minor tonic chords differ in one note, the 3rd above the tonic: four semitones in major, three in minor. Hearing that difference is the skill. Calling major bright and minor dark describes associations most listeners to Western music learn; the interval itself doesn't guarantee them.",
         exam: "Test D introduces tonality: you say whether a piece is in a major or a minor key.",
         what: "<p>The <b>3rd of the scale</b> is the giveaway: a major 3rd (4 semitones) sounds open and settled; a minor 3rd (3 semitones) sounds darker. Listen also for the 6th and 7th degrees — minor keys have lowered versions of these too.</p>",
-        questions: Q("aural-features.tonality.g3", "Distinguish major and minor tonality", "aural-features", "recognise", 3, g3TonalityQuestion),
+        questions: Q("aural-features.tonality.g3", "Distinguish major and minor tonality", "aural-features", "recognise", 3, tonalityQuestion(3)),
         tags: ["aural"],
       },
       {
@@ -221,10 +221,10 @@ const tree = [
         exam: "Test D asks about dynamics, tempo and articulation, now with tonality added.",
         what: "<p>Focus on one element at a time as you listen. On a first hearing you might catch dynamics and articulation; a second play can confirm tonality and tempo.</p>",
         questions: QM([
-          Q("aural-features.tonality.g3", "Distinguish major and minor tonality", "aural-features", "recognise", 3, g3TonalityQuestion),
-          Q("aural-features.dynamics.g3", "Identify dynamics", "aural-features", "recognise", 3, g1DynamicsQuestion),
-          Q("aural-features.articulation.g3", "Identify articulation", "aural-features", "recognise", 3, g1ArticulationQuestion),
-          Q("aural-features.tempo.g3", "Identify tempo and tempo change", "aural-features", "recognise", 3, g2TempoQuestion),
+          Q("aural-features.tonality.g3", "Distinguish major and minor tonality", "aural-features", "recognise", 3, tonalityQuestion(3)),
+          Q("aural-features.dynamics.g3", "Identify dynamics", "aural-features", "recognise", 3, dynamicsQuestion(3)),
+          Q("aural-features.articulation.g3", "Identify articulation", "aural-features", "recognise", 3, articulationQuestion(3)),
+          Q("aural-features.tempo.g3", "Identify tempo and tempo change", "aural-features", "recognise", 3, tempoQuestion(3)),
         ], (rng) => rng.int(0, 3)),
         tags: ["aural"],
       },
@@ -257,7 +257,7 @@ const tree = [
         why: "A piece's character is not a mood pulled from nowhere: it comes from features you can hear, such as tempo, metre, articulation and dynamics. Naming those features is how you justify a word like 'march-like'.",
         exam: "Test C (part 1) asks you to describe a piece's character: march-like, playful, songful, solemn.",
         what: "<p>Listen for four things at once: <b>tempo</b> (fast or slow), <b>articulation</b> (smooth or detached), <b>register</b> (high or low) and <b>mode</b> (major or minor). A march is moderate, firm and major; something playful is fast, light and high; a songful passage flows smoothly; a solemn one is slow, low and minor. Describe the whole effect, not just one feature.</p>",
-        questions: Q("aural-features.character.g4", "Describe musical character", "aural-features", "describe", 4, characterQuestion),
+        questions: Q("aural-features.character.g4", "Describe musical character", "aural-features", "describe", 4, characterQuestion(4)),
         tags: ["aural"],
       },
       {
@@ -267,10 +267,10 @@ const tree = [
         exam: "Test C (part 1) also asks single-feature questions on tonality, dynamics, tempo and articulation.",
         what: "<p>Practise naming each feature quickly and on its own: major or minor, loud or quiet, getting faster or slower, smooth or detached. Reliable recognition of each one is what lets you describe the combined character with confidence.</p>",
         questions: QM([
-          Q("aural-features.articulation.g4", "Identify articulation", "aural-features", "recognise", 4, g1ArticulationQuestion),
-          Q("aural-features.dynamics.g4", "Identify dynamics", "aural-features", "recognise", 4, g1DynamicsQuestion),
-          Q("aural-features.tempo.g4", "Identify tempo and tempo change", "aural-features", "recognise", 4, g2TempoQuestion),
-          Q("aural-features.tonality.g4", "Identify tonality", "aural-features", "recognise", 4, g3TonalityQuestion),
+          Q("aural-features.articulation.g4", "Identify articulation", "aural-features", "recognise", 4, articulationQuestion(4)),
+          Q("aural-features.dynamics.g4", "Identify dynamics", "aural-features", "recognise", 4, dynamicsQuestion(4)),
+          Q("aural-features.tempo.g4", "Identify tempo and tempo change", "aural-features", "recognise", 4, tempoQuestion(4)),
+          Q("aural-features.tonality.g4", "Identify tonality", "aural-features", "recognise", 4, tonalityQuestion(4)),
         ], (rng) => rng.int(0, 3)),
         tags: ["aural"],
       },
@@ -313,7 +313,7 @@ const tree = [
         history: "The Alberti bass, a broken-chord accompaniment pattern, is named after the Italian composer Domenico Alberti, who used it often in his keyboard sonatas.",
         exam: "Test C asks about style and period. This drill trains the underlying skill of describing the audible texture and devices instead.",
         what: "<p>Each option plays a genuine textbook device and you choose the <b>description</b> that matches what you hear, rather than guessing a period from an invented snippet. Learn the sound of these devices — the ornamentation and sequences common in <b>Baroque</b> writing, the Alberti-bass accompaniment of the <b>Classical</b> era, the chromatic rubato of the <b>Romantic</b> period, the whole-tone colour of the early <b>twentieth century</b> — then listen to full recordings of real repertoire to hear how the eras actually sound.</p>",
-        questions: Q("aural-features.style-devices.g5", "Describe style-related musical devices", "aural-features", "describe", 5, styleDescriptionQuestion),
+        questions: Q("aural-features.style-devices.g5", "Describe style-related musical devices", "aural-features", "describe", 5, styleQuestion(5)),
         tags: ["aural"],
       },
       {
@@ -323,11 +323,11 @@ const tree = [
         exam: "All the listening-feature questions from earlier grades continue: dynamics, articulation, tempo and tonality. The examiner chooses two.",
         what: "<p>By Grade 5 you should be able to answer feature questions quickly and confidently, leaving more mental energy for the new style/period question and the sight-singing task.</p>",
         questions: QM([
-          Q("aural-features.character.g5", "Describe musical character", "aural-features", "describe", 5, characterQuestion),
-          Q("aural-features.tonality.g5", "Identify tonality", "aural-features", "recognise", 5, g3TonalityQuestion),
-          Q("aural-features.dynamics.g5", "Identify dynamics", "aural-features", "recognise", 5, g1DynamicsQuestion),
-          Q("aural-features.articulation.g5", "Identify articulation", "aural-features", "recognise", 5, g1ArticulationQuestion),
-          Q("aural-features.tempo.g5", "Identify tempo and tempo change", "aural-features", "recognise", 5, g2TempoQuestion),
+          Q("aural-features.character.g5", "Describe musical character", "aural-features", "describe", 5, characterQuestion(5)),
+          Q("aural-features.tonality.g5", "Identify tonality", "aural-features", "recognise", 5, tonalityQuestion(5)),
+          Q("aural-features.dynamics.g5", "Identify dynamics", "aural-features", "recognise", 5, dynamicsQuestion(5)),
+          Q("aural-features.articulation.g5", "Identify articulation", "aural-features", "recognise", 5, articulationQuestion(5)),
+          Q("aural-features.tempo.g5", "Identify tempo and tempo change", "aural-features", "recognise", 5, tempoQuestion(5)),
         ], (rng) => rng.int(0, 4)),
         tags: ["aural"],
       },
@@ -381,13 +381,13 @@ const tree = [
         exam: "Grade 6 adds a texture question alongside the dynamics, articulation, tempo, tonality and style questions from earlier grades.",
         what: "<p><b>Texture</b> is about how many independent musical things are happening at once, not which notes are played. Listen for whether you can follow more than one moving line, or whether there's a tune sitting over a static accompaniment.</p>",
         questions: QM([
-          Q("aural-features.texture.g6", "Identify musical texture", "aural-features", "recognise", 6, textureQuestion),
-          Q("aural-features.character.g6", "Describe musical character", "aural-features", "describe", 6, characterQuestion),
-          Q("aural-features.tonality.g6", "Identify tonality", "aural-features", "recognise", 6, g3TonalityQuestion),
-          Q("aural-features.dynamics.g6", "Identify dynamics", "aural-features", "recognise", 6, g1DynamicsQuestion),
-          Q("aural-features.articulation.g6", "Identify articulation", "aural-features", "recognise", 6, g1ArticulationQuestion),
-          Q("aural-features.tempo.g6", "Identify tempo", "aural-features", "recognise", 6, g2TempoQuestion),
-          Q("aural-features.style-devices.g6", "Describe style-related devices", "aural-features", "describe", 6, styleDescriptionQuestion),
+          Q("aural-features.texture.g6", "Identify musical texture", "aural-features", "recognise", 6, textureQuestion(6)),
+          Q("aural-features.character.g6", "Describe musical character", "aural-features", "describe", 6, characterQuestion(6)),
+          Q("aural-features.tonality.g6", "Identify tonality", "aural-features", "recognise", 6, tonalityQuestion(6)),
+          Q("aural-features.dynamics.g6", "Identify dynamics", "aural-features", "recognise", 6, dynamicsQuestion(6)),
+          Q("aural-features.articulation.g6", "Identify articulation", "aural-features", "recognise", 6, articulationQuestion(6)),
+          Q("aural-features.tempo.g6", "Identify tempo", "aural-features", "recognise", 6, tempoQuestion(6)),
+          Q("aural-features.style-devices.g6", "Describe style-related devices", "aural-features", "describe", 6, styleQuestion(6)),
         ], (rng) => rng.int(0, 6)),
         tags: ["aural"],
       },
@@ -397,7 +397,7 @@ const tree = [
         why: "Music has no words to tell you where you are, so it uses repetition and contrast: when the opening comes back you know a section has returned. Recognising returns is how you hear form.",
         exam: "From Grade 6 the features question can ask about structure: how a piece is built from repeated and contrasting phrases.",
         what: "<p>Label each phrase as you hear it: call the first one A, and a clearly different one B. Then track the order. <b>AB</b> (binary) is two different phrases with no return; <b>ABA</b> (ternary) brings the opening back after a contrasting middle; <b>AABA</b> (song form) states the opening twice, then a contrasting bridge, then the opening once more. The key question is always: did the opening come back?</p>",
-        questions: Q("aural-features.structure.g6", "Identify musical structure", "aural-features", "recognise", 6, structureQuestion),
+        questions: Q("aural-features.structure.g6", "Identify musical structure", "aural-features", "recognise", 6, structureQuestion(6)),
         tags: ["aural"],
       },
       {
@@ -479,14 +479,14 @@ const tree = [
         exam: "Grade 7 keeps the full pool of feature questions (texture, tonality, dynamics, articulation, tempo and style/period), with texture and structure asked as separate options.",
         what: "<p>By this grade you should recognise all these features quickly enough to spend your remaining attention on the harder cadence, chord, and modulation tasks above.</p>",
         questions: QM([
-          Q("aural-features.texture.g7", "Identify musical texture", "aural-features", "recognise", 7, textureQuestion),
-          Q("aural-features.structure.g7", "Identify musical structure", "aural-features", "recognise", 7, structureQuestion),
-          Q("aural-features.character.g7", "Describe musical character", "aural-features", "describe", 7, characterQuestion),
-          Q("aural-features.tonality.g7", "Identify tonality", "aural-features", "recognise", 7, g3TonalityQuestion),
-          Q("aural-features.dynamics.g7", "Identify dynamics", "aural-features", "recognise", 7, g1DynamicsQuestion),
-          Q("aural-features.articulation.g7", "Identify articulation", "aural-features", "recognise", 7, g1ArticulationQuestion),
-          Q("aural-features.tempo.g7", "Identify tempo", "aural-features", "recognise", 7, g2TempoQuestion),
-          Q("aural-features.style-devices.g7", "Describe style-related devices", "aural-features", "describe", 7, styleDescriptionQuestion),
+          Q("aural-features.texture.g7", "Identify musical texture", "aural-features", "recognise", 7, textureQuestion(7)),
+          Q("aural-features.structure.g7", "Identify musical structure", "aural-features", "recognise", 7, structureQuestion(7)),
+          Q("aural-features.character.g7", "Describe musical character", "aural-features", "describe", 7, characterQuestion(7)),
+          Q("aural-features.tonality.g7", "Identify tonality", "aural-features", "recognise", 7, tonalityQuestion(7)),
+          Q("aural-features.dynamics.g7", "Identify dynamics", "aural-features", "recognise", 7, dynamicsQuestion(7)),
+          Q("aural-features.articulation.g7", "Identify articulation", "aural-features", "recognise", 7, articulationQuestion(7)),
+          Q("aural-features.tempo.g7", "Identify tempo", "aural-features", "recognise", 7, tempoQuestion(7)),
+          Q("aural-features.style-devices.g7", "Describe style-related devices", "aural-features", "describe", 7, styleQuestion(7)),
         ], (rng) => rng.int(0, 7)),
         tags: ["aural"],
       },
@@ -510,7 +510,7 @@ const tree = [
         why: "Real listening takes in several features at once; describing key, tempo and articulation together trains you to combine them into one account of a piece.",
         exam: "Grade 8's feature question is open-ended: describe several characteristic features of a piece at once. This drill plays one richer stimulus and asks for the description that gets key, tempo and articulation all correct together.",
         what: "<p>Run a mental checklist on the single passage: is it <b>major or minor</b>, is the tempo <b>slow, moderate or fast</b>, are the notes <b>smoothly connected or separated</b>? Every option is a full, plausible description — only one matches all three features, so you cannot get there by spotting a single feature alone.</p>",
-        questions: Q("aural-features.describe-multiple.g8", "Describe several musical features", "aural-features", "describe", 8, describeFeaturesQuestion),
+        questions: Q("aural-features.describe-multiple.g8", "Describe several musical features", "aural-features", "describe", 8, describeFeaturesQuestion(8)),
         tags: ["aural"],
       },
       {
