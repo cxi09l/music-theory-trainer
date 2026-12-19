@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- A new Grade 4 topic, Orchestral instruments, shows a short passage for a
+  named instrument and asks a simple question about it: its family, another
+  instrument in the same family, or which instrument in the family sounds
+  highest or lowest.
 - New rhythm drills give one note in a bar the wrong value and ask for the
   value that makes the bar exactly full: a demisemiquaver or dotted
   semiquaver at Grade 3, a double-dotted note or a breve at Grade 4. The

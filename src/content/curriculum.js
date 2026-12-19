@@ -61,7 +61,7 @@ const { toneSemitoneQuestion, intervalNumberQuestion, intervalQuestion, g4Interv
   buildG4IntervalQuestion, buildG5IntervalQuestion, intervalQualityQuestion,
   compoundIntervalQuestion, intervalInversionQuestion } = intervalsGenerators;
 const { ornamentQuestion, ornamentSignQuestion, termQuestion, signQuestion,
-  instrumentQuestion } = terminologyGenerators;
+  instrumentQuestion, instrumentPassageQuestion } = terminologyGenerators;
 const { triadFunctionQuestion, tonicTriadQuestion, chordIdQuestion, g5CadenceQuestion,
   beyondGrade5, interruptedCadenceQuestion, cadenceHarmonyQuestion, figuredBassQuestion,
   dominant7thQuestion, supertonic7thQuestion, dominant7thNotationQuestion,
@@ -380,6 +380,12 @@ const grades = [
         history: "Debussy and Ravel are well-known examples: Debussy's piano preludes are marked in French, such as <i>Très calme et doucement expressif</i>, rather than in Italian.",
         what: "<p>The remaining everyday Italian terms - the dying-away dynamics (<i>smorzando, perdendosi</i>), <i>tacet</i> ('silent - do not play') and the rest - and the common <b>French</b> terms (<i>lent, vif, cédez, en dehors, très, un peu</i>), with German to follow at Grade 5.</p>",
         questions: termsAndSigns(4),
+      },
+      {
+        id: "g4-instruments", title: "Orchestral instruments",
+        why: "A passage is usually written for a particular instrument, and knowing the instrument tells you a lot about the part: what family it belongs to, how high or low it sits, and which instruments could share or answer its line.",
+        what: "<p>The orchestra's standard instruments fall into four <b>families</b>: <b>strings</b> (violin, viola, cello, double bass), <b>woodwind</b> (flute, oboe, clarinet, bassoon), <b>brass</b> (trumpet, horn, trombone, tuba) and <b>percussion</b>. Within a family the larger instruments sound lower: the violin, flute and trumpet are the highest of their families, and the double bass, bassoon and tuba the lowest.</p>",
+        questions: Q("terminology.instruments.passage", "Answer questions on a passage's instrument", "terminology", "recognise", 4, instrumentPassageQuestion),
       },
     ],
   },
