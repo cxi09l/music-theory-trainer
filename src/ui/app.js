@@ -86,6 +86,7 @@
     router.register("play", global.MTT.ui.views.playground.render);
     router.register("quiz", global.MTT.ui.views.quiz.render);
     router.register("progress", global.MTT.ui.views.progress.render);
+    router.register("placement", global.MTT.ui.views.placement.render);
     router.register("reference", global.MTT.ui.views.reference.render);
 
     function setLibraryOpen(open) {

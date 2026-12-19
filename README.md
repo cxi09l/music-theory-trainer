@@ -61,6 +61,7 @@ index.html ── loads, in order:
 ├── src/labs.js            deterministic music-lab models + evidence     MTT.labs
 ├── src/content.js         the curriculum (Grades 1-8) + generators      MTT.content
 ├── src/core/session.js    session assembly (filter, order, validate)    MTT.session
+├── src/core/placement.js  adaptive onboarding placement diagnostic      MTT.placement
 ├── src/core/state.js      central state store (DOM-free)                MTT.state
 ├── src/ui/components.js   reusable, accessible DOM primitives           MTT.ui.components
 ├── src/ui/lab-visuals.js  responsive diagrams for music-lab results     MTT.ui.labVisuals

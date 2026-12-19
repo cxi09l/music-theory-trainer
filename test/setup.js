@@ -37,6 +37,7 @@ src("content.js");
 src("aural-generators.js");
 src("aural-content.js");
 src("core/session.js");
+src("core/placement.js");
 src("core/state.js");
 
 // UI modules are loaded only when a DOM is present (jsdom test files).

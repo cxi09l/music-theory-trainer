@@ -1,145 +1,143 @@
-/* ui/views/placement.js - the optional onboarding placement check (issue #51).
+/* ui/views/placement.js - the optional onboarding placement check.
  *
- * A short adaptive diagnostic offered at first run alongside the manual grade
- * picker (the manual choice stays the default/override). It walks one
- * representative question per grade band in ascending difficulty, grading each
- * with the standard choice flow. Every answer is recorded through the store so
- * the SRS map is genuinely seeded - placement answers are not wasted. The walk
- * stops early after two consecutive failed bands so a struggling beginner never
- * has to answer Grade 8 questions, then it SUGGESTS a starting grade the learner
- * can accept or override.
+ * Offered at first run alongside the manual grade picker. The question order,
+ * stopping rule and suggestion all come from core/placement.js; this view only
+ * renders each step, records the outcome and shows the evidence at the end.
+ * The learner can accept the suggestion or pick any grade.
  *
- * This is rendered directly (not via a hash route) as a transient step of
- * onboarding; on finish it sets the grade and hands back to the router.
+ * Routed as `#placement`; on finish it sets the grade and returns home.
  *
  * Public surface: global `MTT.ui.views.placement`.
  */
 (function (global) {
   "use strict";
 
+  const STATUS_UI = {
+    secure: { text: "Secure", cls: "ok", mark: "✓" },
+    uncertain: { text: "Unclear", cls: "part", mark: "~" },
+    failed: { text: "Not yet", cls: "bad", mark: "✗" },
+  };
+  const STRAND_UI = {
+    correct: { mark: "✓", said: "correct" },
+    mixed: { mark: "~", said: "mixed" },
+    missed: { mark: "✗", said: "missed" },
+  };
+  const REVEAL = {
+    correct: { tone: "good", lead: () => `<span class="ok">✓ Correct</span>` },
+    skipped: { tone: "", lead: (ans) => `<span class="muted">Not learnt yet, that's fine.</span> The answer is <b>${ans}</b>.` },
+    wrong: { tone: "bad", lead: (ans) => `<span class="no">✗ Not quite</span>. The answer is <b>${ans}</b>.` },
+  };
+
   function render(main, ctx) {
     const C = ctx.C;
     const store = ctx.store;
     const session = ctx.session;
+    const P = global.MTT.placement;
+    const quizView = global.MTT.ui.views.quiz;
+    const canBuild = !!(quizView && quizView.renderBuildTask && global.MTT.staffEditor);
     const rng = ctx.rng.create(ctx.seed != null ? ctx.seed : undefined);
-    const bands = session.placementBands(ctx.content);
-
-    let bandIdx = 0;
-    const results = []; // attempted bands: { grade, correct, total }
+    const bands = P.plan(ctx.content, ctx.placementAnchors);
+    const answers = [];
+    const seen = new Set();
     let activeKeyHandler = null;
+    let teardownBuild = null;
 
-    startBand();
+    advance();
+    return detach;
 
-    // Direct-rendered (no router entry), so return a teardown the caller can run
-    // to drop the stray document-level key listener if it navigates away.
-    function detachKeys() {
+    function detach() {
       if (activeKeyHandler) { document.removeEventListener("keydown", activeKeyHandler); activeKeyHandler = null; }
+      if (teardownBuild) { teardownBuild(); teardownBuild = null; }
     }
 
-    function generateQuestion(topic) {
-      const picks = session.assemble([topic], 1, rng);
-      if (!picks.length) return null;
-      const q = picks[0].q;
-      // Placement is choice-only; a mic/tapping task can't be graded here.
-      if (q.micTask) return null;
+    function generate(anchor) {
+      const picks = session.assemble([anchor.unit], 1, rng, seen);
+      const q = picks.length ? picks[0].q : null;
+      if (!q || q.micTask || (q.buildTask && !canBuild)) return null;
       return q;
     }
 
-    function startBand() {
-      if (bandIdx >= bands.length) return showSuggestion();
-      const band = bands[bandIdx];
-      const state = { correct: 0, total: 0, qi: 0 };
-      askQuestion(band, state);
+    function advance() {
+      for (;;) {
+        const step = P.next(bands, answers);
+        if (!step) return showSuggestion();
+        const q = generate(step.anchor);
+        if (q) return renderQuestion(step, q);
+        answers.push(P.answerFor(step, "unavailable"));
+      }
     }
 
-    function askQuestion(band, state) {
-      if (state.qi >= band.topics.length) return endBand(band, state);
-      const topic = band.topics[state.qi];
-      const q = generateQuestion(topic);
-      if (!q) { state.qi++; return askQuestion(band, state); }
-      renderQuestion(band, state, topic, q);
-    }
-
-    function endBand(band, state) {
-      // A band that produced no gradeable question is skipped rather than
-      // counted as a failure (which would distort the early-exit streak).
-      if (state.total > 0) results.push({ grade: band.grade, correct: state.correct, total: state.total });
-      if (results.length && session.shouldStopPlacement(results)) return showSuggestion();
-      bandIdx++;
-      startBand();
-    }
-
-    function renderQuestion(band, state, topic, q) {
-      detachKeys();
+    function renderQuestion(step, q) {
+      detach();
       C.clear(main);
+      const anchor = step.anchor;
       const questionStart = ctx.now();
+      const asked = P.askedCount(answers);
+      const remaining = P.remainingEstimate(bands, answers);
       let answered = false;
 
-      const answeredBands = results.length;
       const view = C.el(`<div class="view placement-view"></div>`);
       view.appendChild(C.el(`
         <div class="hero">
           <h1 tabindex="-1">Placement check</h1>
-          <p>A quick sense of where to start - answer as many as you can, and skip anything you haven't met yet.</p>
+          <p>A quick sense of where to start. Answer what you can, and say so when you haven't met something yet.</p>
         </div>`));
       view.appendChild(C.el(
-        `<div class="topic-label">Grade ${band.grade} · ${topic.title}`
-        + `<span class="muted"> (question ${answeredBands + 1})</span></div>`));
+        `<div class="topic-label">Grade ${anchor.grade} · ${anchor.unit.title}`
+        + `<span class="muted placement-progress"> (question ${asked + 1} of about ${asked + remaining})</span></div>`));
 
       const prompt = C.el(`<div class="quiz-prompt"></div>`);
-      try { prompt.innerHTML = q.prompt; } catch { state.qi++; return askQuestion(band, state); }
+      prompt.innerHTML = q.prompt;
       if (q.a11yText) { prompt.setAttribute("aria-label", q.a11yText); prompt.setAttribute("role", "group"); }
       view.appendChild(prompt);
 
       const choiceButtons = [];
-      const wrap = C.el(`<div class="choices" role="group" aria-label="Answer choices" style="margin-top:16px"></div>`);
-      q.choices.forEach((choice, i) => {
-        const btn = document.createElement("button");
-        btn.className = "choice";
-        btn.type = "button";
-        btn.innerHTML = `<span class="choice-key" aria-hidden="true">${i + 1}</span> ${choice}`;
-        btn._choice = choice;
-        btn.addEventListener("click", () => answer(choice === q.answer, btn));
-        wrap.appendChild(btn);
-        choiceButtons.push(btn);
-      });
-      view.appendChild(wrap);
+      if (q.buildTask) {
+        teardownBuild = quizView.renderBuildTask(view, q, C, ctx, (correct) => answer(correct ? "correct" : "wrong", null));
+      } else {
+        const wrap = C.el(`<div class="choices" role="group" aria-label="Answer choices" style="margin-top:16px"></div>`);
+        q.choices.forEach((choice, i) => {
+          const btn = document.createElement("button");
+          btn.className = "choice";
+          btn.type = "button";
+          btn.innerHTML = `<span class="choice-key" aria-hidden="true">${i + 1}</span> ${choice}`;
+          btn._choice = choice;
+          btn.addEventListener("click", () => answer(choice === q.answer ? "correct" : "wrong", btn));
+          wrap.appendChild(btn);
+          choiceButtons.push(btn);
+        });
+        view.appendChild(wrap);
+      }
 
-      // Skipping is a real placement signal (the learner hasn't met this yet):
-      // graded as a miss so it counts against the band, honestly seeding SRS.
-      const skipBtn = C.button("Skip - haven't learnt this", () => answer(false, null), { className: "ghost" });
+      const skipBtn = C.button("I haven't learnt this yet", () => answer("skipped", null), { className: "ghost" });
       skipBtn.classList.add("placement-skip");
       view.appendChild(skipBtn);
 
       main.appendChild(view);
-      prompt.setAttribute("tabindex", "-1");
-      C.focus(view.querySelector("h1"));
+      if (!q.buildTask) C.focus(view.querySelector("h1"));
 
-      function onKeydown(e) {
-        if (answered) return;
-        if (e.target && /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) return;
-        const n = parseInt(e.key, 10);
-        if (n >= 1 && n <= choiceButtons.length) {
-          e.preventDefault();
-          const b = choiceButtons[n - 1];
-          answer(b._choice === q.answer, b);
-        }
+      if (choiceButtons.length) {
+        activeKeyHandler = function (e) {
+          if (answered) return;
+          if (e.target && /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) return;
+          const n = parseInt(e.key, 10);
+          if (n >= 1 && n <= choiceButtons.length) {
+            e.preventDefault();
+            const b = choiceButtons[n - 1];
+            answer(b._choice === q.answer ? "correct" : "wrong", b);
+          }
+        };
+        document.addEventListener("keydown", activeKeyHandler);
       }
-      activeKeyHandler = onKeydown;
-      document.addEventListener("keydown", onKeydown);
 
-      function answer(correct, pickedBtn) {
+      function answer(outcome, pickedBtn) {
         if (answered) return;
         answered = true;
-        detachKeys();
-        const responseMs = ctx.now() - questionStart;
-        // Honest recording seeds the SRS map through the normal path, including
-        // the guess-guard `choices` plumbing, so placement answers carry into
-        // the learner's first real sessions.
-        store.recordAnswer(q.meta.objectiveId, { correct, responseMs, now: ctx.now(), choices: q.choices.length });
-
-        state.total++;
-        if (correct) state.correct++;
+        detach();
+        const now = ctx.now();
+        const extra = { objectiveId: q.meta.objectiveId, responseMs: now - questionStart, now };
+        if (!q.buildTask) extra.choices = q.choices.length;
+        answers.push(P.answerFor(step, outcome, extra));
 
         choiceButtons.forEach((c) => {
           c.disabled = true;
@@ -147,45 +145,68 @@
           else if (c === pickedBtn) c.classList.add("wrong");
         });
         skipBtn.disabled = true;
+        view.querySelectorAll(".build-actions button").forEach((b) => { b.disabled = true; });
 
-        const verdict = correct
-          ? `<span class="ok">✓ Correct</span>`
-          : `<span class="no">✗ Not quite</span> - the answer is <b>${q.answer}</b>.`;
+        const answerText = q.buildTask ? q.buildTask.answerText : q.answer;
+        const reveal = REVEAL[outcome];
         const why = q.explanation ? `<div class="why-line">${q.explanation}</div>` : "";
-        view.appendChild(C.el(`<div class="reveal ${correct ? "good" : "bad"}" role="status">${verdict}${why}</div>`));
+        view.appendChild(C.el(`<div class="reveal ${reveal.tone}" role="status">${reveal.lead(answerText)}${why}</div>`));
 
-        const next = C.button("Next", () => { state.qi++; askQuestion(band, state); });
+        const next = C.button("Next", advance);
         next.style.marginTop = "16px";
         view.appendChild(next);
         C.focus(next);
       }
     }
 
+    function recordEvidence(res) {
+      P.recordable(answers, res).forEach((a) => {
+        const record = { correct: a.outcome === "correct", responseMs: a.responseMs, now: a.now };
+        if (typeof a.choices === "number") record.choices = a.choices;
+        store.recordAnswer(a.objectiveId, record);
+      });
+    }
+
+    function bandRow(b) {
+      const parts = [];
+      if (b.correct) parts.push(`${b.correct} correct`);
+      if (b.wrong) parts.push(`${b.wrong} wrong`);
+      if (b.skipped) parts.push(`${b.skipped} not learnt yet`);
+      const strands = Object.keys(b.strands).map((s) => {
+        const st = b.strands[s];
+        const ui = STRAND_UI[!st.missed ? "correct" : st.correct ? "mixed" : "missed"];
+        return `<span class="placement-strand"><span aria-hidden="true">${ui.mark}</span> ${P.strandLabel(s)}`
+          + `<span class="sr-only">: ${ui.said}</span></span>`;
+      }).join("");
+      const ui = STATUS_UI[b.status];
+      return C.el(`<div class="breakdown-row ${ui.cls}">`
+        + `<span class="breakdown-mark" aria-hidden="true">${ui.mark}</span>`
+        + `<span class="breakdown-title">Grade ${b.grade}: ${ui.text}`
+        + `<span class="placement-strands">${strands}</span></span>`
+        + `<span class="breakdown-score">${parts.join(", ")}</span></div>`);
+    }
+
     function showSuggestion() {
-      detachKeys();
+      detach();
       C.clear(main);
-      const suggested = session.placementSuggestion(results);
+      const res = P.result(bands, answers);
+      recordEvidence(res);
+      const suggested = res.grade;
 
       const view = C.el(`<div class="view placement-result"></div>`);
-      view.appendChild(C.el(`
+      const intro = C.el(`
         <div class="card center onboard-card">
           <h1 tabindex="-1" style="margin-top:0">We suggest Grade ${suggested}</h1>
-          <p class="muted">Based on your answers. It sets your daily session - you can change it any time in the header, so pick whatever feels right.</p>
-        </div>`));
+          <p class="placement-summary"></p>
+          <p class="muted">A grade counts as secure after at least two correct answers. This sets your daily session, and you can change it any time in the header.</p>
+        </div>`);
+      intro.querySelector(".placement-summary").textContent = P.summary(res);
+      view.appendChild(intro);
 
-      // Per-band recap so the suggestion is legible, not a black box.
-      if (results.length) {
-        const recap = C.el(`<div class="card"><h3 style="margin-top:0">How you did</h3></div>`);
+      if (res.bands.length) {
+        const recap = C.el(`<div class="card"><h2 style="margin-top:0">The evidence</h2></div>`);
         const list = C.el(`<div class="breakdown"></div>`);
-        results.forEach((r) => {
-          const passed = (r.total ? r.correct / r.total : 0) >= session.PLACEMENT_PASS;
-          const cls = passed ? "ok" : "bad";
-          const mark = passed ? "✓" : "✗";
-          list.appendChild(C.el(`<div class="breakdown-row ${cls}">`
-            + `<span class="breakdown-mark" aria-hidden="true">${mark}</span>`
-            + `<span class="breakdown-title">Grade ${r.grade}</span>`
-            + `<span class="breakdown-score">${r.correct}/${r.total}</span></div>`));
-        });
+        res.bands.forEach((b) => list.appendChild(bandRow(b)));
         recap.appendChild(list);
         view.appendChild(recap);
       }
