@@ -11,6 +11,7 @@
 import audioInput from "../../audio-input.js";
 import SG from "../../sing-grade.js";
 import answerModes from "./answer-modes.js";
+import takes from "./takes.js";
 import performedMode from "./performed.js";
 
 function sequenceMode() { return answerModes.byId("sequence"); }
@@ -100,7 +101,7 @@ function renderMultiEcho(view, q, C, ctx, onResult, lockPlayback, opts) {
         if (idx < N - 1) { showPhrase(idx + 1); return; }
         const { pass, quality } = SG.gradePhrases(phraseResults, { passFraction: sequenceMode().passFraction });
         const details = phraseResults.map(function (r, i) { return "Phrase " + (i + 1) + ": " + (r.scoreDetail || "matched"); }).join("; ");
-        onResult(pass ? q.answer : q.choices.find(function (c) { return c !== q.answer; }), details, quality);
+        onResult(takes.verdict(q, pass), details, quality);
         return;
       }
 
@@ -125,7 +126,7 @@ function renderMultiEcho(view, q, C, ctx, onResult, lockPlayback, opts) {
           .filter(Boolean).join("; ");
         row.appendChild(C.button("Score it", function () {
           onResult(
-            pass ? q.answer : q.choices.find(function (c) { return c !== q.answer; }),
+            takes.verdict(q, pass),
             details || null,
             quality
           );

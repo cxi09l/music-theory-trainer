@@ -205,10 +205,11 @@ function create(opts) {
   // newest first, apart from the SRS like a mock paper.
   function recordAuralTest(entry) {
     const record = storage.normalizeAuralTest(entry);
-    if (!record) return;
+    if (!record) return null;
     state.auralTests = [record].concat(state.auralTests).slice(0, storage.AURAL_TEST_LOG_MAX);
     persist();
     notify();
+    return record;
   }
 
   function saveLabNote(labId, note) {

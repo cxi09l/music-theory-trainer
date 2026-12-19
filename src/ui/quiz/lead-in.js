@@ -36,7 +36,7 @@ function schedule(lead) {
   return { list, ms: Math.round(t * 1000) };
 }
 
-// Plays `lead` and returns how long until the music after it should start.
+// Returns how long until the music after the lead should start.
 function play(audio, lead) {
   const { list, ms } = schedule(lead);
   if (list.length) audio.events(list, 1);

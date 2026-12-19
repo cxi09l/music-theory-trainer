@@ -286,7 +286,7 @@ function normalizeAuralTest(t) {
     items: t.items.slice(0, AURAL_ITEMS_MAX).filter(isPlainObject).map((it) => ({
       test: str(it.test),
       task: str(it.task),
-      category: auralTest.CATEGORIES.includes(it.category) ? it.category : "listening",
+      category: auralTest.CATEGORIES.includes(it.category) ? it.category : auralTest.CATEGORIES[0],
       objectiveId: str(it.objectiveId),
       topicId: str(it.topicId),
       prompt: str(it.prompt),

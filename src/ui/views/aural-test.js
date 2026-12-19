@@ -20,6 +20,7 @@
  * Default export: the module's API object.
  */
 import auralTest from "../../core/aural-test.js";
+import audioInput from "../../audio-input.js";
 import modes from "../quiz/answer-modes.js";
 import leadIn from "../quiz/lead-in.js";
 import "../quiz/mic-sequence.js";
@@ -27,6 +28,7 @@ import "../quiz/multi-echo.js";
 import "../quiz/clap.js";
 import "../quiz/pulse-tap.js";
 
+const { AGAIN } = auralTest;
 const gradeName = (g) => (g === 0 ? "Initial Grade" : `Grade ${g}`);
 const CATEGORY_TITLES = { listening: "Listening", performing: "Singing, clapping and tapping", describing: "Describing the music" };
 
@@ -34,7 +36,6 @@ const isValidSitting = (s, exam) => !!(s && Number.isFinite(s.seed) && Number.is
   && Number.isFinite(s.startedAt) && Number.isInteger(s.at) && s.at >= 0
   && Array.isArray(s.responses) && Array.isArray(s.chances));
 
-// Each part of `tests` as a screen, in order.
 function screensOf(tests) {
   const out = [];
   tests.forEach((t, ti) => t.parts.forEach((p, pi) => out.push({ ti, pi, test: t, part: p })));
@@ -44,7 +45,7 @@ function screensOf(tests) {
 // What a part's rules allow, in a few words, for the landing page's list.
 function rulesText(part) {
   const plays = part.plays === 0 ? "asked about the music just heard" : `played ${part.plays === 1 ? "once" : "twice"}`;
-  const again = { replay: "one more hearing if needed", attempt: "a second attempt if needed" }[part.again];
+  const again = { [AGAIN.REPLAY]: "one more hearing if needed", [AGAIN.ATTEMPT]: "a second attempt if needed" }[part.again];
   return [plays, again, part.prepare ? "time to prepare" : ""].filter(Boolean).join(", ");
 }
 
@@ -198,10 +199,10 @@ function render(main, ctx, arg) {
 
     function finish() {
       stop();
+      if (ctx.audio && ctx.audio.cancel) ctx.audio.cancel();
       slot.clear(ctx.resumeStore);
       const rec = auralTest.record(Object.assign({}, sitting, { finishedAt: ctx.now() }), tests, responses, chances);
-      ctx.store.recordAuralTest(rec);
-      review(ctx.store.get().auralTests[0] || rec, true);
+      review(ctx.store.recordAuralTest(rec) || rec, true);
     }
 
     function next() {
@@ -222,7 +223,9 @@ function render(main, ctx, arg) {
 
     function partScreen({ ti, pi, test, part }) {
       const used = chances[ti][pi];
-      const allowed = () => part.plays + (used.again ? 1 : 0);
+      // Each phrase of a set of echoes is a playing of its own.
+      const phrases = part.items.reduce((n, q) => n + (q.micTask && q.micTask.phrases ? q.micTask.phrases.length : 1), 0);
+      const allowed = () => part.plays * phrases + (used.again ? 1 : 0);
       const left = () => Math.max(0, allowed() - used.plays);
       const stops = [];
       const view = C.el(`<div class="view mock-sitting aural-test-sitting"></div>`);
@@ -240,17 +243,17 @@ function render(main, ctx, arg) {
       }
 
       // Every playing of the part's music goes through here, so a hearing is
-      // counted and saved before it sounds. The lead comes before the first.
-      let leadMs = 0;
+      // counted and saved before it sounds. The lead comes before the first,
+      // and { leadMs } tells a mode that listens afterwards to wait for it.
       function hear(play) {
-        if (left() <= 0) { leadMs = 0; return false; }
+        if (left() <= 0) return null;
         const first = used.plays === 0;
         used.plays += 1;
         save();
         paintHearings();
-        leadMs = first && part.lead && lead ? leadIn.play(ctx.audio, lead) : 0;
+        const leadMs = first && part.lead && lead ? leadIn.play(ctx.audio, lead) : 0;
         if (leadMs) ctx.audio.after(play, leadMs); else play();
-        return true;
+        return { leadMs };
       }
       const lead = part.items.map((q) => q.lead).find(Boolean);
       const audioOf = (q) => (q.micTask ? q.audio : part.audio);
@@ -261,13 +264,13 @@ function render(main, ctx, arg) {
         const play = audioOf(q);
         if (play) hear(() => play());
       });
-      const againBtn = part.again === "replay" ? C.button("Ask to hear it again", () => {
+      const againBtn = part.again === AGAIN.REPLAY ? C.button("Ask to hear it again", () => {
         used.again = true;
         save();
         paintHearings();
         C.announce("One more hearing allowed.");
       }, { className: "ghost" }) : null;
-      const answerPlays = part.items.some(listensAfter);
+      const answerPlays = part.items.some(listensAfter) && audioInput.isAvailable();
       function paintHearings() {
         const n = left();
         hearingsEl.textContent = n ? `${n} ${n === 1 ? "hearing" : "hearings"} left${answerPlays ? ", the last as you answer" : ""}.` : "No hearings left.";
@@ -277,7 +280,7 @@ function render(main, ctx, arg) {
       const offerPlay = part.plays > 0 && !part.items.some(playsItself) && part.items.some(audioOf);
       if (offerPlay) {
         const row = C.el(`<div class="button-row aural-test-play"></div>`);
-        if (offerPlay) row.appendChild(playBtn);
+        row.appendChild(playBtn);
         if (againBtn) row.appendChild(againBtn);
         row.appendChild(hearingsEl);
         view.appendChild(row);
@@ -341,7 +344,7 @@ function render(main, ctx, arg) {
         function taken() {
           status.textContent = "Answer recorded.";
           self.hidden = true;
-          if (part.again === "attempt" && !used.again) {
+          if (part.again === AGAIN.ATTEMPT && !used.again) {
             const ask = C.button("Ask for a second attempt", () => {
               used.again = true;
               save();
@@ -363,23 +366,16 @@ function render(main, ctx, arg) {
         return box;
       }
 
-      // The question as its answer mode sees it: its music plays through
-      // hear(), and a mode that listens after the music waits for the lead.
+      // The question as its answer mode sees it, with its music played
+      // through hear().
       function limited(q) {
         const out = Object.assign({}, q);
-        if (q.audio) out.audio = () => { hear(() => q.audio()); };
-        if (!q.micTask) return out;
-        const task = Object.assign({}, q.micTask);
-        if (Number.isFinite(q.micTask.autoPlayAndRespondMs)) {
-          Object.defineProperty(task, "autoPlayAndRespondMs", { get: () => q.micTask.autoPlayAndRespondMs + leadMs, enumerable: true });
+        if (q.audio) out.audio = () => hear(() => q.audio());
+        if (q.micTask && q.micTask.phrases) {
+          out.micTask = Object.assign({}, q.micTask, {
+            phrases: q.micTask.phrases.map((ph) => Object.assign({}, ph, { audioFn: () => hear(() => ph.audioFn()) })),
+          });
         }
-        if (task.type === "multiEcho") {
-          task.phrases = task.phrases.map((ph, k) => Object.assign({}, ph, {
-            audioFn: () => (k === 0 && lead && used.plays === 0 ? hear(() => ph.audioFn()) : ph.audioFn()),
-            autoPlayAndRespondMs: ph.autoPlayAndRespondMs + (k === 0 && lead && used.plays === 0 ? leadIn.schedule(lead).ms : 0),
-          }));
-        }
-        out.micTask = task;
         return out;
       }
 
@@ -390,6 +386,7 @@ function render(main, ctx, arg) {
       return { view, cleanup: () => stops.forEach((f) => { try { f(); } catch { /* ok */ } }) };
     }
 
+    if (at >= screens.length) { finish(); return; }
     save();
     paint();
   }

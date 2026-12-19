@@ -32,6 +32,7 @@
  * Default export: the module's API object.
  */
 import O from "../../core/objectives.js";
+import auralTest from "../../core/aural-test.js";
 import rngApi from "../../core/rng.js";
 import auralCurriculum from "./curriculum.js";
 import rhythmGen from "./generators/rhythm.js";
@@ -40,10 +41,8 @@ import harmonyGen from "./generators/harmony.js";
 import featuresGen from "./generators/features.js";
 import stimulus from "./stimulus.js";
 
-const LISTENING = "listening";
-const PERFORMING = "performing";
-const DESCRIBING = "describing";
-const CATEGORIES = Object.freeze([LISTENING, PERFORMING, DESCRIBING]);
+const { CATEGORIES, AGAIN } = auralTest;
+const [LISTENING, PERFORMING, DESCRIBING] = CATEGORIES;
 
 const SIMPLE = ["2/4", "3/4", "4/4"];
 const WITH_COMPOUND = SIMPLE.concat(["6/8"]);
@@ -206,50 +205,50 @@ const TESTS = Object.freeze({
   1: [
     test("A", "Pulse and time", pulseAndTime(1, rhythmGen.g1PulseTapQuestion, ["2/4", "3/4"])),
     test("B", "Sing back three phrases", performed("Sing back three phrases", "aural-pitch.echo.perform.g1", pitchGen.g1EchoMelodyQuestion, { lead: true })),
-    test("C", "Spot where a note changes", listened("Say where the note changed", "aural-pitch.change-location.g1", pitchGen.g1SpotChangeQuestion, { again: "replay", lead: true })),
+    test("C", "Spot where a note changes", listened("Say where the note changed", "aural-pitch.change-location.g1", pitchGen.g1SpotChangeQuestion, { again: AGAIN.REPLAY, lead: true })),
     test("D", "Two features", featureTest(1, fixed(["dynamics", "articulation"]))),
   ],
   2: [
     test("A", "Pulse and time", pulseAndTime(2, rhythmGen.g1PulseTapQuestion, ["2/4", "3/4"])),
     test("B", "Sing back three phrases", performed("Sing back three phrases", "aural-pitch.echo.perform.g2", pitchGen.g2EchoMelodyQuestion, { lead: true })),
-    test("C", "Spot a pitch or rhythm change", listened("Say what changed", "aural-pitch.change-type.g2", pitchGen.g2ChangeTypeQuestion, { again: "replay", lead: true })),
+    test("C", "Spot a pitch or rhythm change", listened("Say what changed", "aural-pitch.change-type.g2", pitchGen.g2ChangeTypeQuestion, { again: AGAIN.REPLAY, lead: true })),
     test("D", "Two features", featureTest(2, (rng) => [rng.pick(["dynamics", "articulation"]), "tempo"])),
   ],
   3: [
     test("A", "Pulse and time", pulseAndTime(3, rhythmGen.g3PulseTapQuestion, SIMPLE)),
     test("B", "Sing back three phrases", performed("Sing back three phrases", "aural-pitch.echo.perform.g3", pitchGen.g3EchoMelodyQuestion, { lead: true })),
-    test("C", "Spot a pitch or rhythm change", listened("Say what changed", "aural-pitch.change-type.g3", pitchGen.g3ChangeTypeQuestion, { again: "replay", lead: true })),
+    test("C", "Spot a pitch or rhythm change", listened("Say what changed", "aural-pitch.change-type.g3", pitchGen.g3ChangeTypeQuestion, { again: AGAIN.REPLAY, lead: true })),
     test("D", "Two features", featureTest(3, (rng) => [rng.pick(["dynamics", "articulation", "tempo"]), "tonality"])),
   ],
   4: [
-    test("A", "Sing a melody from memory", performed("Sing the melody back", "aural-pitch.memory.perform.g4", pitchGen.g4MemorySingQuestion, { again: "attempt", lead: true })),
+    test("A", "Sing a melody from memory", performed("Sing the melody back", "aural-pitch.memory.perform.g4", pitchGen.g4MemorySingQuestion, { again: AGAIN.ATTEMPT, lead: true })),
     test("B", "Sight-sing five notes", performed("Sing the notes", "aural-pitch.sight-sing.perform.g4", pitchGen.g4SightSingQuestion, { lead: true })),
     test("C", "Features, then clap the rhythm", featureTest(4, (rng) => [rng.pick(["dynamics", "articulation", "tempo", "tonality"]), "character"], { clapMetres: SIMPLE })),
   ],
   5: [
-    test("A", "Sing a melody from memory", performed("Sing the melody back", "aural-pitch.memory.perform.g5", pitchGen.g5MemorySingQuestion, { again: "attempt", lead: true })),
+    test("A", "Sing a melody from memory", performed("Sing the melody back", "aural-pitch.memory.perform.g5", pitchGen.g5MemorySingQuestion, { again: AGAIN.ATTEMPT, lead: true })),
     test("B", "Sight-sing six notes", performed("Sing the notes", "aural-pitch.sight-sing.perform.g5", pitchGen.g5SightSingQuestion, { lead: true })),
     test("C", "Features, then clap the rhythm", featureTest(5, (rng) => [rng.pick(["dynamics", "articulation", "tempo", "tonality", "character"]), "style"], { clapMetres: SIMPLE })),
   ],
   6: [
-    test("A", "Sing back the upper part", performed("Sing the upper part back", "aural-pitch.echo-upper.perform.g6", pitchGen.g6EchoTwoPartQuestion, { plays: 2, again: "attempt", lead: true })),
-    test("B", "Sight-sing with an accompaniment", performed("Sing the melody", "aural-pitch.sight-sing.perform.g6", pitchGen.g6SightSingQuestion, { again: "attempt", lead: true, prepare: true })),
+    test("A", "Sing back the upper part", performed("Sing the upper part back", "aural-pitch.echo-upper.perform.g6", pitchGen.g6EchoTwoPartQuestion, { plays: 2, again: AGAIN.ATTEMPT, lead: true })),
+    test("B", "Sight-sing with an accompaniment", performed("Sing the melody", "aural-pitch.sight-sing.perform.g6", pitchGen.g6SightSingQuestion, { again: AGAIN.ATTEMPT, lead: true, prepare: true })),
     test("C", "Name the cadence", listened("Name the cadence", "aural-harmony.cadence.identify.g6", harmonyGen.g6CadenceQuestion, { plays: 2 })),
     test("D", "Features, then clap the rhythm", featureTest(6, (rng) => chooseFeatures(rng, ["texture", "structure"], ALL_FEATURES),
       { clapMetres: SIMPLE })),
   ],
   7: [
-    test("A", "Sing back the lower part", performed("Sing the lower part back", "aural-pitch.echo-lower.perform.g7", pitchGen.g7EchoTwoPartQuestion, { plays: 2, again: "attempt", lead: true })),
-    test("B", "Sight-sing the upper part", performed("Sing the upper part", "aural-pitch.sight-sing-upper.perform.g7", pitchGen.g7SightSingQuestion, { again: "attempt", lead: true, prepare: true })),
+    test("A", "Sing back the lower part", performed("Sing the lower part back", "aural-pitch.echo-lower.perform.g7", pitchGen.g7EchoTwoPartQuestion, { plays: 2, again: AGAIN.ATTEMPT, lead: true })),
+    test("B", "Sight-sing the upper part", performed("Sing the upper part", "aural-pitch.sight-sing-upper.perform.g7", pitchGen.g7SightSingQuestion, { again: AGAIN.ATTEMPT, lead: true, prepare: true })),
     test("C", "Cadence, chords and modulation", (rng) => cadenceAndChords(7, harmonyGen.g7CadenceAndChords, "Name the two chords")(rng)
       .concat(listened("Name the modulation", "aural-harmony.modulation.g7", harmonyGen.g7ModulationQuestion, { lead: true })(rng))),
     test("D", "Features, then clap the rhythm", featureTest(7, (rng) => chooseFeatures(rng, ALL_FEATURES, ALL_FEATURES),
       { metres: WITH_COMPOUND, clapMetres: WITH_COMPOUND })),
   ],
   8: [
-    test("A", "Lowest part, cadence and chords", (rng) => performed("Sing the lowest part back", "aural-pitch.echo-lowest.perform.g8", pitchGen.g8EchoThreePartQuestion, { plays: 2, again: "attempt", lead: true })(rng)
+    test("A", "Lowest part, cadence and chords", (rng) => performed("Sing the lowest part back", "aural-pitch.echo-lowest.perform.g8", pitchGen.g8EchoThreePartQuestion, { plays: 2, again: AGAIN.ATTEMPT, lead: true })(rng)
       .concat(cadenceAndChords(8, harmonyGen.g8CadenceAndChords, "Name the three chords")(rng))),
-    test("B", "Sight-sing the lower part", performed("Sing the lower part", "aural-pitch.sight-sing-lower.perform.g8", pitchGen.g8SightSingQuestion, { again: "attempt", lead: true, prepare: true })),
+    test("B", "Sight-sing the lower part", performed("Sing the lower part", "aural-pitch.sight-sing-lower.perform.g8", pitchGen.g8SightSingQuestion, { again: AGAIN.ATTEMPT, lead: true, prepare: true })),
     test("C", "Two modulations", modulations),
     test("D", "Describe the piece", (rng) => {
       const q = tagged("aural-features.describe-multiple.g8", featuresGen.describeFeaturesQuestion(8)(rng));
@@ -269,6 +268,6 @@ function build(grade, seed) {
   return { seed: rng.seed, tests: tests.map((t) => ({ id: t.id, title: t.title, parts: t.build(rng) })) };
 }
 
-const api = { TESTS, CATEGORIES, LISTENING, PERFORMING, DESCRIBING, FEATURE_NAMES, grades, build };
+const api = { TESTS, CATEGORIES, AGAIN, LISTENING, PERFORMING, DESCRIBING, FEATURE_NAMES, grades, build };
 
 export default api;

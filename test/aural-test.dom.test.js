@@ -138,6 +138,18 @@ describe("DOM - aural test simulation", () => {
     expect(main().querySelectorAll(".mock-item").length).toBe(s.auralTests[0].items.length);
   });
 
+  it("marks a sitting saved after its last part when it is carried on", () => {
+    boot();
+    start();
+    const saved = JSON.parse(localStorage.getItem(RESUME_KEY));
+    saved.at = main().querySelector(".mock-bar .muted").textContent.match(/of (\d+)/)[1] * 1;
+    boot();
+    localStorage.setItem(RESUME_KEY, JSON.stringify(saved));
+    inst.router.navigate("aural-test", { resume: true });
+    expect(main().querySelector(".mock-review")).not.toBeNull();
+    expect(inst.ctx.store.get().auralTests).toHaveLength(1);
+  });
+
   it("offers a second attempt at a sung answer, once", () => {
     boot(Object.assign({}, START, { settings: Object.assign({}, START.settings, { grade: 4 }) }));
     start();

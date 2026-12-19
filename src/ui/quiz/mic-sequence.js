@@ -19,7 +19,7 @@ import takes from "./takes.js";
 import performedMode from "./performed.js";
 
 const { pianoInput, keyboardRange, capturePiano } = pianoCapture;
-const { micErrorMessage, BLEED_TEXT, watchBleed, silence, soundReady, micTake, recordQuietly } = takes;
+const { micErrorMessage, BLEED_TEXT, watchBleed, silence, soundReady, micTake, playMusic, verdict, recordQuietly } = takes;
 
 // Fraction of a sung phrase's notes that must match (with the final note
 // landing) for the take to count as correct - graded credit so near-success
@@ -188,13 +188,14 @@ function renderMicSequence(view, q, C, ctx, onResult, lockPlayback, opts) {
       if (cancelPiano) cancelPiano();
       btn.disabled = true;
       result.hidden = true;
+      let leadMs = 0;
       if (hasAutoPlay) {
         if (!(await soundReady(ctx, status))) { btn.disabled = false; return; }
         status.textContent = "Listen carefully…";
-        try { q.audio(); } catch { /* ignore */ }
+        leadMs = playMusic(q);
       }
       cancelPiano = capturePiano(piano.source(), {
-        delayMs: hasAutoPlay ? task.autoPlayAndRespondMs : 0,
+        delayMs: hasAutoPlay ? task.autoPlayAndRespondMs + leadMs : 0,
         quietMs: PIANO_QUIET_MS,
         maxMs: MAX_LISTEN_MS,
         onStart: function () { status.textContent = "Play the phrase, then stop."; },
@@ -265,10 +266,9 @@ function renderMicSequence(view, q, C, ctx, onResult, lockPlayback, opts) {
     const pass = g.pass;
     let scoreDetail = null;
     if (!pass) scoreDetail = detected ? summaryParts.join(", ") + ". " + g.feedback : noTakeText;
-    const verdict = pass ? q.answer : q.choices.find(function (c) { return c !== q.answer; });
     if (quiet) {
       take.stop();
-      recordQuietly(resultEl, startBtn, () => onResult(verdict, scoreDetail || summaryParts.join(", "), g.quality));
+      recordQuietly(resultEl, startBtn, () => onResult(verdict(q, pass), scoreDetail || summaryParts.join(", "), g.quality));
       return;
     }
     resultEl.innerHTML = html;
@@ -280,7 +280,7 @@ function renderMicSequence(view, q, C, ctx, onResult, lockPlayback, opts) {
       // step compares this against q.answer to grade the question. On a wrong
       // result also pass the component scores so the reveal can explain
       // *why* it was wrong instead of echoing the self-report sentinel answer.
-      onResult(verdict, scoreDetail, g.quality);
+      onResult(verdict(q, pass), scoreDetail, g.quality);
     }, { className: pass ? "" : "ghost" }));
     panel.appendChild(actRow);
   }
@@ -390,7 +390,7 @@ function renderMicSequence(view, q, C, ctx, onResult, lockPlayback, opts) {
       // melody must finish sounding before the mic opens.
       startBtn.textContent = "▶ Playing…";
       statusEl.textContent = "Listen carefully…";
-      try { q.audio(); } catch { /* ignore */ }
+      const leadMs = playMusic(q);
 
       // Phase 2: after playback completes, open the mic during the silence.
       take.openTimer = globalThis.setTimeout(async function () {
@@ -405,7 +405,7 @@ function renderMicSequence(view, q, C, ctx, onResult, lockPlayback, opts) {
         startBtn.textContent = "🎤 Sing now!";
         startBtn.classList.add("mic-singing");
         statusEl.textContent = "Sing the phrase — stop when done.";
-      }, task.autoPlayAndRespondMs);
+      }, task.autoPlayAndRespondMs + leadMs);
     } else {
       if (!(await beginListening())) return;
       startListening();

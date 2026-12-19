@@ -16,7 +16,7 @@ import takes from "./takes.js";
 import performedMode from "./performed.js";
 
 const { pianoInput, capturePiano } = pianoCapture;
-const { micErrorMessage, BLEED_TEXT, watchBleed, silence, soundReady, micTake, recordQuietly } = takes;
+const { micErrorMessage, BLEED_TEXT, watchBleed, silence, soundReady, micTake, playMusic, verdict, recordQuietly } = takes;
 
 // Clap-back variant (type "clap"): play a target rhythm, then open the mic and
 // grade the clapped-back rhythm against the target inter-onset intervals via
@@ -80,9 +80,9 @@ function renderClap(view, q, C, ctx, onResult, lockPlayback, opts) {
       if (!(await soundReady(ctx, statusEl))) { btn.disabled = false; return; }
       statusEl.textContent = "Listen carefully…";
       silence(ctx);
-      try { q.audio(); } catch { /* ignore */ }
+      const leadMs = playMusic(q);
       cancelPiano = capturePiano(piano.source(), {
-        delayMs: task.autoPlayAndRespondMs || 1500,
+        delayMs: (task.autoPlayAndRespondMs || 1500) + leadMs,
         quietMs: quietMs,
         maxMs: MAX_LISTEN_MS,
         onStart: function () { statusEl.textContent = "Tap the rhythm on any key, then stop."; },
@@ -158,7 +158,7 @@ function renderClap(view, q, C, ctx, onResult, lockPlayback, opts) {
     startBtn.textContent = "▶ Playing…";
     statusEl.textContent = "Listen carefully…";
     silence(ctx);
-    try { q.audio(); } catch { /* ignore */ }
+    const leadMs = playMusic(q);
 
     // Open the mic only after playback ends: on Android getUserMedia ducks any
     // sound currently playing, even on a separate context.
@@ -175,15 +175,14 @@ function renderClap(view, q, C, ctx, onResult, lockPlayback, opts) {
       take.maxTimer = globalThis.setTimeout(finishAttempt, MAX_LISTEN_MS);
       startBtn.textContent = "👏 Clap now!";
       statusEl.textContent = "Clap the rhythm back, then stop.";
-    }, task.autoPlayAndRespondMs || 1500);
+    }, (task.autoPlayAndRespondMs || 1500) + leadMs);
   });
 
   function showResult(res) {
-    const verdict = res.pass ? q.answer : q.choices.find(function (c) { return c !== q.answer; });
     if (quiet) {
       teardown();
       if (take.pianoButton) take.pianoButton.disabled = true;
-      recordQuietly(resultEl, startBtn, () => onResult(verdict, res.feedback, res.total ? res.matched / res.total : (res.pass ? 1 : 0)));
+      recordQuietly(resultEl, startBtn, () => onResult(verdict(q, res.pass), res.feedback, res.total ? res.matched / res.total : (res.pass ? 1 : 0)));
       return;
     }
     let html = `<p class="seq-score ${res.pass ? "ok" : res.matched > 0 ? "part" : "bad"}">${res.feedback}</p>`;
@@ -202,7 +201,7 @@ function renderClap(view, q, C, ctx, onResult, lockPlayback, opts) {
     }));
     actRow.appendChild(C.button("Score it", function () {
       teardown();
-      onResult(verdict, detail);
+      onResult(verdict(q, res.pass), detail);
     }, { className: res.pass ? "" : "ghost" }));
     panel.appendChild(actRow);
   }

@@ -15,7 +15,7 @@ import takes from "./takes.js";
 import performedMode from "./performed.js";
 
 const { connectedPiano } = pianoCapture;
-const { soundReady, recordQuietly } = takes;
+const { soundReady, verdict, recordQuietly } = takes;
 
 // Both audio players schedule a sequence's first note this far after the call.
 const SEQUENCE_LEAD_MS = 40;
@@ -169,10 +169,9 @@ function renderPulseTap(view, q, C, ctx, onResult, lockPlayback, opts) {
   function pct(x) { return Math.round((x || 0) * 100); }
 
   function showResult(res) {
-    const verdict = res.pass ? q.answer : q.choices.find(function (c) { return c !== q.answer; });
     if (quiet) {
       stop();
-      recordQuietly(resultEl, startBtn, () => onResult(verdict, res.feedback));
+      recordQuietly(resultEl, startBtn, () => onResult(verdict(q, res.pass), res.feedback));
       return;
     }
     const rows = [`<div class="seq-row"><span class="seq-row-label">Steadiness</span><span class="seq-note ${res.ok.stability ? "match" : "miss"}">${pct(res.tempoStability)}%</span></div>`];
@@ -191,7 +190,7 @@ function renderPulseTap(view, q, C, ctx, onResult, lockPlayback, opts) {
     }));
     actRow.appendChild(C.button("Score it", function () {
       stop();
-      onResult(verdict, detail);
+      onResult(verdict(q, res.pass), detail);
     }, { className: res.pass ? "" : "ghost" }));
     panel.appendChild(actRow);
   }

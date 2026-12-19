@@ -20,6 +20,7 @@
  *
  * Default export: the module's API object.
  */
+import N from "../notation.js";
 
 const TOTAL_MARKS = 18;
 
@@ -28,6 +29,9 @@ const BANDS = Object.freeze(/** @type {[string, number][]} */ ([["Distinction", 
   .map(([name, min], i, list) => Object.freeze({ name, min, max: i ? list[i - 1][1] - 1 : TOTAL_MARKS })));
 
 const CATEGORIES = Object.freeze(["listening", "performing", "describing"]);
+// The further chances a part may allow: one more hearing before answering,
+// or one more hearing and a new answer.
+const AGAIN = Object.freeze({ REPLAY: "replay", ATTEMPT: "attempt" });
 
 function bandOf(mark) {
   return BANDS.find((b) => mark >= b.min) || BANDS[BANDS.length - 1];
@@ -74,7 +78,7 @@ function score(tests, responses) {
   return { mark, band: bandOf(mark).name, categories };
 }
 
-const plain = (html) => String(html == null ? "" : html).replace(/<[^>]*>/g, " ").replace(/&nbsp;/g, " ").replace(/\s+/g, " ").trim();
+const plain = (html) => (html == null ? "" : N.plainText(html));
 
 // The stored result of a finished sitting: its mark, and every question with
 // what was given, the answer and the chances used. `chances[t][p]` is
@@ -100,6 +104,6 @@ function record(sitting, tests, responses, chances) {
   };
 }
 
-const api = { TOTAL_MARKS, BANDS, CATEGORIES, bandOf, chose, performed, selfReported, score, record };
+const api = { TOTAL_MARKS, BANDS, CATEGORIES, AGAIN, bandOf, chose, performed, selfReported, score, record };
 
 export default api;
