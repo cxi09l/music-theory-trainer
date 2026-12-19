@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Enharmonic questions never offer two wrong choices that sound the same
+  (such as C♯ and D♭ side by side), which gave both away as wrong.
+- In a browser without Web Audio, timed aural tasks start straight away
+  instead of showing "Loading piano sound…" for ten seconds first.
+
 - Aural tasks no longer credit wrong answers. Sung notes are graded on their
   exact pitch, within 50 cents (40 at Grades 7-8), so a note a semitone out
   counts as wrong; slightly sharp or flat notes still pass but are named in

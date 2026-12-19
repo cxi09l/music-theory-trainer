@@ -211,6 +211,10 @@ describe("music - triads & enharmonics", () => {
     const root = M.triad("C", "major", 1, 0);
     const first = M.triad("C", "major", 1, 1);
     expect(M.spelledName(first[0])).toBe(M.spelledName(root[1])); // 3rd in the bass
+    const midis = (notes) => notes.map(M.spelledToMidi);
+    expect(midis(root)).toEqual([60, 64, 67]);
+    expect(midis(first)).toEqual([64, 67, 72]);
+    expect(midis(M.triad("C", "major", 1, 2))).toEqual([67, 72, 76]);
   });
 
   it("sameSound recognises enharmonic equivalents", () => {

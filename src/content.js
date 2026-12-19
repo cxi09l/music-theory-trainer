@@ -42,21 +42,22 @@
 
   // n answer choices including the correct one plus distinct distractors.
   // Pass excludeEnharmonic: true for questions whose answer is a specific
-  // note/pitch, so a distractor that is the same pitch class as the answer
-  // (e.g. F# when the answer is Gb) is never offered as a "wrong" choice.
+  // note/pitch, so no two choices sound the same: F# is never a "wrong" choice
+  // beside Gb, and C# and Db never both appear, which would mark both wrong.
   function choices(rng, correct, distractors, n = 4, { excludeEnharmonic = false } = {}) {
-    const candidates = excludeEnharmonic ? distractors.filter((d) => !M.sameSound(d, correct)) : distractors;
-    return tieredChoices(rng, correct, [candidates], n);
+    return tieredChoices(rng, correct, [distractors], n, excludeEnharmonic ? M.sameSound : null);
   }
 
   // Up to n - 1 distractors taken tier by tier, so the first tiers (the closest
   // relatives of the answer) are used up before the later ones are touched.
-  function tieredChoices(rng, correct, tiers, n = 4) {
+  // `clash(a, b)` optionally rules out a distractor too like a choice already taken.
+  function tieredChoices(rng, correct, tiers, n = 4, clash = null) {
     const out = [];
+    const clashes = (d) => clash && [correct, ...out].some((c) => clash(c, d));
     for (const tier of tiers) {
       for (const d of rng.shuffle([...new Set(tier)].filter((x) => x !== correct))) {
         if (out.length >= n - 1) break;
-        if (out.indexOf(d) === -1) out.push(d);
+        if (out.indexOf(d) === -1 && !clashes(d)) out.push(d);
       }
     }
     return rng.shuffle([correct, ...out]);
