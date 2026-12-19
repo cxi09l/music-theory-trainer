@@ -61,7 +61,7 @@ function mount(view, q, C, ctx, reveal) {
         else if (b === btn) b.classList.add("wrong");
       });
       idkBtn.disabled = true;
-      const verdict = kind === "correct" ? `<span class="ok">✓ Correct</span>` : missVerdict(kind, part.answer);
+      const verdict = kind === "correct" ? `<span class="ok">✓ Correct</span>` : missVerdict(kind, part.answer, part.choices);
       const why = part.explanation ? `<div class="why-line">${part.explanation}</div>` : "";
       box.appendChild(C.el(`<div class="extract-feedback feedback ${FEEDBACK_CLASS[kind]}">${verdict}${why}</div>`));
       C.announce((kind === "correct" ? "Correct. " : `The answer is ${stripTags(part.answer)}. `) + stripTags(part.explanation || ""));

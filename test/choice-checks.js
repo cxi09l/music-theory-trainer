@@ -1,6 +1,7 @@
-const { music } = globalThis.MTT;
+const { music, notation } = globalThis.MTT;
 
-export const plain = (s) => String(s).replace(/<[^>]*>/g, "").replace(/\s+/g, " ").trim().toLowerCase();
+// A notated choice reads as its staff's text alternative.
+export const plain = (s) => notation.plainText(s).toLowerCase();
 
 // Objectives where a same-sounding distractor is a spelling the learner must
 // reject: the staff or the interval fixes the letter name.

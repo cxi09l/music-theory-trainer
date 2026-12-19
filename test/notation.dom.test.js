@@ -35,6 +35,11 @@ describe("notation - placeholder", () => {
       .toMatch(/aria-label="a &quot;quoted&quot; &lt;b&gt;label&lt;\/b&gt;"/);
   });
 
+  it("reads as its label in plain text, beside the text around it", () => {
+    const html = `<b>Pick</b> ${N.staffHTML(Object.assign({ label: 'a "quoted" bar' }, spec))}or this`;
+    expect(N.plainText(html)).toBe('Pick a "quoted" bar or this');
+  });
+
   it("hydrate draws each placeholder once", async () => {
     const host = document.createElement("div");
     host.innerHTML = N.staffHTML(spec) + N.staffHTML(spec);
