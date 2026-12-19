@@ -87,7 +87,12 @@ index.html ── loads, in order:
 ├── src/ui/lab-visuals.js  responsive diagrams for music-lab results     MTT.ui.labVisuals
 ├── src/ui/lab.js          shared four-stage lab + optional note          MTT.ui.lab
 ├── src/ui/router.js       view routing + focus/announce on change       MTT.ui.router
+├── src/ui/quiz/*.js       answer modes, one per file: choice, build,    MTT.ui.answerModes
+│                          sung phrase, multi-echo, pulse tap, clap;
+│                          plus shared piano capture and mic takes
 ├── src/ui/views/*.js      home, learn, quiz, explainer, playground      MTT.ui.views.*
+├── src/ui/explainers/*.js one page per explainer id + registry          MTT.ui.explainers
+├── src/ui/app/*.js        header, MIDI, theme, sync, save-warning       MTT.ui.controllers.*
 ├── src/ui/app.js          orchestrator: wires store + router + header   MTT.app
 └── src/main.js            browser entry (auto-boot on DOMContentLoaded)
 ```
@@ -98,6 +103,11 @@ only in `src/content/`. The quiz engine is content-agnostic - growing `src/conte
 the app with no changes elsewhere. The content files share pieces with each other through
 one internal namespace, `MTT.contentParts` (buckets `helpers`, `data`, `generators`,
 `curriculum`, `reference`); only `content/index.js` publishes `MTT.content`.
+
+The practice loop (`ui/views/quiz.js`) is likewise
+agnostic about how a question is answered: it asks the answer-mode registry
+(`ui/quiz/answer-modes.js`) which mode handles the question, and that mode renders the
+answer controls and supplies the mode-specific feedback wording.
 
 Critical data shapes (`SpelledNote`, `Interval`, `KeySig`, `Question`, `Card`) are
 documented as JSDoc typedefs in their modules.
