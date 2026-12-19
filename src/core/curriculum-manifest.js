@@ -1,17 +1,66 @@
 /* core/curriculum-manifest.js - the written-theory curriculum, stage by stage.
  *
  * Each objective records its stage, strand, required task forms, prerequisites,
- * and which question families implement it. Statuses: "implemented" (every
- * required task form has a family), "partial" (some do), "planned" (none yet),
- * "open" (open-ended written work the app cannot mark). Descriptions are
- * neutral paraphrases, never a publisher's syllabus wording.
+ * which question families implement it, and the specification points it
+ * covers. Statuses: "implemented" (every required task form has a family),
+ * "partial" (some do), "planned" (none yet), "open" (open-ended written work
+ * the app cannot mark). Descriptions and point names are neutral paraphrases,
+ * never a publisher's syllabus wording.
+ *
+ * LISTENING lists the practical listening tasks with the parameters the
+ * specification fixes for each, so tests can hold the generators to them.
  *
  * Public surface: global `MTT.curriculum`.
  */
 (function (global) {
   "use strict";
 
-  const REVIEW_DATE = "2026-08-03";
+  const REVIEW_DATE = "2026-12-19";
+
+  // Written-theory specification, 2020 edition.
+  // Keys are "stage.item"; stages 1-5 number their items, stages 6-8 do not,
+  // so there item 1 is the harmonic vocabulary and items 2-5 are the question
+  // types in the order the document lists them.
+  const SPECIFICATION = Object.freeze({
+    "1.1": ["note-values", "rests", "ties", "single-dots"],
+    "1.2": ["simple-time-signatures", "bar-lines", "grouping"],
+    "1.3": ["stave-and-clefs", "note-names", "accidentals"],
+    "1.4": ["major-scale-construction", "key-signatures", "tonic-triads", "degree-numbers", "intervals-above-tonic"],
+    "1.5": ["terms-and-signs", "melody-questions"],
+    "2.1": ["simple-time-signatures", "grouping", "triplets", "triplets-with-rests"],
+    "2.2": ["two-ledger-lines"],
+    "2.3": ["relative-keys", "harmonic-minor-construction", "key-signatures", "tonic-triads", "degree-numbers", "intervals-above-tonic"],
+    "2.4": ["terms-and-signs"],
+    "3.1": ["compound-time-signatures", "grouping", "demisemiquavers"],
+    "3.2": ["ledger-lines-beyond-two", "octave-transposition-treble-bass"],
+    "3.3": ["key-signatures", "minor-scale-forms", "tonic-triads", "degree-numbers", "interval-number-and-type"],
+    "3.4": ["terms-and-signs"],
+    "4.1": ["all-simple-and-compound-metres", "grouping", "breve", "double-dots", "duplets"],
+    "4.2": ["alto-clef", "same-pitch-different-clefs", "octave-transposition-alto", "double-accidentals", "cancelling-double-accidentals", "enharmonic-equivalents"],
+    "4.3": ["key-signatures", "technical-names", "chromatic-scale", "intervals-within-octave"],
+    "4.4": ["primary-triads", "primary-chords"],
+    "4.5": ["terms-and-signs", "ornaments", "orchestral-instruments"],
+    "5.1": ["irregular-time-signatures", "grouping", "irregular-divisions"],
+    "5.2": ["tenor-clef", "four-clefs", "octave-transposition-any-clef", "instrument-transposition"],
+    "5.3": ["key-signatures", "simple-and-compound-intervals"],
+    "5.4": ["chord-inversions", "cadence-chord-choice", "cadences"],
+    "5.5": ["terms-and-signs", "ornament-signs", "voices-and-instruments", "instrument-clefs-and-sound", "general-observation"],
+    "6.1": ["triads-any-degree", "dominant-seventh-inversions", "supertonic-seventh", "figuring", "modulation", "cadences", "ornamentation", "melodic-decoration"],
+    "6.2": ["four-part-chords-over-bass"],
+    "6.3": ["melody-harmonisation"],
+    "6.4": ["melody-composition"],
+    "6.5": ["score-questions"],
+    "7.1": ["secondary-sevenths", "neapolitan-and-diminished-seventh", "period-figuring"],
+    "7.2": ["figuring-a-bass"],
+    "7.3": ["suspensions-and-decoration"],
+    "7.4": ["solo-continuation"],
+    "7.5": ["score-questions"],
+    "8.1": ["all-chords"],
+    "8.2": ["trio-sonata-continuation"],
+    "8.3": ["keyboard-outline"],
+    "8.4": ["melody-continuation"],
+    "8.5": ["score-questions"],
+  });
 
   const TASK_FORMS = Object.freeze([
     "recognise",
@@ -33,7 +82,7 @@
       requiredTaskForms: Object.freeze(spec.requiredTaskForms),
       prerequisiteIds: Object.freeze(spec.prerequisiteIds || []),
       implementations: Object.freeze(spec.implementations || []),
-      sourceReference: spec.sourceReference || `written-theory-specification:stage-${spec.stage}`,
+      sourceReferences: Object.freeze(spec.sourceReferences || []),
       lastReviewed: spec.lastReviewed || REVIEW_DATE,
     });
   }
@@ -42,6 +91,7 @@
     objective({
       id: "notation.staff-pitch.g1",
       stage: 1,
+      sourceReferences: ["1.3/stave-and-clefs", "1.3/note-names"],
       strand: "notation",
       objective: "Read and place notes in treble and bass clefs",
       requiredTaskForms: ["recognise", "construct"],
@@ -54,8 +104,9 @@
     objective({
       id: "rhythm.note-values.g1",
       stage: 1,
+      sourceReferences: ["1.1/note-values", "1.1/rests", "1.1/ties", "1.1/single-dots"],
       strand: "rhythm",
-      objective: "Relate and complete basic note and rest values",
+      objective: "Relate and complete basic note and rest values, ties, and single dots",
       requiredTaskForms: ["calculate", "construct"],
       implementations: [family("rhythm.note-values.g1", "calculate")],
       status: "partial",
@@ -64,6 +115,7 @@
     objective({
       id: "intervals.tone-semitone.g1",
       stage: 1,
+      sourceReferences: ["1.4/major-scale-construction"],
       strand: "intervals",
       objective: "Distinguish tones and semitones",
       requiredTaskForms: ["recognise"],
@@ -73,6 +125,7 @@
     objective({
       id: "notation.accidentals.g1",
       stage: 1,
+      sourceReferences: ["1.3/accidentals"],
       strand: "notation",
       objective: "Apply and cancel single accidentals",
       requiredTaskForms: ["recognise", "construct"],
@@ -82,6 +135,7 @@
     objective({
       id: "keys.major-scale-pattern.g1",
       stage: 1,
+      sourceReferences: ["1.4/major-scale-construction"],
       strand: "keys",
       objective: "Construct a major scale from its step pattern",
       requiredTaskForms: ["construct"],
@@ -91,6 +145,7 @@
     objective({
       id: "keys.signatures.g1",
       stage: 1,
+      sourceReferences: ["1.4/key-signatures"],
       strand: "keys",
       objective: "Recognise introductory major key signatures",
       requiredTaskForms: ["recognise"],
@@ -100,6 +155,7 @@
     objective({
       id: "intervals.number.g1",
       stage: 1,
+      sourceReferences: ["1.4/intervals-above-tonic"],
       strand: "intervals",
       objective: "Count interval numbers above a tonic",
       requiredTaskForms: ["calculate"],
@@ -108,8 +164,20 @@
       status: "implemented",
     }),
     objective({
+      id: "keys.degree-numbers.g1",
+      stage: 1,
+      sourceReferences: ["1.4/degree-numbers"],
+      strand: "keys",
+      objective: "Number the degrees of introductory major scales",
+      requiredTaskForms: ["recognise"],
+      prerequisiteIds: ["keys.signatures.g1"],
+      implementations: [family("keys.degree-number.g1", "recognise")],
+      status: "implemented",
+    }),
+    objective({
       id: "rhythm.simple-metre.g1",
       stage: 1,
+      sourceReferences: ["1.2/simple-time-signatures", "1.2/bar-lines", "1.2/grouping"],
       strand: "rhythm",
       objective: "Interpret and complete bars in introductory simple metres",
       requiredTaskForms: ["calculate", "construct"],
@@ -123,6 +191,7 @@
     objective({
       id: "harmony.tonic-triads.g1",
       stage: 1,
+      sourceReferences: ["1.4/tonic-triads"],
       strand: "harmony",
       objective: "Recognise and construct root-position tonic triads",
       requiredTaskForms: ["recognise", "construct"],
@@ -136,6 +205,7 @@
     objective({
       id: "terminology.performance.g1",
       stage: 1,
+      sourceReferences: ["1.5/terms-and-signs"],
       strand: "terminology",
       objective: "Recognise introductory performance terms and signs",
       requiredTaskForms: ["recognise"],
@@ -145,10 +215,22 @@
       ],
       status: "implemented",
     }),
+    objective({
+      id: "analysis.melody.g1",
+      stage: 1,
+      sourceReferences: ["1.5/melody-questions"],
+      strand: "notation",
+      objective: "Answer simple questions about a short melody",
+      requiredTaskForms: ["analyse"],
+      prerequisiteIds: ["notation.staff-pitch.g1", "rhythm.simple-metre.g1", "terminology.performance.g1"],
+      status: "planned",
+      trackingIssue: 71,
+    }),
 
     objective({
       id: "keys.signatures.g2",
       stage: 2,
+      sourceReferences: ["2.3/key-signatures"],
       strand: "keys",
       objective: "Recognise stage-two major and minor key signatures",
       requiredTaskForms: ["recognise"],
@@ -162,16 +244,29 @@
     objective({
       id: "keys.minor-scale.g2",
       stage: 2,
+      sourceReferences: ["2.3/harmonic-minor-construction"],
       strand: "keys",
-      objective: "Construct the harmonic minor scale and relate paired keys",
-      requiredTaskForms: ["construct", "analyse"],
+      objective: "Construct the harmonic minor scale",
+      requiredTaskForms: ["construct"],
       prerequisiteIds: ["keys.major-scale-pattern.g1", "keys.signatures.g1"],
       status: "planned",
       trackingIssue: 70,
     }),
     objective({
+      id: "keys.relative.g2",
+      stage: 2,
+      sourceReferences: ["2.3/relative-keys"],
+      strand: "keys",
+      objective: "Pair relative major and minor keys",
+      requiredTaskForms: ["recognise"],
+      prerequisiteIds: ["keys.signatures.g1"],
+      implementations: [family("keys.relative.g2", "recognise")],
+      status: "implemented",
+    }),
+    objective({
       id: "rhythm.simple-metre.g2",
       stage: 2,
+      sourceReferences: ["2.1/simple-time-signatures", "2.1/grouping"],
       strand: "rhythm",
       objective: "Interpret and group stage-two simple metres",
       requiredTaskForms: ["calculate", "construct"],
@@ -183,8 +278,9 @@
     objective({
       id: "rhythm.triplets.g2",
       stage: 2,
+      sourceReferences: ["2.1/triplets", "2.1/triplets-with-rests"],
       strand: "rhythm",
-      objective: "Recognise and construct triplet groups",
+      objective: "Recognise and construct triplet groups, including groups with rests",
       requiredTaskForms: ["recognise", "construct"],
       prerequisiteIds: ["rhythm.note-values.g1"],
       implementations: [family("rhythm.tuplet.triplet", "recognise")],
@@ -194,6 +290,7 @@
     objective({
       id: "notation.ledger-lines.g2",
       stage: 2,
+      sourceReferences: ["2.2/two-ledger-lines"],
       strand: "notation",
       objective: "Read notes up to two ledger lines beyond the staff",
       requiredTaskForms: ["recognise", "construct"],
@@ -204,6 +301,7 @@
     objective({
       id: "intervals.number.g2",
       stage: 2,
+      sourceReferences: ["2.3/intervals-above-tonic"],
       strand: "intervals",
       objective: "Count stage-two interval numbers",
       requiredTaskForms: ["calculate"],
@@ -212,8 +310,20 @@
       status: "implemented",
     }),
     objective({
+      id: "keys.degree-numbers.g2",
+      stage: 2,
+      sourceReferences: ["2.3/degree-numbers"],
+      strand: "keys",
+      objective: "Number the degrees of stage-two major and minor scales",
+      requiredTaskForms: ["recognise"],
+      prerequisiteIds: ["keys.degree-numbers.g1", "keys.signatures.g2"],
+      implementations: [family("keys.degree-number.g2", "recognise")],
+      status: "implemented",
+    }),
+    objective({
       id: "rhythm.note-values.g2",
       stage: 2,
+      sourceReferences: ["2.1/grouping"],
       strand: "rhythm",
       objective: "Relate stage-two note and rest values",
       requiredTaskForms: ["calculate"],
@@ -224,6 +334,7 @@
     objective({
       id: "harmony.tonic-triads.g2",
       stage: 2,
+      sourceReferences: ["2.3/tonic-triads"],
       strand: "harmony",
       objective: "Recognise and construct stage-two tonic triads",
       requiredTaskForms: ["recognise", "construct"],
@@ -237,6 +348,7 @@
     objective({
       id: "terminology.performance.g2",
       stage: 2,
+      sourceReferences: ["2.4/terms-and-signs"],
       strand: "terminology",
       objective: "Recognise stage-two performance terms and signs",
       requiredTaskForms: ["recognise"],
@@ -251,6 +363,7 @@
     objective({
       id: "keys.minor-scale-forms.g3",
       stage: 3,
+      sourceReferences: ["3.3/minor-scale-forms"],
       strand: "keys",
       objective: "Recognise and construct minor-scale forms",
       requiredTaskForms: ["recognise", "construct"],
@@ -265,6 +378,7 @@
     objective({
       id: "keys.signatures.g3",
       stage: 3,
+      sourceReferences: ["3.3/key-signatures"],
       strand: "keys",
       objective: "Recognise stage-three major and minor key signatures",
       requiredTaskForms: ["recognise", "construct"],
@@ -277,8 +391,34 @@
       trackingIssue: 70,
     }),
     objective({
+      id: "keys.degree-numbers.g3",
+      stage: 3,
+      sourceReferences: ["3.3/degree-numbers"],
+      strand: "keys",
+      objective: "Number the degrees of stage-three major and minor scales",
+      requiredTaskForms: ["recognise"],
+      prerequisiteIds: ["keys.degree-numbers.g2", "keys.signatures.g3"],
+      implementations: [family("keys.degree-number.g3", "recognise")],
+      status: "implemented",
+    }),
+    objective({
+      id: "harmony.tonic-triads.g3",
+      stage: 3,
+      sourceReferences: ["3.3/tonic-triads"],
+      strand: "harmony",
+      objective: "Recognise and construct stage-three tonic triads",
+      requiredTaskForms: ["recognise", "construct"],
+      prerequisiteIds: ["harmony.tonic-triads.g2", "keys.signatures.g3"],
+      implementations: [
+        family("harmony.tonic-triad.identify.g3", "recognise"),
+        family("harmony.tonic-triad.construct.g3", "construct"),
+      ],
+      status: "implemented",
+    }),
+    objective({
       id: "rhythm.compound-metre.g3",
       stage: 3,
+      sourceReferences: ["3.1/compound-time-signatures", "3.1/grouping"],
       strand: "rhythm",
       objective: "Classify and group simple and compound metres",
       requiredTaskForms: ["recognise", "construct"],
@@ -290,6 +430,7 @@
     objective({
       id: "notation.ledger-lines.g3",
       stage: 3,
+      sourceReferences: ["3.2/ledger-lines-beyond-two"],
       strand: "notation",
       objective: "Read notes beyond two ledger lines",
       requiredTaskForms: ["recognise", "construct"],
@@ -300,6 +441,7 @@
     objective({
       id: "intervals.quality.g3",
       stage: 3,
+      sourceReferences: ["3.3/interval-number-and-type"],
       strand: "intervals",
       objective: "Identify and construct intervals by number and quality",
       requiredTaskForms: ["calculate", "construct"],
@@ -313,6 +455,7 @@
     objective({
       id: "rhythm.demisemiquavers.g3",
       stage: 3,
+      sourceReferences: ["3.1/demisemiquavers"],
       strand: "rhythm",
       objective: "Relate demisemiquaver note and rest values",
       requiredTaskForms: ["calculate", "construct"],
@@ -324,6 +467,7 @@
     objective({
       id: "notation.octave-transposition.g3",
       stage: 3,
+      sourceReferences: ["3.2/octave-transposition-treble-bass"],
       strand: "notation",
       objective: "Calculate and write octave transpositions",
       requiredTaskForms: ["calculate", "transcribe"],
@@ -335,6 +479,7 @@
     objective({
       id: "terminology.performance.g3",
       stage: 3,
+      sourceReferences: ["3.4/terms-and-signs"],
       strand: "terminology",
       objective: "Recognise stage-three performance terms and signs",
       requiredTaskForms: ["recognise"],
@@ -349,6 +494,7 @@
     objective({
       id: "keys.scale-degree-functions.g4",
       stage: 4,
+      sourceReferences: ["4.3/technical-names"],
       strand: "keys",
       objective: "Name diatonic scale-degree functions",
       requiredTaskForms: ["recognise"],
@@ -359,6 +505,7 @@
     objective({
       id: "intervals.quality.g4",
       stage: 4,
+      sourceReferences: ["4.3/intervals-within-octave"],
       strand: "intervals",
       objective: "Identify and construct intervals within an octave",
       requiredTaskForms: ["calculate", "construct"],
@@ -372,6 +519,7 @@
     objective({
       id: "keys.signatures.g4",
       stage: 4,
+      sourceReferences: ["4.3/key-signatures"],
       strand: "keys",
       objective: "Recognise and write stage-four key signatures",
       requiredTaskForms: ["recognise", "construct"],
@@ -383,6 +531,7 @@
     objective({
       id: "notation.alto-clef.g4",
       stage: 4,
+      sourceReferences: ["4.2/alto-clef"],
       strand: "notation",
       objective: "Read and place notes in the alto clef",
       requiredTaskForms: ["recognise", "construct"],
@@ -394,6 +543,7 @@
     objective({
       id: "notation.clef-transposition.g4",
       stage: 4,
+      sourceReferences: ["4.2/same-pitch-different-clefs", "4.2/octave-transposition-alto"],
       strand: "notation",
       objective: "Rewrite pitches between treble, bass, and alto clefs",
       requiredTaskForms: ["transcribe"],
@@ -404,16 +554,19 @@
     objective({
       id: "notation.enharmonics.g4",
       stage: 4,
+      sourceReferences: ["4.2/double-accidentals", "4.2/cancelling-double-accidentals", "4.2/enharmonic-equivalents"],
       strand: "notation",
-      objective: "Resolve double accidentals and enharmonic spellings",
-      requiredTaskForms: ["calculate"],
+      objective: "Resolve, write, and cancel double accidentals and enharmonic spellings",
+      requiredTaskForms: ["calculate", "construct"],
       prerequisiteIds: ["notation.accidentals.g1"],
       implementations: [family("notation.enharmonic.double-accidentals", "calculate")],
-      status: "implemented",
+      status: "partial",
+      trackingIssue: 70,
     }),
     objective({
       id: "rhythm.extended-values.g4",
       stage: 4,
+      sourceReferences: ["4.1/breve", "4.1/double-dots"],
       strand: "rhythm",
       objective: "Relate breve and double-dotted values",
       requiredTaskForms: ["calculate", "construct"],
@@ -428,6 +581,7 @@
     objective({
       id: "rhythm.duplets.g4",
       stage: 4,
+      sourceReferences: ["4.1/duplets"],
       strand: "rhythm",
       objective: "Recognise and construct duplet groups",
       requiredTaskForms: ["recognise", "construct"],
@@ -439,6 +593,7 @@
     objective({
       id: "rhythm.metre.g4",
       stage: 4,
+      sourceReferences: ["4.1/all-simple-and-compound-metres", "4.1/grouping"],
       strand: "rhythm",
       objective: "Interpret and group simple and compound metres",
       requiredTaskForms: ["recognise", "construct"],
@@ -450,8 +605,9 @@
     objective({
       id: "harmony.primary-triads.g4",
       stage: 4,
+      sourceReferences: ["4.4/primary-triads", "4.4/primary-chords"],
       strand: "harmony",
-      objective: "Identify and construct primary triads",
+      objective: "Identify and construct triads and chords on the primary degrees",
       requiredTaskForms: ["recognise", "construct"],
       prerequisiteIds: ["harmony.tonic-triads.g2", "keys.scale-degree-functions.g4"],
       implementations: [family("harmony.primary-triads.function", "recognise")],
@@ -461,6 +617,7 @@
     objective({
       id: "terminology.ornaments.g4",
       stage: 4,
+      sourceReferences: ["4.5/ornaments"],
       strand: "terminology",
       objective: "Recognise ornament signs",
       requiredTaskForms: ["recognise"],
@@ -470,6 +627,7 @@
     objective({
       id: "keys.chromatic-scale.g4",
       stage: 4,
+      sourceReferences: ["4.3/chromatic-scale"],
       strand: "keys",
       objective: "Recognise and construct chromatic-scale spellings",
       requiredTaskForms: ["recognise", "construct"],
@@ -481,6 +639,7 @@
     objective({
       id: "terminology.instruments.g4",
       stage: 4,
+      sourceReferences: ["4.5/orchestral-instruments"],
       strand: "terminology",
       objective: "Answer introductory orchestral-instrument questions",
       requiredTaskForms: ["recognise"],
@@ -490,6 +649,7 @@
     objective({
       id: "terminology.performance.g4",
       stage: 4,
+      sourceReferences: ["4.5/terms-and-signs"],
       strand: "terminology",
       objective: "Recognise stage-four performance terms and signs",
       requiredTaskForms: ["recognise"],
@@ -503,6 +663,7 @@
     objective({
       id: "keys.identification.g5",
       stage: 5,
+      sourceReferences: ["5.3/key-signatures"],
       strand: "keys",
       objective: "Identify and write stage-five keys",
       requiredTaskForms: ["recognise", "construct"],
@@ -514,6 +675,7 @@
     objective({
       id: "intervals.complete.g5",
       stage: 5,
+      sourceReferences: ["5.3/simple-and-compound-intervals"],
       strand: "intervals",
       objective: "Calculate, invert, and construct simple and compound intervals",
       requiredTaskForms: ["calculate", "construct"],
@@ -522,13 +684,14 @@
         family("intervals.quality.g5", "calculate"),
         family("intervals.inversion", "calculate"),
         family("intervals.compound", "calculate"),
+        family("intervals.construct.g5", "construct"),
       ],
-      status: "partial",
-      trackingIssue: 70,
+      status: "implemented",
     }),
     objective({
       id: "harmony.triad-inversions.g5",
       stage: 5,
+      sourceReferences: ["5.4/chord-inversions"],
       strand: "harmony",
       objective: "Identify and construct primary triads in inversion",
       requiredTaskForms: ["calculate", "construct"],
@@ -538,18 +701,9 @@
       trackingIssue: 70,
     }),
     objective({
-      id: "harmony.dominant-seventh.g5",
-      stage: 5,
-      strand: "harmony",
-      objective: "Construct dominant seventh chords",
-      requiredTaskForms: ["construct"],
-      prerequisiteIds: ["harmony.primary-triads.g4", "intervals.quality.g4"],
-      implementations: [family("harmony.dominant-seventh.construct", "construct")],
-      status: "implemented",
-    }),
-    objective({
       id: "harmony.cadences.g5",
       stage: 5,
+      sourceReferences: ["5.4/cadences", "5.4/cadence-chord-choice"],
       strand: "harmony",
       objective: "Identify cadences and choose chords at cadence points",
       requiredTaskForms: ["recognise", "calculate"],
@@ -563,6 +717,7 @@
     objective({
       id: "terminology.ornaments.g5",
       stage: 5,
+      sourceReferences: ["5.5/ornament-signs"],
       strand: "terminology",
       objective: "Match written ornaments to signs",
       requiredTaskForms: ["recognise"],
@@ -573,6 +728,7 @@
     objective({
       id: "notation.four-clefs.g5",
       stage: 5,
+      sourceReferences: ["5.2/tenor-clef", "5.2/four-clefs", "5.2/octave-transposition-any-clef"],
       strand: "notation",
       objective: "Read and rewrite notation across four clefs",
       requiredTaskForms: ["recognise", "transcribe"],
@@ -587,6 +743,7 @@
     objective({
       id: "notation.transposition.g5",
       stage: 5,
+      sourceReferences: ["5.2/instrument-transposition"],
       strand: "notation",
       objective: "Calculate and write melodic and instrumental transpositions",
       requiredTaskForms: ["calculate", "transcribe"],
@@ -601,6 +758,7 @@
     objective({
       id: "terminology.performance.g5",
       stage: 5,
+      sourceReferences: ["5.5/terms-and-signs"],
       strand: "terminology",
       objective: "Recognise stage-five performance terms and signs",
       requiredTaskForms: ["recognise"],
@@ -613,6 +771,7 @@
     objective({
       id: "terminology.instruments-voices.g5",
       stage: 5,
+      sourceReferences: ["5.5/voices-and-instruments", "5.5/instrument-clefs-and-sound"],
       strand: "terminology",
       objective: "Classify instruments and voices, their clefs and sound production",
       requiredTaskForms: ["recognise"],
@@ -623,6 +782,7 @@
     objective({
       id: "rhythm.irregular-metre.g5",
       stage: 5,
+      sourceReferences: ["5.1/irregular-time-signatures", "5.1/grouping"],
       strand: "rhythm",
       objective: "Interpret and group irregular metres",
       requiredTaskForms: ["calculate", "construct"],
@@ -634,6 +794,7 @@
     objective({
       id: "rhythm.irregular-divisions.g5",
       stage: 5,
+      sourceReferences: ["5.1/irregular-divisions"],
       strand: "rhythm",
       objective: "Interpret and write irregular divisions of simple time values",
       requiredTaskForms: ["calculate", "construct"],
@@ -642,10 +803,22 @@
       status: "partial",
       trackingIssue: 70,
     }),
+    objective({
+      id: "analysis.passage.g5",
+      stage: 5,
+      sourceReferences: ["5.5/general-observation"],
+      strand: "notation",
+      objective: "Apply theory to observation questions on a passage",
+      requiredTaskForms: ["analyse"],
+      prerequisiteIds: ["analysis.melody.g1", "harmony.cadences.g5", "terminology.instruments-voices.g5"],
+      status: "planned",
+      trackingIssue: 71,
+    }),
 
     objective({
       id: "harmony.figured-bass.g6",
       stage: 6,
+      sourceReferences: ["6.1/triads-any-degree", "6.1/figuring"],
       strand: "harmony",
       objective: "Decode triad and dominant-seventh figures",
       requiredTaskForms: ["calculate"],
@@ -659,10 +832,11 @@
     objective({
       id: "harmony.seventh-chords.g6",
       stage: 6,
+      sourceReferences: ["6.1/dominant-seventh-inversions", "6.1/supertonic-seventh"],
       strand: "harmony",
       objective: "Identify dominant and supertonic seventh chords",
       requiredTaskForms: ["recognise"],
-      prerequisiteIds: ["harmony.dominant-seventh.g5", "harmony.triad-inversions.g5"],
+      prerequisiteIds: ["harmony.triad-inversions.g5"],
       implementations: [
         family("harmony.dominant-seventh.identify", "recognise"),
         family("harmony.supertonic-seventh.identify", "recognise"),
@@ -672,6 +846,7 @@
     objective({
       id: "harmony.non-chord-notes.g6",
       stage: 6,
+      sourceReferences: ["6.1/melodic-decoration"],
       strand: "harmony",
       objective: "Identify melodic decoration",
       requiredTaskForms: ["recognise"],
@@ -682,6 +857,7 @@
     objective({
       id: "harmony.modulation.g6",
       stage: 6,
+      sourceReferences: ["6.1/modulation"],
       strand: "harmony",
       objective: "Analyse closely related modulations",
       requiredTaskForms: ["calculate"],
@@ -692,6 +868,7 @@
     objective({
       id: "harmony.realisation.g6",
       stage: 6,
+      sourceReferences: ["6.1/cadences", "6.2/four-part-chords-over-bass", "6.3/melody-harmonisation"],
       strand: "harmony",
       objective: "Realise harmony from a supplied bass or melody",
       requiredTaskForms: ["construct", "analyse"],
@@ -702,6 +879,7 @@
     objective({
       id: "composition.melody.g6",
       stage: 6,
+      sourceReferences: ["6.4/melody-composition"],
       strand: "harmony",
       objective: "Continue a melody with a planned modulation",
       requiredTaskForms: ["construct", "describe"],
@@ -709,10 +887,22 @@
       status: "open",
       trackingIssue: 81,
     }),
+    objective({
+      id: "analysis.score.g6",
+      stage: 6,
+      sourceReferences: ["6.1/ornamentation", "6.5/score-questions"],
+      strand: "harmony",
+      objective: "Answer questions on a score extract, including ornament realisation and phrase structure",
+      requiredTaskForms: ["analyse", "describe"],
+      prerequisiteIds: ["analysis.passage.g5", "harmony.figured-bass.g6", "harmony.non-chord-notes.g6"],
+      status: "open",
+      trackingIssue: 81,
+    }),
 
     objective({
       id: "harmony.chromatic-chords.g7",
       stage: 7,
+      sourceReferences: ["7.1/neapolitan-and-diminished-seventh"],
       strand: "harmony",
       objective: "Identify diminished seventh and Neapolitan sixth chords",
       requiredTaskForms: ["recognise"],
@@ -723,6 +913,7 @@
     objective({
       id: "harmony.secondary-sevenths.g7",
       stage: 7,
+      sourceReferences: ["7.1/secondary-sevenths"],
       strand: "harmony",
       objective: "Analyse secondary seventh chords and inversions",
       requiredTaskForms: ["calculate"],
@@ -733,6 +924,7 @@
     objective({
       id: "harmony.figured-bass.g7",
       stage: 7,
+      sourceReferences: ["7.1/period-figuring"],
       strand: "harmony",
       objective: "Decode suspensions and advanced figured bass",
       requiredTaskForms: ["calculate"],
@@ -746,6 +938,7 @@
     objective({
       id: "composition.harmony-melody.g7",
       stage: 7,
+      sourceReferences: ["7.2/figuring-a-bass", "7.3/suspensions-and-decoration", "7.4/solo-continuation"],
       strand: "harmony",
       objective: "Write decorated harmony and continue a solo line",
       requiredTaskForms: ["construct", "analyse", "describe"],
@@ -753,10 +946,22 @@
       status: "open",
       trackingIssue: 81,
     }),
+    objective({
+      id: "analysis.score.g7",
+      stage: 7,
+      sourceReferences: ["7.5/score-questions"],
+      strand: "harmony",
+      objective: "Answer questions on a score extract using stage-seven harmony",
+      requiredTaskForms: ["analyse", "describe"],
+      prerequisiteIds: ["analysis.score.g6", "harmony.secondary-sevenths.g7", "harmony.chromatic-chords.g7"],
+      status: "open",
+      trackingIssue: 81,
+    }),
 
     objective({
       id: "harmony.augmented-sixths.g8",
       stage: 8,
+      sourceReferences: ["8.1/all-chords"],
       strand: "harmony",
       objective: "Identify augmented sixth chords",
       requiredTaskForms: ["recognise"],
@@ -767,6 +972,7 @@
     objective({
       id: "harmony.secondary-dominants.g8",
       stage: 8,
+      sourceReferences: ["8.1/all-chords"],
       strand: "harmony",
       objective: "Analyse secondary dominants",
       requiredTaskForms: ["calculate"],
@@ -777,8 +983,9 @@
     objective({
       id: "composition.stylistic-continuation.g8",
       stage: 8,
+      sourceReferences: ["8.2/trio-sonata-continuation", "8.3/keyboard-outline", "8.4/melody-continuation"],
       strand: "harmony",
-      objective: "Continue a texture in a stated style",
+      objective: "Continue a texture or a melody in a stated style",
       requiredTaskForms: ["construct", "analyse", "describe"],
       prerequisiteIds: ["composition.harmony-melody.g7", "harmony.augmented-sixths.g8", "harmony.secondary-dominants.g8"],
       status: "open",
@@ -787,10 +994,11 @@
     objective({
       id: "analysis.score.g8",
       stage: 8,
+      sourceReferences: ["8.5/score-questions"],
       strand: "harmony",
       objective: "Analyse harmony, modulation, texture, and form in a score",
       requiredTaskForms: ["analyse", "describe"],
-      prerequisiteIds: ["composition.harmony-melody.g7", "harmony.augmented-sixths.g8", "harmony.secondary-dominants.g8"],
+      prerequisiteIds: ["analysis.score.g7", "harmony.augmented-sixths.g8", "harmony.secondary-dominants.g8"],
       status: "open",
       trackingIssue: 81,
     }),
@@ -799,7 +1007,9 @@
   const OPEN_ENDED_ALLOWLIST = Object.freeze([
     "harmony.realisation.g6",
     "composition.melody.g6",
+    "analysis.score.g6",
     "composition.harmony-melody.g7",
+    "analysis.score.g7",
     "composition.stylistic-continuation.g8",
     "analysis.score.g8",
   ]);
@@ -807,10 +1017,131 @@
   // Question families drilled beyond their stage's scope. They map to no
   // objective, so they never count toward the level estimate.
   const ENRICHMENT_FAMILIES = Object.freeze([
+    "harmony.dominant-seventh.construct",
     "harmony.cadence.interrupted",
   ]);
 
-  const api = { TASK_FORMS, MANIFEST, OPEN_ENDED_ALLOWLIST, ENRICHMENT_FAMILIES };
+  // Practical listening tasks, from the aural-test requirements shared by every
+  // instrument's practical syllabus, 2027-2028 edition. `test` is
+  // "grade/letter". Optional `params`:
+  //   phrases   number of echo phrases sung in one task
+  //   notes     number of notes in a sung sequence
+  //   maxRange  widest span, in semitones, of any sung line
+  //   metres    the clap-back metres, all of which must occur
+  //   answers   the permitted answers, all of which must occur; each choice is
+  //             compared lower-cased, without markup, parentheses or a leading
+  //             "modulates to the"
+  //   chords    the chord symbols an answer may name, compared case-insensitively
+  const DYNAMICS = ["loud", "quiet", "getting louder", "getting quieter"];
+  const ARTICULATION = ["smooth", "detached"];
+  const TEMPO = ["getting faster", "getting slower", "staying the same"];
+  const TONALITY = ["major", "minor"];
+  const TWO_THREE = ["2", "3"];
+  const TWO_THREE_FOUR = ["2", "3", "4"];
+  const SIMPLE_CLAP = ["2/4", "3/4", "4/4"];
+  const OCTAVE = 12;
+
+  function listening(id, test, params = {}) {
+    return Object.freeze({ id, grade: Number(test.split("/")[0]), test, params: Object.freeze(params) });
+  }
+
+  const LISTENING = Object.freeze([
+    listening("aural-rhythm.pulse.perform.g0", "0/A"),
+    listening("aural-rhythm.echo.perform.g0", "0/B"),
+    listening("aural-pitch.echo.perform.g0", "0/C", { phrases: 2, maxRange: 4 }),
+    listening("aural-features.identify.g0", "0/D", { answers: ["loud", "quiet", "smooth", "detached"] }),
+
+    listening("aural-rhythm.pulse.perform.g1", "1/A"),
+    listening("aural-rhythm.metre.identify.g1", "1/A", { answers: TWO_THREE }),
+    listening("aural-pitch.echo.perform.g1", "1/B", { phrases: 3, maxRange: 4 }),
+    listening("aural-pitch.change-location.g1", "1/C", { answers: ["at the beginning", "at the end"] }),
+    listening("aural-features.dynamics.g1", "1/D", { answers: DYNAMICS }),
+    listening("aural-features.articulation.g1", "1/D", { answers: ARTICULATION }),
+
+    listening("aural-rhythm.pulse.perform.g2", "2/A"),
+    listening("aural-rhythm.metre.identify.g2", "2/A", { answers: TWO_THREE }),
+    listening("aural-pitch.echo.perform.g2", "2/B", { phrases: 3, maxRange: 7 }),
+    listening("aural-pitch.change-type.g2", "2/C", { answers: ["a pitch change", "a rhythm change"] }),
+    listening("aural-features.dynamics.g2", "2/D", { answers: DYNAMICS }),
+    listening("aural-features.articulation.g2", "2/D", { answers: ARTICULATION }),
+    listening("aural-features.tempo.g2", "2/D", { answers: TEMPO }),
+
+    listening("aural-rhythm.pulse.perform.g3", "3/A"),
+    listening("aural-rhythm.metre.identify.g3", "3/A", { answers: TWO_THREE_FOUR }),
+    listening("aural-pitch.echo.perform.g3", "3/B", { phrases: 3, maxRange: OCTAVE }),
+    listening("aural-pitch.change-type.g3", "3/C", { answers: ["a pitch change", "a rhythm change"] }),
+    listening("aural-features.dynamics.g3", "3/D", { answers: DYNAMICS }),
+    listening("aural-features.articulation.g3", "3/D", { answers: ARTICULATION }),
+    listening("aural-features.tempo.g3", "3/D", { answers: TEMPO }),
+    listening("aural-features.tonality.g3", "3/D", { answers: TONALITY }),
+
+    listening("aural-pitch.memory.perform.g4", "4/A", { maxRange: OCTAVE }),
+    listening("aural-pitch.sight-sing.perform.g4", "4/B", { notes: 5, maxRange: 7 }),
+    listening("aural-features.dynamics.g4", "4/C", { answers: DYNAMICS }),
+    listening("aural-features.articulation.g4", "4/C", { answers: ARTICULATION }),
+    listening("aural-features.tempo.g4", "4/C", { answers: TEMPO }),
+    listening("aural-features.tonality.g4", "4/C", { answers: TONALITY }),
+    listening("aural-features.character.g4", "4/C"),
+    listening("aural-rhythm.clap-metre.perform.g4", "4/C", { metres: SIMPLE_CLAP }),
+    listening("aural-rhythm.metre.identify.g4", "4/C", { answers: TWO_THREE_FOUR }),
+
+    listening("aural-pitch.memory.perform.g5", "5/A", { maxRange: OCTAVE }),
+    listening("aural-pitch.sight-sing.perform.g5", "5/B", { notes: 6, maxRange: OCTAVE }),
+    listening("aural-features.dynamics.g5", "5/C", { answers: DYNAMICS }),
+    listening("aural-features.articulation.g5", "5/C", { answers: ARTICULATION }),
+    listening("aural-features.tempo.g5", "5/C", { answers: TEMPO }),
+    listening("aural-features.tonality.g5", "5/C", { answers: TONALITY }),
+    listening("aural-features.character.g5", "5/C"),
+    listening("aural-features.style-devices.g5", "5/C"),
+    listening("aural-rhythm.clap-metre.perform.g5", "5/C", { metres: SIMPLE_CLAP }),
+    listening("aural-rhythm.metre.identify.g5", "5/C", { answers: TWO_THREE_FOUR }),
+
+    listening("aural-pitch.echo-upper.perform.g6", "6/A", { maxRange: OCTAVE }),
+    listening("aural-pitch.sight-sing.perform.g6", "6/B", { maxRange: OCTAVE }),
+    listening("aural-harmony.cadence.identify.g6", "6/C", { answers: ["perfect cadence", "imperfect cadence"] }),
+    listening("aural-features.texture.g6", "6/D"),
+    listening("aural-features.structure.g6", "6/D"),
+    listening("aural-features.dynamics.g6", "6/D", { answers: DYNAMICS }),
+    listening("aural-features.articulation.g6", "6/D", { answers: ARTICULATION }),
+    listening("aural-features.tempo.g6", "6/D", { answers: TEMPO }),
+    listening("aural-features.tonality.g6", "6/D", { answers: TONALITY }),
+    listening("aural-features.character.g6", "6/D"),
+    listening("aural-features.style-devices.g6", "6/D"),
+    listening("aural-rhythm.clap-metre.perform.g6", "6/D", { metres: SIMPLE_CLAP }),
+    listening("aural-rhythm.metre.identify.g6", "6/D", { answers: TWO_THREE_FOUR }),
+
+    listening("aural-pitch.echo-lower.perform.g7", "7/A", { maxRange: OCTAVE }),
+    listening("aural-pitch.sight-sing-upper.perform.g7", "7/B", { maxRange: OCTAVE }),
+    listening("aural-harmony.cadence.identify.g7", "7/C", { answers: ["perfect cadence", "imperfect cadence", "interrupted cadence"] }),
+    listening("aural-harmony.cadence-chords.g7", "7/C", { chords: ["I", "IV", "V", "V7", "VI"] }),
+    listening("aural-harmony.modulation.g7", "7/C", { answers: ["dominant", "subdominant", "relative minor"] }),
+    listening("aural-features.texture.g7", "7/D"),
+    listening("aural-features.structure.g7", "7/D"),
+    listening("aural-features.dynamics.g7", "7/D", { answers: DYNAMICS }),
+    listening("aural-features.articulation.g7", "7/D", { answers: ARTICULATION }),
+    listening("aural-features.tempo.g7", "7/D", { answers: TEMPO }),
+    listening("aural-features.tonality.g7", "7/D", { answers: TONALITY }),
+    listening("aural-features.character.g7", "7/D"),
+    listening("aural-features.style-devices.g7", "7/D"),
+    listening("aural-rhythm.clap-metre.perform.g7", "7/D", { metres: [...SIMPLE_CLAP, "6/8"] }),
+    listening("aural-rhythm.metre-six-eight.g7", "7/D", { answers: ["two time", "three time", "four time", "compound time"] }),
+
+    listening("aural-pitch.echo-lowest.perform.g8", "8/A", { maxRange: OCTAVE }),
+    listening("aural-harmony.cadence.identify.g8", "8/A", { answers: ["perfect cadence", "imperfect cadence", "interrupted cadence", "plagal cadence"] }),
+    listening("aural-harmony.cadential-progression.g8", "8/A", { chords: ["Ia", "Ib", "Ic", "IIa", "IIb", "IVa", "Va", "Vb", "Vc", "V7a", "VIa"] }),
+    listening("aural-pitch.sight-sing-lower.perform.g8", "8/B", { maxRange: OCTAVE }),
+    listening("aural-harmony.modulation.g8", "8/C", { answers: ["dominant", "subdominant", "relative minor", "relative major"] }),
+    listening("aural-features.describe-multiple.g8", "8/D"),
+  ]);
+
+  const api = {
+    TASK_FORMS,
+    SPECIFICATION,
+    MANIFEST,
+    OPEN_ENDED_ALLOWLIST,
+    ENRICHMENT_FAMILIES,
+    LISTENING,
+  };
 
   global.MTT = global.MTT || {};
   global.MTT.curriculum = api;

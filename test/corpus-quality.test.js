@@ -17,6 +17,9 @@ const SMALL_POOLS = {
   "harmony.tonic-triad.construct.g2": "one per Grade 2 major key",
   "rhythm.time-signature.simple.g1": "2/4, 3/4 and 4/4, asked top and bottom",
   "keys.signature.minor.g2": "three Grade 2 minor keys (A, E, D)",
+  "keys.relative.g2": "three Grade 2 relative pairs, asked both ways",
+  "harmony.tonic-triad.identify.g3": "one per key Grade 3 adds (two major, six minor)",
+  "harmony.tonic-triad.construct.g3": "one per key Grade 3 adds (two major, six minor)",
   "keys.minor-scale.construct-leading-note": "one per Grade 3 minor key",
   "harmony.figured-bass.suspensions": "the three standard suspensions, asked both ways",
 };

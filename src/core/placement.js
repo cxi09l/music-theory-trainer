@@ -35,7 +35,7 @@
     4: ["keys.signature.g4", "rhythm.tuplet.duplet",
       "intervals.quality.construct.g4", "notation.clef.alto", "harmony.primary-triads.function"],
     5: ["harmony.cadence.identify", "notation.transpose.instrument",
-      "harmony.dominant-seventh.construct", "intervals.compound", "keys.identify.g5"],
+      "intervals.construct.g5", "intervals.compound", "keys.identify.g5"],
     6: ["harmony.figured-bass.positions", "harmony.non-chord-notes",
       "harmony.dominant-seventh.identify", "harmony.modulation.principles"],
     7: ["harmony.chromatic-chords.g7", "harmony.figured-bass.suspensions",

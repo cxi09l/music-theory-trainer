@@ -229,6 +229,8 @@
   // the melody, the companion stays diatonic, and parallel perfect 5ths/octaves
   // are forbidden (so the two lines are not the locked parallel thirds the old
   // `thirdBelow` produced). `direction` places it below (default) or above.
+  // `maxRange` (semitones) keeps the whole line within that span wherever a
+  // consonant, in-key note allows it.
   function generateCompanion(rng, melody, opts) {
     opts = opts || {};
     const below = opts.direction !== "above";
@@ -240,11 +242,14 @@
       const t = melody.notes[i];
       // Candidate companion pitches a consonant interval below (or above) that
       // are in key.
-      const cands = [];
+      const inKey = [];
       for (const s of CONSONANT_SEMIS) {
         const c = below ? t - s : t + s;
-        if (pcs.has(((c % 12) + 12) % 12)) cands.push({ midi: c, semi: s });
+        if (pcs.has(((c % 12) + 12) % 12)) inKey.push({ midi: c, semi: s });
       }
+      const withinRange = opts.maxRange == null ? inKey : inKey.filter((cand) =>
+        Math.max(cand.midi, ...line) - Math.min(cand.midi, ...line) <= opts.maxRange);
+      const cands = withinRange.length ? withinRange : inKey;
       if (!cands.length) { line.push(below ? t - 12 : t + 12); prevInterval = 12; prevCompanion = line[i]; continue; }
       const scored = cands.map(function (cand) {
         let score = rng.float(0, 1);
