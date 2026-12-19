@@ -39,6 +39,7 @@ import keysGenerators from "./generators/keys.js";
 import intervalsGenerators from "./generators/intervals.js";
 import terminologyGenerators from "./generators/terminology.js";
 import harmonyGenerators from "./generators/harmony.js";
+import extractGenerators from "./generators/extract.js";
 
 const { Q, QM } = helpers;
 const { buildNoteQuestion, buildTonicTriadQuestion, buildIntervalAboveQuestion,
@@ -68,6 +69,7 @@ const { triadFunctionQuestion, tonicTriadQuestion, chordIdQuestion, g5CadenceQue
   figuredBassInKeyQuestion, modulationQuestion, nonChordToneQuestion, suspensionQuestion,
   secondarySeventhQuestion, chromaticChordQuestion, augmentedSixthQuestion,
   secondaryDominantQuestion } = harmonyGenerators;
+const { extractQuestion } = extractGenerators;
 
 // A grade that introduces no signs gets no signs drill of its own: it would
 // only repeat the previous grade's.
@@ -79,6 +81,10 @@ function termsAndSigns(grade) {
     Q(`terminology.signs.g${grade}`, `Read Grade ${grade} signs`, "terminology", "recognise", grade, (rng) => signQuestion(rng, grade)),
   ], (rng) => (rng.bool(0.6) ? 0 : 1));
 }
+
+// How to approach a set of questions on one extract, for every grade's set.
+const READ_AN_EXTRACT = "<p>Take in the whole extract before answering anything. Check the <b>clef</b>, the <b>key signature</b> and the <b>time signature</b> first: most of the later questions depend on them. A sharp or flat in the key signature applies to every note with that letter name, in every octave. Bars are counted from the first, and notes within a bar left to right, leaving out rests.</p>";
+const MELODY_WHY = "A melody is where keys, rhythms and signs meet. Reading them together is what lets you play or sing it, and it shows how the pieces depend on each other: the same key signature means one key or another depending on the notes it governs.";
 
 const grades = [
   {
@@ -144,6 +150,13 @@ const grades = [
         history: "The words are mostly Italian because opera, the sonata and the concerto took shape in Italy in the 17th and early 18th centuries, and Italian musicians worked all over Europe. Their working vocabulary became everyone's.",
         what: "<p>The common speed words (<i>Adagio, Andante, Allegro</i>), the loud/soft marks (<i>p, f, mf</i>), the gradual changes (<i>crescendo, diminuendo, ritardando</i>), the touch marks (<i>legato, staccato</i>) and the little words <i>molto</i> and <i>poco</i>.</p><p>The signs: staccato dots, accents, slurs and ties, crescendo and diminuendo hairpins, and repeat marks.</p>",
         questions: termsAndSigns(1),
+      },
+      {
+        id: "g1-melody", title: "Questions on a melody",
+        why: "Each drill so far isolates one skill, but music never arrives that way: the same few bars carry a key, a metre, note names, intervals and performance directions all at once. Reading a melody means taking them in together, and noticing how they connect, such as a key signature that changes how every F is played.",
+        exam: "The paper sets a group of short questions on one printed melody, drawing on everything in the grade.",
+        what: READ_AN_EXTRACT + "<p>To name the key, read the key signature, then look at the last note: a melody usually ends on its key note. A <b>tie</b> joins two notes of the same pitch; a <b>slur</b> joins different pitches.</p>",
+        questions: Q("analysis.extract.g1", "Answer questions on a melody", "notation", "analyse", 1, (rng) => extractQuestion(rng, 1)),
       },
     ],
   },
@@ -211,6 +224,13 @@ const grades = [
         history: "The navigation words are plain Italian: <i>da capo</i> means 'from the head' (the beginning), <i>dal segno</i> 'from the sign', <i>fine</i> 'end' and <i>coda</i> 'tail'.",
         what: "<p>Faster and slower extremes (<i>Presto, Grave, Vivace</i>), the loud/soft extremes (<i>pp, ff</i>), the navigation signs (<i>Da capo, Dal segno, Fine, Coda</i>) expressive words like <i>cantabile</i> and <i>espressivo</i>, and qualifiers like <i>sempre</i>, <i>senza</i> and <i>ma non troppo</i>.</p><p>The signs: tenuto lines, the pause, first- and second-time bars and pedal marks.</p>",
         questions: termsAndSigns(2),
+      },
+      {
+        id: "g2-melody", title: "Questions on a melody",
+        why: MELODY_WHY,
+        exam: "As at Grade 1, a group of short questions on one printed melody, now with this grade's keys, metres and signs.",
+        what: READ_AN_EXTRACT + "<p>From this grade a key signature can stand for a major key or its <b>relative minor</b>. A minor melody almost always shows the leading note, its raised 7th, as an accidental, so look for it: if it is there, the key is minor; if not, and the melody ends on the major key note, it is major.</p>",
+        questions: Q("analysis.extract.g2", "Answer questions on a melody", "notation", "analyse", 2, (rng) => extractQuestion(rng, 2)),
       },
     ],
   },
@@ -281,6 +301,13 @@ const grades = [
         history: "Many terms are everyday Italian words: <i>sforzando</i> means 'forcing', <i>pizzicato</i> 'pinched', <i>arco</i> 'bow' and <i>rubato</i> 'robbed', time taken from one note and given back to another.",
         what: "<p>Character and mood (<i>grazioso, con brio, tranquillo, agitato</i>), string touch (<i>pizzicato, arco</i>), sudden accents (<i>sforzando, fortepiano</i>), the flexible-time word <i>rubato</i>, and <i>subito</i>, <i>assai</i> and <i>quasi</i>.</p><p>The signs: staccatissimo and marcato, and the <i>8va</i> line.</p>",
         questions: termsAndSigns(3),
+      },
+      {
+        id: "g3-melody", title: "Questions on a melody",
+        why: MELODY_WHY,
+        exam: "As at Grades 1 and 2, a group of short questions on one printed melody, now with this grade's keys, compound metres and interval types.",
+        what: READ_AN_EXTRACT + "<p>In <b>compound time</b> the top number divides by 3 and the beat is a dotted note: 6/8 has two dotted-crotchet beats, not six quaver beats. Intervals between the key note and a note above it now take a <b>type</b> as well as a number: major, minor or perfect.</p>",
+        questions: Q("analysis.extract.g3", "Answer questions on a melody", "notation", "analyse", 3, (rng) => extractQuestion(rng, 3)),
       },
     ],
   },
@@ -387,6 +414,13 @@ const grades = [
         what: "<p>The orchestra's standard instruments fall into four <b>families</b>: <b>strings</b> (violin, viola, cello, double bass), <b>woodwind</b> (flute, oboe, clarinet, bassoon), <b>brass</b> (trumpet, horn, trombone, tuba) and <b>percussion</b>. Within a family the larger instruments sound lower: the violin, flute and trumpet are the highest of their families, and the double bass, bassoon and tuba the lowest.</p>",
         questions: Q("terminology.instruments.passage", "Answer questions on a passage's instrument", "terminology", "recognise", 4, instrumentPassageQuestion),
       },
+      {
+        id: "g4-passage", title: "Questions on a passage",
+        why: "A part is written for someone to play. Knowing the instrument tells you why the passage sits where it does, which clef it uses and which instruments share its family, and the theory of the grade explains what the player is asked to do.",
+        exam: "A group of questions on a passage for an orchestral instrument, including a question about the instrument itself.",
+        what: READ_AN_EXTRACT + "<p>The passage is written in the clef its instrument reads, which may be the <b>alto clef</b> for the viola. Degrees now have their <b>technical names</b> (tonic, supertonic, mediant and so on), any two neighbouring notes can be asked as an interval, and an <b>ornament</b> sign may appear on a note.</p>",
+        questions: Q("analysis.extract.g4", "Answer questions on a passage", "notation", "analyse", 4, (rng) => extractQuestion(rng, 4)),
+      },
     ],
   },
   {
@@ -479,6 +513,13 @@ const grades = [
           Q("rhythm.beaming.g5", "Beam irregular bars into groups of 2 and 3", "rhythm", "construct", 5, (rng) => beamingQuestion(rng, 5, ["5/8", "7/8"])),
           Q("rhythm.tuplet.construct.irregular", "Mark irregular divisions", "rhythm", "construct", 5, (rng) => tupletBuildQuestion(rng, rng.pick(["quintuplet", "sextuplet", "septuplet"]))),
         ], (rng) => rng.int(0, 4)),
+      },
+      {
+        id: "g5-passage", title: "Questions on a passage",
+        why: "Theory exists to explain real music. A passage brings every grade's material together on one page, and noticing things across it, such as a rhythm that comes back or the highest point of a phrase, is how a player starts to see its shape rather than just its notes.",
+        exam: "A group of questions on a passage for an orchestral instrument, testing general musical observation as well as the grade's theory.",
+        what: READ_AN_EXTRACT + "<p>A cello, bassoon or trombone part may move into the <b>tenor clef</b> for its higher notes. Look across the passage as well as at single notes: which bar repeats a rhythm, where the highest note falls, what the signs ask for. Any key up to six sharps or flats, and any metre of the grade, may appear.</p>",
+        questions: Q("analysis.extract.g5", "Answer questions on a passage", "notation", "analyse", 5, (rng) => extractQuestion(rng, 5)),
       },
     ],
   },

@@ -58,7 +58,7 @@ export function answerCurrent() {
 
 // Answers and moves on until the session summary shows.
 export function finishSession() {
-  for (let guard = 0; guard < 40 && !/Nice work/.test(document.getElementById("main").textContent); guard++) {
+  for (let guard = 0; guard < 150 && !/Nice work/.test(document.getElementById("main").textContent); guard++) {
     answerCurrent();
     [...document.querySelectorAll("#main .btn")].pop().click();
   }

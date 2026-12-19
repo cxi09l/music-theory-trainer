@@ -19,6 +19,9 @@ export function soundOf(choice) {
 
 export const pcOf = (n) => ((music.spelledToMidi(n) % 12) + 12) % 12;
 
+// What the learner picks from: each part of an extract set, else the question.
+export const answerable = (q) => (q.extract ? q.extract.parts : [q]);
+
 // One entry per objective of every generated topic in `grades`.
 export function families(grades) {
   return (grades || []).flatMap((g) => g.topics

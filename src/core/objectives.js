@@ -42,13 +42,19 @@ function tag(question, spec) {
 
 // Every learner-facing string spells accidentals the same way, so no choice
 // stands out by formatting alone.
+function prettyFields(item) {
+  const pretty = M.prettyAccidentals;
+  ["prompt", "answer", "explanation"].forEach((field) => {
+    if (typeof item[field] === "string") item[field] = pretty(item[field]);
+  });
+  if (Array.isArray(item.choices)) item.choices = item.choices.map(pretty);
+}
+
 function present(question) {
   if (!question || typeof question !== "object") return question;
   const pretty = M.prettyAccidentals;
-  ["prompt", "answer", "explanation"].forEach((field) => {
-    if (typeof question[field] === "string") question[field] = pretty(question[field]);
-  });
-  if (Array.isArray(question.choices)) question.choices = question.choices.map(pretty);
+  prettyFields(question);
+  if (question.extract && Array.isArray(question.extract.parts)) question.extract.parts.forEach(prettyFields);
   const tags = question.meta && question.meta.distractors;
   if (tags) {
     question.meta.distractors = {};

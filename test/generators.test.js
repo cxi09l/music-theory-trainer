@@ -1,5 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { staffSpecsIn as specsOf } from "./staff-specs.js";
+import { answerable } from "./choice-checks.js";
 
 const { content, session, validate, rng, diagnose } = globalThis.MTT;
 const music = globalThis.MTT.music;
@@ -444,7 +445,7 @@ describe("content generators - property/smoke tests", () => {
     const r = rng.create("glyph-" + id);
     for (let i = 0; i < 200; i++) {
       const q = topic.questions(r);
-      const texts = [q.prompt, q.answer, q.explanation, ...q.choices];
+      const texts = [q.prompt, q.explanation].concat(answerable(q).flatMap((a) => [a.prompt, a.answer, a.explanation, ...a.choices]));
       if (q.buildTask) texts.push(q.buildTask.answerText);
       for (const s of texts.filter(Boolean)) expect(music.prettyAccidentals(s)).toBe(s);
     }
@@ -454,12 +455,13 @@ describe("content generators - property/smoke tests", () => {
   it.each(allTopicCases)("%s: no distractor names the same interval as the answer", (id, topic) => {
     const r = rng.create("synonym-" + id);
     for (let i = 0; i < 200; i++) {
-      const q = topic.questions(r);
-      const answer = diagnose.parseIntervalName(q.answer);
-      if (!answer) continue;
-      for (const c of q.choices) {
-        if (c === q.answer) continue;
-        expect(diagnose.parseIntervalName(c), `${id}: "${c}" beside "${q.answer}"`).not.toEqual(answer);
+      for (const q of answerable(topic.questions(r))) {
+        const answer = diagnose.parseIntervalName(q.answer);
+        if (!answer) continue;
+        for (const c of q.choices) {
+          if (c === q.answer) continue;
+          expect(diagnose.parseIntervalName(c), `${id}: "${c}" beside "${q.answer}"`).not.toEqual(answer);
+        }
       }
     }
   });

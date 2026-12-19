@@ -33,6 +33,7 @@ import "../quiz/mic-sequence.js";
 import "../quiz/multi-echo.js";
 import "../quiz/pulse-tap.js";
 import "../quiz/clap.js";
+import "../quiz/extract.js";
 import explainerView from "./explainer.js";
 
 function silence(ctx) { return takes.silence(ctx); }
@@ -460,7 +461,7 @@ function render(main, ctx, arg) {
       const modeExtra = mode.revealHtml(q);
       const cls = correct ? "good" : kind === "wrong" ? "bad" : "idk";
       // Not a live region: C.announce below speaks the verdict once.
-      const revealEl = C.el(`<div class="reveal ${cls}">${verdict}${diagLine}${why}${modeExtra}</div>`);
+      const revealEl = C.el(`<div class="reveal feedback ${cls}">${verdict}${diagLine}${why}${modeExtra}</div>`);
       // Dig deeper: prefer the matching "Why" explainer, otherwise fall back to
       // the topic's Learn page when this is a drillable theory topic.
       const dig = makeDigDeeperButton(topic, "Dig deeper");

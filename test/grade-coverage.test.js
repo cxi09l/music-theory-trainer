@@ -158,9 +158,9 @@ describe("curriculum manifest - implementation coverage", () => {
     }
   });
 
-  it("leaves only the melody and passage analysis objectives unimplemented through Grade 5", () => {
+  it("implements every objective through Grade 5", () => {
     const open = MANIFEST.filter((entry) => entry.stage <= 5 && entry.status !== "implemented").map((entry) => entry.id);
-    expect(open.sort()).toEqual(["analysis.melody.g1", "analysis.passage.g5"]);
+    expect(open).toEqual([]);
   });
 
   it("reports intentional task-form gaps", () => {

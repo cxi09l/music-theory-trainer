@@ -4,6 +4,9 @@
  *   - a Topic: the curriculum node authored in content/curriculum.js
  *   - a Question: the object a topic's generator returns
  *
+ * A question either offers `choices` with one `answer`, or carries
+ * `extract.parts`, several such questions on the one extract its prompt shows.
+ *
  * Validation runs in three places:
  *   1. Tests assert the whole curriculum and large samples of generated
  *      questions are valid (a malformed question fails the suite).
@@ -14,8 +17,10 @@
  *
  * Default export: the module's API object.
  *
- * @typedef {{ prompt: string, choices: string[], answer: string,
+ * @typedef {{ prompt: string, choices?: string[], answer?: string,
  *   explanation?: string, audio?: Function, a11yText?: string,
+ *   extract?: { parts: Array<{ prompt: string, choices: string[], answer: string,
+ *     explanation?: string }> },
  *   meta: { objectiveId: string, taskKind: string, strand: string,
  *     difficulty: number } }} Question
  */
@@ -34,6 +39,34 @@ function stripHtml(html) {
 
 function hasStaff(html) {
   return /<svg[\s>]/.test(String(html)) || /class="staff/.test(String(html));
+}
+
+// A question answered by picking one of `choices`, or one part of an extract set.
+function checkChoices(q, errors, where) {
+  if (!Array.isArray(q.choices)) {
+    errors.push(where + "choices must be an array");
+  } else {
+    if (q.choices.length < 2) errors.push(where + "choices must have at least 2 options");
+    if (q.choices.some((c) => !isNonEmptyString(c))) {
+      errors.push(where + "every choice must be a non-empty string");
+    }
+    const unique = new Set(q.choices);
+    if (unique.size !== q.choices.length) {
+      errors.push(where + "choices contain duplicates: " + JSON.stringify(q.choices));
+    }
+  }
+
+  if (!isNonEmptyString(q.answer)) {
+    errors.push(where + "answer must be a non-empty string");
+  } else if (Array.isArray(q.choices) && q.choices.indexOf(q.answer) === -1) {
+    errors.push(where + "answer '" + q.answer + "' is not among choices " + JSON.stringify(q.choices));
+  }
+}
+
+function checkExplanation(q, errors, where) {
+  if (q.explanation !== undefined && typeof q.explanation !== "string") {
+    errors.push(where + "explanation, when present, must be a string");
+  }
 }
 
 /**
@@ -55,28 +88,24 @@ function validateQuestion(q) {
     errors.push("prompt has no visible text or notation");
   }
 
-  if (!Array.isArray(q.choices)) {
-    errors.push("choices must be an array");
+  if (q.extract !== undefined) {
+    const parts = q.extract && q.extract.parts;
+    if (!Array.isArray(parts) || parts.length < 2) {
+      errors.push("extract.parts must be an array of at least 2 parts");
+    } else {
+      parts.forEach((part, i) => {
+        const p = part || /** @type {any} */ ({});
+        const where = `extract part ${i + 1}: `;
+        if (!isNonEmptyString(p.prompt)) errors.push(where + "prompt must be a non-empty string");
+        checkChoices(p, errors, where);
+        checkExplanation(p, errors, where);
+      });
+    }
   } else {
-    if (q.choices.length < 2) errors.push("choices must have at least 2 options");
-    if (q.choices.some((c) => !isNonEmptyString(c))) {
-      errors.push("every choice must be a non-empty string");
-    }
-    const unique = new Set(q.choices);
-    if (unique.size !== q.choices.length) {
-      errors.push("choices contain duplicates: " + JSON.stringify(q.choices));
-    }
+    checkChoices(q, errors, "");
   }
+  checkExplanation(q, errors, "");
 
-  if (!isNonEmptyString(q.answer)) {
-    errors.push("answer must be a non-empty string");
-  } else if (Array.isArray(q.choices) && q.choices.indexOf(q.answer) === -1) {
-    errors.push("answer '" + q.answer + "' is not among choices " + JSON.stringify(q.choices));
-  }
-
-  if (q.explanation !== undefined && typeof q.explanation !== "string") {
-    errors.push("explanation, when present, must be a string");
-  }
   if (q.audio !== undefined && typeof q.audio !== "function") {
     errors.push("audio, when present, must be a function");
   }
