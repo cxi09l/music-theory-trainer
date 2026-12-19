@@ -238,28 +238,43 @@
       const status = doc.getElementById("midi-status");
       if (!row || !toggle || !status || !midi.isAvailable()) return;
       row.hidden = false;
-      let lastPlayed = [];
+      let inputNames = "";
+      let played = "";
+      let error = "";
 
+      const setStatus = (text) => {
+        status.hidden = !text;
+        if (status.textContent !== text) status.textContent = text;
+      };
+      const renderStatus = () => {
+        if (error) return setStatus(error);
+        if (!midi.isConnected()) return setStatus("");
+        setStatus((inputNames || "No MIDI inputs found") + (played ? " · " + played : ""));
+      };
       const render = () => {
         const connected = midi.isConnected();
         toggle.textContent = connected ? "Disconnect" : "Connect";
         toggle.setAttribute("aria-label", connected ? "Disconnect MIDI keyboard" : "Connect a MIDI keyboard");
-        status.hidden = !connected;
-        if (!connected) return;
-        const names = midi.inputs().map((i) => i.name);
-        const heard = lastPlayed.length ? " · " + lastPlayed.map((n) => global.MTT.audioInput.midiToName(n)).join(" ") : "";
-        status.textContent = (names.length ? names.join(", ") : "No MIDI inputs found") + heard;
+        renderStatus();
       };
       midi.subscribe((e) => {
-        if (e.type === "noteon") lastPlayed = midi.held();
-        if (e.type === "noteon" || e.type === "inputs") render();
+        if (e.type === "inputs") {
+          inputNames = e.inputs.map((i) => i.name).join(", ");
+          render();
+        } else if (e.type === "noteon") {
+          played = midi.held().map((n) => global.MTT.audioInput.midiToName(n)).join(" ");
+          renderStatus();
+        }
       });
 
-      const connect = () => midi.connect().then(render, (err) => {
-        store.setSetting("midi", false);
-        status.hidden = false;
-        status.textContent = "Could not connect: " + (err && err.message ? err.message : "MIDI access was refused.");
-      });
+      const connect = () => {
+        error = "";
+        return midi.connect().then(render, (err) => {
+          store.setSetting("midi", false);
+          error = "Could not connect: " + (err && err.message ? err.message : "MIDI access was refused.");
+          render();
+        });
+      };
       toggle.addEventListener("click", () => {
         if (midi.isConnected()) {
           midi.disconnect();

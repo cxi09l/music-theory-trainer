@@ -767,11 +767,7 @@ footer.note { text-align: center; color: var(--ink-faint); font-size: .82rem; pa
 }
 .settings-menu .menu-row:hover { background: var(--hover); }
 .settings-menu input { accent-color: var(--accent); }
-.settings-menu .menu-btn {
-  border: 1px solid var(--line-strong); background: var(--paper); color: var(--ink);
-  font: inherit; font-size: .85rem; padding: 4px 10px; border-radius: var(--radius-sm); cursor: pointer;
-}
-.settings-menu .menu-btn:hover { border-color: var(--accent); color: var(--accent); }
+.settings-menu .btn { padding: 4px 10px; font-size: .85rem; }
 .settings-menu .menu-note { margin: 0; font-size: .8rem; color: var(--ink-soft); max-width: 15rem; }
 .settings-menu .menu-note:hover { background: transparent; }
 .settings-menu .menu-link {

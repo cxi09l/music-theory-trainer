@@ -10,9 +10,10 @@
  *
  * Instruments that offer more than one transport (a digital piano with USB and
  * Bluetooth MIDI, say) appear as several inputs delivering the same messages.
- * An identical message from a different input within DUPLICATE_WINDOW_MS is
- * dropped, so the stream carries one event per key press. Repeats on the same
- * input are always kept.
+ * A note-on for the same key from a different input within DUPLICATE_WINDOW_MS
+ * is dropped, so the stream carries one event per key press; the matching
+ * note-off and pedal copies fall away because they change no state. Repeats on
+ * the same input are always kept.
  *
  * Sustain pedals may send a continuous position (half-pedalling); it is
  * reduced to down/up at the MIDI convention threshold of 64, and only changes
@@ -25,8 +26,7 @@
  *   { type: "inputs",  inputs: [{ id, name, manufacturer }] }
  * `time` is a DOMHighResTimeStamp on the performance.now() clock.
  *
- * Public surface: global `MTT.midiInput` (a ready instance over the browser's
- * navigator), plus `MTT.midiInput.create(opts)` for injected instances.
+ * Public surface: global `MTT.midiInput`, plus `MTT.midiInput.create(opts)`.
  */
 (function (global) {
   "use strict";
@@ -47,9 +47,8 @@
     let connecting = null;
     const listeners = [];
     const keysDown = new Set();
-    const sustained = new Set();
     let pedalDown = false;
-    const recent = []; // { key, port, time } for cross-input duplicate suppression
+    const recentNoteOns = [];
 
     function isAvailable() {
       return !!(nav && typeof nav.requestMIDIAccess === "function");
@@ -83,36 +82,30 @@
       return out;
     }
 
-    function isDuplicate(key, port, time) {
-      while (recent.length && time - recent[0].time > DUPLICATE_WINDOW_MS) recent.shift();
-      const dup = recent.some((r) => r.key === key && r.port !== port);
-      recent.push({ key, port, time });
+    function isDuplicateNoteOn(midi, port, time) {
+      while (recentNoteOns.length && time - recentNoteOns[0].time > DUPLICATE_WINDOW_MS) recentNoteOns.shift();
+      const dup = recentNoteOns.some((r) => r.midi === midi && r.port !== port);
+      recentNoteOns.push({ midi, port, time });
       return dup;
     }
 
-    // Exposed for tests; the browser path calls it from each port's onmidimessage.
     function handleMessage(data, time, port) {
-      if (!data || data.length < 1) return;
-      const status = data[0];
-      const type = status & 0xf0;
-      if (type !== 0x80 && type !== 0x90 && type !== 0xb0) return;
+      if (!data || data.length < 2) return;
+      const type = data[0] & 0xf0;
       const d1 = data[1], d2 = data[2] || 0;
       const t = time > 0 ? time : now();
-      if (isDuplicate(status + ":" + d1 + ":" + d2, port, t)) return;
 
       if (type === 0x90 && d2 > 0) {
+        if (isDuplicateNoteOn(d1, port, t)) return;
         keysDown.add(d1);
-        sustained.delete(d1);
         emit({ type: "noteon", midi: d1, velocity: d2, time: t });
       } else if (type === 0x80 || type === 0x90) {
         if (!keysDown.delete(d1)) return;
-        if (pedalDown) sustained.add(d1);
         emit({ type: "noteoff", midi: d1, time: t });
-      } else if (d1 === SUSTAIN_CC) {
+      } else if (type === 0xb0 && d1 === SUSTAIN_CC) {
         const down = d2 >= PEDAL_THRESHOLD;
         if (down === pedalDown) return;
         pedalDown = down;
-        if (!down) sustained.clear();
         emit({ type: "pedal", down, time: t });
       }
     }
@@ -121,6 +114,12 @@
       access.inputs.forEach((port) => {
         port.onmidimessage = (e) => handleMessage(e.data, e.timeStamp, port.id);
       });
+    }
+
+    function announceInputs() {
+      const list = inputs();
+      emit({ type: "inputs", inputs: list });
+      return list;
     }
 
     /** Request access and start listening. Resolves to the connected inputs. */
@@ -133,10 +132,9 @@
           wirePorts();
           access.onstatechange = () => {
             wirePorts();
-            emit({ type: "inputs", inputs: inputs() });
+            announceInputs();
           };
-          emit({ type: "inputs", inputs: inputs() });
-          return inputs();
+          return announceInputs();
         }).finally(() => { connecting = null; });
       }
       return connecting;
@@ -148,20 +146,14 @@
       access.onstatechange = null;
       access = null;
       keysDown.clear();
-      sustained.clear();
       pedalDown = false;
-      recent.length = 0;
+      recentNoteOns.length = 0;
       emit({ type: "inputs", inputs: [] });
     }
 
     /** Keys physically held down, ascending. */
     function held() {
       return [...keysDown].sort((a, b) => a - b);
-    }
-
-    /** Keys held plus notes the sustain pedal is holding on, ascending. */
-    function sounding() {
-      return [...new Set([...keysDown, ...sustained])].sort((a, b) => a - b);
     }
 
     /**
@@ -184,14 +176,10 @@
 
     return {
       isAvailable, isConnected, connect, disconnect, subscribe,
-      inputs, held, sounding, record, handleMessage,
+      inputs, held, record,
     };
   }
 
-  /**
-   * Pair note-on/note-off events into notes. Pure, for tests and callers that
-   * collect events themselves.
-   */
   function toTake(events, t0, tEnd) {
     const open = new Map();
     const notes = [];
@@ -212,8 +200,6 @@
 
   const api = create();
   api.create = create;
-  api.toTake = toTake;
-  api.DUPLICATE_WINDOW_MS = DUPLICATE_WINDOW_MS;
 
   global.MTT = global.MTT || {};
   global.MTT.midiInput = api;

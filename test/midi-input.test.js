@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach } from "vitest";
+import { describe, it, expect } from "vitest";
 
 const { midiInput } = globalThis.MTT;
 
@@ -80,19 +80,22 @@ describe("midiInput connection", () => {
   });
 });
 
-describe("midiInput messages", () => {
-  let m, events;
-  beforeEach(() => {
-    m = midiInput.create({ navigator: {}, now: () => 0 });
-    events = [];
-    m.subscribe((e) => events.push(e));
-  });
+async function connected(now, ...names) {
+  const ports = (names.length ? names : ["a"]).map((n) => fakePort(n, n));
+  const m = midiInput.create({ navigator: fakeNavigator(ports), now: now || (() => 0) });
+  await m.connect();
+  const events = [];
+  m.subscribe((e) => events.push(e));
+  return { m, events, ports };
+}
 
-  it("emits note on and off, treating velocity 0 as note off", () => {
-    m.handleMessage([ON | 3, 60, 90], 10, "a");
-    m.handleMessage([ON | 3, 60, 0], 20, "a");
-    m.handleMessage([ON, 62, 50], 30, "a");
-    m.handleMessage([OFF, 62, 64], 40, "a");
+describe("midiInput messages", () => {
+  it("emits note on and off, treating velocity 0 as note off", async () => {
+    const { events, ports: [a] } = await connected();
+    send(a, [ON | 3, 60, 90], 10);
+    send(a, [ON | 3, 60, 0], 20);
+    send(a, [ON, 62, 50], 30);
+    send(a, [OFF, 62, 64], 40);
     expect(events).toEqual([
       { type: "noteon", midi: 60, velocity: 90, time: 10 },
       { type: "noteoff", midi: 60, time: 20 },
@@ -101,88 +104,84 @@ describe("midiInput messages", () => {
     ]);
   });
 
-  it("tracks every key of a chord", () => {
-    [60, 64, 67].forEach((n, i) => m.handleMessage([ON, n, 70], i, "a"));
+  it("tracks every key of a chord", async () => {
+    const { m, ports: [a] } = await connected();
+    [60, 64, 67].forEach((n, i) => send(a, [ON, n, 70], i + 1));
     expect(m.held()).toEqual([60, 64, 67]);
-    m.handleMessage([OFF, 64, 0], 5, "a");
+    send(a, [OFF, 64, 0], 5);
     expect(m.held()).toEqual([60, 67]);
   });
 
-  it("drops an identical message arriving from a second input", () => {
-    m.handleMessage([ON, 60, 70], 100, "bt");
-    m.handleMessage([ON, 60, 70], 101, "usb");
-    m.handleMessage([OFF, 60, 64], 300, "usb");
-    m.handleMessage([OFF, 60, 64], 302, "bt");
-    expect(events.map((e) => e.type)).toEqual(["noteon", "noteoff"]);
+  it("hears a key press once when two inputs both deliver it", async () => {
+    const { events, ports: [bt, usb] } = await connected(null, "bt", "usb");
+    send(bt, [ON, 60, 70], 100);
+    send(usb, [ON, 60, 70], 101);
+    send(bt, [CC, 64, 127], 150);
+    send(usb, [CC, 64, 127], 151);
+    send(usb, [OFF, 60, 64], 300);
+    send(bt, [OFF, 60, 64], 302);
+    expect(events.map((e) => e.type)).toEqual(["noteon", "pedal", "noteoff"]);
   });
 
-  it("keeps a repeat from a second input once the duplicate window has passed", () => {
-    m.handleMessage([ON, 60, 70], 100, "bt");
-    m.handleMessage([OFF, 60, 64], 110, "bt");
-    m.handleMessage([ON, 60, 70], 100 + midiInput.DUPLICATE_WINDOW_MS + 1, "usb");
+  it("keeps a repeat from a second input once the duplicate window has passed", async () => {
+    const { events, ports: [bt, usb] } = await connected(null, "bt", "usb");
+    send(bt, [ON, 60, 70], 100);
+    send(bt, [OFF, 60, 64], 110);
+    send(usb, [ON, 60, 70], 141);
     expect(events.filter((e) => e.type === "noteon")).toHaveLength(2);
   });
 
-  it("keeps fast repeats on the same input", () => {
-    m.handleMessage([ON, 60, 70], 100, "a");
-    m.handleMessage([OFF, 60, 0], 105, "a");
-    m.handleMessage([ON, 60, 70], 110, "a");
+  it("keeps fast repeats on the same input", async () => {
+    const { events, ports: [a] } = await connected();
+    send(a, [ON, 60, 70], 100);
+    send(a, [OFF, 60, 0], 105);
+    send(a, [ON, 60, 70], 110);
     expect(events.filter((e) => e.type === "noteon")).toHaveLength(2);
   });
 
-  it("reduces a continuous sustain pedal to down and up changes", () => {
-    [0, 20, 63, 64, 90, 127, 100, 70, 40, 0].forEach((v, i) => m.handleMessage([CC, 64, v], i * 10, "a"));
+  it("reduces a continuous sustain pedal to down and up changes", async () => {
+    const { events, ports: [a] } = await connected();
+    [0, 20, 63, 64, 90, 127, 100, 70, 40, 0].forEach((v, i) => send(a, [CC, 64, v], (i + 1) * 10));
     expect(events).toEqual([
-      { type: "pedal", down: true, time: 30 },
-      { type: "pedal", down: false, time: 80 },
+      { type: "pedal", down: true, time: 40 },
+      { type: "pedal", down: false, time: 90 },
     ]);
   });
 
-  it("keeps released notes sounding while the pedal is down", () => {
-    m.handleMessage([CC, 64, 127], 0, "a");
-    m.handleMessage([ON, 50, 70], 10, "a");
-    m.handleMessage([OFF, 50, 0], 20, "a");
-    m.handleMessage([ON, 57, 70], 30, "a");
-    expect(m.held()).toEqual([57]);
-    expect(m.sounding()).toEqual([50, 57]);
-    m.handleMessage([CC, 64, 0], 40, "a");
-    expect(m.sounding()).toEqual([57]);
-  });
-
-  it("ignores other controllers and system messages", () => {
-    m.handleMessage([CC, 1, 100], 0, "a");
-    m.handleMessage([0xe0, 0, 64], 0, "a");
-    m.handleMessage([0xf8], 0, "a");
+  it("ignores other controllers and system messages", async () => {
+    const { events, ports: [a] } = await connected();
+    send(a, [CC, 1, 100], 1);
+    send(a, [0xe0, 0, 64], 1);
+    send(a, [0xf8], 1);
     expect(events).toEqual([]);
   });
 
-  it("falls back to the clock when a message has no timestamp", () => {
-    const timed = midiInput.create({ navigator: {}, now: () => 1234 });
-    const seen = [];
-    timed.subscribe((e) => seen.push(e));
-    timed.handleMessage([ON, 60, 70], 0, "a");
-    expect(seen[0].time).toBe(1234);
+  it("falls back to the clock when a message has no timestamp", async () => {
+    const { events, ports: [a] } = await connected(() => 1234);
+    send(a, [ON, 60, 70], 0);
+    expect(events[0].time).toBe(1234);
   });
 
-  it("keeps delivering to other subscribers when one throws", () => {
+  it("keeps delivering to other subscribers when one throws", async () => {
+    const { m, ports: [a] } = await connected();
     m.subscribe(() => { throw new Error("boom"); });
     const later = [];
     m.subscribe((e) => later.push(e));
-    m.handleMessage([ON, 60, 70], 1, "a");
+    send(a, [ON, 60, 70], 1);
     expect(later).toHaveLength(1);
   });
 });
 
 describe("midiInput.record", () => {
-  it("returns notes and onsets relative to the start of the take", () => {
+  it("returns notes and onsets relative to the start of the take", async () => {
     let t = 1000;
-    const m = midiInput.create({ navigator: {}, now: () => t });
+    const { m, ports: [a] } = await connected(() => t);
     const stop = m.record();
-    m.handleMessage([ON, 60, 80], 1100, "a");
-    m.handleMessage([ON, 64, 60], 1300, "a");
-    m.handleMessage([OFF, 60, 0], 1400, "a");
-    m.handleMessage([OFF, 64, 0], 1500, "a");
-    m.handleMessage([ON, 67, 90], 1600, "a");
+    send(a, [ON, 60, 80], 1100);
+    send(a, [ON, 64, 60], 1300);
+    send(a, [OFF, 60, 0], 1400);
+    send(a, [OFF, 64, 0], 1500);
+    send(a, [ON, 67, 90], 1600);
     t = 2000;
     const take = stop();
     expect(take.notes).toEqual([
@@ -193,15 +192,16 @@ describe("midiInput.record", () => {
     expect(take.onsets).toEqual([100, 300, 600]);
   });
 
-  it("feeds the sing-back grader directly", () => {
-    const { singGrade } = globalThis.MTT;
-    const events = [];
-    [[60, 0], [62, 500], [64, 1000]].forEach(([midi, t]) => {
-      events.push({ type: "noteon", midi, velocity: 70, time: t });
-      events.push({ type: "noteoff", midi, time: t + 450 });
+  it("feeds the sing-back grader directly", async () => {
+    let t = 0;
+    const { m, ports: [a] } = await connected(() => t);
+    const stop = m.record();
+    [[60, 1], [62, 500], [64, 1000]].forEach(([midi, at]) => {
+      send(a, [ON, midi, 70], at);
+      send(a, [OFF, midi, 0], at + 450);
     });
-    const take = midiInput.toTake(events, 0, 1500);
-    const result = singGrade.grade(take.notes, { midis: [60, 62, 64], durations: [1, 1, 1] });
+    t = 1500;
+    const result = globalThis.MTT.singGrade.grade(stop().notes, { midis: [60, 62, 64], durations: [1, 1, 1] });
     expect(result.pass).toBe(true);
     expect(result.pitch.score).toBe(1);
   });
