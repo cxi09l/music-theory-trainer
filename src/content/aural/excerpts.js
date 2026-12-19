@@ -1,0 +1,83 @@
+/* content/aural/excerpts.js - short excerpts of public-domain music for the
+ * transfer stage of contextual aural questions.
+ *
+ * The notes come from machine-readable editions by scripts/excerpts/build.py,
+ * never from memory, and live in two generated data files: excerpts-data.js
+ * (facts read from the scores) and excerpts-analysed.js (cadence, modulation
+ * and key facts from human harmonic analyses, under their own licence).
+ *
+ * The files load in the background with load(). Question generators are
+ * synchronous and seeded, so whether excerpts are available must not change
+ * while a session runs: views that build sessions wait for load() to settle
+ * first, matching() refuses to answer before then, and a failed load settles
+ * to no excerpts (questions then use generated phrases). version() names the
+ * loaded data, so a saved session can tell whether it would rebuild the same
+ * questions.
+ *
+ * Each excerpt carries:
+ *   id, composer, lifespan, work
+ *   metre, beatsPerBar, beatUnit, tempo: { marking, bpm }
+ *   n:          its notes, four integers each: onset (as the gap in ticks
+ *               since the previous note's onset), length in ticks, MIDI
+ *               number and voice (0 melody, 1 inner, 2 bass); TPQ ticks to
+ *               the quarter note
+ *   marks:      dynamics, hairpins and texts with tick positions
+ *   facts:      what questions may ask about it, each checked against the
+ *               notes by test/excerpts.test.js
+ *   provenance: source corpus, file, licence and public-domain reason
+ *
+ * Default export: the module's API object.
+ */
+
+const TPQ = 48;
+const VOICES = ["melody", "inner", "bass"];
+
+let state = "pending";
+let all = [];
+let loadedVersion = "none";
+let loading = null;
+
+function load() {
+  if (!loading) {
+    loading = Promise.all([import("./excerpts-data.js"), import("./excerpts-analysed.js")]).then(
+      ([plain, analysed]) => {
+        all = /** @type {any[]} */ (plain.default.EXCERPTS).concat(analysed.default.EXCERPTS);
+        loadedVersion = `${plain.default.VERSION}+${analysed.default.VERSION}`;
+        state = "ready";
+      },
+      () => { state = "failed"; },
+    );
+  }
+  return loading;
+}
+
+function settled() { return state !== "pending"; }
+
+function version() { return state === "ready" ? loadedVersion : state; }
+
+// Excerpts with a fact under `use`, optionally narrowed by `test(excerpt)`.
+function matching(use, test) {
+  if (state === "pending") throw new Error("excerpts.matching() called before excerpts.load() settled");
+  return all.filter((ex) => ex.facts && ex.facts[use] != null && (!test || test(ex)));
+}
+
+// The excerpt's notes as events for content/aural/performance.js, with
+// times in quarter notes.
+function events(ex) {
+  const out = [];
+  let at = 0;
+  for (let i = 0; i < ex.n.length; i += 4) {
+    at += ex.n[i];
+    out.push({ at: at / TPQ, beats: ex.n[i + 1] / TPQ, notes: [ex.n[i + 2]], voice: VOICES[ex.n[i + 3]] });
+  }
+  return out;
+}
+
+// The excerpt as a score for content/aural/performance.js.
+function score(ex) {
+  return { beatsPerBar: ex.beatsPerBar, beatUnit: ex.beatUnit, tempo: ex.tempo, events: events(ex) };
+}
+
+const api = { TPQ, load, settled, version, matching, events, score };
+
+export default api;

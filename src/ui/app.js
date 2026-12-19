@@ -24,6 +24,7 @@ import quizResume from "../core/quiz-resume.js";
 import persistApi from "../core/persist.js";
 import gistApi from "../core/gist.js";
 import content from "../content/index.js";
+import excerpts from "../content/aural/excerpts.js";
 import session from "../core/session.js";
 import state from "../core/state.js";
 import componentsApi from "./components.js";
@@ -45,6 +46,26 @@ import themeController from "./app/theme.js";
 import syncController from "./app/sync.js";
 import saveWarningController from "./app/save-warning.js";
 import environmentController from "./app/environment.js";
+
+// Sessions are built synchronously from a seed, so a view that builds one
+// waits for the excerpt data to settle (load or fail) before rendering.
+function afterExcerpts(render) {
+  return (main, ctx, arg) => {
+    if (excerpts.settled()) return render(main, ctx, arg);
+    main.innerHTML = '<h2 tabindex="-1">Loading…</h2>';
+    let left = false;
+    let cleanup = null;
+    excerpts.load().then(() => {
+      if (left) return;
+      ctx.C.clear(main);
+      const c = render(main, ctx, arg);
+      cleanup = typeof c === "function" ? c : null;
+      const heading = main.querySelector("h1, h2");
+      if (heading) ctx.C.focus(heading);
+    });
+    return () => { left = true; if (cleanup) cleanup(); };
+  };
+}
 
 function boot(opts) {
   opts = opts || {};
@@ -133,6 +154,7 @@ function boot(opts) {
     now: opts.now || (() => Date.now()),
     seed: opts.seed, // fixed seed in tests; undefined => time-seeded in production
     quizResume: quizResume,
+    excerpts,
     mockResume: quizResume.slot(quizResume.MOCK_KEY),
     resumeStore: opts.resumeStorage || null, // injectable for tests; null => quizResume uses the global localStorage
     persistStatus: { supported: false, fileSupported: false, fileLinked: false },
@@ -149,10 +171,10 @@ function boot(opts) {
   router.register("aural", auralView.render);
   router.register("explore", explainerView.render);
   router.register("play", playgroundView.render);
-  router.register("quiz", quizView.render);
+  router.register("quiz", afterExcerpts(quizView.render));
   router.register("progress", progressView.render);
-  router.register("placement", placementView.render);
-  router.register("mock", mockView.render);
+  router.register("placement", afterExcerpts(placementView.render));
+  router.register("mock", afterExcerpts(mockView.render));
   router.register("reference", referenceView.render);
   function refreshPersistStatus() {
     return persist.init().then((status) => {
@@ -166,6 +188,7 @@ function boot(opts) {
   router.fromHash(); // open the page named in the URL hash (or home)
 
   saveWarning.renderSaveWarning();
+  excerpts.load();
 
   // After first paint: request durable storage, reconcile local copies, then
   // sync with the GitHub Gist if the user is connected.

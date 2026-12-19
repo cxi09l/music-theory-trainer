@@ -114,7 +114,7 @@ function findTopicById(ctx, id) {
 function render(main, ctx, arg) {
   const C = ctx.C;
   const saved = (arg && arg.resume) ? ctx.quizResume.load(ctx.resumeStore, ctx.now()) : null;
-  const resuming = isValidSnapshot(saved);
+  const resuming = isValidSnapshot(saved) && saved.corpus === ctx.excerpts.version();
 
   let single = null;
   if (resuming && saved.singleId) {
@@ -256,6 +256,7 @@ function render(main, ctx, arg) {
       v: 1,
       savedAt: ctx.now(),
       seed: rng.seed,
+      corpus: ctx.excerpts.version(),
       singleId: single ? single.id : null,
       settings: { grade: settings.grade, mode: settings.mode, sessionLength },
       srsMap: single ? null : srsSnapshot,
