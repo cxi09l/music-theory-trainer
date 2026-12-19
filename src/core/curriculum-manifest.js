@@ -681,8 +681,8 @@ const MANIFEST = Object.freeze([
     strand: "terminology",
     objective: "Answer introductory orchestral-instrument questions",
     requiredTaskForms: ["recognise"],
-    status: "planned",
-    trackingIssue: 70,
+    implementations: [family("terminology.instruments.passage", "recognise")],
+    status: "implemented",
   }),
   objective({
     id: "terminology.performance.g4",

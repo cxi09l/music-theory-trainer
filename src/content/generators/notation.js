@@ -12,7 +12,7 @@ import helpers from "../helpers.js";
 import notationData from "../data/notation.js";
 import instrumentsData from "../data/instruments.js";
 
-const { pick, choices, taggedChoices, poolPitch, staffBlock, kbBlock, a11y, aOrAn } = helpers;
+const { pick, choices, taggedChoices, poolPitch, staffBlock, kbBlock, a11y, aOrAn, clefWalk } = helpers;
 const { READ_RANGES, LEDGER_NOTES, ALTO_NOTES, ENHARM, TENOR_NOTES } = notationData;
 const { TRANSPOSERS } = instrumentsData;
 const SCOPE = curriculum.WRITTEN_SCOPE;
@@ -205,21 +205,7 @@ function fourClefQuestion(rng) {
 // Recognise a melody rewritten in another clef at the same pitch or a whole
 // number of octaves away. Positions are diatonic steps (octave * 7 + letter);
 // each clef's middle line anchors the range a melody may use on that stave.
-const CLEF_MIDDLE = { treble: 4 * 7 + 6, alto: 4 * 7, tenor: 3 * 7 + 5, bass: 3 * 7 + 1 };
-const fitsClef = (positions, clef, reach) => positions.every((p) => Math.abs(p - CLEF_MIDDLE[clef]) <= reach);
-
-// Four diatonic positions moving by steps and skips, starting within `start`
-// of the clef's middle line and turning back before passing `reach`.
-function clefWalk(rng, clef, start, reach) {
-  let p = CLEF_MIDDLE[clef] + rng.int(-start, start);
-  const positions = [p];
-  for (let i = 1; i < 4; i++) {
-    const next = p + pick(rng, [-2, -1, 1, 2]);
-    p = fitsClef([next], clef, reach) ? next : p - (next - p);
-    positions.push(p);
-  }
-  return positions;
-}
+const fitsClef = (positions, clef, reach) => positions.every((p) => Math.abs(p - N.middleLine(clef)) <= reach);
 const OCTAVE_SHIFTS = [
   { steps: -14, label: "two octaves lower" },
   { steps: -7, label: "an octave lower" },

@@ -18,6 +18,7 @@
  * Default export: the module's API object.
  */
 import session from "./session.js";
+import M from "../music.js";
 
 // Per band: the first two anchors are screened; the rest are boundary
 // reserves, a constructed (staff-built) answer first where one exists.
@@ -213,18 +214,13 @@ function strandLabel(strand) {
   return STRAND_LABELS[strand] || strand;
 }
 
-function listPhrase(parts) {
-  if (parts.length < 2) return parts.join("");
-  return parts.slice(0, -1).join(", ") + " and " + parts[parts.length - 1];
-}
-
 // A one-line, uncertainty-aware reading of the result, e.g.
 // "Probably Grade 4, with Grade 3 rhythm worth reviewing."
 function summary(res) {
   const lead = (res.confidence === "likely" ? "Most likely" : "Probably") + " Grade " + res.grade;
   if (!res.review.length) return lead + ".";
   const parts = res.review.map((r) => "Grade " + r.grade + " " + strandLabel(r.strand));
-  return lead + ", with " + listPhrase(parts) + " worth reviewing.";
+  return lead + ", with " + M.andList(parts) + " worth reviewing.";
 }
 
 // Which placement answers may touch the SRS map: misses always (they are real

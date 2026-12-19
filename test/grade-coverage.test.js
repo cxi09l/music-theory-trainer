@@ -158,16 +158,9 @@ describe("curriculum manifest - implementation coverage", () => {
     }
   });
 
-  it("represents the gaps left from the previous topic-level audit", () => {
-    const expected = [
-      "terminology.instruments.g4",
-    ];
-    for (const id of expected) {
-      const entry = MANIFEST.find((candidate) => candidate.id === id);
-      expect(entry, id).toBeTruthy();
-      expect(entry.status).toBe("planned");
-      expect(entry.implementations).toEqual([]);
-    }
+  it("leaves only the melody and passage analysis objectives unimplemented through Grade 5", () => {
+    const open = MANIFEST.filter((entry) => entry.stage <= 5 && entry.status !== "implemented").map((entry) => entry.id);
+    expect(open.sort()).toEqual(["analysis.melody.g1", "analysis.passage.g5"]);
   });
 
   it("reports intentional task-form gaps", () => {
