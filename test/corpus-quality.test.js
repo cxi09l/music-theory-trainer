@@ -14,7 +14,6 @@ const POSITION_TOLERANCE = 0.4;
 const SMALL_POOLS = {
   "harmony.tonic-triad.construct.g1": "one per Grade 1 key (C, G, D, F)",
   "harmony.tonic-triad.identify.g1": "one per Grade 1 key (C, G, D, F)",
-  "harmony.tonic-triad.construct.g2": "one per Grade 2 major key",
   "rhythm.time-signature.simple.g1": "2/4, 3/4 and 4/4, asked top and bottom",
   "keys.signature.minor.g2": "three Grade 2 minor keys (A, E, D)",
   "keys.relative.g2": "three Grade 2 relative pairs, asked both ways",
