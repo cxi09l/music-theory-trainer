@@ -19,12 +19,13 @@ const { IDK_TEXT } = answerModes;
 
 // Constructed-answer questions (q.buildTask): the learner builds the answer on
 // an interactive staff instead of choosing from a list.
-// `onResult(correct, detail)` is called when they press "Check answer". With
-// task.liveValidate on, each note outside the target set is flagged red as it
-// is placed. A task with a `check` spec is graded by staff-check.js, which
-// marks where each error is. `opts.quiet` (a mock paper) shows neither, and
-// the button submits rather than checks. Returns a teardown that destroys the
-// editor.
+// `onResult(correct, detail)` is called when they press "Check answer", and
+// only then are the notes marked right or wrong: marking them as they move
+// would give the answer away. A task with a `check` spec is graded by
+// staff-check.js, which marks where each error is; one without is graded
+// note by note against `target`. `opts.quiet` (a mock paper) marks nothing,
+// and the button submits rather than checks. Returns a teardown that destroys
+// the editor.
 function renderBuildTask(view, q, C, ctx, onResult, lockPlayback, opts) {
   const task = q.buildTask;
   const SE = staffEditor;
@@ -32,18 +33,16 @@ function renderBuildTask(view, q, C, ctx, onResult, lockPlayback, opts) {
   const gradeOpts = { spelling: task.spelling, ignoreOctave: task.ignoreOctave, ordered: task.ordered };
 
   const panel = C.el(`<div class="build-panel"></div>`);
-  const editor = SE.create(Object.assign({}, task, {
-    onChange: task.liveValidate && !quiet
-      ? function (notes) { editor.setValidity(SE.slotValidity(notes, task.target, gradeOpts)); }
-      : null,
-  }));
+  const editor = SE.create(task);
   panel.appendChild(editor.el);
   const stopPiano = task.piano === false ? function () {} : buildFromPiano(panel, editor, task, C, ctx);
 
   const actionRow = C.el(`<div class="build-actions"></div>`);
   const checkBtn = C.button(quiet ? "Submit answer" : "Check answer", function () {
     if (!task.check) {
-      onResult(SE.grade(editor.getNotes(), task.target, gradeOpts), null);
+      const notes = editor.getNotes();
+      if (!quiet) editor.setValidity(SE.slotValidity(notes, task.target, gradeOpts));
+      onResult(SE.grade(notes, task.target, gradeOpts), null);
       return;
     }
     const result = staffCheck.check(task.check, editor.getModel());

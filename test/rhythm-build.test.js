@@ -46,7 +46,6 @@ describe("rhythm build drills", () => {
       const q = f.topic.questions.forObjective(id, r);
       expect(validate.validateQuestion(q).errors).toEqual([]);
       const bt = q.buildTask;
-      expect(bt.liveValidate).toBe(false);
       expect(bt.columns.length).toBe(bt.rhythm.length);
       expect(SC.check(bt.check, startModel(bt)).correct, "starts solved").toBe(false);
 
