@@ -5,29 +5,9 @@
  * Question schema under a fixed seed. Exits non-zero on any failure, so CI fails
  * fast on malformed content.
  */
-import { createRequire } from "node:module";
-import { fileURLToPath } from "node:url";
-import path from "node:path";
+import { CORE_MODULES, loadModules } from "./app-modules.mjs";
 
-const require = createRequire(import.meta.url);
-const root = path.dirname(fileURLToPath(import.meta.url));
-const src = (p) => require(path.join(root, "..", "src", p));
-
-src("core/rng.js");
-src("music.js");
-src("core/objectives.js");
-src("core/validate.js");
-src("core/diagnose.js");
-src("notation.js");
-src("audio.js");
-src("core/srs.js");
-src("core/curriculum-manifest.js");
-src("core/analytics.js");
-src("core/storage.js");
-src("content.js");
-src("aural-generators.js");
-src("aural-content.js");
-src("core/session.js");
+loadModules(CORE_MODULES);
 
 const { content, validate, session, rng } = MTT;
 

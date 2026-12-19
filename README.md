@@ -50,6 +50,9 @@ No build step is required to *run* the app; the tooling above is only for develo
 The app is split into small modules, each a classic browser script that attaches its API
 to a single global `MTT` namespace and also exports via `module.exports` so the test
 runner can load it. `index.html` loads them in dependency order; there is no bundler.
+Node tooling (the test setup, `validate-content`) takes the same order from
+`scripts/app-modules.mjs`, and `test/load-order.test.js` keeps that list, `index.html`
+and the `sw.js` precache in step: a new module goes into all three.
 
 ```
 index.html ── loads, in order:
