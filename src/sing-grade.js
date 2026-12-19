@@ -6,9 +6,10 @@
  *   grade(notes, target, opts)    notes vs target: pitch, intervals, rhythm, landing
  *
  * Frames are the detector's readings in arrival order, one every `hopMs`, so a
- * frame's index is its timestamp. Rhythm is judged on inter-onset intervals
- * (when each note starts relative to the next), not on how long the last note
- * is held, because singers end phrases by trailing off.
+ * frame's index is its timestamp. A frame's `midi` may be fractional (the exact
+ * detected pitch), and pitch is graded on that exact value. Rhythm is judged on
+ * inter-onset intervals (when each note starts relative to the next), not on
+ * how long the last note is held, because singers end phrases by trailing off.
  *
  * Public surface: global `MTT.singGrade`.
  */
@@ -27,6 +28,15 @@
     passFraction: 0.8,
     rhythmPassFraction: 0.75,
   });
+
+  // Pitches within this many semitones of the target count as spot on; further
+  // out, up to the task's tolerance, they pass but are reported as sharp or flat.
+  const MATCH_SEMITONES = 0.25;
+  // In semitones; under one, so a major interval sung minor doesn't count.
+  const INTERVAL_TOLERANCE = 0.75;
+
+  // Default pitch tolerance in semitones: nothing nearer another note passes.
+  const DEFAULT_TOLERANCE = 0.5;
 
   const WEIGHTS_TIMED = { pitch: 0.4, intervals: 0.2, rhythm: 0.3, final: 0.1 };
   const WEIGHTS_UNTIMED = { pitch: 0.6, intervals: 0.25, rhythm: 0, final: 0.15 };
@@ -173,14 +183,49 @@
     return "notes " + nums.slice(0, -1).join(", ") + " and " + nums[nums.length - 1];
   }
 
+  function notesWere(idxs, phrase) {
+    return `${listNotes(idxs)} ${idxs.length === 1 ? "was" : "were"} ${phrase}`;
+  }
+
   function pitchFeedback(perNote) {
+    const parts = [];
     const off = [];
     perNote.forEach(function (p, i) { if (p.pitch === "miss") off.push(i); });
-    if (!off.length) return "";
-    const dirs = off.map(function (i) { return perNote[i].offset > 0 ? "high" : "low"; });
-    const same = dirs.every(function (d) { return d === dirs[0]; });
-    const verb = off.length === 1 ? "was" : "were";
-    return same ? `${listNotes(off)} ${verb} too ${dirs[0]}` : `${listNotes(off)} ${verb} off pitch`;
+    if (off.length) {
+      const dirs = off.map(function (i) { return perNote[i].offset > 0 ? "high" : "low"; });
+      const same = dirs.every(function (d) { return d === dirs[0]; });
+      parts.push(notesWere(off, same ? `too ${dirs[0]}` : "off pitch"));
+    }
+    ["sharp", "flat"].forEach(function (dir) {
+      const idxs = [];
+      perNote.forEach(function (p, i) {
+        if (p.pitch === "close" && (p.offset > 0) === (dir === "sharp")) idxs.push(i);
+      });
+      if (idxs.length) parts.push(notesWere(idxs, `slightly ${dir}`));
+    });
+    return parts.join("; ");
+  }
+
+  // In-tune notes sung in a different octave from most of the phrase: each
+  // note's pitch class was right but the shape of the phrase broke.
+  function octaveJumps(perNote, expected) {
+    const octaves = perNote.map(function (p, i) {
+      return p.pitch === "miss" ? null : Math.round((p.midi - expected[i]) / 12);
+    });
+    const counts = {};
+    let usual = null;
+    octaves.forEach(function (o) {
+      if (o == null) return;
+      counts[o] = (counts[o] || 0) + 1;
+      if (usual == null || counts[o] > counts[usual]) usual = o;
+    });
+    const idxs = [];
+    octaves.forEach(function (o, i) { if (o != null && o !== usual) idxs.push(i); });
+    return idxs;
+  }
+
+  function octaveFeedback(jumps) {
+    return jumps.length ? notesWere(jumps, "in the wrong octave") : "";
   }
 
   const TIMING_PHRASE = { long: "held too long", short: "cut short" };
@@ -191,8 +236,7 @@
       const idxs = [];
       timing.forEach(function (t, i) { if (t === kind) idxs.push(i); });
       if (!idxs.length) return;
-      const verb = idxs.length === 1 ? "was" : "were";
-      parts.push(`${listNotes(idxs)} ${verb} ${TIMING_PHRASE[kind]}`);
+      parts.push(notesWere(idxs, TIMING_PHRASE[kind]));
     });
     return parts.join("; ");
   }
@@ -200,7 +244,7 @@
   // "match" is spot on; "close" is within tolerance but inexact, so leniency
   // reads as "nearly" rather than "correct".
   function classifyPitch(dist, tolerance) {
-    if (dist === 0) return "match";
+    if (dist <= Math.min(MATCH_SEMITONES, tolerance)) return "match";
     return dist <= tolerance ? "close" : "miss";
   }
 
@@ -211,14 +255,15 @@
   // Grade sung notes against a target phrase.
   //   target.midis       expected MIDI notes
   //   target.durations   optional note lengths in beats; omit to skip rhythm
-  //   target.tolerance   pitch tolerance in semitones (octave is ignored)
+  //   target.tolerance   pitch tolerance in semitones, fractional (a whole
+  //                      phrase may sit in any octave, but not jump between them)
   // Returns separate pitch, interval, rhythm (null when untimed) and final-note
   // results, a per-note breakdown, a combined 0..1 score, a scheduling quality,
   // a pass flag and a one-line feedback sentence.
   function grade(notes, target, opts) {
     const expected = target.midis || [];
     const n = expected.length;
-    const tolerance = target.tolerance != null ? target.tolerance : 1;
+    const tolerance = target.tolerance != null ? target.tolerance : DEFAULT_TOLERANCE;
     const durations = target.durations || null;
     const passFraction = opt(opts, "passFraction");
     const rhythmPass = opt(opts, "rhythmPassFraction");
@@ -239,7 +284,7 @@
     for (let i = 0; i < Math.min(sung.length, n) - 1; i++) {
       const ds = sung[i + 1].midi - sung[i].midi;
       const es = expected[i + 1] - expected[i];
-      if (Math.sign(ds) === Math.sign(es) && Math.abs(Math.abs(ds) - Math.abs(es)) <= 1) intMatched++;
+      if (Math.abs(ds - es) <= INTERVAL_TOLERANCE) intMatched++;
     }
     const intervals = { matched: intMatched, total: intTotal, score: intTotal ? intMatched / intTotal : 1 };
 
@@ -255,14 +300,15 @@
     const combined = sung.length === 0 ? 0
       : w.pitch * pitch.score + w.intervals * intervals.score + w.rhythm * (rhythm ? rhythm.score : 0) + w.final * (finalOk ? 1 : 0);
 
-    const pitchPass = sung.length > 0 && pitch.score >= passFraction && finalOk;
+    const jumps = octaveJumps(perNote, expected);
+    const pitchPass = sung.length > 0 && pitch.score >= passFraction && finalOk && !jumps.length;
     const rhythmOk = !rhythm || rhythm.score >= rhythmPass;
     const pass = pitchPass && rhythmOk;
     // The scheduler promotes at quality >= passFraction, so the quality it is
     // given must sit on the same side of that line as the verdict shown.
     const quality = pass ? Math.max(combined, passFraction) : Math.min(combined, passFraction - 0.01);
 
-    const pitchMsg = pitchFeedback(perNote);
+    const pitchMsg = [pitchFeedback(perNote), octaveFeedback(jumps)].filter(Boolean).join("; ");
     const rhythmMsg = rhythm ? rhythmFeedback(rhythm.timing) : "";
     let feedback;
     if (!pitchMsg && !rhythmMsg) {
@@ -288,7 +334,7 @@
     };
   }
 
-  const api = { segment: segment, grade: grade, DEFAULTS: DEFAULTS };
+  const api = { segment: segment, grade: grade, DEFAULTS: DEFAULTS, DEFAULT_TOLERANCE: DEFAULT_TOLERANCE };
 
   global.MTT = global.MTT || {};
   global.MTT.singGrade = api;

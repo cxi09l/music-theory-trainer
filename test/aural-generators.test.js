@@ -256,4 +256,19 @@ describe("aural spot-the-change generator", () => {
       }
     }
   });
+
+  it("never changes a note that fits both the beginning and the end of a short phrase", () => {
+    const g1Change = { keys: ["C"], mode: "major", range: { above: 4, below: 0 }, bars: 2, beatsPerBar: 2, rhythmPalette: [[1, 1], [2]], maxLeap: 2, startsOn: "tonic", endsOn: "free" };
+    const r = rng.create("short-change");
+    const lengths = new Set();
+    for (let i = 0; i < 2000; i++) {
+      const m = auralGen.generateMelody(r, g1Change);
+      const c = auralGen.generateChange(r, m, { allowRhythm: true });
+      const n = m.notes.length;
+      lengths.add(n);
+      expect(c.index).not.toBe((n - 1) / 2);
+      expect(c.position).toBe(c.index < n / 2 ? "beginning" : "end");
+    }
+    expect([...lengths].sort()).toEqual([2, 3, 4]);
+  });
 });

@@ -145,6 +145,14 @@ describe("scoreAccents", () => {
     const accents = [true, true, false, true, true, false];
     expect(scoreAccents(accents, 3)).toBeLessThan(1);
   });
+  it("does not let unaccented taps carry a lone accent", () => {
+    const accents = Array.from({ length: 16 }, (_, i) => i === 0);
+    expect(scoreAccents(accents, 4)).toBeCloseTo(0.4, 5);
+  });
+  it("fails a two-beat accent pattern in 3/4", () => {
+    const accents = Array.from({ length: 12 }, (_, i) => i % 2 === 0);
+    expect(scoreAccents(accents, 3)).toBeCloseTo(0.4, 5);
+  });
 });
 
 describe("gradeTaps", () => {
@@ -203,6 +211,76 @@ describe("gradeTaps", () => {
     const r = gradeTaps({ taps, accents, targetBeatMs: 600, beatsPerBar: 2 });
     expect(r.accent).toBe(0);
     expect(r.pass).toBe(false);
+  });
+
+  describe("accents against the played pulse", () => {
+    const BEAT = 600;
+    const START = 40;
+    function tapAlong(beatsPerBar, bars, accentOn, shiftMs = 0) {
+      const taps = [];
+      const accents = [];
+      for (let i = 0; i < beatsPerBar * bars; i++) {
+        taps.push(START + i * BEAT + shiftMs);
+        accents.push(accentOn(i));
+      }
+      return { taps, accents };
+    }
+    function grade(beatsPerBar, attempt) {
+      return gradeTaps({ ...attempt, targetBeatMs: BEAT, startMs: START, beatsPerBar });
+    }
+
+    it.each([2, 3, 4])("passes downbeat accents in %i/4, slightly behind the beat", (bpb) => {
+      const r = grade(bpb, tapAlong(bpb, 4, (i) => i % bpb === 0, 70));
+      expect(r.accent).toBe(1);
+      expect(r.phase).toBeCloseTo(70 / BEAT, 5);
+      expect(r.pass).toBe(true);
+    });
+
+    it("passes one missed downbeat in four bars of 4/4", () => {
+      const r = grade(4, tapAlong(4, 4, (i) => i % 4 === 0 && i !== 8));
+      expect(r.ok.accent).toBe(true);
+      expect(r.pass).toBe(true);
+    });
+
+    it.each([2, 3, 4])("fails a single accent in %i/4", (bpb) => {
+      const r = grade(bpb, tapAlong(bpb, 4, (i) => i === 0));
+      expect(r.ok.accent).toBe(false);
+      expect(r.pass).toBe(false);
+    });
+
+    it.each([3, 4])("fails accenting every other beat in %i/4", (bpb) => {
+      const r = grade(bpb, tapAlong(bpb, 4, (i) => i % 2 === 0));
+      expect(r.ok.accent).toBe(false);
+      expect(r.pass).toBe(false);
+    });
+
+    it("fails accents on the second beat of each bar", () => {
+      const r = grade(2, tapAlong(2, 4, (i) => i % 2 === 1));
+      expect(r.accent).toBe(0);
+      expect(r.pass).toBe(false);
+    });
+
+    it("judges accents by the beat they land on, not the tap count", () => {
+      const attempt = tapAlong(3, 4, (i) => i % 3 === 0);
+      const late = { taps: attempt.taps.slice(1), accents: attempt.accents.slice(1) };
+      expect(grade(3, late).accent).toBe(1);
+    });
+
+    it("fails taps half a beat off the pulse", () => {
+      const r = grade(2, tapAlong(2, 4, (i) => i % 2 === 0, BEAT / 2));
+      expect(Math.abs(r.phase)).toBeCloseTo(0.5, 5);
+      expect(r.ok.phase).toBe(false);
+      expect(r.pass).toBe(false);
+      expect(r.feedback).toMatch(/between the beats/);
+    });
+
+    it("needs at least two bars before grading accents", () => {
+      const r = grade(4, tapAlong(4, 1.75, (i) => i % 4 === 0));
+      expect(r.tapCount).toBe(7);
+      expect(r.accent).toBe(0);
+      expect(r.pass).toBe(false);
+      expect(r.feedback).toMatch(/two bars/);
+    });
   });
 });
 

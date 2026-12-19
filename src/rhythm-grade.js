@@ -4,13 +4,17 @@
  *
  *   detectOnsets(frames, opts)      energy envelope -> onset times (ms)
  *   gradeClap(targetIOIs, onsets)   clapped rhythm vs target inter-onset gaps
- *   gradeTaps({taps, accents, ...}) tap-along pulse: stability, tempo, accent
+ *   gradeTaps({taps, accents, ...}) tap-along pulse: stability, tempo, phase, accent
  *   strongByVelocity(velocities)    which piano taps were played as accents
  *
  * Public surface: global `MTT.rhythmGrade`.
  */
 (function (global) {
   "use strict";
+
+  function mod(a, m) {
+    return ((a % m) + m) % m;
+  }
 
   function clamp01(x) {
     return x < 0 ? 0 : x > 1 ? 1 : x;
@@ -129,11 +133,13 @@
     return result;
   }
 
-  // Fraction of taps whose accent flag matches the best-fitting downbeat grid:
-  // accents should recur every `beatsPerBar` taps. Trying every starting phase
-  // tolerates the learner beginning their accent count on any tap. Returns 0
-  // when no tap was accented (the strong-beat task was not attempted).
-  function scoreAccents(accents, beatsPerBar) {
+  // How well the accented taps pick out the downbeats, as F1 over precision
+  // (accents that were downbeats) and recall (downbeats that were accented), so
+  // the many correctly unaccented taps can't carry a stray accent to a pass.
+  // `beats` gives each tap's beat number in the played pulse (beat 0 is a
+  // downbeat); without it taps are numbered in order and every starting phase
+  // is tried. Returns 0 when no tap was accented.
+  function scoreAccents(accents, beatsPerBar, beats) {
     const n = accents.length;
     if (!n || !beatsPerBar) return 0;
     let numAccents = 0;
@@ -141,16 +147,43 @@
     if (numAccents === 0) return 0;
 
     let best = 0;
-    for (let r = 0; r < beatsPerBar; r++) {
-      let match = 0;
+    for (let r = 0; r < (beats ? 1 : beatsPerBar); r++) {
+      let hits = 0, downbeats = 0;
       for (let i = 0; i < n; i++) {
-        const expected = (i % beatsPerBar) === r;
-        if (expected === !!accents[i]) match++;
+        if (mod((beats ? beats[i] : i) - r, beatsPerBar) !== 0) continue;
+        downbeats++;
+        if (accents[i]) hits++;
       }
-      if (match > best) best = match;
+      if (!hits) continue;
+      const precision = hits / numAccents;
+      const recall = hits / downbeats;
+      best = Math.max(best, 2 * precision * recall / (precision + recall));
     }
-    return best / n;
+    return best;
   }
+
+  // Where the taps sit against a pulse whose first beat sounds at `startMs`:
+  // the circular mean of each tap's offset from its nearest beat, in beats, in
+  // [-0.5, 0.5), and each tap's beat number once that offset is removed.
+  function alignToPulse(taps, beatMs, startMs) {
+    let sx = 0, sy = 0;
+    taps.forEach(function (t) {
+      const a = 2 * Math.PI * (t - startMs) / beatMs;
+      sx += Math.cos(a); sy += Math.sin(a);
+    });
+    const offset = Math.atan2(sy, sx) / (2 * Math.PI);
+    const beats = taps.map(function (t) { return Math.round((t - startMs) / beatMs - offset); });
+    return { offset: offset, beats: beats };
+  }
+
+  // Accent F1 needed to pass: one missed downbeat in four bars of 4/4 passes,
+  // a lone accent or accenting every other beat of 4/4 does not.
+  const ACCENT_PASS = 0.75;
+
+  // Largest mean tap offset from the beat, as a fraction of a beat, that still
+  // counts as tapping with the pulse. Leaves room for output latency the
+  // browser doesn't report; off-beat taps sit at half a beat.
+  const PHASE_TOLERANCE = 0.3;
 
   // Smallest jump in velocity that counts as a deliberate change of touch.
   const ACCENT_VELOCITY_GAP = 10;
@@ -179,10 +212,15 @@
   //   input.taps         array of tap timestamps (ms)
   //   input.accents      parallel booleans: which taps were the strong beat
   //   input.targetBeatMs the played pulse's beat period (for tempo accuracy)
+  //   input.startMs      when the pulse's first downbeat sounded, on the taps'
+  //                      clock (for phase, and to pin accents to its downbeats)
   //   input.beatsPerBar  bar length (for accent grading)
   // Returns component scores in [0,1] (tempoStability, tempoAccuracy, accent),
-  // an overall score, and a pass flag. tempoAccuracy/accent are null when the
-  // needed inputs are absent.
+  // the taps' phase offset in beats, which components passed (`ok`), an overall
+  // score, and a pass flag.
+  // tempoAccuracy/phase/accent are null when the needed inputs are absent.
+  // Accents are only graded over at least two bars of taps, the shortest span
+  // that shows the accent recurring.
   function gradeTaps(input, opts) {
     input = input || {};
     opts = opts || {};
@@ -190,10 +228,13 @@
     const tempoTol = opts.tempoTol != null ? opts.tempoTol : 0.22;
     const minTaps = opts.minTaps != null ? opts.minTaps : 4;
     const passStability = opts.passStability != null ? opts.passStability : 0.5;
+    const phaseTol = opts.phaseTol != null ? opts.phaseTol : PHASE_TOLERANCE;
+    const passAccent = opts.passAccent != null ? opts.passAccent : ACCENT_PASS;
 
     const taps = (input.taps || []).slice().sort(function (a, b) { return a - b; });
     const accents = input.accents || null;
     const targetBeatMs = input.targetBeatMs;
+    const startMs = input.startMs;
     const beatsPerBar = input.beatsPerBar || null;
 
     const result = {
@@ -203,7 +244,9 @@
       cv: null,
       tempoStability: 0,
       tempoAccuracy: null,
+      phase: null,
       accent: null,
+      ok: { stability: false, tempo: true, phase: true, accent: true },
       overall: 0,
       pass: false,
       feedback: "",
@@ -233,9 +276,16 @@
       result.tempoAccuracy = clamp01(1 - err / tempoTol);
     }
 
-    if (accents && beatsPerBar && accents.length === taps.length) {
-      result.accent = scoreAccents(accents, beatsPerBar);
+    let beats = null;
+    if (targetBeatMs && startMs != null) {
+      const aligned = alignToPulse(taps, targetBeatMs, startMs);
+      result.phase = aligned.offset;
+      beats = aligned.beats;
     }
+
+    const gradeAccents = accents && beatsPerBar && accents.length === taps.length;
+    const tooFewBars = gradeAccents && taps.length < 2 * beatsPerBar;
+    if (gradeAccents) result.accent = tooFewBars ? 0 : scoreAccents(accents, beatsPerBar, beats);
 
     const parts = [result.tempoStability];
     if (result.tempoAccuracy != null) parts.push(result.tempoAccuracy);
@@ -244,16 +294,23 @@
     for (let i = 0; i < parts.length; i++) overall += parts[i];
     result.overall = overall / parts.length;
 
-    result.pass = result.tempoStability >= passStability
-      && (result.tempoAccuracy == null || result.tempoAccuracy >= 0.4)
-      && (result.accent == null || result.accent >= 0.5);
+    const ok = result.ok;
+    ok.stability = result.tempoStability >= passStability;
+    ok.tempo = result.tempoAccuracy == null || result.tempoAccuracy >= 0.4;
+    ok.phase = result.phase == null || Math.abs(result.phase) <= phaseTol;
+    ok.accent = result.accent == null || result.accent >= passAccent;
+    result.pass = ok.stability && ok.tempo && ok.phase && ok.accent;
 
     if (result.pass) {
       result.feedback = "Steady pulse, well placed.";
-    } else if (result.tempoStability < passStability) {
+    } else if (!ok.stability) {
       result.feedback = "Uneven tapping. Keep the gaps between taps equal.";
-    } else if (result.accent != null && result.accent < 0.5) {
-      result.feedback = "Accent the first beat of each bar more consistently.";
+    } else if (tooFewBars) {
+      result.feedback = "Keep tapping for at least two bars so the strong beat can repeat.";
+    } else if (!ok.phase) {
+      result.feedback = "Your taps fell between the beats. Tap exactly with each beat you hear.";
+    } else if (!ok.accent) {
+      result.feedback = "Accent the first beat of each bar, and only that beat.";
     } else {
       result.feedback = "Close. Match the pulse tempo more exactly.";
     }
