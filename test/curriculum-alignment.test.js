@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { families, plain } from "./choice-checks.js";
 
 const { content, rng } = globalThis.MTT;
 
@@ -7,114 +8,60 @@ function objectivesAt(grade) {
   return new Set(group.topics.flatMap((topic) => (topic.objectives || []).map((objective) => objective.id)));
 }
 
-const REQUIRED_LISTENING_OBJECTIVES = {
-  0: [
-    "aural-rhythm.pulse.perform.g0",
-    "aural-rhythm.echo.perform.g0",
-    "aural-pitch.echo.perform.g0",
-    "aural-features.identify.g0",
-  ],
-  1: [
-    "aural-rhythm.pulse.perform.g1",
-    "aural-rhythm.metre.identify.g1",
-    "aural-pitch.echo.perform.g1",
-    "aural-pitch.change-location.g1",
-    "aural-features.dynamics.g1",
-    "aural-features.articulation.g1",
-  ],
-  2: [
-    "aural-rhythm.pulse.perform.g2",
-    "aural-rhythm.metre.identify.g2",
-    "aural-pitch.echo.perform.g2",
-    "aural-pitch.change-type.g2",
-    "aural-features.dynamics.g2",
-    "aural-features.articulation.g2",
-    "aural-features.tempo.g2",
-  ],
-  3: [
-    "aural-rhythm.pulse.perform.g3",
-    "aural-rhythm.metre.identify.g3",
-    "aural-pitch.echo.perform.g3",
-    "aural-pitch.change-type.g3",
-    "aural-features.dynamics.g3",
-    "aural-features.articulation.g3",
-    "aural-features.tempo.g3",
-    "aural-features.tonality.g3",
-  ],
-  4: [
-    "aural-pitch.memory.perform.g4",
-    "aural-pitch.sight-sing.perform.g4",
-    "aural-rhythm.clap-metre.perform.g4",
-    "aural-rhythm.metre.identify.g4",
-    "aural-features.dynamics.g4",
-    "aural-features.articulation.g4",
-    "aural-features.tempo.g4",
-    "aural-features.tonality.g4",
-    "aural-features.character.g4",
-  ],
-  5: [
-    "aural-pitch.memory.perform.g5",
-    "aural-pitch.sight-sing.perform.g5",
-    "aural-rhythm.clap-metre.perform.g5",
-    "aural-rhythm.metre.identify.g5",
-    "aural-features.dynamics.g5",
-    "aural-features.articulation.g5",
-    "aural-features.tempo.g5",
-    "aural-features.tonality.g5",
-    "aural-features.character.g5",
-    "aural-features.style-devices.g5",
-  ],
-  6: [
-    "aural-pitch.echo-upper.perform.g6",
-    "aural-pitch.sight-sing.perform.g6",
-    "aural-harmony.cadence.identify.g6",
-    "aural-rhythm.clap-metre.perform.g6",
-    "aural-rhythm.metre.identify.g6",
-    "aural-features.texture.g6",
-    "aural-features.structure.g6",
-    "aural-features.dynamics.g6",
-    "aural-features.articulation.g6",
-    "aural-features.tempo.g6",
-    "aural-features.tonality.g6",
-    "aural-features.character.g6",
-    "aural-features.style-devices.g6",
-  ],
-  7: [
-    "aural-pitch.echo-lower.perform.g7",
-    "aural-pitch.sight-sing-upper.perform.g7",
-    "aural-harmony.cadence.identify.g7",
-    "aural-harmony.cadence-chords.g7",
-    "aural-harmony.modulation.g7",
-    "aural-rhythm.clap-metre.perform.g7",
-    "aural-rhythm.metre-six-eight.g7",
-    "aural-features.texture.g7",
-    "aural-features.structure.g7",
-    "aural-features.dynamics.g7",
-    "aural-features.articulation.g7",
-    "aural-features.tempo.g7",
-    "aural-features.tonality.g7",
-    "aural-features.character.g7",
-    "aural-features.style-devices.g7",
-  ],
-  8: [
-    "aural-pitch.echo-lowest.perform.g8",
-    "aural-pitch.sight-sing-lower.perform.g8",
-    "aural-harmony.cadence.identify.g8",
-    "aural-harmony.cadential-progression.g8",
-    "aural-harmony.modulation.g8",
-    "aural-features.describe-multiple.g8",
-  ],
-};
+const { LISTENING } = globalThis.MTT.curriculum;
+const SAMPLES = 150;
+
+const normalise = (label) => plain(label).replace(/\s*\([^)]*\)/g, "").replace(/^modulates to the /, "");
+const chordsIn = (label) => plain(label).split(" - ").map((part) => part.split(" ")[0].toUpperCase());
+const topicOf = new Map(families(content.auralGrades).map((family) => [family.id, family.topic]));
+
+function samples(task) {
+  const topic = topicOf.get(task.id);
+  const r = rng.create(`listening-${task.id}`);
+  return Array.from({ length: SAMPLES }, () => topic.questions.forObjective(task.id, r));
+}
+
+function sungLines(question) {
+  const task = question.micTask;
+  if (task.type === "multiEcho") return task.phrases.map((phrase) => phrase.targets.map((target) => target.midi));
+  return [task.targets.map((target) => target.midi)];
+}
+
+describe("listening tasks match the practical specification", () => {
+  it("lists every aural question family exactly once", () => {
+    const listed = LISTENING.map((task) => task.id);
+    expect(new Set(listed).size).toBe(listed.length);
+    content.auralGrades.forEach((group) => {
+      expect(objectivesAt(group.grade)).toEqual(new Set(LISTENING.filter((task) => task.grade === group.grade).map((task) => task.id)));
+    });
+  });
+
+  const withParams = LISTENING.filter((task) => Object.keys(task.params).length);
+
+  it.each(withParams.map((task) => [task.id, task]))("%s keeps to its parameters", (id, task) => {
+    const { params } = task;
+    const questions = samples(task);
+    if (params.phrases) questions.forEach((q) => expect(q.micTask.phrases).toHaveLength(params.phrases));
+    if (params.notes) questions.forEach((q) => sungLines(q).forEach((line) => expect(line).toHaveLength(params.notes)));
+    if (params.maxRange) {
+      questions.forEach((q) => sungLines(q).forEach((line) =>
+        expect(Math.max(...line) - Math.min(...line), line.join(" ")).toBeLessThanOrEqual(params.maxRange)));
+    }
+    if (params.metres) {
+      expect(new Set(questions.map((q) => q.micTask.metre))).toEqual(new Set(params.metres));
+    }
+    if (params.answers) {
+      const offered = new Set(questions.flatMap((q) => q.choices.map(normalise)));
+      expect(offered).toEqual(new Set(params.answers));
+    }
+    if (params.chords) {
+      const allowed = new Set(params.chords.map((chord) => chord.toUpperCase()));
+      questions.forEach((q) => q.choices.flatMap(chordsIn).forEach((chord) => expect(allowed.has(chord), chord).toBe(true)));
+    }
+  });
+});
 
 describe("current practical listening curriculum", () => {
-  it.each(Object.entries(REQUIRED_LISTENING_OBJECTIVES))(
-    "Grade %s exposes every required task family",
-    (grade, required) => {
-      const actual = objectivesAt(Number(grade));
-      required.forEach((objectiveId) => expect(actual.has(objectiveId), objectiveId).toBe(true));
-    },
-  );
-
   it("uses two echo phrases at Initial Grade and three at Grades 1 to 3", () => {
     const cases = [
       [0, "g0-aural-sing", 2],

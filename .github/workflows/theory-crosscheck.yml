@@ -1,0 +1,52 @@
+name: Theory cross-check
+
+# Compares src/music.js with music21, an independent implementation. Kept out of
+# `npm run check` so local development needs no Python.
+on:
+  push:
+    branches: [main]
+    paths:
+      - src/music.js
+      - scripts/dump-theory.mjs
+      - scripts/crosscheck_music21.py
+      - scripts/requirements-crosscheck.txt
+      - .github/workflows/theory-crosscheck.yml
+  pull_request:
+    paths:
+      - src/music.js
+      - scripts/dump-theory.mjs
+      - scripts/crosscheck_music21.py
+      - scripts/requirements-crosscheck.txt
+      - .github/workflows/theory-crosscheck.yml
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  music21:
+    name: Cross-check music.js against music21
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: scripts/requirements-crosscheck.txt
+
+      - name: Install music21
+        run: pip install -r scripts/requirements-crosscheck.txt
+
+      - name: Dump the theory model
+        run: node scripts/dump-theory.mjs "$RUNNER_TEMP/theory.json"
+
+      - name: Compare with music21
+        run: python scripts/crosscheck_music21.py "$RUNNER_TEMP/theory.json"

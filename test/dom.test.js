@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
+import { buttonByText } from "./app-harness.js";
 
 const { app } = globalThis.MTT;
 
@@ -829,6 +830,34 @@ describe("DOM - linkable pages (hash routing)", () => {
     window.location.hash = "";
   });
 
+  it("an aural lesson labels its reason, its history and the exam requirement separately", () => {
+    window.location.hash = "#aural/g6-aural-cadence";
+    scaffold();
+    const inst = app.boot({ document, storage: fakeStore(RETURNING), now: () => NOW, seed: "h4" });
+    expect(inst.router.getCurrent()).toBe("aural");
+    const box = document.querySelector("#main .why-box");
+    expect(box.querySelector(".why-reason").textContent).toMatch(/^Why:/);
+    expect(box.querySelector(".why-history").textContent).toMatch(/^History:/);
+    expect(box.querySelector(".exam-note")).toBeNull();
+    expect(document.querySelector("#main .exam-note").textContent).toMatch(/^In the exam:/);
+    buttonByText(/Back/).click();
+    expect(inst.router.getCurrent()).toBe("aural");
+    window.location.hash = "";
+  });
+
+  it("an aural topic card opens its lesson under Aural", () => {
+    window.location.hash = "#aural";
+    scaffold();
+    const inst = app.boot({ document, storage: fakeStore(RETURNING), now: () => NOW, seed: "h5" });
+    const card = document.querySelector('[data-curriculum-topic="g4-aural-time"]');
+    expect(card.querySelector(".curriculum-card-meta").textContent).toMatch(/Lesson/);
+    [...card.querySelectorAll("button")].find((b) => b.textContent === "Lesson").click();
+    expect(inst.router.getCurrent()).toBe("aural");
+    expect(window.location.hash).toBe("#aural/g4-aural-time");
+    expect(document.querySelector("#main .exam-note")).not.toBeNull();
+    window.location.hash = "";
+  });
+
   it("a malformed percent-escape in the hash opens the page without its section", () => {
     window.location.hash = "#learn/%E0%A4%A";
     scaffold();
@@ -1243,12 +1272,12 @@ describe("DOM - focused curriculum dashboard", () => {
     expect(document.querySelector(".explainer-modal-panel h2").textContent).toMatch(/cents/i);
   });
 
-  it("offers a direct practice action on listening cards", () => {
+  it("offers a direct practice action on listening cards, with the lesson beside it", () => {
     instance.router.navigate("aural");
     const card = document.querySelector('[data-curriculum-topic="g4-aural-time"]');
     expect([...card.querySelectorAll(".curriculum-card-action")].map((button) => button.textContent))
-      .toEqual(["Practice"]);
-    card.querySelector(".curriculum-card-action").click();
+      .toEqual(["Lesson", "Practice"]);
+    card.querySelector(".curriculum-card-action.primary").click();
     expect(instance.router.getCurrent()).toBe("quiz");
   });
 });

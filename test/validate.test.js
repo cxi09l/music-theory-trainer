@@ -68,6 +68,13 @@ describe("validate - curriculum", () => {
     expect(new Set(ids).size).toBe(ids.length);
   });
 
+  it("rejects an empty history or exam note", () => {
+    for (const field of ["history", "exam"]) {
+      const topic = { id: "x", title: "X", why: "w", what: "w", questions: null, [field]: "" };
+      expect(validate.validateTopic(topic).ok).toBe(false);
+    }
+  });
+
   it("detects a malformed curriculum", () => {
     const bad = { grades: [{ grade: 1, topics: [{ id: "x", title: "", questions: 5 }] }] };
     expect(validate.validateContent(bad).ok).toBe(false);
