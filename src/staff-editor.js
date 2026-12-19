@@ -183,11 +183,13 @@
     status.setAttribute("aria-live", "polite");
     el.appendChild(status);
 
-    function ctlBtn(glyph, aria, fn) {
+    // `sign` names a music glyph, drawn in Bravura with `glyph` as fallback.
+    function ctlBtn(glyph, aria, fn, sign) {
       const b = document.createElement("button");
       b.type = "button";
       b.className = "staff-editor-btn";
-      b.textContent = glyph;
+      if (sign) b.innerHTML = N.glyph(sign, { fallback: glyph });
+      else b.textContent = glyph;
       b.setAttribute("aria-label", aria);
       b.addEventListener("click", () => { fn(); });
       return b;
@@ -197,9 +199,9 @@
     controls.appendChild(ctlBtn("▲", "Raise pitch a step", () => nudgeActive(1)));
     controls.appendChild(ctlBtn("▼", "Lower pitch a step", () => nudgeActive(-1)));
     if (allowAccidentals) {
-      controls.appendChild(ctlBtn("♯", "Sharpen", () => accidentalActive(1)));
-      controls.appendChild(ctlBtn("♮", "Natural", () => naturalActive()));
-      controls.appendChild(ctlBtn("♭", "Flatten", () => accidentalActive(-1)));
+      controls.appendChild(ctlBtn("♯", "Sharpen", () => accidentalActive(1), "sharp"));
+      controls.appendChild(ctlBtn("♮", "Natural", () => naturalActive(), "natural"));
+      controls.appendChild(ctlBtn("♭", "Flatten", () => accidentalActive(-1), "flat"));
       controls.appendChild(ctlBtn("⇄", "Respell: same pitch, another letter name", () => respellActive()));
     }
     if (resizable) {

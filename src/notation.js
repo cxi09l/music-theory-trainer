@@ -10,6 +10,8 @@
  *
  * Public surface: global `MTT.notation`.
  *   staffHTML(spec)        -> placeholder string (pure; safe in Node)
+ *   glyph(name, opts)      -> inline Bravura sign as an HTML string (pure)
+ *   glyphNames()           -> every name glyph() accepts
  *   describe(spec)         -> plain-text alternative (pure)
  *   staff(spec)            -> placeholder element, hydrating
  *   hydrate(root)          -> Promise; draws unrendered placeholders under root
@@ -56,6 +58,11 @@
  * label, open?]) span first-voice columns. `barStyles` styles the bar line
  * after a column, `startBar`/`endBar` the stave's own ends: "repeat-begin",
  * "repeat-end", "double" or "final".
+ *
+ * `glyph` draws one SMuFL sign from the Bravura font that VexFlow registers,
+ * so the font arrives with the first hydrate that finds a glyph. Until then
+ * (and wherever the font fails) the span shows its fallback text, the name
+ * by default; `html.music-font` swaps the sign in.
  */
 (function (global) {
   "use strict";
@@ -219,6 +226,93 @@
       (spec.staves.length === 2 ? names[i] : "Stave " + (i + 1)) + ": " + describeStave(s)).join(" ");
   }
 
+  // --- Inline signs (pure) ------------------------------------------------
+
+  // [SMuFL codepoint, drop, size]. Bravura is a scoring font: it registers
+  // each sign against a staff whose bottom line is the baseline, so many signs
+  // hang below it. `drop` is how far, in staff spaces, from the bBoxSW of
+  // Bravura's metadata; one staff space is a quarter of the sign's em. A
+  // dynamic's descender stays below the baseline, as text's does. Marks drawn
+  // small for the staff take the full SIGN_EM, notes and tall signs a fraction.
+  const SIGN_EM = 1.75;
+  const NOTE = 0.72, ACC = 0.85, TALL = 0.5;
+  const GLYPHS = {
+    breve: ["\uE1D0", 0.67, NOTE],
+    semibreve: ["\uE1D2", 0.55, NOTE],
+    minim: ["\uE1D3", 0.58, NOTE],
+    crotchet: ["\uE1D5", 0.56, NOTE],
+    quaver: ["\uE1D7", 0.55, NOTE],
+    semiquaver: ["\uE1D9", 0.55, NOTE],
+    demisemiquaver: ["\uE1DB", 0.55, NOTE],
+    "semibreve rest": ["\uE4E3", 0.54, NOTE],
+    "minim rest": ["\uE4E4", 0.01, NOTE],
+    "crotchet rest": ["\uE4E5", 1.5, NOTE],
+    "quaver rest": ["\uE4E6", 1, NOTE],
+    "semiquaver rest": ["\uE4E7", 2, NOTE],
+    "treble clef": ["\uE050", 2.63, TALL],
+    "bass clef": ["\uE062", 2.54, TALL],
+    "C clef": ["\uE05C", 2.02, TALL],
+    sharp: ["\uE262", 1.39, ACC],
+    flat: ["\uE260", 0.7, ACC],
+    natural: ["\uE261", 1.34, ACC],
+    "double sharp": ["\uE263", 0.5, ACC],
+    "double flat": ["\uE264", 0.7, ACC],
+    pianissimo: ["\uE52B", 0],
+    piano: ["\uE520", 0],
+    "mezzo-piano": ["\uE52C", 0],
+    "mezzo-forte": ["\uE52D", 0],
+    forte: ["\uE522", 0],
+    fortissimo: ["\uE52F", 0],
+    sforzando: ["\uE539", 0],
+    fortepiano: ["\uE534", 0],
+    "crescendo hairpin": ["\uE53E", 0],
+    "diminuendo hairpin": ["\uE53F", 0],
+    accent: ["\uE4A0", 0],
+    staccato: ["\uE4A2", 0],
+    tenuto: ["\uE4A4", 0],
+    staccatissimo: ["\uE4A6", 0.01],
+    marcato: ["\uE4AC", 0],
+    fermata: ["\uE4C0", 0.01],
+    trill: ["\uE566", 0.04],
+    turn: ["\uE567", 0],
+    "upper mordent": ["\uE56C", 0],
+    "lower mordent": ["\uE56D", 0.29],
+    acciaccatura: ["\uE560", 0.33, NOTE],
+    appoggiatura: ["\uE562", 0.32, NOTE],
+    segno: ["\uE047", 0.11, TALL],
+    coda: ["\uE048", 0.63, TALL],
+    "da capo": ["\uE046", 0.04, ACC],
+    "dal segno": ["\uE045", 0.04, ACC],
+    "start repeat": ["\uE040", 0, TALL],
+    "end repeat": ["\uE041", 0, TALL],
+    pedal: ["\uE650", 0.03, ACC],
+    "pedal release": ["\uE655", 0, ACC],
+    ottava: ["\uE511", 0.04, ACC],
+  };
+  const AUGMENTATION_DOT = "\uE1E7";
+  const DOTTABLE = /^(breve|semibreve|minim|crotchet|quaver|semiquaver|demisemiquaver)( rest)?$/;
+
+  function glyphNames() { return Object.keys(GLYPHS); }
+
+  // `name` may carry a "dotted " prefix for note values and rests.
+  // opts.fallback: text shown until the font is ready (default: the name).
+  // opts.beside: the name is already printed next to the sign, so the sign is
+  // hidden from screen readers and has no fallback of its own.
+  function glyph(name, opts) {
+    const o = opts || {};
+    const dotted = name.startsWith("dotted ");
+    const base = dotted ? name.slice(7) : name;
+    const entry = GLYPHS[base];
+    if (!entry || (dotted && !DOTTABLE.test(base))) throw new Error("Unknown music glyph: " + name);
+    const [code, drop, size = 1] = entry;
+    const style = `vertical-align:${drop / 4}em;font-size:${+(SIGN_EM * size).toFixed(3)}em`;
+    const sign = `<span class="music-glyph-sign" aria-hidden="true" style="${style}">${code}${dotted ? AUGMENTATION_DOT : ""}</span>`;
+    if (o.beside) return `<span class="music-glyph" aria-hidden="true">${sign}</span>`;
+    const fallback = o.fallback === undefined ? name : o.fallback;
+    return `<span class="music-glyph" role="img" aria-label="${escapeAttr(name)}">${sign}`
+      + `<span class="music-glyph-fallback" aria-hidden="true">${escapeAttr(fallback)}</span></span>`;
+  }
+
   // --- Placeholder (pure) --------------------------------------------------
 
   function staffHTML(spec) {
@@ -259,6 +353,8 @@
       .then(() => {
         global.VexFlow.setFonts(...FONTS);
         _ready = true;
+        const root = global.document && global.document.documentElement;
+        if (root) root.classList.add("music-font");
       });
     _loading.catch(() => { _loading = null; });
     return _loading;
@@ -585,7 +681,12 @@
     return list;
   }
 
+  function hasGlyphs(root) {
+    return !!((root.matches && root.matches(".music-glyph")) || (root.querySelector && root.querySelector(".music-glyph")));
+  }
+
   function hydrate(root) {
+    if (root && !_ready && hasGlyphs(root)) load().catch(() => {});
     const list = root ? pending(root) : [];
     if (!list.length) return Promise.resolve();
     if (_ready) {
@@ -651,7 +752,7 @@
   }
 
   const api = {
-    staff, staffHTML, describe, hydrate, autoHydrate, load, isReady, render,
+    staff, staffHTML, glyph, glyphNames, describe, hydrate, autoHydrate, load, isReady, render,
     noteName, keyboardHTML, isDynamicLetters,
   };
 

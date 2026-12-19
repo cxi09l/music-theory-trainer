@@ -119,8 +119,12 @@
     panel.appendChild(body);
     overlay.appendChild(panel);
     document.body.appendChild(overlay);
+    // The overlay sits outside <main>, whose observer draws staves and signs.
+    const notation = global.MTT && global.MTT.notation;
+    const drawing = notation ? notation.autoHydrate(body) : null;
 
     function close() {
+      if (drawing) drawing.disconnect();
       document.removeEventListener("keydown", onKeydown);
       overlay.remove();
       if (opener) { try { opener.focus(); } catch { /* ignore */ } }

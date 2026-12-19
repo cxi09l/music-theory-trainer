@@ -227,19 +227,9 @@
 
   const BEAT_NAMES = { 0.5: "quaver", 1: "crotchet", 1.5: "dotted crotchet", 2: "minim" };
 
-  function beatGlyph(beats) {
-    const helpers = global.MTT.content && global.MTT.content.helpers;
-    const glyph = helpers && helpers.noteValueGlyph;
-    if (!glyph) return String(beats);
-    if (beats === 1.5) return glyph("crotchet") + `<span aria-hidden="true" style="margin-left:-7px;font-weight:bold">.</span>`;
-    return glyph(BEAT_NAMES[beats] || "crotchet");
-  }
-
-  // The glyphs are aria-hidden SVGs, so the spoken names keep notation choices
-  // that share a time signature distinguishable to screen readers.
+  // Each sign is labelled, so a notation choice reads as its note names.
   function patternGlyphs(pattern) {
-    const spoken = pattern.map((beats) => BEAT_NAMES[beats]).join(", ");
-    return pattern.map(beatGlyph).join(" ") + `<span class="sr-only">${spoken}</span>`;
+    return pattern.map((beats) => global.MTT.notation.glyph(BEAT_NAMES[beats])).join(" ");
   }
 
   function patternLabel(signature, pattern) {

@@ -17,11 +17,20 @@
     const needle = q.toLowerCase();
     const hit = (s) => String(s).toLowerCase().includes(needle);
     if (section.type === "table") {
-      const rows = section.rows.filter((r) => r.some(hit) || hit(section.title));
-      return rows.length ? Object.assign({}, section, { rows }) : null;
+      const kept = section.rows.map((r, i) => i).filter((i) => section.rows[i].some(hit) || hit(section.title));
+      if (!kept.length) return null;
+      const rows = kept.map((i) => section.rows[i]);
+      return Object.assign({}, section, { rows }, section.signs ? { signs: kept.map((i) => section.signs[i]) } : {});
     }
     const items = section.items.filter((it) => hit(it.term) || hit(it.def) || hit(section.title));
     return items.length ? Object.assign({}, section, { items }) : null;
+  }
+
+  // Signs follow their own name, so they are hidden from screen readers.
+  function signs(names) {
+    if (!names) return "";
+    const glyph = (name) => global.MTT.notation.glyph(name, { beside: true });
+    return `<span class="ref-sign">${[].concat(names).map(glyph).join(" ")}</span>`;
   }
 
   function render(main, ctx, arg) {
@@ -81,10 +90,12 @@
       if (s.note) card.appendChild(C.el(`<p class="ref-note">${s.note}</p>`));
       if (s.type === "table") {
         const head = s.columns.map((c) => `<th>${c}</th>`).join("");
-        const body = s.rows.map((r) => `<tr>${r.map((cell, i) => `<td${i === 0 ? ' class="ref-key"' : ""}>${cell}</td>`).join("")}</tr>`).join("");
+        const body = s.rows.map((r, row) => `<tr>${r.map((cell, i) => (i === 0
+          ? `<td class="ref-key">${cell}${signs(s.signs && s.signs[row])}</td>`
+          : `<td>${cell}</td>`)).join("")}</tr>`).join("");
         card.appendChild(C.el(`<div class="ref-table-wrap"><table class="ref-table"><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table></div>`));
       } else {
-        const items = s.items.map((it) => `<div class="ref-term"><dt>${it.term}</dt><dd>${it.def}</dd></div>`).join("");
+        const items = s.items.map((it) => `<div class="ref-term"><dt>${it.term}${signs(it.sign)}</dt><dd>${it.def}</dd></div>`).join("");
         card.appendChild(C.el(`<dl class="ref-glossary">${items}</dl>`));
       }
       return card;
