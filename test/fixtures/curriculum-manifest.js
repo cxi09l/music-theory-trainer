@@ -100,7 +100,10 @@ export const CURRICULUM_MANIFEST = Object.freeze([
     strand: "rhythm",
     objective: "Interpret and complete bars in introductory simple metres",
     requiredTaskForms: ["calculate", "construct"],
-    implementations: [family("rhythm.time-signature.simple.g1", "calculate")],
+    implementations: [
+      family("rhythm.time-signature.simple.g1", "calculate"),
+      family("rhythm.bar-completion.g1", "calculate"),
+    ],
     status: "partial",
     trackingIssue: 70,
   }),

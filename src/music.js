@@ -197,14 +197,16 @@
   }
 
   // Classify the interval between two spelled notes.
+  // A staff position: one step per line or space, counted upward from C0.
+  function diatonic(n) { return n.octave * 7 + LETTERS.indexOf(n.letter); }
+  function fromDiatonic(d) { return spelled(LETTERS[((d % 7) + 7) % 7], 0, Math.floor(d / 7)); }
+
   /** @returns {Interval} */
   function interval(low, high) {
     const a = typeof low === "string" ? parseSpelled(low) : low;
     const b = typeof high === "string" ? parseSpelled(high) : high;
     const semis = spelledToMidi(b) - spelledToMidi(a);
-    const aDia = a.octave * 7 + LETTERS.indexOf(a.letter);
-    const bDia = b.octave * 7 + LETTERS.indexOf(b.letter);
-    const number = Math.abs(bDia - aDia) + 1;
+    const number = Math.abs(diatonic(b) - diatonic(a)) + 1;
     const quality = intervalQuality(number, ((Math.abs(semis) % 12) + 12) % 12);
     const compound = number > 8;
     return {
@@ -321,6 +323,7 @@
     MAJOR_SIGNATURES, SHARP_ORDER, FLAT_ORDER,
     noteToMidi, midiToFreq, noteToFreq,
     spelled, spelledToMidi, spelledName, prettyAccidentals, parseSpelled, sameSound,
+    diatonic, fromDiatonic,
     keySignature, relativeMajorOf, relativeMinorOf,
     scale, interval, intervalQuality, intervalSemitones, invertInterval,
     simpleNumber, ordinal, transpose, chordTriad, triad, triadQuality, degreeName,

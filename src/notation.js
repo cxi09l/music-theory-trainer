@@ -1,253 +1,437 @@
-/* notation.js - the staff renderer.
+/* notation.js - staff notation, drawn by VexFlow.
  *
- * A self-contained SVG music staff: five lines, ellipse noteheads, stems, ledger
- * lines, hand-built clef glyphs (treble / bass / alto / tenor) and Unicode
- * accidentals. No external font or library, so it stays offline-safe and
- * themable - everything draws in `currentColor`, so the surrounding CSS colour
- * controls the ink.
- *
- * Every rendered staff carries an `aria-label` text description (see describe),
- * so screen readers announce "Treble clef. C4, E4" instead of an opaque image.
+ * Generators build prompt HTML in Node, where there is no DOM, so `staffHTML`
+ * stays a pure string function: it returns a placeholder
+ *   <div class="staff" role="img" aria-label="..." data-staff="{json spec}"></div>
+ * and `hydrate(root)` draws every placeholder under `root` once VexFlow has
+ * loaded. VexFlow (src/vendor/vexflow-bravura.js, ~1 MB) is injected on the
+ * first hydrate, never at page load. `autoHydrate(root)` watches a container so
+ * any view that inserts staff HTML gets drawn without its own hydrate call.
  *
  * Public surface: global `MTT.notation`.
- *   MTT.notation.staff(spec)     -> <svg> element (needs a DOM)
- *   MTT.notation.staffHTML(spec) -> string (pure; safe in Node)
- *   MTT.notation.describe(spec)  -> plain-text alternative (pure)
+ *   staffHTML(spec)        -> placeholder string (pure; safe in Node)
+ *   describe(spec)         -> plain-text alternative (pure)
+ *   staff(spec)            -> placeholder element, hydrating
+ *   hydrate(root)          -> Promise; draws unrendered placeholders under root
+ *   autoHydrate(root)      -> hydrate now and whenever staves are added
+ *   load() / isReady()     -> VexFlow loading
+ *   render(host, spec)     -> draw synchronously (needs isReady()); returns
+ *                             { svg, width, height, heads, columnX, diatonicAt }
+ *                             for the first stave, in viewBox units
+ *   noteName(note)         -> "F#4"
+ *   keyboardHTML(midiSet)  -> read-only one-octave keyboard SVG
+ *
+ * @typedef {{ letter: string, accidental: number, octave: number,
+ *   duration?: "w"|"h"|"q"|"8"|"16"|"32"|"breve", dots?: number, rest?: boolean,
+ *   gap?: boolean, tieToNext?: boolean }} StaffNote
+ * A column is one StaffNote or an array of them (a chord); rhythm fields are
+ * read from the column's first note. `gap` takes the time without drawing a
+ * note and marks the space with "?". Without `duration` a column is a crotchet.
  *
  * @typedef {{ clef?: "treble"|"bass"|"alto"|"tenor", keySignature?: object|null,
- *   notes?: Array, accidentals?: "auto"|"all"|"none", scale?: number,
- *   label?: string, interactive?: boolean }} StaffSpec
- *
- * With `interactive: true`, each notehead (plus its accidental) is wrapped in a
- * focusable `<g class="note-slot" data-col data-note tabindex="0">`, so an
- * external editor (src/staff-editor.js) can drive it from the keyboard. Static
- * renders leave the markup untouched.
+ *   notes?: Array, voices?: Array<Array>, accidentals?: "auto"|"all"|"none",
+ *   timeSignature?: string, beams?: number[][], tuplets?: number[][],
+ *   barlines?: number[], figures?: string[][], staves?: StaffSpec[],
+ *   brace?: boolean, scale?: number, label?: string }} StaffSpec
+ * `voices` puts two voices on one stave (first stems up). `beams` ([first,
+ * last] column indices, inclusive), `tuplets` ([first, last, notesOccupied?])
+ * and `barlines` (a bar line after each listed column) index the first voice.
+ * `figures` sit under the lowest voice. `staves` stacks specs into a system,
+ * braced when `brace` is set; voices across staves must have equal durations.
  */
 (function (global) {
   "use strict";
 
   const M = global.MTT.music;
-  const LETTERS = M.LETTERS;
 
-  const S = 12;
-  const STEP = S / 2;
-  const PAD_TOP = 3.5 * S;
-  const PAD_BOTTOM = 3.5 * S;
-  const STAFF_H = 4 * S;
-  const NOTE_RX = S * 0.66;
-  const NOTE_RY = S * 0.5;
-  const STEM_LEN = 3.1 * S;
-  const COL_W = 2.3 * S;
-  const SIG_W = S * 0.95;
-
-  function pos(letter, octave) { return octave * 7 + LETTERS.indexOf(letter); }
-
-  const CLEFS = {
-    treble: { refLine: 4, refP: pos("E", 4) },
-    bass: { refLine: 4, refP: pos("G", 2) },
-    alto: { refLine: 2, refP: pos("C", 4) },
-    tenor: { refLine: 1, refP: pos("C", 4) },
+  const VENDOR_SRC = "src/vendor/vexflow-bravura.js";
+  const SPACE = 10; // VexFlow's stave-line spacing in its own units
+  const DISPLAY_SCALE = 1.2;
+  const ACC_CODE = { "-2": "bb", "-1": "b", "0": "n", "1": "#", "2": "##" };
+  const ACC_KEY = { "-2": "bb", "-1": "b", "0": "", "1": "#", "2": "##" };
+  const SHARP_KEYS = ["C", "G", "D", "A", "E", "B", "F#", "C#"];
+  const FLAT_KEYS = ["C", "F", "Bb", "Eb", "Ab", "Db", "Gb", "Cb"];
+  const REST_KEY = { treble: "b/4", bass: "d/3", alto: "c/4", tenor: "a/3" };
+  const TOP_LINE = { treble: M.spelled("F", 0, 5), bass: M.spelled("A", 0, 3), alto: M.spelled("G", 0, 4), tenor: M.spelled("E", 0, 4) };
+  const DURATION_NAME = {
+    breve: "breve", w: "semibreve", h: "minim", q: "crotchet", 8: "quaver", 16: "semiquaver", 32: "demisemiquaver",
   };
 
-  // Key-signature accidental positions, as diatonic steps below the top line.
-  // Treble/alto/bass follow standard engraving. Tenor placement is legible but
-  // approximate (the app does not render key signatures on the tenor clef; it is
-  // used for note reading), so its positions keep all accidentals on the staff.
-  const SIG_STEPS = {
-    treble: { sharp: [0, 3, -1, 2, 5, 1, 4], flat: [4, 1, 5, 2, 6, 3, 7] },
-    alto: { sharp: [1, 4, 0, 3, 6, 2, 5], flat: [5, 2, 6, 3, 7, 4, 8] },
-    bass: { sharp: [2, 5, 1, 4, 7, 3, 6], flat: [6, 3, 7, 4, 8, 5, 9] },
-    tenor: { sharp: [2, 5, 1, 4, 7, 3, 6], flat: [3, 0, 4, 1, 5, 2, 6] },
-  };
-
-  const GLYPH = { "-2": "𝄫", "-1": "♭", "0": "♮", "1": "♯", "2": "𝄪" };
-
-  const CLEF_GLYPHS = {
-    treble: {
-      anchorLine: 3, localRefY: 64, spaceHeight: 6.6, localH: 100,
-      path: "M21 4 C12 12 12 26 21 35 C32 46 7 52 7 67 C7 82 27 84 30 68 "
-        + "C32 56 16 57 17 67 C18 75 26 74 25 65 M21 4 L29 66 "
-        + "C30 78 23 84 16 82",
-    },
-    bass: {
-      anchorLine: 1, localRefY: 16, spaceHeight: 3.3, localH: 66,
-      path: "M8 6 C26 6 34 18 34 30 C34 52 16 60 4 64 C20 56 26 46 26 32 "
-        + "C26 20 20 12 8 12 Z M40 16 a4 4 0 1 1 0.1 0 Z M40 30 a4 4 0 1 1 0.1 0 Z",
-    },
-    alto: {
-      anchorLine: 2, localRefY: 48, spaceHeight: 4, localH: 96,
-      path: "M4 2 L10 2 L10 94 L4 94 Z M14 2 L18 2 L18 94 L14 94 Z "
-        + "M22 2 C40 4 40 44 24 48 C40 52 40 92 22 94 "
-        + "C36 86 34 54 22 50 L22 46 C34 42 36 10 22 2 Z",
-    },
-    tenor: {
-      anchorLine: 1, localRefY: 48, spaceHeight: 4, localH: 96,
-      path: "M4 2 L10 2 L10 94 L4 94 Z M14 2 L18 2 L18 94 L14 94 Z "
-        + "M22 2 C40 4 40 44 24 48 C40 52 40 92 22 94 "
-        + "C36 86 34 54 22 50 L22 46 C34 42 36 10 22 2 Z",
-    },
-  };
-
-  function diatonic(n) { return n.octave * 7 + LETTERS.indexOf(n.letter); }
-  function lineY(i) { return PAD_TOP + i * S; }
-
-  function yForP(clef, p) {
-    const c = CLEFS[clef];
-    return lineY(c.refLine) - (p - c.refP) * STEP;
-  }
-  function yForNote(clef, n) { return yForP(clef, diatonic(n)); }
-
-  function sigEffect(sig, letter) {
-    if (!sig || !sig.accidentals) return 0;
-    if (sig.accidentals.indexOf(letter) === -1) return 0;
-    return sig.type === "sharp" ? 1 : -1;
-  }
-
-  function accidentalGlyph(note, sig, mode) {
-    if (mode === "none") return null;
-    const keyAcc = sigEffect(sig, note.letter);
-    if (mode === "all") {
-      if (note.accidental === 0 && keyAcc === 0) return null;
-      return GLYPH[String(note.accidental)];
-    }
-    if (note.accidental === keyAcc) return null;
-    return GLYPH[String(note.accidental)];
-  }
-
-  function svgEl(tag, attrs) {
-    const e = document.createElementNS("http://www.w3.org/2000/svg", tag);
-    for (const k in attrs) e.setAttribute(k, attrs[k]);
-    return e;
-  }
-
-  function clefMarkup(clef, x) {
-    const g = CLEF_GLYPHS[clef];
-    const scale = (g.spaceHeight * S) / g.localH;
-    const ty = lineY(g.anchorLine) - g.localRefY * scale;
-    return `<g transform="translate(${r(x)} ${r(ty)}) scale(${r(scale, 4)})">`
-      + `<path d="${g.path}" fill="currentColor" stroke="currentColor" `
-      + `stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round"/></g>`;
-  }
-
-  function clefWidth(clef) {
-    const g = CLEF_GLYPHS[clef];
-    const scale = (g.spaceHeight * S) / g.localH;
-    return (clef === "bass" ? 48 : clef === "alto" || clef === "tenor" ? 22 : 38) * scale;
-  }
-
-  function noteheadMarkup(cx, cy) {
-    return `<ellipse cx="${r(cx)}" cy="${r(cy)}" rx="${r(NOTE_RX)}" ry="${r(NOTE_RY)}" `
-      + `fill="currentColor" transform="rotate(-22 ${r(cx)} ${r(cy)})"/>`;
-  }
-
-  function accidentalMarkup(cx, cy, glyph) {
-    return `<text x="${r(cx)}" y="${r(cy)}" font-size="${r(S * 1.9)}" `
-      + `text-anchor="end" dominant-baseline="central" fill="currentColor" `
-      + `font-family="serif">${glyph}</text>`;
-  }
-
-  function ledgerMarkup(cx, ys) {
-    const half = NOTE_RX * 1.55;
-    const top = lineY(0), bot = lineY(4);
-    const minY = Math.min(...ys), maxY = Math.max(...ys);
-    const parts = [];
-    for (let yl = top - S; yl >= minY - 1; yl -= S) parts.push(line(cx - half, yl, cx + half, yl, 1.4));
-    for (let yl = bot + S; yl <= maxY + 1; yl += S) parts.push(line(cx - half, yl, cx + half, yl, 1.4));
-    return parts.join("");
-  }
-
-  function line(x1, y1, x2, y2, w) {
-    return `<line x1="${r(x1)}" y1="${r(y1)}" x2="${r(x2)}" y2="${r(y2)}" `
-      + `stroke="currentColor" stroke-width="${w}" stroke-linecap="round"/>`;
-  }
-
-  function r(n, places = 2) { return Number(n.toFixed(places)); }
+  function asColumn(c) { return Array.isArray(c) ? c : [c]; }
+  function columnsOf(list) { return (list || []).map(asColumn); }
+  function voicesOf(spec) { return spec.voices ? spec.voices.map(columnsOf) : [columnsOf(spec.notes)]; }
 
   function escapeAttr(s) {
     return String(s).replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
   }
 
-  // A plain-text alternative for screen readers, e.g.
+  // --- Text alternative (pure) ---------------------------------------------
+
+  function noteName(n) { return M.spelledName(n, { unicode: false }) + n.octave; }
+
+  function durationWord(head) {
+    return ["", "dotted ", "double-dotted "][head.dots || 0] + (DURATION_NAME[head.duration] || "crotchet");
+  }
+
+  function columnText(col, figures) {
+    const head = col[0];
+    let text;
+    if (head.gap) text = "a gap";
+    else if (head.rest) text = durationWord(head) + " rest";
+    else {
+      text = col.map(noteName).join(" and ");
+      if (head.duration) text += " " + durationWord(head);
+    }
+    if (head.tieToNext) text += " tied to the next";
+    if (figures && figures.length) text += " (figures " + figures.join(" ") + ")";
+    return text;
+  }
+
+  // Bar lines and tuplets belong to the first voice, figures to the lowest.
+  function voiceText(columns, spec, first, lowest) {
+    const bars = new Set(first ? spec.barlines || [] : []);
+    const tupletCols = new Set();
+    (first ? spec.tuplets || [] : []).forEach(([a, b]) => { for (let i = a; i <= b; i++) tupletCols.add(i); });
+    const items = [];
+    columns.forEach((col, i) => {
+      let t = columnText(col, lowest && spec.figures ? spec.figures[i] : null);
+      if (tupletCols.has(i)) t += " (triplet)";
+      items.push(t);
+      if (bars.has(i) && i < columns.length - 1) items.push("bar line");
+    });
+    return items.join(", ");
+  }
+
   // "Treble clef, key signature 2 sharps. Notes: D4, F#4, A4."
-  function describe(spec) {
+  function describeStave(spec) {
     const clef = spec.clef || "treble";
-    const parts = [clef.charAt(0).toUpperCase() + clef.slice(1) + " clef"];
+    let head = clef.charAt(0).toUpperCase() + clef.slice(1) + " clef";
     const sig = spec.keySignature;
     if (sig && typeof sig.count === "number" && sig.count !== 0) {
       const n = Math.abs(sig.count);
-      parts[0] += ", key signature " + n + " " + sig.type + (n > 1 ? "s" : "");
+      head += ", key signature " + n + " " + sig.type + (n > 1 ? "s" : "");
     }
-    const cols = (spec.notes || []).map((c) => (Array.isArray(c) ? c : [c]));
-    const names = cols.map((col) =>
-      col.map((nn) => M.spelledName(nn, { unicode: false }) + nn.octave).join(" and "));
-    if (names.length) parts.push("Notes: " + names.join(", "));
+    if (spec.timeSignature) head += ", time signature " + spec.timeSignature;
+    const parts = [head];
+    const voices = voicesOf(spec);
+    if (voices.length > 1) {
+      voices.forEach((v, i) => {
+        let which = "Voice " + (i + 1);
+        if (i === 0) which = "Upper voice";
+        else if (i === voices.length - 1) which = "Lower voice";
+        parts.push(which + ": " + voiceText(v, spec, i === 0, i === voices.length - 1));
+      });
+    } else if (voices[0].length) {
+      parts.push("Notes: " + voiceText(voices[0], spec, true, true));
+    }
+    if (spec.beams && spec.beams.length) {
+      parts.push("Beamed groups: " + spec.beams.map(([a, b]) => "notes " + (a + 1) + "-" + (b + 1)).join(", "));
+    }
     return parts.join(". ") + ".";
   }
 
+  function describe(spec) {
+    if (spec.staves) {
+      const kind = spec.brace ? "Grand staff" : spec.staves.length + " staves";
+      const names = ["Upper stave", "Lower stave"];
+      return kind + ". " + spec.staves.map((s, i) =>
+        (spec.staves.length === 2 ? names[i] : "Stave " + (i + 1)) + ": " + describeStave(s)).join(" ");
+    }
+    return describeStave(spec);
+  }
+
+  // --- Placeholder (pure) --------------------------------------------------
+
   function staffHTML(spec) {
+    const label = escapeAttr(spec.label || describe(spec));
+    const json = escapeAttr(JSON.stringify(spec));
+    return `<div class="staff" role="img" aria-label="${label}" data-staff="${json}"></div>`;
+  }
+
+  // --- Loading -------------------------------------------------------------
+
+  let _loading = null;
+  let _ready = false;
+
+  function isReady() { return _ready; }
+
+  function injectVendor() {
+    return new Promise((resolve, reject) => {
+      const doc = global.document;
+      if (!doc || !doc.head) { reject(new Error("No document to load VexFlow into")); return; }
+      const el = doc.createElement("script");
+      el.src = VENDOR_SRC;
+      el.onload = () => resolve();
+      el.onerror = () => reject(new Error("Could not load " + VENDOR_SRC));
+      doc.head.appendChild(el);
+    });
+  }
+
+  function load() {
+    if (_loading) return _loading;
+    _loading = (global.VexFlow ? Promise.resolve() : injectVendor())
+      .then(() => global.VexFlow.loadFonts("Bravura", "Academico").catch(() => {
+        // No FontFace API (jsdom): glyphs still lay out from VexFlow's metrics.
+      }))
+      .then(() => {
+        global.VexFlow.setFonts("Bravura", "Academico");
+        _ready = true;
+      });
+    _loading.catch(() => { _loading = null; });
+    return _loading;
+  }
+
+  // --- Drawing -------------------------------------------------------------
+
+  function topLine(clef) { return M.diatonic(TOP_LINE[clef]); }
+
+  function vfKey(n) { return n.letter.toLowerCase() + ACC_KEY[String(n.accidental)] + "/" + n.octave; }
+
+  function vexKeySignature(sig) {
+    if (!sig || !sig.count) return null;
+    return sig.count > 0 ? SHARP_KEYS[sig.count] : FLAT_KEYS[-sig.count];
+  }
+
+  function keyEffect(sig, letter) {
+    if (!sig || !sig.accidentals || sig.accidentals.indexOf(letter) === -1) return 0;
+    return sig.type === "sharp" ? 1 : -1;
+  }
+
+  // Each note is judged on its own (no carrying through a bar): "auto" prints
+  // an accidental wherever the note departs from the key signature; "all" also
+  // prints accidentals the key signature already supplies.
+  function accidentalFor(n, sig, mode) {
+    if (mode === "none") return null;
+    const keyAcc = keyEffect(sig, n.letter);
+    if (mode === "all") return n.accidental === 0 && keyAcc === 0 ? null : ACC_CODE[String(n.accidental)];
+    return n.accidental === keyAcc ? null : ACC_CODE[String(n.accidental)];
+  }
+
+  function vexDuration(head) {
+    const d = head.duration === "breve" ? "1/2" : (head.duration || "q");
+    return d + "d".repeat(head.dots || 0);
+  }
+
+  function withDots(VF, note, head) {
+    for (let i = 0; i < (head.dots || 0); i++) VF.Dot.buildAndAttach([note], { all: true });
+    return note;
+  }
+
+  // `stem` is 1 (up) or -1 (down) for a voice sharing its stave, else null.
+  function buildNote(VF, col, clef, sig, mode, stem) {
+    const head = col[0];
+    const duration = vexDuration(head);
+    if (head.gap) return new VF.GhostNote({ duration });
+    if (head.rest) return withDots(VF, new VF.StaveNote({ keys: [REST_KEY[clef]], duration: duration + "r", clef }), head);
+    const opts = { keys: col.map(vfKey), duration, clef };
+    if (stem) opts.stemDirection = stem; else opts.autoStem = true;
+    const note = new VF.StaveNote(opts);
+    col.forEach((n, i) => {
+      const acc = accidentalFor(n, sig, mode);
+      if (acc) note.addModifier(new VF.Accidental(acc), i);
+    });
+    return withDots(VF, note, head);
+  }
+
+  function timeSig(spec) {
+    const m = /^(\d+)\/(\d+)$/.exec(spec.timeSignature || "");
+    return m ? { numBeats: +m[1], beatValue: +m[2] } : { numBeats: 4, beatValue: 4 };
+  }
+
+  // Builds one stave's voices; `notes[v][c]` is the VexFlow note for column c.
+  function buildStave(VF, spec) {
     const clef = spec.clef || "treble";
     const sig = spec.keySignature || null;
     const mode = spec.accidentals || "auto";
-    const columns = (spec.notes || []).map((c) => (Array.isArray(c) ? c : [c]));
+    const columns = voicesOf(spec);
+    const stemFor = (v) => (columns.length === 1 ? null : v === 0 ? 1 : -1);
+    const notes = columns.map((cols, v) => cols.map((col) => buildNote(VF, col, clef, sig, mode, stemFor(v))));
+    const extras = [];
 
-    let x = S * 0.9;
-    const parts = [];
-    const clefX = x;
-    x += clefWidth(clef) + S * 0.5;
-
-    if (sig && sig.accidentals && sig.accidentals.length) {
-      const steps = SIG_STEPS[clef][sig.type];
-      const glyph = sig.type === "sharp" ? "♯" : "♭";
-      sig.accidentals.forEach((_, i) => {
-        const gy = lineY(0) + steps[i] * STEP;
-        parts.push(`<text x="${r(x + i * SIG_W)}" y="${r(gy)}" font-size="${r(S * 1.9)}" `
-          + `text-anchor="start" dominant-baseline="central" fill="currentColor" `
-          + `font-family="serif">${glyph}</text>`);
-      });
-      x += sig.accidentals.length * SIG_W + S * 0.4;
-    }
-
-    const firstColX = x + COL_W * 0.5;
-    columns.forEach((notes, i) => {
-      const cx = firstColX + i * COL_W;
-      const ys = notes.map((n) => yForNote(clef, n));
-      parts.push(ledgerMarkup(cx, ys));
-      const midY = lineY(2);
-      const avg = ys.reduce((a, b) => a + b, 0) / ys.length;
-      const up = avg >= midY;
-      const topY = Math.min(...ys), botY = Math.max(...ys);
-      if (up) parts.push(line(cx + NOTE_RX * 0.92, botY, cx + NOTE_RX * 0.92, topY - STEM_LEN, 1.6));
-      else parts.push(line(cx - NOTE_RX * 0.92, topY, cx - NOTE_RX * 0.92, botY + STEM_LEN, 1.6));
-      notes.forEach((n, j) => {
-        const cy = ys[j];
-        const g = accidentalGlyph(n, sig, mode);
-        const glyphs = noteheadMarkup(cx, cy)
-          + (g ? accidentalMarkup(cx - NOTE_RX - S * 0.18, cy, g) : "");
-        if (spec.interactive) {
-          const label = escapeAttr(M.spelledName(n, { unicode: false }) + n.octave);
-          parts.push(`<g class="note-slot" data-col="${i}" data-note="${j}" `
-            + `tabindex="0" role="button" aria-label="${label}">${glyphs}</g>`);
-        } else {
-          parts.push(glyphs);
-        }
-      });
+    (spec.tuplets || []).forEach(([a, b, occupied]) => {
+      extras.push(new VF.Tuplet(notes[0].slice(a, b + 1), occupied ? { notesOccupied: occupied } : undefined));
+    });
+    (spec.beams || []).forEach(([a, b]) => extras.push(new VF.Beam(notes[0].slice(a, b + 1))));
+    columns.forEach((cols, v) => cols.forEach((col, c) => {
+      if (!col[0].tieToNext || !notes[v][c + 1]) return;
+      const count = Math.min(col.length, columns[v][c + 1].length);
+      const idx = Array.from({ length: count }, (_, i) => i);
+      extras.push(new VF.StaveTie({ firstNote: notes[v][c], lastNote: notes[v][c + 1], firstIndexes: idx, lastIndexes: idx }));
+    }));
+    const lowest = notes[notes.length - 1];
+    (spec.figures || []).forEach((figs, c) => {
+      if (!lowest[c] || !figs) return;
+      figs.forEach((f) => lowest[c].addModifier(new VF.Annotation(String(f)).setFont("Academico", 12)
+        .setVerticalJustification(VF.Annotation.VerticalJustify.BOTTOM), 0));
     });
 
-    const width = columns.length
-      ? firstColX + (columns.length - 1) * COL_W + COL_W * 0.5 + S
-      : x + S;
-    const height = PAD_TOP + STAFF_H + PAD_BOTTOM;
+    const bars = new Set(spec.barlines || []);
+    const ts = timeSig(spec);
+    const voices = notes.filter((list) => list.length).map((list, v) => {
+      const tickables = [];
+      list.forEach((n, c) => {
+        tickables.push(n);
+        if (v === 0 && bars.has(c) && c < list.length - 1) tickables.push(new VF.BarNote());
+      });
+      return new VF.Voice(ts).setMode(VF.Voice.Mode.SOFT).addTickables(tickables);
+    });
 
-    const lx0 = S * 0.5, lx1 = width - S * 0.5;
-    let staffLines = "";
-    for (let i = 0; i < 5; i++) staffLines += line(lx0, lineY(i), lx1, lineY(i), 1.1);
+    // Vertical room: the highest and lowest pitch, in stave spaces from the top line.
+    let hi = 0, lo = 4;
+    columns.forEach((cols) => cols.forEach((col) => col.forEach((n) => {
+      if (col[0].rest || col[0].gap || !n.letter) return;
+      const steps = (topLine(clef) - M.diatonic(n)) / 2;
+      hi = Math.min(hi, steps);
+      lo = Math.max(lo, steps);
+    })));
+    const figureRows = Math.max(0, ...(spec.figures || []).map((f) => (f ? f.length : 0)));
+    return {
+      spec, clef, sig, columns, notes, voices, extras,
+      above: Math.max(3.5, -hi + 3.5), below: Math.max(3.5, lo - 4 + 3.5) + figureRows * 1.6,
+    };
+  }
 
-    const css = spec.scale ? `height:${r(height * spec.scale)}px;` : "";
-    const label = escapeAttr(spec.label || describe(spec));
-    return `<svg class="staff" viewBox="0 0 ${r(width)} ${r(height)}" `
-      + `width="${r(width)}" height="${r(height)}" style="${css}max-width:100%" `
-      + `xmlns="http://www.w3.org/2000/svg" role="img" aria-label="${label}">`
-      + staffLines + clefMarkup(clef, clefX) + parts.join("") + `</svg>`;
+  // Draws `spec` into `host` (replacing its content). Needs isReady().
+  function render(host, spec) {
+    const VF = global.VexFlow;
+    const specs = spec.staves || [spec];
+    const braced = !!(spec.staves && spec.brace);
+    const left = braced ? 26 : 4;
+    const built = specs.map((s) => buildStave(VF, s));
+
+    let y = 0;
+    const staves = built.map((b) => {
+      const top = y + (b.above - 4) * SPACE; // VexFlow puts the top line 4 spaces below the stave's y
+      const stave = new VF.Stave(left, top, 200);
+      stave.addClef(b.clef);
+      const key = vexKeySignature(b.sig);
+      if (key) stave.addKeySignature(key);
+      if (b.spec.timeSignature) stave.addTimeSignature(b.spec.timeSignature);
+      y += (b.above + 4 + b.below) * SPACE;
+      return stave;
+    });
+    const height = y;
+
+    const allVoices = built.flatMap((b) => b.voices);
+    const formatter = new VF.Formatter();
+    built.forEach((b) => { if (b.voices.length) formatter.joinVoices(b.voices); });
+    const columnCount = Math.max(1, ...built.map((b) => Math.max(...b.columns.map((c) => c.length))));
+    const minWidth = allVoices.length ? formatter.preCalculateMinTotalWidth(allVoices) : 0;
+    const noteWidth = Math.max(minWidth * 1.25, columnCount * 34);
+    const startX = Math.max(...staves.map((s) => s.getNoteStartX()));
+    staves.forEach((s) => {
+      s.setNoteStartX(startX);
+      s.setWidth(startX - left + noteWidth + 18);
+    });
+    const width = left + staves[0].getWidth() + 4;
+
+    host.innerHTML = "";
+    const renderer = new VF.Renderer(host, VF.Renderer.Backends.SVG);
+    renderer.resize(width, height);
+    const ctx = renderer.getContext();
+    ctx.setFillStyle("currentColor");
+    ctx.setStrokeStyle("currentColor");
+    staves.forEach((s) => s.setContext(ctx).draw());
+    if (staves.length > 1) {
+      const types = braced ? ["brace", "singleLeft", "singleRight"] : ["singleLeft"];
+      types.forEach((t) => new VF.StaveConnector(staves[0], staves[staves.length - 1]).setType(t).setContext(ctx).draw());
+    }
+
+    if (allVoices.length) formatter.format(allVoices, noteWidth);
+    built.forEach((b, i) => {
+      b.voices.forEach((v) => v.draw(ctx, staves[i]));
+      b.extras.forEach((x) => x.setContext(ctx).draw());
+      b.notes.forEach((list, v) => list.forEach((n, c) => {
+        if (!b.columns[v][c][0].gap) return;
+        ctx.save();
+        ctx.setFont("Academico", 20, "bold");
+        ctx.fillText("?", n.getAbsoluteX() + 2, staves[i].getYForLine(2) + 7);
+        ctx.restore();
+      }));
+    });
+
+    const svg = host.querySelector("svg");
+    host.style.width = "";
+    host.style.height = "";
+    if (!host.getAttribute("style")) host.removeAttribute("style");
+    themeSvg(svg, width, height, spec.scale || 1);
+
+    const first = built[0], stave = staves[0];
+    const half = (stave.getYForLine(1) - stave.getYForLine(0)) / 2;
+    return {
+      svg, width, height,
+      heads: first.notes[0].map((n) => (n.noteHeads || []).map((h) => svg.querySelector("#vf-" + h.getAttribute("id")))),
+      columnX: first.notes[0].map((n) => n.getAbsoluteX()),
+      diatonicAt: (y) => topLine(first.clef) - Math.round((y - stave.getYForLine(0)) / half),
+    };
+  }
+
+  // VexFlow hard-codes black on the root and stems and grey on ledger lines;
+  // the staff should take the surrounding text colour so both themes work.
+  const FIXED_INK = ["black", "#444"];
+  function themeSvg(svg, width, height, scale) {
+    [svg, ...svg.querySelectorAll("[fill], [stroke]")].forEach((e) => {
+      ["fill", "stroke"].forEach((a) => {
+        if (FIXED_INK.indexOf(e.getAttribute(a)) !== -1) e.setAttribute(a, "currentColor");
+      });
+    });
+    svg.removeAttribute("style");
+    svg.setAttribute("viewBox", `0 0 ${width} ${height}`);
+    svg.setAttribute("width", String(Math.round(width * DISPLAY_SCALE * scale)));
+    svg.setAttribute("height", String(Math.round(height * DISPLAY_SCALE * scale)));
+    svg.setAttribute("aria-hidden", "true");
+    svg.setAttribute("focusable", "false");
+  }
+
+  // --- Hydration -----------------------------------------------------------
+
+  function showFallback(el) {
+    el.setAttribute("data-rendered", "");
+    el.textContent = el.getAttribute("aria-label");
+    el.classList.add("staff-failed");
+  }
+
+  function drawPlaceholder(el) {
+    el.setAttribute("data-rendered", "");
+    try {
+      render(el, JSON.parse(el.getAttribute("data-staff")));
+    } catch (err) {
+      showFallback(el);
+      if (global.console) global.console.warn("Staff could not be drawn:", err);
+    }
+  }
+
+  function pending(root) {
+    const list = [];
+    if (root.matches && root.matches(".staff[data-staff]:not([data-rendered])")) list.push(root);
+    if (root.querySelectorAll) list.push(...root.querySelectorAll(".staff[data-staff]:not([data-rendered])"));
+    return list;
+  }
+
+  function hydrate(root) {
+    const list = root ? pending(root) : [];
+    if (!list.length) return Promise.resolve();
+    if (_ready) {
+      list.forEach(drawPlaceholder);
+      return Promise.resolve();
+    }
+    return load().then(() => hydrate(root), () => pending(root).forEach(showFallback));
+  }
+
+  function autoHydrate(root) {
+    hydrate(root);
+    if (typeof global.MutationObserver !== "function") return null;
+    const obs = new global.MutationObserver(() => { hydrate(root); });
+    obs.observe(root, { childList: true, subtree: true });
+    return obs;
+  }
+
+  function staff(spec) {
+    const wrap = document.createElement("div");
+    wrap.innerHTML = staffHTML(spec);
+    const el = wrap.firstChild;
+    hydrate(el);
+    return el;
   }
 
   // Read-only one-octave piano keyboard (C4–C5) with specified MIDI keys lit.
@@ -278,7 +462,7 @@
     });
 
     BLACK.forEach(({ midi, xi }) => {
-      const x = r(PAD + xi * W - BW / 2);
+      const x = Number((PAD + xi * W - BW / 2).toFixed(2));
       const fill = lit.has(midi) ? "var(--accent)" : "var(--ink)";
       parts.push(`<rect x="${x}" y="${PAD}" width="${BW}" height="${BH}" rx="2" fill="${fill}"/>`);
     });
@@ -289,15 +473,9 @@
       + parts.join("") + `</svg>`;
   }
 
-  function staff(spec) {
-    const wrap = document.createElement("div");
-    wrap.innerHTML = staffHTML(spec).trim();
-    return wrap.firstChild;
-  }
-
   const api = {
-    staff, staffHTML, describe, keyboardHTML,
-    yForNote, yForP, diatonic, CLEFS, svgEl,
+    staff, staffHTML, describe, hydrate, autoHydrate, load, isReady, render,
+    noteName, keyboardHTML,
   };
 
   global.MTT = global.MTT || {};

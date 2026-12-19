@@ -37,6 +37,7 @@
     components.ensureLiveRegion();
 
     const main = doc.getElementById("main");
+    global.MTT.notation.autoHydrate(main);
     const navButtons = [...doc.querySelectorAll("header.appbar [data-tab]")];
     const libraryToggle = doc.getElementById("library-toggle");
     const libraryMenu = doc.getElementById("library-menu");
@@ -52,6 +53,7 @@
     });
 
     const gist = global.MTT.gist || null;
+    const midi = opts.midi || global.MTT.midiInput;
 
     const ctx = {
       store,
@@ -65,6 +67,7 @@
       storage: global.MTT.storage,
       persist,
       gist,
+      midi,
       rng: global.MTT.rng,
       router,
       C: components,
@@ -226,6 +229,63 @@
       sessionLengthSelect.addEventListener("change", () => {
         store.setSetting("sessionLength", parseInt(sessionLengthSelect.value, 10));
       });
+    }
+
+    wireMidi();
+    function wireMidi() {
+      const row = doc.getElementById("midi-row");
+      const toggle = doc.getElementById("midi-toggle");
+      const status = doc.getElementById("midi-status");
+      if (!row || !toggle || !status || !midi.isAvailable()) return;
+      row.hidden = false;
+      let inputNames = "";
+      let played = "";
+      let error = "";
+
+      const setStatus = (text) => {
+        status.hidden = !text;
+        if (status.textContent !== text) status.textContent = text;
+      };
+      const renderStatus = () => {
+        if (error) return setStatus(error);
+        if (!midi.isConnected()) return setStatus("");
+        setStatus((inputNames || "No MIDI inputs found") + (played ? " · " + played : ""));
+      };
+      const render = () => {
+        const connected = midi.isConnected();
+        toggle.textContent = connected ? "Disconnect" : "Connect";
+        toggle.setAttribute("aria-label", connected ? "Disconnect MIDI keyboard" : "Connect a MIDI keyboard");
+        renderStatus();
+      };
+      midi.subscribe((e) => {
+        if (e.type === "inputs") {
+          inputNames = e.inputs.map((i) => i.name).join(", ");
+          render();
+        } else if (e.type === "noteon") {
+          played = midi.held().map((n) => global.MTT.audioInput.midiToName(n)).join(" ");
+          renderStatus();
+        }
+      });
+
+      const connect = () => {
+        error = "";
+        return midi.connect().then(render, (err) => {
+          store.setSetting("midi", false);
+          error = "Could not connect: " + (err && err.message ? err.message : "MIDI access was refused.");
+          render();
+        });
+      };
+      toggle.addEventListener("click", () => {
+        if (midi.isConnected()) {
+          midi.disconnect();
+          store.setSetting("midi", false);
+          render();
+        } else {
+          store.setSetting("midi", true);
+          connect();
+        }
+      });
+      if (store.settings().midi) connect();
     }
 
     // Theme toggle (cycles light -> dark -> system; system follows the OS).
