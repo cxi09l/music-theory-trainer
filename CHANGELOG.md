@@ -2,6 +2,17 @@
 
 ## Unreleased
 
+- At Grades 4 and 5, extract sets can offer short notated bars as answer
+  choices, as the music-in-context questions on the written paper do. New
+  parts ask which bar sounds exactly the same as a bar of the extract
+  (rewritten in another clef, sometimes with a note spelled another way),
+  which bar is a bar written an octave higher or lower, and which shows a
+  bar's rhythm at twice or half its note values. Number keys pick a
+  notated choice, screen readers read each one as a description of its
+  notes, and a missed answer is named by its number. Mock papers sat before
+  this change no longer rebuild the same extract from their seed; their
+  review shows the marks and answers given.
+
 - Extract sets print eight bars of phrase-shaped music, in two systems of
   four, as the sample papers do. A first phrase comes to rest away from the
   key note in bar 4 and a second answers it, often opening the same way, over

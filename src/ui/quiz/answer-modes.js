@@ -41,6 +41,8 @@
  * @typedef {HTMLButtonElement & { _choice?: string }} ChoiceButton
  */
 
+import N from "../../notation.js";
+
 const modes = [];
 
 function register(mode) {
@@ -57,9 +59,7 @@ function byId(id) {
   return modes.find(function (mode) { return mode.id === id; }) || null;
 }
 
-function stripTags(html) {
-  return String(html).replace(/<[^>]*>/g, "").replace(/\s+/g, " ").trim();
-}
+const stripTags = N.plainText;
 
 const IDK_TEXT = "(said I don't know)";
 
@@ -111,11 +111,18 @@ function choiceControls(view, C, choices, onPick) {
   return { buttons, idkBtn };
 }
 
+// A notated answer is named by its number, since its button is marked.
+function answerName(answer, choices) {
+  const at = choices ? choices.indexOf(answer) : -1;
+  return at >= 0 && N.isStaffHTML(answer) ? `choice ${at + 1}` : answer;
+}
+
 // Reveal wording for a picked answer that was wrong, or for "I don't know".
-function missVerdict(kind, answer) {
+function missVerdict(kind, answer, choices) {
+  const named = answerName(answer, choices);
   return kind === "wrong"
-    ? `<span class="no">✗ Not quite</span> - the answer is <b>${answer}</b>.`
-    : `<span class="idk-label">The answer is <b>${answer}</b>.</span>`;
+    ? `<span class="no">✗ Not quite</span> - the answer is <b>${named}</b>.`
+    : `<span class="idk-label">The answer is <b>${named}</b>.</span>`;
 }
 
 const api = { register, forQuestion, byId, stripTags, choiceButtons, numberKeys, choiceControls, missVerdict, IDK_TEXT };

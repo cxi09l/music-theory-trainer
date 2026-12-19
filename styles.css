@@ -322,6 +322,8 @@ main { max-width: var(--maxw); margin: 0 auto; padding: clamp(18px, 3.5vw, 40px)
   background: var(--bg-2); color: var(--ink-soft); font-size: .78rem; font-weight: 700;
   font-variant-numeric: tabular-nums;
 }
+.choice > .staff { flex: 0 1 auto; }
+.choice > .staff[data-staff]:not([data-rendered]) { min-height: 96px; min-width: 160px; }
 .choice.correct .choice-key { background: var(--good); color: #fff; }
 .choice.wrong .choice-key { background: var(--bad); color: #fff; }
 
@@ -905,6 +907,7 @@ footer.note { text-align: center; color: var(--ink-faint); font-size: .82rem; pa
 .mock-item-prompt { margin-bottom: 8px; }
 .mock-part { margin: 6px 0; }
 .mock-part-ask, .mock-part-answer { margin: 4px 0; }
+.mock-part-answer .staff { display: inline-block; vertical-align: middle; }
 .mock-part.ok .mock-part-answer > span:first-child { color: var(--good); font-weight: 700; }
 .mock-part.bad .mock-part-answer > span:first-child { color: var(--bad); font-weight: 700; }
 .mock-study { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 8px; }

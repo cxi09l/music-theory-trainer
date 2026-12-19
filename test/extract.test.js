@@ -28,7 +28,13 @@ function joinStave(parts) {
   return out;
 }
 
+const built = new Map();
 function sets(grade) {
+  if (!built.has(grade)) built.set(grade, buildSets(grade));
+  return built.get(grade);
+}
+
+function buildSets(grade) {
   const id = `analysis.extract.g${grade}`;
   const topic = families(content.grades).find((f) => f.id === id).topic;
   const r = rng.create(`extract-${grade}`);
@@ -354,6 +360,64 @@ describe.each([1, 2, 3, 4, 5])("Grade %i extract sets", (grade) => {
         }
         const sign = /marked (\w+)\?/.exec(p.prompt);
         if (sign) expect(signs.some((s) => s.name === sign[1]), sign[1]).toBe(true);
+      });
+    });
+  });
+});
+
+describe("notated choices", () => {
+  const NOTATED = ["same-sound", "octave", "scaled-rhythm"];
+  const sound = (notes, shift = 0) => notes.map((c) => `${head(c).rest ? "r" : midi(head(c)) + shift}`).join(" ");
+  const ticks = (notes, factor = 1) => notes.map((c) => RM.valueTicks(head(c).duration, head(c).dots) * factor).join(" ");
+  const onlyStaff = (html) => {
+    const specs = staffSpecsIn(html);
+    expect(specs).toHaveLength(1);
+    return specs[0].notes;
+  };
+
+  it.each([1, 2, 3])("are not asked at Grade %i", (grade) => {
+    sets(grade).forEach(({ q }) => q.extract.parts.forEach((p) => expect(NOTATED).not.toContain(p.kind)));
+  });
+
+  describe.each([4, 5])("at Grade %i", (grade) => {
+    const all = sets(grade);
+    const asked = all.flatMap(({ q, spec }) => q.extract.parts.filter((p) => NOTATED.includes(p.kind)).map((p) => ({ p, spec })));
+
+    it("ask every kind, one per set at most for the bar rewrites", () => {
+      NOTATED.forEach((kind) => expect(asked.some(({ p }) => p.kind === kind), kind).toBe(true));
+      all.forEach(({ q }) => {
+        expect(q.extract.parts.filter((p) => p.kind === "same-sound" || p.kind === "octave").length).toBeLessThanOrEqual(1);
+      });
+    });
+
+    it("hold exactly one choice that does what the part asks of the bar it names", () => {
+      asked.forEach(({ p, spec }) => {
+        const b = Number(/bar (\d+) of the/.exec(p.prompt)[1]);
+        const score = bars(spec)[b - 1].map((i) => spec.notes[i]);
+        const scaled = /every note value (doubled|halved)/.exec(p.prompt);
+        const octave = /an octave (higher|lower)/.exec(p.prompt);
+        let right;
+        if (p.kind === "same-sound") right = (notes) => sound(notes) === sound(score) && ticks(notes) === ticks(score);
+        else if (p.kind === "octave") {
+          const shift = octave[1] === "higher" ? 12 : -12;
+          right = (notes) => sound(notes) === sound(score, shift) && ticks(notes) === ticks(score);
+        } else {
+          right = (notes) => sound(notes) === sound(score) && ticks(notes) === ticks(score, scaled[1] === "doubled" ? 2 : 0.5);
+        }
+        expect(p.choices.length).toBeGreaterThanOrEqual(3);
+        expect(p.choices.filter((c) => right(onlyStaff(c))), p.prompt).toEqual([p.answer]);
+      });
+    });
+
+    it("write the bar a new way: another clef for the same sound, the grade's clefs and values throughout", () => {
+      asked.forEach(({ p, spec }) => {
+        if (p.kind === "same-sound") expect(staffSpecsIn(p.answer)[0].clef).not.toBe(spec.clef);
+        p.choices.forEach((c) => {
+          const s = staffSpecsIn(c)[0];
+          expect(SCOPE[grade].clefs).toContain(s.clef);
+          expect(s.timeSignature).toBeUndefined();
+          s.notes.forEach((n) => expect(SCOPE[grade][head(n).rest ? "rests" : "noteValues"]).toContain(RM.valueName(head(n))));
+        });
       });
     });
   });

@@ -6,6 +6,8 @@
  *
  * A question either offers `choices` with one `answer`, or carries
  * `extract.parts`, several such questions on the one extract its prompt shows.
+ * A choice is HTML: text, or a staff placeholder (notation.js staffHTML)
+ * whose label is how it reads as text.
  *
  * Validation runs in three places:
  *   1. Tests assert the whole curriculum and large samples of generated
