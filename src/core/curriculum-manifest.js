@@ -135,8 +135,10 @@ const MANIFEST = Object.freeze([
     strand: "keys",
     objective: "Construct a major scale from its step pattern",
     requiredTaskForms: ["construct"],
-    status: "planned",
-    trackingIssue: 70,
+    implementations: [
+      family("keys.scale.construct.major.g1", "construct"),
+    ],
+    status: "implemented",
   }),
   objective({
     id: "keys.signatures.g1",
@@ -246,8 +248,10 @@ const MANIFEST = Object.freeze([
     objective: "Construct the harmonic minor scale",
     requiredTaskForms: ["construct"],
     prerequisiteIds: ["keys.major-scale-pattern.g1", "keys.signatures.g1"],
-    status: "planned",
-    trackingIssue: 70,
+    implementations: [
+      family("keys.scale.construct.harmonic-minor.g2", "construct"),
+    ],
+    status: "implemented",
   }),
   objective({
     id: "keys.relative.g2",
@@ -387,9 +391,9 @@ const MANIFEST = Object.freeze([
     implementations: [
       family("keys.signature.major.g3", "recognise"),
       family("keys.signature.minor.g3", "recognise"),
+      family("keys.signature.construct.g3", "construct"),
     ],
-    status: "partial",
-    trackingIssue: 70,
+    status: "implemented",
   }),
   objective({
     id: "keys.degree-numbers.g3",
@@ -476,9 +480,11 @@ const MANIFEST = Object.freeze([
     objective: "Calculate and write octave transpositions",
     requiredTaskForms: ["calculate", "transcribe"],
     prerequisiteIds: ["notation.ledger-lines.g2"],
-    implementations: [family("notation.transpose.octave", "calculate")],
-    status: "partial",
-    trackingIssue: 70,
+    implementations: [
+      family("notation.transpose.octave", "calculate"),
+      family("notation.rewrite.octave.g3", "transcribe"),
+    ],
+    status: "implemented",
   }),
   objective({
     id: "terminology.performance.g3",
@@ -528,9 +534,11 @@ const MANIFEST = Object.freeze([
     objective: "Recognise and write stage-four key signatures",
     requiredTaskForms: ["recognise", "construct"],
     prerequisiteIds: ["keys.signatures.g3"],
-    implementations: [family("keys.signature.g4", "recognise")],
-    status: "partial",
-    trackingIssue: 70,
+    implementations: [
+      family("keys.signature.g4", "recognise"),
+      family("keys.signature.construct.g4", "construct"),
+    ],
+    status: "implemented",
   }),
   objective({
     id: "notation.alto-clef.g4",
@@ -540,9 +548,11 @@ const MANIFEST = Object.freeze([
     objective: "Read and place notes in the alto clef",
     requiredTaskForms: ["recognise", "construct"],
     prerequisiteIds: ["notation.staff-pitch.g1"],
-    implementations: [family("notation.clef.alto", "recognise")],
-    status: "partial",
-    trackingIssue: 70,
+    implementations: [
+      family("notation.clef.alto", "recognise"),
+      family("notation.note.construct.alto", "construct"),
+    ],
+    status: "implemented",
   }),
   objective({
     id: "notation.clef-transposition.g4",
@@ -552,8 +562,10 @@ const MANIFEST = Object.freeze([
     objective: "Rewrite pitches between treble, bass, and alto clefs",
     requiredTaskForms: ["transcribe"],
     prerequisiteIds: ["notation.octave-transposition.g3", "notation.alto-clef.g4"],
-    status: "planned",
-    trackingIssue: 70,
+    implementations: [
+      family("notation.rewrite.clef.g4", "transcribe"),
+    ],
+    status: "implemented",
   }),
   objective({
     id: "notation.enharmonics.g4",
@@ -563,9 +575,11 @@ const MANIFEST = Object.freeze([
     objective: "Resolve, write, and cancel double accidentals and enharmonic spellings",
     requiredTaskForms: ["calculate", "construct"],
     prerequisiteIds: ["notation.accidentals.g1"],
-    implementations: [family("notation.enharmonic.double-accidentals", "calculate")],
-    status: "partial",
-    trackingIssue: 70,
+    implementations: [
+      family("notation.enharmonic.double-accidentals", "calculate"),
+      family("notation.enharmonic.construct", "construct"),
+    ],
+    status: "implemented",
   }),
   objective({
     id: "rhythm.extended-values.g4",
@@ -619,9 +633,11 @@ const MANIFEST = Object.freeze([
     objective: "Identify and construct triads and chords on the primary degrees",
     requiredTaskForms: ["recognise", "construct"],
     prerequisiteIds: ["harmony.tonic-triads.g2", "keys.scale-degree-functions.g4"],
-    implementations: [family("harmony.primary-triads.function", "recognise")],
-    status: "partial",
-    trackingIssue: 70,
+    implementations: [
+      family("harmony.primary-triads.function", "recognise"),
+      family("harmony.primary-triads.construct", "construct"),
+    ],
+    status: "implemented",
   }),
   objective({
     id: "terminology.ornaments.g4",
@@ -677,9 +693,11 @@ const MANIFEST = Object.freeze([
     objective: "Identify and write stage-five keys",
     requiredTaskForms: ["recognise", "construct"],
     prerequisiteIds: ["keys.signatures.g4"],
-    implementations: [family("keys.identify.g5", "recognise")],
-    status: "partial",
-    trackingIssue: 70,
+    implementations: [
+      family("keys.identify.g5", "recognise"),
+      family("keys.signature.construct.g5", "construct"),
+    ],
+    status: "implemented",
   }),
   objective({
     id: "intervals.complete.g5",
@@ -705,9 +723,11 @@ const MANIFEST = Object.freeze([
     objective: "Identify and construct primary triads in inversion",
     requiredTaskForms: ["calculate", "construct"],
     prerequisiteIds: ["harmony.primary-triads.g4", "intervals.quality.g4"],
-    implementations: [family("harmony.chord.function-inversion", "calculate")],
-    status: "partial",
-    trackingIssue: 70,
+    implementations: [
+      family("harmony.chord.function-inversion", "calculate"),
+      family("harmony.chord.construct-inversion", "construct"),
+    ],
+    status: "implemented",
   }),
   objective({
     id: "harmony.cadences.g5",
@@ -745,9 +765,9 @@ const MANIFEST = Object.freeze([
     implementations: [
       family("notation.clefs.four", "recognise"),
       family("notation.clefs.octave-rewrite", "recognise"),
+      family("notation.rewrite.clef.g5", "transcribe"),
     ],
-    status: "partial",
-    trackingIssue: 70,
+    status: "implemented",
   }),
   objective({
     id: "notation.transposition.g5",
@@ -760,9 +780,9 @@ const MANIFEST = Object.freeze([
     implementations: [
       family("notation.transpose.instrument", "calculate"),
       family("notation.transpose.interval", "calculate"),
+      family("notation.transpose.melody", "transcribe"),
     ],
-    status: "partial",
-    trackingIssue: 70,
+    status: "implemented",
   }),
   objective({
     id: "terminology.performance.g5",

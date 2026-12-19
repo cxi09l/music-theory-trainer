@@ -36,7 +36,7 @@ describe("Grade 1-4 key signatures are also read from the staff", () => {
 
 describe("Grade 3 octave transposition", () => {
   it("compares a bass-clef rewrite with its treble original", () => {
-    const qs = sample("g3-notation", 200, (q) => q.prompt.includes("rewritten in the bass clef"));
+    const qs = sample("g3-notation", 300, (q) => q.prompt.includes("rewritten in the bass clef"));
     expect(qs.length).toBeGreaterThan(30);
     for (const q of qs) {
       const [treble, bass] = staves(q.prompt);

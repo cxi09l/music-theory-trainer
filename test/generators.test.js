@@ -137,6 +137,7 @@ describe("content generators - property/smoke tests", () => {
     const r = rng.create("enharm-prompt");
     for (let i = 0; i < 300; i++) {
       const q = topic.questions(r);
+      if (q.buildTask) continue;
       const prompt = /<b>([^<]+)<\/b>\?$/.exec(q.prompt)[1];
       for (const c of q.choices) if (c !== q.answer) expect(music.sameSound(c, prompt)).toBe(false);
     }

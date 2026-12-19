@@ -34,6 +34,7 @@ import buildTasks from "./build-tasks.js";
 import notationGenerators from "./generators/notation.js";
 import rhythmGenerators from "./generators/rhythm.js";
 import rhythmBuild from "./generators/rhythm-build.js";
+import pitchBuild from "./generators/pitch-build.js";
 import keysGenerators from "./generators/keys.js";
 import intervalsGenerators from "./generators/intervals.js";
 import terminologyGenerators from "./generators/terminology.js";
@@ -43,6 +44,8 @@ const { Q, QM } = helpers;
 const { buildNoteQuestion, buildTonicTriadQuestion, buildIntervalAboveQuestion,
   buildHarmonicSeventhQuestion, buildDominantSeventhQuestion } = buildTasks;
 const { barlinesQuestion, beamingQuestion, completeBarQuestion, tupletBuildQuestion } = rhythmBuild;
+const { keySignatureBuildQuestion, rewriteMelodyQuestion, transposeMelodyQuestion, scaleBuildQuestion,
+  triadBuildQuestion, enharmonicBuildQuestion } = pitchBuild;
 const SCOPE = curriculum.WRITTEN_SCOPE;
 const { SIGNS } = signsData;
 const { readNotesQuestion, altoClefQuestion, enharmonicQuestion, octaveTransposeQuestion,
@@ -108,7 +111,8 @@ const grades = [
           Q("keys.signature.g1", "Recognise Grade 1 key signatures", "keys", "recognise", 1, (rng) => keySigSubset(rng, SCOPE[1].majorKeys)),
           Q("intervals.number.g1", "Count intervals by number", "intervals", "calculate", 1, (rng) => intervalNumberQuestion(rng, SCOPE[1].majorKeys)),
           Q("keys.degree-number.g1", "Number the degrees of Grade 1 scales", "keys", "recognise", 1, (rng) => degreeNumberQuestion(rng, SCOPE[1].majorKeys)),
-        ], (rng) => { const r = rng.next(); return r < 0.4 ? 0 : r < 0.7 ? 1 : 2; }),
+          Q("keys.scale.construct.major.g1", "Write major scales with accidentals", "keys", "construct", 1, (rng) => scaleBuildQuestion(rng, SCOPE[1].majorKeys.filter((k) => k !== "C"), "major", SCOPE[1].clefs)),
+        ], (rng) => { const r = rng.next(); return r < 0.3 ? 0 : r < 0.55 ? 1 : r < 0.75 ? 2 : 3; }),
       },
       {
         id: "g1-time", title: "Time signatures & beats",
@@ -153,7 +157,8 @@ const grades = [
           Q("keys.signature.minor.g2", "Recognise Grade 2 minor key signatures", "keys", "recognise", 2, (rng) => keySigSubset(rng, SCOPE[2].minorKeys, "minor")),
           Q("keys.relative.g2", "Pair relative major and minor keys", "keys", "recognise", 2, (rng) => relativeKeyQuestion(rng, SCOPE[2].minorKeys.map(M.relativeMajorOf))),
           Q("keys.degree-number.g2", "Number the degrees of Grade 2 scales", "keys", "recognise", 2, (rng) => degreeNumberQuestion(rng, SCOPE[2].added.majorKeys, SCOPE[2].added.minorKeys)),
-        ], (rng) => { const r = rng.next(); return r < 0.35 ? 0 : r < 0.55 ? 1 : r < 0.75 ? 2 : 3; }),
+          Q("keys.scale.construct.harmonic-minor.g2", "Write harmonic minor scales with accidentals", "keys", "construct", 2, (rng) => scaleBuildQuestion(rng, SCOPE[2].minorKeys, "harmonicMinor", SCOPE[2].clefs)),
+        ], (rng) => { const r = rng.next(); return r < 0.3 ? 0 : r < 0.47 ? 1 : r < 0.64 ? 2 : r < 0.8 ? 3 : 4; }),
       },
       {
         id: "g2-time", title: "Minim-beat & quaver-beat metres, and triplets",
@@ -221,7 +226,8 @@ const grades = [
           Q("keys.degree-number.g3", "Number the degrees of Grade 3 scales", "keys", "recognise", 3, (rng) => degreeNumberQuestion(rng, SCOPE[3].added.majorKeys, SCOPE[3].added.minorKeys)),
           Q("harmony.tonic-triad.identify.g3", "Identify Grade 3 tonic triads", "harmony", "recognise", 3, (rng) => tonicTriadQuestion(rng, SCOPE[3].added.majorKeys, SCOPE[3].added.minorKeys)),
           Q("harmony.tonic-triad.construct.g3", "Construct Grade 3 tonic triads", "harmony", "construct", 3, (rng) => buildTonicTriadQuestion(rng, SCOPE[3].added.majorKeys, SCOPE[3].added.minorKeys)),
-        ], (rng) => { const r = rng.next(); return r < 0.3 ? 0 : r < 0.6 ? 1 : r < 0.75 ? 2 : r < 0.88 ? 3 : 4; }),
+          Q("keys.signature.construct.g3", "Write Grade 3 key signatures", "keys", "construct", 3, (rng) => keySignatureBuildQuestion(rng, 3)),
+        ], (rng) => { const r = rng.next(); return r < 0.24 ? 0 : r < 0.48 ? 1 : r < 0.62 ? 2 : r < 0.74 ? 3 : r < 0.84 ? 4 : 5; }),
       },
       {
         id: "g3-compound", title: "Simple & compound time",
@@ -252,7 +258,8 @@ const grades = [
         questions: QM([
           Q("rhythm.note-values.demisemiquaver", "Relate demisemiquaver values", "rhythm", "calculate", 3, (rng) => noteValueQuestion(rng, VALUE_PAIRS_DEMI)),
           Q("notation.transpose.octave", "Transpose notation by an octave", "notation", "calculate", 3, octaveTransposeQuestion),
-        ], (rng) => rng.bool() ? 0 : 1),
+          Q("notation.rewrite.octave.g3", "Rewrite a melody an octave away in the other clef", "notation", "transcribe", 3, (rng) => rewriteMelodyQuestion(rng, 3)),
+        ], (rng) => rng.int(0, 2)),
       },
       {
         id: "g3-terms", title: "Terms & signs",
@@ -286,20 +293,30 @@ const grades = [
         id: "g4-key-signatures", title: "Keys up to 5 sharps and flats",
         why: "Key signatures aren't arbitrary - they fall straight out of the circle of fifths. Each step clockwise adds one sharp, each step anticlockwise adds one flat, always in a fixed order (FCGDAEB / BEADGCF). That order isn't arbitrary either: each new sharp is a 5th above the previous one (F♯→C♯→G♯→...), and each new flat a 5th below (B♭→E♭→A♭→...). The same interval that generates the keys generates their accidentals.",
         what: "<p>This level covers all major and minor keys up to five sharps and five flats, in both clefs, plus harmonic and melodic minor forms.</p>",
-        questions: Q("keys.signature.g4", "Recognise Grade 4 key signatures", "keys", "recognise", 4, keySignatureQuestion),
+        questions: QM([
+          Q("keys.signature.g4", "Recognise Grade 4 key signatures", "keys", "recognise", 4, keySignatureQuestion),
+          Q("keys.signature.construct.g4", "Write Grade 4 key signatures", "keys", "construct", 4, (rng) => keySignatureBuildQuestion(rng, 4)),
+        ], (rng) => rng.bool(0.6) ? 0 : 1),
       },
       {
         id: "g4-alto-clef", title: "The alto (C) clef", domain: "History",
         why: "The viola's range sits between the treble and bass staves, so either of those clefs would need many ledger lines. The alto clef puts middle C on the middle line, which keeps most viola notes on the staff.",
         history: "The clef sign is a stylised letter C. Medieval scribes fixed the pitch of a staff by writing a letter on one of its lines; the treble clef is a stylised G and the bass clef an F. The C clef could sit on different lines for different voices, which is why alto and tenor versions both survive.",
         what: "<p>The alto clef is a <b>C clef</b>: its centre marks <b>middle C (C4)</b>, which sits on the <b>middle line</b>. From there, read up and down in line/space steps just like any clef. The lines from bottom to top are <b>F A C E G</b>; the spaces are <b>G B D F</b>.</p>",
-        questions: Q("notation.clef.alto", "Read the alto clef", "notation", "recognise", 4, altoClefQuestion),
+        questions: QM([
+          Q("notation.clef.alto", "Read the alto clef", "notation", "recognise", 4, altoClefQuestion),
+          Q("notation.note.construct.alto", "Place notes in the alto clef", "notation", "construct", 4, (rng) => buildNoteQuestion(rng, "alto")),
+          Q("notation.rewrite.clef.g4", "Rewrite a melody in or out of the alto clef", "notation", "transcribe", 4, (rng) => rewriteMelodyQuestion(rng, 4)),
+        ], (rng) => { const r = rng.next(); return r < 0.45 ? 0 : r < 0.7 ? 1 : 2; }),
       },
       {
         id: "g4-double-acc", title: "Double sharps/flats & enharmonics",
         why: "Double accidentals keep spelling consistent inside a key - the leading note of G# minor is F𝄪, not G, because every scale needs one of each letter name.",
         what: `<p>A <b>double sharp</b> ${N.glyphBeside("double sharp")} raises a note two semitones; a <b>double flat</b> ${N.glyphBeside("double flat")} lowers it two. Two notes that sound identical but are spelled differently - like F𝄪 and G, or G♯ and A♭ - are <b>enharmonic equivalents</b>. Which spelling you use depends on the key and the musical direction.</p>`,
-        questions: Q("notation.enharmonic.double-accidentals", "Resolve double accidentals and enharmonics", "notation", "calculate", 4, enharmonicQuestion),
+        questions: QM([
+          Q("notation.enharmonic.double-accidentals", "Resolve double accidentals and enharmonics", "notation", "calculate", 4, enharmonicQuestion),
+          Q("notation.enharmonic.construct", "Respell notes enharmonically", "notation", "construct", 4, enharmonicBuildQuestion),
+        ], (rng) => rng.bool(0.6) ? 0 : 1),
       },
       {
         id: "g4-time", title: "Time, duplets, double dots & the breve",
@@ -320,7 +337,10 @@ const grades = [
         id: "g4-triads", title: "Tonic, subdominant & dominant triads",
         why: "I, IV and V between them contain all seven notes of the scale - which is why so much music is built from just these three chords.",
         what: "<p>A <b>triad</b> stacks two 3rds: a root, a 3rd and a 5th, all in <b>root position</b>. The three primary triads are built on the <b>tonic (I)</b>, <b>subdominant (IV)</b> and <b>dominant (V)</b>. In a minor key they come from the harmonic minor: <b>i</b> and <b>iv</b> are minor, but <b>V</b> is major because of the raised 7th (E-G♯-B in A minor). Inversions of these chords are a Grade 5 topic.</p>",
-        questions: Q("harmony.primary-triads.function", "Identify primary-triad functions", "harmony", "recognise", 4, triadFunctionQuestion),
+        questions: QM([
+          Q("harmony.primary-triads.function", "Identify primary-triad functions", "harmony", "recognise", 4, triadFunctionQuestion),
+          Q("harmony.primary-triads.construct", "Write primary triads", "harmony", "construct", 4, (rng) => triadBuildQuestion(rng, 4)),
+        ], (rng) => rng.bool(0.6) ? 0 : 1),
       },
       {
         id: "g4-ornaments", title: "Ornaments", domain: "History",
@@ -352,7 +372,10 @@ const grades = [
         id: "g5-key-id", title: "All keys & key identification",
         why: "A key signature lists exactly the notes the key needs, so the key can be read off it. In a sharp key the last sharp is the leading note, a semitone below the major tonic; with two or more flats, the second-to-last flat names the major key. Each signature also stands for a minor key, a minor 3rd below its relative major.",
         what: "<p>All major and minor keys up to <b>six</b> sharps and flats. Recognise a key from its signature, and give the signature of any named key. A minor key borrows the signature of its relative major (a minor 3rd above).</p>",
-        questions: Q("keys.identify.g5", "Identify all Grade 5 keys", "keys", "recognise", 5, keyIdQuestion),
+        questions: QM([
+          Q("keys.identify.g5", "Identify all Grade 5 keys", "keys", "recognise", 5, keyIdQuestion),
+          Q("keys.signature.construct.g5", "Write Grade 5 key signatures", "keys", "construct", 5, (rng) => keySignatureBuildQuestion(rng, 5)),
+        ], (rng) => rng.bool(0.6) ? 0 : 1),
       },
       {
         id: "g5-intervals", title: "All intervals, compound & inverted",
@@ -376,7 +399,8 @@ const grades = [
           Q("harmony.cadence.identify", "Identify cadence types", "harmony", "recognise", 5, g5CadenceQuestion),
           Q("harmony.cadence.choose-chords", "Choose chords at cadence points", "harmony", "calculate", 5, cadenceHarmonyQuestion),
           Q("harmony.cadence.interrupted", "Recognise the interrupted cadence (beyond Grade 5)", "harmony", "recognise", 5, interruptedCadenceQuestion),
-        ], (rng) => { const r = rng.next(); return r < 0.23 ? 0 : r < 0.5 ? 1 : r < 0.73 ? 2 : r < 0.92 ? 3 : 4; }),
+          Q("harmony.chord.construct-inversion", "Write chords in root position and inversion", "harmony", "construct", 5, (rng) => triadBuildQuestion(rng, 5)),
+        ], (rng) => { const r = rng.next(); return r < 0.18 ? 0 : r < 0.4 ? 1 : r < 0.6 ? 2 : r < 0.76 ? 3 : r < 0.84 ? 4 : 5; }),
       },
       {
         id: "g5-ornaments", title: "Ornament signs", domain: "History",
@@ -392,7 +416,8 @@ const grades = [
         questions: QM([
           Q("notation.clefs.four", "Read treble, bass, alto and tenor clefs", "notation", "recognise", 5, fourClefQuestion),
           Q("notation.clefs.octave-rewrite", "Recognise a melody rewritten in another clef", "notation", "recognise", 5, clefRewriteQuestion),
-        ], (rng) => rng.bool(0.6) ? 0 : 1),
+          Q("notation.rewrite.clef.g5", "Rewrite a melody in or out of the tenor clef", "notation", "transcribe", 5, (rng) => rewriteMelodyQuestion(rng, 5)),
+        ], (rng) => { const r = rng.next(); return r < 0.45 ? 0 : r < 0.7 ? 1 : 2; }),
       },
       {
         id: "g5-transposition", title: "Transposition", domain: "History",
@@ -402,7 +427,8 @@ const grades = [
         questions: QM([
           Q("notation.transpose.instrument", "Transpose for common instruments", "notation", "calculate", 5, transposeInstrumentQuestion),
           Q("notation.transpose.interval", "Transpose notes by a named interval", "notation", "calculate", 5, transposeIntervalQuestion),
-        ], (rng) => rng.bool() ? 0 : 1),
+          Q("notation.transpose.melody", "Rewrite a melody for a transposing instrument", "notation", "transcribe", 5, transposeMelodyQuestion),
+        ], (rng) => rng.int(0, 2)),
       },
       {
         id: "g5-terms", title: "Foreign terms & signs",

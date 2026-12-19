@@ -20,8 +20,11 @@
  *   load() / isReady()     -> VexFlow loading
  *   render(host, spec)     -> draw synchronously (needs isReady()); returns
  *                             { svg, width, height, heads, columnX, topY,
- *                               diatonicAt, yForDiatonic }
+ *                               signHeads, signX, diatonicAt, yForDiatonic }
  *                             for the first stave, in viewBox units
+ *   keySignatureNotes(sig, clef) -> the signature's signs at their standard
+ *                             places, in writing order
+ *   middleLine(clef)       -> the middle line's diatonic step
  *   noteName(note)         -> "F#4"
  *   isDynamicLetters(text) -> true for p, mf, sfz...; false for words
  *   keyboardHTML(midiSet)  -> read-only one-octave keyboard SVG
@@ -48,7 +51,8 @@
  *   slurs?: number[][], hairpins?: Array<[number, number, "cresc"|"dim"]>,
  *   ottava?: number[][], pedal?: number[][],
  *   voltas?: Array<[number, number, string, boolean?]>,
- *   barStyles?: Object<number, string>, startBar?: string, endBar?: string }} StaffSpec
+ *   barStyles?: Object<number, string>, startBar?: string, endBar?: string,
+ *   signature?: StaffNote[], signatureRoom?: number }} StaffSpec
  * `voices` puts two voices on one stave (first stems up). `beams` ([first,
  * last] column indices, inclusive), `tuplets` ([first, last, notesOccupied?])
  * and `barlines` (a bar line after each listed column) index the first voice.
@@ -58,7 +62,9 @@
  * Slurs, hairpins, ottava lines, pedal brackets and voltas ([first, last,
  * label, open?]) span first-voice columns. `barStyles` styles the bar line
  * after a column, `startBar`/`endBar` the stave's own ends: "repeat-begin",
- * "repeat-end", "double" or "final".
+ * "repeat-end", "double" or "final". `signature` draws a key signature sign by
+ * sign at the given places (a learner's attempt, right or wrong) in place of
+ * `keySignature`, with room for at least `signatureRoom` signs.
  *
  * `glyph` draws one SMuFL sign from the Bravura font that VexFlow registers,
  * so the font arrives with the first hydrate that finds a glyph. Until then
@@ -364,8 +370,35 @@ function load() {
 // --- Drawing -------------------------------------------------------------
 
 function topLine(clef) { return M.diatonic(TOP_LINE[clef]); }
+function middleLine(clef) { return topLine(clef || "treble") - 4; }
 
 function vfKey(n) { return n.letter.toLowerCase() + ACC_KEY[String(n.accidental)] + "/" + n.octave; }
+
+// Where each sign of a key signature sits, in stave spaces below the top
+// line, in the order the signs are written. These are VexFlow's own tables,
+// so a signature the learner writes is judged against the one it engraves:
+// the other clefs shift the treble pattern, and tenor-clef sharps start low
+// to keep the sharps inside the stave.
+const SIG_LINES = { sharp: [0, 1.5, -0.5, 1, 2.5, 0.5, 2], flat: [2, 0.5, 2.5, 1, 3, 1.5, 3.5] };
+const SIG_SHIFT = { treble: 0, alto: 0.5, bass: 1, tenor: -0.5 };
+const TENOR_SHARP_LINES = [3, 1, 2.5, 0.5, 2, 0, 1.5];
+const SIG_STEP = 11; // horizontal room for one sign, in VexFlow units
+const SIG_CODE = { 1: "\uE262", "-1": "\uE260", 0: "\uE261" };
+
+// The notes a key signature marks, in writing order and at their standard
+// line or space for `clef`: [{ letter, accidental, octave }].
+function keySignatureNotes(sig, clef) {
+  if (!sig || !sig.count) return [];
+  const type = sig.count > 0 ? "sharp" : "flat";
+  const c = clef || "treble";
+  const lines = c === "tenor" && type === "sharp" ? TENOR_SHARP_LINES : SIG_LINES[type].map((l) => l + SIG_SHIFT[c]);
+  const top = topLine(c);
+  return sig.accidentals.map((letter, i) => {
+    const n = M.fromDiatonic(top - Math.round(lines[i] * 2));
+    if (n.letter !== letter) throw new Error(`Key signature position mismatch: ${letter} in ${c}`);
+    return { letter, accidental: type === "sharp" ? 1 : -1, octave: n.octave };
+  });
+}
 
 function vexKeySignature(sig) {
   if (!sig || !sig.count) return null;
@@ -569,7 +602,9 @@ function render(host, spec) {
   const columnCount = Math.max(1, ...built.map((b) => Math.max(...b.columns.map((c) => c.length))));
   const minWidth = allVoices.length ? formatter.preCalculateMinTotalWidth(allVoices) : 0;
   const noteWidth = Math.max(minWidth * 1.25, columnCount * 34);
-  const startX = Math.max(...staves.map((s) => s.getNoteStartX()));
+  const sigRoom = (b) => (b.spec.signature ? Math.max(b.spec.signature.length, b.spec.signatureRoom || 0) * SIG_STEP + 6 : 0);
+  const sigX = staves.map((s) => s.getNoteStartX() + 4);
+  const startX = Math.max(...staves.map((s, i) => s.getNoteStartX() + sigRoom(built[i])));
   staves.forEach((s) => {
     s.setNoteStartX(startX);
     s.setWidth(startX - left + noteWidth + 18);
@@ -588,6 +623,7 @@ function render(host, spec) {
     types.forEach((t) => new VF.StaveConnector(staves[0], staves[staves.length - 1]).setType(t).setContext(ctx).draw());
   }
 
+  const signHeads = drawSignature(ctx, built[0], staves[0], sigX[0]);
   if (allVoices.length) formatter.format(allVoices, noteWidth);
   built.forEach((b, i) => {
     b.voices.forEach((v) => v.draw(ctx, staves[i]));
@@ -614,10 +650,29 @@ function render(host, spec) {
     svg, width, height,
     heads: first.notes[0].map((n) => (n.noteHeads || []).map((h) => svg.querySelector("#vf-" + h.getAttribute("id")))),
     columnX: first.notes[0].map((n) => n.getAbsoluteX()),
+    signHeads,
+    signX: signHeads.map((_, i) => sigX[0] + i * SIG_STEP),
     topY: stave.getYForLine(0),
     diatonicAt: (y) => topLine(first.clef) - Math.round((y - stave.getYForLine(0)) / half),
     yForDiatonic: (d) => stave.getYForLine(0) + (topLine(first.clef) - d) * half,
   };
+}
+
+// A signature written sign by sign (spec.signature), which may be wrong or
+// out of order. Each sign is its own group, returned in order.
+function drawSignature(ctx, b, stave, x0) {
+  const signs = b.spec.signature || [];
+  const top = topLine(b.clef);
+  const half = (stave.getYForLine(1) - stave.getYForLine(0)) / 2;
+  return signs.map((n, i) => {
+    const group = ctx.openGroup("key-sign");
+    ctx.save();
+    ctx.setFont("Bravura", 30);
+    ctx.fillText(SIG_CODE[n.accidental] || SIG_CODE[0], x0 + i * SIG_STEP, stave.getYForLine(0) + (top - M.diatonic(n)) * half);
+    ctx.restore();
+    ctx.closeGroup();
+    return group;
+  });
 }
 
 // VexFlow's own Volta spans a whole stave; these span columns of one stave.
@@ -762,7 +817,7 @@ function keyboardHTML(midiSet) {
 
 const api = {
   staff, staffHTML, glyph, glyphBeside, glyphNames, describe, hydrate, autoHydrate, load, isReady, render,
-  noteName, keyboardHTML, isDynamicLetters,
+  noteName, keyboardHTML, isDynamicLetters, keySignatureNotes, middleLine,
 };
 
 export default api;

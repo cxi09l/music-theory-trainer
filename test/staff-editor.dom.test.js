@@ -440,3 +440,73 @@ describe("staffEditor - rhythm tools", () => {
     expect(m).toMatchObject({ timeSignature: "2/4", beams: [[1, 2]], tuplets: [] });
   });
 });
+
+describe("staffEditor - key signatures", () => {
+  beforeEach(() => { document.body.innerHTML = ""; });
+  const signs = (ed) => [...ed.el.querySelectorAll(".key-sign-slot")];
+
+  function sigEditor() {
+    const ed = SE.create({ clef: "treble", columns: [], tools: ["keysig"] });
+    document.body.appendChild(ed.el);
+    return ed;
+  }
+
+  it("adds sharps and flats from the keyboard, starting on the middle line", () => {
+    const ed = sigEditor();
+    key(ed.el.querySelector(".staff"), "#");
+    key(signs(ed)[0], "b");
+    expect(ed.getModel().signature).toEqual([note("B", 1, 4), note("B", -1, 4)]);
+    expect(signs(ed)[1].getAttribute("aria-label")).toBe("Sign 2: flat on B4");
+    expect(document.activeElement).toBe(signs(ed)[1]);
+  });
+
+  it("moves the selected sign by steps and removes it", () => {
+    const ed = sigEditor();
+    key(ed.el.querySelector(".staff"), "#");
+    for (let i = 0; i < 4; i++) key(signs(ed)[0], "ArrowUp");
+    expect(ed.getModel().signature).toEqual([note("F", 1, 5)]);
+    key(signs(ed)[0], "Delete");
+    expect(ed.getModel().signature).toEqual([]);
+  });
+
+  it("works from the buttons alone", () => {
+    const ed = sigEditor();
+    const btn = (label) => ed.el.querySelector(`.staff-editor-btn[aria-label="${label}"]`);
+    btn("Add a flat to the key signature").click();
+    btn("Move the sign up a step").click();
+    expect(ed.getModel().signature).toEqual([note("C", -1, 5)]);
+  });
+
+  it("stops at seven signs", () => {
+    const ed = sigEditor();
+    for (let i = 0; i < 9; i++) key(ed.el.querySelector(".staff"), "#");
+    expect(ed.getModel().signature.length).toBe(7);
+  });
+
+  it("marks a wrong sign with a ✗ and names the problem", () => {
+    const ed = sigEditor();
+    key(ed.el.querySelector(".staff"), "#");
+    ed.setMarks({ signs: { 0: "the first sharp is F♯" } });
+    expect(ed.el.querySelectorAll(".rhythm-marks .validity-mark").length).toBe(1);
+    expect(signs(ed)[0].getAttribute("aria-label")).toBe("Sign 1: sharp on B4 (the first sharp is F♯)");
+  });
+});
+
+describe("staffEditor - writing in a key", () => {
+  beforeEach(() => { document.body.innerHTML = ""; });
+
+  it("steps onto the key's version of each letter", () => {
+    const ed = SE.create({ clef: "treble", keySignature: M.keySignature("D", "major"), columns: [[note("E", 0, 4)]], range: trebleRange });
+    document.body.appendChild(ed.el);
+    key(ed.el.querySelector(".note-slot"), "ArrowUp");
+    expect(ed.getNotes()).toEqual([note("F", 1, 4)]);
+    key(ed.el.querySelector(".note-slot"), "ArrowUp");
+    expect(ed.getNotes()).toEqual([note("G", 0, 4)]);
+  });
+
+  it("judges ordered answers note by note for live feedback", () => {
+    const target = [C4, note("D", 0, 4)];
+    expect(SE.slotValidity([note("D", 0, 4), C4], target, { ordered: true })).toEqual(["error", "error"]);
+    expect(SE.slotValidity([note("D", 0, 4), C4], target)).toEqual(["ok", "ok"]);
+  });
+});
