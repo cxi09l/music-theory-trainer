@@ -65,15 +65,7 @@
     "8.5": ["score-questions"],
   });
 
-  const TASK_FORMS = Object.freeze([
-    "recognise",
-    "construct",
-    "calculate",
-    "transcribe",
-    "analyse",
-    "perform",
-    "describe",
-  ]);
+  const TASK_FORMS = global.MTT.objectives.TASK_KINDS;
 
   function family(objectiveId, taskForm) {
     return Object.freeze({ objectiveId, taskForm });
