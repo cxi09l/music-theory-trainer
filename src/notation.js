@@ -23,20 +23,25 @@
  *
  * @typedef {{ letter: string, accidental: number, octave: number,
  *   duration?: "w"|"h"|"q"|"8"|"16"|"32"|"breve", dots?: number, rest?: boolean,
- *   gap?: boolean, tieToNext?: boolean }} StaffNote
- * A column is one StaffNote or an array of them (a chord); rhythm fields are
- * read from the column's first note. `gap` takes the time without drawing a
- * note and marks the space with "?". Without `duration` a column is a crotchet.
+ *   gap?: boolean, tieToNext?: boolean, mark?: boolean,
+ *   ornament?: "trill"|"upperMordent"|"lowerMordent"|"turn",
+ *   grace?: { note: StaffNote, slash?: boolean } }} StaffNote
+ * A column is one StaffNote or an array of them (a chord); rhythm, mark,
+ * ornament and grace fields are read from the column's first note. `gap` takes
+ * the time without drawing a note and marks the space with "?". `mark` puts an
+ * asterisk above the column; `grace` draws a small note before it, slashed for
+ * an acciaccatura. Without `duration` a column is a crotchet.
  *
  * @typedef {{ clef?: "treble"|"bass"|"alto"|"tenor", keySignature?: object|null,
- *   notes?: Array, voices?: Array<Array>, accidentals?: "auto"|"all"|"none",
+ *   notes?: Array, voices?: Array<Array>, accidentals?: "auto"|"all"|"bar"|"none",
  *   timeSignature?: string, beams?: number[][], tuplets?: number[][],
  *   barlines?: number[], figures?: string[][], staves?: StaffSpec[],
  *   brace?: boolean, scale?: number, label?: string }} StaffSpec
  * `voices` puts two voices on one stave (first stems up). `beams` ([first,
  * last] column indices, inclusive), `tuplets` ([first, last, notesOccupied?])
  * and `barlines` (a bar line after each listed column) index the first voice.
- * `figures` sit under the lowest voice. `staves` stacks specs into a system,
+ * `figures` sit under the lowest voice. Accidentals "bar" reads the bar lines
+ * too, so it suits a single-voice stave. `staves` stacks specs into a system,
  * braced when `brace` is set; voices across staves must have equal durations.
  */
 (function (global) {
@@ -55,6 +60,15 @@
   const TOP_LINE = { treble: M.spelled("F", 0, 5), bass: M.spelled("A", 0, 3), alto: M.spelled("G", 0, 4), tenor: M.spelled("E", 0, 4) };
   const DURATION_NAME = {
     breve: "breve", w: "semibreve", h: "minim", q: "crotchet", 8: "quaver", 16: "semiquaver", 32: "demisemiquaver",
+  };
+
+  // `looks` describes the sign without naming it, so the text alternative of a
+  // "which ornament is this?" prompt does not give the answer away.
+  const ORNAMENT = {
+    trill: { code: "tr", looks: "the letters tr" },
+    upperMordent: { code: "mordent", looks: "a short zigzag" },
+    lowerMordent: { code: "mordentInverted", looks: "a short zigzag with a vertical stroke" },
+    turn: { code: "turn", looks: "a sideways S" },
   };
 
   const TUPLET_NAME = { 2: "duplet", 3: "triplet", 4: "quadruplet", 5: "quintuplet", 6: "sextuplet", 7: "septuplet" };
@@ -83,7 +97,10 @@
     else {
       text = col.map(noteName).join(" and ");
       if (head.duration) text += " " + durationWord(head);
+      if (head.grace) text = "small grace note " + noteName(head.grace.note) + (head.grace.slash ? " with a stroke through its stem" : "") + ", then " + text;
+      if (head.ornament) text += " with " + ORNAMENT[head.ornament].looks + " above";
     }
+    if (head.mark) text += " (marked)";
     if (head.tieToNext) text += " tied to the next";
     if (figures && figures.length) text += " (figures " + figures.join(" ") + ")";
     return text;
@@ -197,19 +214,26 @@
     return sig.count > 0 ? SHARP_KEYS[sig.count] : FLAT_KEYS[-sig.count];
   }
 
-  function keyEffect(sig, letter) {
-    if (!sig || !sig.accidentals || sig.accidentals.indexOf(letter) === -1) return 0;
-    return sig.type === "sharp" ? 1 : -1;
-  }
-
-  // Each note is judged on its own (no carrying through a bar): "auto" prints
-  // an accidental wherever the note departs from the key signature; "all" also
-  // prints accidentals the key signature already supplies.
-  function accidentalFor(n, sig, mode) {
-    if (mode === "none") return null;
-    const keyAcc = keyEffect(sig, n.letter);
-    if (mode === "all") return n.accidental === 0 && keyAcc === 0 ? null : ACC_CODE[String(n.accidental)];
-    return n.accidental === keyAcc ? null : ACC_CODE[String(n.accidental)];
+  // "auto" judges each note on its own, printing an accidental wherever the
+  // note departs from the key signature; "all" also prints accidentals the key
+  // signature already supplies; "bar" follows engraving practice, where an
+  // accidental lasts to the bar line, so a later note on the same line or space
+  // needs a sign (a natural, say) only when it differs from the one in force.
+  function accidentalTracker(sig, mode) {
+    let inForce = {};
+    return {
+      of(n) {
+        if (mode === "none") return null;
+        const keyAcc = M.keyAccidental(sig, n.letter);
+        if (mode === "all") return n.accidental === 0 && keyAcc === 0 ? null : ACC_CODE[String(n.accidental)];
+        if (mode !== "bar") return n.accidental === keyAcc ? null : ACC_CODE[String(n.accidental)];
+        const at = n.letter + n.octave;
+        const current = at in inForce ? inForce[at] : keyAcc;
+        inForce[at] = n.accidental;
+        return n.accidental === current ? null : ACC_CODE[String(n.accidental)];
+      },
+      newBar() { inForce = {}; },
+    };
   }
 
   function vexDuration(head) {
@@ -222,8 +246,15 @@
     return note;
   }
 
+  function graceGroup(VF, grace, clef, accidentals) {
+    const g = new VF.GraceNote({ keys: [vfKey(grace.note)], duration: "8", slash: !!grace.slash, clef });
+    const acc = accidentals.of(grace.note);
+    if (acc) g.addModifier(new VF.Accidental(acc), 0);
+    return new VF.GraceNoteGroup([g], true);
+  }
+
   // `stem` is 1 (up) or -1 (down) for a voice sharing its stave, else null.
-  function buildNote(VF, col, clef, sig, mode, stem) {
+  function buildNote(VF, col, clef, accidentals, stem) {
     const head = col[0];
     const duration = vexDuration(head);
     if (head.gap) return new VF.GhostNote({ duration });
@@ -231,10 +262,16 @@
     const opts = { keys: col.map(vfKey), duration, clef };
     if (stem) opts.stemDirection = stem; else opts.autoStem = true;
     const note = new VF.StaveNote(opts);
+    if (head.grace) note.addModifier(graceGroup(VF, head.grace, clef, accidentals), 0);
     col.forEach((n, i) => {
-      const acc = accidentalFor(n, sig, mode);
+      const acc = accidentals.of(n);
       if (acc) note.addModifier(new VF.Accidental(acc), i);
     });
+    if (head.ornament) note.addModifier(new VF.Ornament(ORNAMENT[head.ornament].code), 0);
+    if (head.mark) {
+      note.addModifier(new VF.Annotation("*").setFont("Academico", 16, "bold")
+        .setVerticalJustification(VF.Annotation.VerticalJustify.TOP), 0);
+    }
     return withDots(VF, note, head);
   }
 
@@ -250,7 +287,15 @@
     const mode = spec.accidentals || "auto";
     const columns = voicesOf(spec);
     const stemFor = (v) => (columns.length === 1 ? null : v === 0 ? 1 : -1);
-    const notes = columns.map((cols, v) => cols.map((col) => buildNote(VF, col, clef, sig, mode, stemFor(v))));
+    const bars = new Set(spec.barlines || []);
+    const notes = columns.map((cols, v) => {
+      const accidentals = accidentalTracker(sig, mode);
+      return cols.map((col, c) => {
+        const note = buildNote(VF, col, clef, accidentals, stemFor(v));
+        if (v === 0 && bars.has(c)) accidentals.newBar();
+        return note;
+      });
+    });
     const extras = [];
 
     (spec.tuplets || []).forEach(([a, b, occupied]) => {
@@ -270,7 +315,6 @@
         .setVerticalJustification(VF.Annotation.VerticalJustify.BOTTOM), 0));
     });
 
-    const bars = new Set(spec.barlines || []);
     const ts = timeSig(spec);
     const voices = notes.filter((list) => list.length).map((list, v) => {
       const tickables = [];
@@ -290,9 +334,10 @@
       lo = Math.max(lo, steps);
     })));
     const figureRows = Math.max(0, ...(spec.figures || []).map((f) => (f ? f.length : 0)));
+    const signAbove = columns.some((cols) => cols.some((col) => col[0].ornament || col[0].mark)) ? 2.5 : 0;
     return {
       spec, clef, sig, columns, notes, voices, extras,
-      above: Math.max(3.5, -hi + 3.5), below: Math.max(3.5, lo - 4 + 3.5) + figureRows * 1.6,
+      above: Math.max(3.5, -hi + 3.5) + signAbove, below: Math.max(3.5, lo - 4 + 3.5) + figureRows * 1.6,
     };
   }
 
