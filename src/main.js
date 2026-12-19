@@ -12,9 +12,8 @@
     if (global.MTT && global.MTT.app) global.MTT.app.boot();
   }
 
-  // Service workers need http(s); over file:// the app runs uncached.
   function registerServiceWorker(nav, loc) {
-    if (!nav || !nav.serviceWorker || !/^https?:$/.test(loc.protocol)) return;
+    if (!nav.serviceWorker || !/^https?:$/.test(loc.protocol)) return;
     nav.serviceWorker.register("sw.js").catch(() => {});
   }
 

@@ -82,10 +82,17 @@ function cacheKey(request) {
   return shellUrls.has(url.href) ? url.href : null;
 }
 
+async function store(cache, key, response) {
+  const etag = response.headers.get("etag");
+  const stored = etag && await cache.match(key);
+  if (stored && stored.headers.get("etag") === etag) return;
+  await cache.put(key, response);
+}
+
 self.addEventListener("install", (event) => {
   event.waitUntil(
     caches.open(CACHE)
-      .then((cache) => cache.addAll([...shellUrls].map((url) => new Request(url, { cache: "reload" }))))
+      .then((cache) => cache.addAll([...shellUrls].map((url) => new Request(url, { cache: "no-cache" }))))
       .then(() => self.skipWaiting()),
   );
 });
@@ -114,7 +121,7 @@ self.addEventListener("fetch", (event) => {
     const cache = await caches.open(CACHE);
     try {
       const response = await fetch(request);
-      if (response.ok) await cache.put(key, response.clone());
+      if (response.ok) event.waitUntil(store(cache, key, response.clone()));
       return response;
     } catch (error) {
       const cached = await cache.match(key);

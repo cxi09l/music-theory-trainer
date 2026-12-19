@@ -3,9 +3,8 @@ import { readFileSync, readdirSync, existsSync } from "node:fs";
 import { createRequire } from "node:module";
 import path from "node:path";
 import vm from "node:vm";
-import { fileURLToPath } from "node:url";
 
-const root = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
+const root = path.join(__dirname, "..");
 const read = (p) => readFileSync(path.join(root, p), "utf8");
 const require = createRequire(import.meta.url);
 const { registerServiceWorker } = require(path.join(root, "src", "main.js"));
@@ -41,7 +40,7 @@ function loadWorker() {
     skipWaiting: vi.fn(async () => {}),
     clients: { claim: vi.fn(async () => {}) },
   };
-  const context = vm.createContext({ self, caches, fetch: network.fetch, URL, Request, Response, Set, Promise });
+  const context = vm.createContext({ self, caches, fetch: network.fetch, URL, Request, Response });
   vm.runInContext(read("sw.js"), context);
 
   async function lifecycle(type) {
@@ -51,10 +50,15 @@ function loadWorker() {
   }
   async function request(url, init) {
     let response;
-    handlers.fetch({ request: new Request(url, init), respondWith: (p) => { response = p; } });
-    return response ? (await response).text() : undefined;
+    const pending = [];
+    handlers.fetch({ request: new Request(url, init), respondWith: (p) => { response = p; }, waitUntil: (p) => pending.push(p) });
+    if (!response) return undefined;
+    const text = await (await response).text();
+    await Promise.all(pending);
+    return text;
   }
-  return { stores, network, self, lifecycle, request };
+  const cacheName = vm.runInContext("CACHE", context);
+  return { stores, network, self, cacheName, lifecycle, request };
 }
 
 async function installedWorker() {
@@ -65,15 +69,10 @@ async function installedWorker() {
 }
 
 function precachedPaths(worker) {
-  return [...worker.stores.get("motif-shell-v1").entries.keys()].map((url) => url.slice(SCOPE.length));
+  return [...worker.stores.get(worker.cacheName).entries.keys()].map((url) => url.slice(SCOPE.length));
 }
 
-function listFiles(dir) {
-  return readdirSync(path.join(root, dir), { withFileTypes: true }).flatMap((e) => {
-    const rel = path.posix.join(dir, e.name);
-    return e.isDirectory() ? listFiles(rel) : [rel];
-  });
-}
+const listFiles = (dir) => readdirSync(path.join(root, dir), { recursive: true }).map((f) => path.posix.join(dir, f));
 
 describe("service worker precache", () => {
   it("covers every app file the page or a lazy loader can request", async () => {
@@ -100,6 +99,21 @@ describe("service worker fetch", () => {
     expect(await w.request(SCOPE + "src/music.js")).toBe("fresh " + SCOPE + "src/music.js");
     w.network.online = false;
     expect(await w.request(SCOPE + "src/music.js")).toBe("fresh " + SCOPE + "src/music.js");
+  });
+
+  it("skips rewriting a cached file whose ETag has not changed", async () => {
+    const w = await installedWorker();
+    const cache = w.stores.get(w.cacheName);
+    const url = SCOPE + "src/music.js";
+    await cache.put(url, new Response("kept", { headers: { etag: '"v1"' } }));
+    const put = vi.spyOn(cache, "put");
+    w.network.fetch.mockResolvedValueOnce(new Response("same", { headers: { etag: '"v1"' } }));
+    await w.request(url);
+    expect(put).not.toHaveBeenCalled();
+    w.network.fetch.mockResolvedValueOnce(new Response("changed", { headers: { etag: '"v2"' } }));
+    await w.request(url);
+    w.network.online = false;
+    expect(await w.request(url)).toBe("changed");
   });
 
   it("falls back to the precache offline, including lazily loaded vendor files", async () => {
@@ -136,9 +150,9 @@ describe("service worker activate", () => {
     w.stores.set("motif-shell-v0", new FakeCache());
     w.stores.set("another-app", new FakeCache());
     await w.lifecycle("install");
-    await w.stores.get("motif-shell-v1").put(SCOPE + "removed.js", new Response(""));
+    await w.stores.get(w.cacheName).put(SCOPE + "removed.js", new Response(""));
     await w.lifecycle("activate");
-    expect([...w.stores.keys()].sort()).toEqual(["another-app", "motif-shell-v1"]);
+    expect([...w.stores.keys()].sort()).toEqual(["another-app", w.cacheName]);
     expect(precachedPaths(w)).not.toContain("removed.js");
   });
 });
@@ -169,7 +183,12 @@ describe("registerServiceWorker", () => {
 
   it("swallows a failed registration", async () => {
     const failing = { serviceWorker: { register: vi.fn(() => Promise.reject(new Error("blocked"))) } };
+    const unhandled = vi.fn();
+    process.on("unhandledRejection", unhandled);
     registerServiceWorker(failing, { protocol: "https:" });
     await new Promise((r) => setTimeout(r, 0));
+    process.off("unhandledRejection", unhandled);
+    expect(failing.serviceWorker.register).toHaveBeenCalled();
+    expect(unhandled).not.toHaveBeenCalled();
   });
 });
