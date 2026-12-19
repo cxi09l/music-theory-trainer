@@ -2,6 +2,18 @@
 
 ## Unreleased
 
+- A wrong answer now names the slip that probably caused it, for many more
+  question types: note values and dots, which number of a time signature is
+  which, simple and compound time, relative and parallel minor keys, reading a
+  key from its last sharp or flat, interval numbers (letters, not semitones;
+  both end notes counted), enharmonic spellings, reading a note in the wrong
+  clef, transposing the wrong way, naming a chord after its bass note,
+  inversions, cadences, and modulations. The advice is hedged ("You may
+  have..."), and when two slips could give the same answer it offers both.
+  Wrong choices now include the answers these slips produce.
+- When the same slip comes up again, the feedback adds the rule behind it, and
+  Progress lists repeated slips under "Patterns in your mistakes", each with a
+  button to practise where it last happened.
 - Every topic's "Why" now gives the reason the thing exists or works as it
   does, not what the exam asks. Historical and etymological reasons are shown
   separately, labelled "History", and what the exam asks appears as an "In the

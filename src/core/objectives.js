@@ -51,6 +51,11 @@
       if (typeof question[field] === "string") question[field] = pretty(question[field]);
     });
     if (Array.isArray(question.choices)) question.choices = question.choices.map(pretty);
+    const tags = question.meta && question.meta.distractors;
+    if (tags) {
+      question.meta.distractors = {};
+      Object.keys(tags).forEach((choice) => { question.meta.distractors[pretty(choice)] = tags[choice]; });
+    }
     if (typeof question.a11yText === "string") question.a11yText = M.spokenAccidentals(question.a11yText);
     return question;
   }

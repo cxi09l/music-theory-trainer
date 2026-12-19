@@ -153,6 +153,14 @@ describe("storage - untrusted progress files", () => {
     expect(s.srs.x.seen).toBe(0);
   });
 
+  it("keeps only well-formed misconception log entries", () => {
+    const s = S.normalize({ misconceptionLog: [{ id: "dot-ignored", objectiveId: 7, at: "x" }, { id: "" }, "junk", null] });
+    expect(s.misconceptionLog).toEqual([{ id: "dot-ignored", objectiveId: "7", at: null }]);
+    expect(S.normalize({ misconceptionLog: "junk" }).misconceptionLog).toEqual([]);
+    const long = Array.from({ length: 100 }, () => ({ id: "dot-ignored" }));
+    expect(S.normalize({ misconceptionLog: long }).misconceptionLog).toHaveLength(S.MISCONCEPTION_LOG_MAX);
+  });
+
   it("drops __proto__ keys instead of replacing the state's prototype", () => {
     const r = S.importJSON('{"srs":{},"__proto__":{"polluted":true},"settings":{"__proto__":{"polluted":true}}}');
     expect(r.ok).toBe(true);

@@ -167,7 +167,9 @@
     }
 
     // Append one wrong-answer record to a small bounded history (newest
-    // first), for the Progress view's "recent misses" review list.
+    // first), for the Progress view's "recent misses" review list. Diagnosed
+    // misconceptions go to their own longer log; returns how often each of
+    // this answer's now appears there.
     function recordMiss(entry) {
       const record = {
         topicId: entry.topicId,
@@ -181,8 +183,16 @@
         at: entry.at != null ? entry.at : clock(),
       };
       state.misses = [record].concat(state.misses || []).slice(0, MISS_LOG_MAX);
+      const ids = entry.misconceptions || [];
+      const counts = {};
+      if (ids.length) {
+        const logged = ids.map((id) => ({ id, objectiveId: record.objectiveId || "", at: record.at }));
+        state.misconceptionLog = logged.concat(state.misconceptionLog || []).slice(0, storage().MISCONCEPTION_LOG_MAX);
+        state.misconceptionLog.forEach((e) => { if (ids.includes(e.id)) counts[e.id] = (counts[e.id] || 0) + 1; });
+      }
       persist();
       notify();
+      return counts;
     }
 
     function saveLabNote(labId, note) {
