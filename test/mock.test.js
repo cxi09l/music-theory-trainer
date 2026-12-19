@@ -1,7 +1,7 @@
 import { describe, it, expect } from "vitest";
 import extractGen from "../src/content/generators/extract.js";
 
-const { mock, content, session, storage, state, quizResume } = globalThis.MTT;
+const { mock, content, session, storage, state, quizResume, rng } = globalThis.MTT;
 const ENRICHMENT = globalThis.MTT.curriculum.ENRICHMENT_FAMILIES;
 
 const fakeStore = () => {
@@ -45,12 +45,19 @@ describe("mock blueprint", () => {
       .toEqual(["Distinction", "Distinction", "Merit", "Merit", "Pass", "Pass", "Below Pass", "Below Pass"]);
   });
 
-  it("names only question families and extract part kinds that exist", () => {
-    const families = new Set(session.scheduleUnits(session.quizableTopics(content)).map((u) => u.scheduledObjectiveId));
-    const kinds = extractGen.KINDS.map((k) => k.id);
+  it("names only question families and extract part kinds that exist, and classifies every part kind", () => {
+    const units = session.scheduleUnits(session.quizableTopics(content));
+    const families = new Set(units.map((u) => u.scheduledObjectiveId));
+    const kinds = new Set();
+    units.filter((u) => u.scheduledObjectiveId.startsWith("analysis.extract.")).forEach((u) => {
+      for (let seed = 0; seed < 300; seed++) {
+        u.questions.forObjective(u.scheduledObjectiveId, rng.create(seed)).extract.parts.forEach((x) => kinds.add(x.kind));
+      }
+    });
     const listed = Object.values(mock.TOPICS).flatMap((t) => t.parts).concat(mock.CONTEXT_PARTS);
     Object.values(mock.TOPICS).flatMap((t) => t.families).forEach((id) => expect(families.has(id), id).toBe(true));
     expect([...listed].sort()).toEqual([...kinds].sort());
+    expect(new Set(listed).size).toBe(listed.length);
   });
 });
 
@@ -94,7 +101,11 @@ describe("mock papers", () => {
           asked.forEach((i) => expect(i.value).toBe(mock.MARKS_PER_QUESTION));
         });
         const extract = extractOf(p);
-        expect(extract.value / extract.marks).toBeCloseTo(plan.sections.find((s) => s.id === mock.EXTRACT).marks / extract.marks, 9);
+        const sectionMarks = plan.sections.find((s) => s.id === mock.EXTRACT).marks;
+        expect(extract.marks).toBe(extractGen.SECTION[grade].formats.length);
+        expect(extract.marks).toBe(grade >= 4 ? 10 : 5);
+        expect(extract.value).toBe(sectionMarks);
+        expect(mock.screens(p).filter((x) => x.item === p.items.length - 1)).toHaveLength(extract.marks);
       });
     });
 

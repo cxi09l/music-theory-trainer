@@ -106,7 +106,7 @@ const TOPICS = Object.freeze({
     families: ["keys.degree-number.g1", "keys.degree-number.g2", "keys.degree-number.g3", "keys.scale-degree.names"],
   },
   interval: {
-    parts: ["interval"],
+    parts: ["marked"],
     families: ["intervals.number.g1", "intervals.number.g2", "intervals.quality.identify.g3",
       "intervals.quality.identify.g4", "intervals.quality.g5", "intervals.compound"],
   },
@@ -118,10 +118,16 @@ const TOPICS = Object.freeze({
     parts: ["articulation", "hairpin"],
     families: ["terminology.signs.g1", "terminology.signs.g2", "terminology.signs.g5"],
   },
+  "note-value": {
+    parts: ["worth"],
+    families: ["rhythm.note-values.g1", "rhythm.note-values.g2", "rhythm.note-values.demisemiquaver",
+      "rhythm.note-values.breve", "rhythm.note-values.double-dotted"],
+  },
   ornament: { parts: ["ornament"], families: ["terminology.ornaments.sound"] },
   instrument: { parts: ["instrument"], families: ["terminology.instruments.passage", "terminology.instruments-voices"] },
 });
-const CONTEXT_PARTS = Object.freeze(["curve", "value", "highest", "rhythm"]);
+const CONTEXT_PARTS = Object.freeze(["curve", "value", "values", "highest", "lowest", "rhythm", "hand",
+  "count-pitch", "interval-count"]);
 
 const topicByFamily = new Map();
 const topicByPart = new Map();

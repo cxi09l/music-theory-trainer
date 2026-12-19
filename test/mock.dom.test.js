@@ -175,7 +175,8 @@ describe("DOM - mock papers", () => {
     choices()[1].click();
     button(/^← Previous$/).click();
     expect(selected()).toBe(0);
-    choices()[2].click();
+    choices()[1].click();
+    expect(selected()).toBe(1);
     button(/^Next →$/).click();
     expect(selected()).toBe(1);
     button(/^Overview$/).click();
