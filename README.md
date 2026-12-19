@@ -60,6 +60,7 @@ index.html ── loads, in order:
 ├── src/core/rng.js        seeded PRNG (deterministic randomness)        MTT.rng
 ├── src/music.js           theory model: notes, intervals, scales,       MTT.music
 │                          key sigs, triads, transposition, inversion
+├── src/core/topics.js     topic list + lookup across both curricula     MTT.topics
 ├── src/core/validate.js   Topic + Question schema contracts             MTT.validate
 ├── src/core/diagnose.js   diagnostic feedback (likely-confusion hints)  MTT.diagnose
 ├── src/notation.js        staff placeholders + text description;        MTT.notation
@@ -108,7 +109,10 @@ rendering only in `notation.js`, the audio engine only in `audio.js`, and the cu
 only in `src/content/`. The quiz engine is content-agnostic - growing `src/content/` grows
 the app with no changes elsewhere. The content files share pieces with each other through
 one internal namespace, `MTT.contentParts` (buckets `helpers`, `data`, `generators`,
-`curriculum`, `reference`); only `content/index.js` publishes `MTT.content`.
+`curriculum`, `reference`); only `content/index.js` publishes `MTT.content`. It carries
+the written and aural topic trees as `grades` and `auralGrades`; code that lists topics or
+finds one by id uses `MTT.topics` (`list`, `find`, `locate`), which walks both and gives
+each topic its grade and session domain.
 
 The practice loop (`ui/views/quiz.js`) is likewise
 agnostic about how a question is answered: it asks the answer-mode registry

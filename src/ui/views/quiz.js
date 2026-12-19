@@ -90,9 +90,10 @@
       && s.settings && typeof s.settings === "object");
   }
 
+  const LESSON_VIEW = { written: "learn", aural: "aural" };
+
   function findTopicById(ctx, id) {
-    const all = ctx.session.quizableTopics(ctx.content).concat(ctx.session.auralTopics(ctx.content));
-    return all.find((t) => t.id === id) || null;
+    return ctx.topics.find(ctx.content, id, { quizable: true });
   }
 
   // --- Main render ----------------------------------------------------------
@@ -136,14 +137,8 @@
     }
 
     function findLesson(topicId) {
-      const sources = [["learn", ctx.content.grades || []], ["aural", ctx.content.auralGrades || []]];
-      for (const [view, grades] of sources) {
-        for (const grade of grades) {
-          const lesson = grade.topics && grade.topics.find((t) => t.id === topicId);
-          if (lesson) return { view, lesson };
-        }
-      }
-      return null;
+      const found = ctx.topics.locate(ctx.content, topicId);
+      return found ? { view: LESSON_VIEW[found.curriculum], lesson: found.topic } : null;
     }
 
     // A button that opens the topic's "Why" explainer in a modal, falling back

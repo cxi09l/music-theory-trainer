@@ -87,6 +87,7 @@
       notation: global.MTT.notation,
       audio: global.MTT.audio,
       session: global.MTT.session,
+      topics: global.MTT.topics,
       diagnose: global.MTT.diagnose,
       analytics: global.MTT.analytics,
       storage: global.MTT.storage,

@@ -93,7 +93,7 @@
     }
 
     // Weakest objectives, with one-tap practice of their parent topic.
-    const allTopics = topics.concat(auralTopics);
+    const allTopics = ctx.topics.list(ctx.content, { quizable: true });
     const weak = A.weakAreas(srsMap, allTopics, 5);
     if (weak.length) {
       const fc = C.el(`<div class="card focus-card"><h3 style="margin-top:0">Focus areas</h3><p class="muted" style="margin-top:0">Your weakest skills - tap to practise the related topic.</p></div>`);

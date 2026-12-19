@@ -195,7 +195,7 @@
 
     // Focus areas (weak topics) - theory and aural topics both count, since
     // both feed the same SRS data.
-    const topics = ctx.session.quizableTopics(ctx.content).concat(ctx.session.auralTopics(ctx.content));
+    const topics = ctx.topics.list(ctx.content, { quizable: true });
     const weak = ctx.analytics.weakAreas(store.srsMap(), topics, 3);
     if (weak.length) {
       const panel = C.el(`<div class="card focus-card"><h3 style="margin-top:0">Focus areas</h3>

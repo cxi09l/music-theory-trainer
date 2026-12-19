@@ -20,6 +20,7 @@ const srcDir = path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "sr
 export const CORE_MODULES = [
   "core/rng.js",
   "music.js",
+  "core/topics.js",
   "core/objectives.js",
   "core/validate.js",
   "core/diagnose.js",

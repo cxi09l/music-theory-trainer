@@ -21,6 +21,7 @@ const SHELL = [
   "src/theme-boot.js",
   "src/core/rng.js",
   "src/music.js",
+  "src/core/topics.js",
   "src/core/objectives.js",
   "src/core/validate.js",
   "src/core/diagnose.js",

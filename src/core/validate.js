@@ -157,7 +157,7 @@
     if (!content || !Array.isArray(content.grades)) {
       return { ok: false, errors: ["content.grades must be an array"], warnings };
     }
-    content.grades.concat(content.auralGrades || []).forEach((g) => {
+    global.MTT.topics.gradeGroups(content).forEach((g) => {
       if (!Number.isInteger(g.grade)) errors.push("grade.grade must be an integer: " + JSON.stringify(g.grade));
       if (!Array.isArray(g.topics)) {
         errors.push("grade " + g.grade + " has no topics array");

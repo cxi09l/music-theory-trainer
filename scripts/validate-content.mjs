@@ -9,7 +9,7 @@ import { CORE_MODULES, loadModules } from "./app-modules.mjs";
 
 loadModules(CORE_MODULES);
 
-const { content, validate, session, rng } = MTT;
+const { content, validate, topics: T, rng } = MTT;
 
 let failures = 0;
 function fail(msg) { failures++; console.error("FAIL:", msg); }
@@ -20,7 +20,7 @@ if (!cv.ok) cv.errors.forEach((e) => fail(e));
 
 // 2. Every quizable generator: 60 questions each under a fixed seed.
 const SAMPLES = 60;
-const topics = session.quizableTopics(content).concat(session.auralTopics(content));
+const topics = T.list(content, { quizable: true });
 let totalChecked = 0;
 for (const t of topics) {
   const r = rng.create("validate-" + t.id);
