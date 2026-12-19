@@ -58,10 +58,10 @@ describe("analytics - estimated level", () => {
 
   it("says how many of the counted objectives have no writing drill yet", () => {
     const est = analytics.estimatedLevel(masterUpTo(3), topics);
-    const partial = Object.values(est.grades).filter((g) => g.grade <= 3)
-      .reduce((sum, g) => sum + g.partialSecure, 0);
+    const partial = globalThis.MTT.curriculum.MANIFEST
+      .filter((e) => e.status === "partial" && e.stage <= 3 && e.implementations.length).length;
     expect(partial).toBeGreaterThan(0);
-    expect(est.detail).toContain(`${partial} of the objectives counted have no writing drill yet`);
+    expect(est.detail).toContain(`${partial} of the objectives counted have no writing drill yet.`);
   });
 
   it("a little weak practice reads as 'Starting out', not a grade", () => {

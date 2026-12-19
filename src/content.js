@@ -201,27 +201,30 @@
   }
 
   const BUILD_INTERVALS = [
-    [2, "major", "major 2nd"], [3, "minor", "minor 3rd"], [3, "major", "major 3rd"],
-    [4, "perfect", "perfect 4th"], [5, "perfect", "perfect 5th"], [6, "major", "major 6th"],
+    [2, "major"], [3, "minor"], [3, "major"], [4, "perfect"], [5, "perfect"], [6, "major"],
   ];
   // "Write the note a <quality> <number> above <root>" - root fixed, top editable,
   // spelt exactly (so E, not Fb, for a major 3rd above C).
   function buildIntervalAboveQuestion(rng, roots) {
     const root = M.parseSpelled(pick(rng, roots), 4);
-    const [num, qual, label] = pick(rng, BUILD_INTERVALS);
-    const top = M.transpose(root, num, qual);
-    const start = seedNote(top, pick(rng, [-2, -1, 1, 2]), EDITOR_RANGE.treble);
-    const target = [root, top];
+    const [num, qual] = pick(rng, BUILD_INTERVALS);
+    return buildIntervalQ(rng, root, M.transpose(root, num, qual));
+  }
+  function buildIntervalQ(rng, low, high, context) {
+    const iv = M.interval(low, high);
+    const a = aOrAn(iv.name);
+    const start = seedNote(high, pick(rng, [-2, -1, 1, 2]), EDITOR_RANGE.treble);
+    const target = [low, high];
     return buildQ({
-      prompt: `Write the note a <b>${label}</b> above <b>${M.spelledName(root)}</b>. The lower note is fixed; build the upper one.`,
-      a11yText: `Write the note a ${label} above ${M.spelledName(root)} using the arrow keys. The lower note is fixed.`,
-      columns: [[root], [start]],
+      prompt: `Write the note ${a} <b>${iv.name}</b> above <b>${M.spelledName(low)}</b>. The lower note is fixed; build the upper one.`,
+      a11yText: `Write the note ${a} ${iv.name} above ${M.spelledName(low, { unicode: false })} using the arrow keys. The lower note is fixed.`,
+      columns: [[low], [start]],
       editableCols: [1],
       target,
       spelling: "exact",
       ordered: true,
-      meta: { type: "interval", number: num, quality: qual },
-      explanation: `A ${label} above ${M.spelledName(root)} is <b>${M.spelledName(top)}</b>.` + staffBlock({ clef: "treble", notes: target }),
+      meta: { type: "interval", number: iv.number, quality: iv.quality },
+      explanation: `${cap(a)} ${iv.name} above ${M.spelledName(low)} is <b>${M.spelledName(high)}</b>${context ? `, as in ${context}` : ""}.` + staffBlock({ clef: "treble", notes: target }),
       audio: () => audio().sequence(target),
     });
   }
@@ -533,18 +536,28 @@
     const root = pick(rng, roots);
     const sc = M.scale(root, rng.bool() ? "major" : "naturalMinor");
     const top = pick(rng, sc.slice(1));
-    const iv = M.interval(sc[0], top);
-    const spec = { clef: "treble", notes: [sc[0], top] };
+    return nameIntervalQuestion(sc[0], top, choices(rng, M.interval(sc[0], top).name, INTERVAL_NAME_POOL));
+  }
+  function nameIntervalQuestion(low, high, offered, note = "") {
+    const iv = M.interval(low, high);
+    const spec = { clef: "treble", notes: [low, high] };
     return {
-      prompt: `Name the interval from <b>${M.spelledName(sc[0])}</b> up to <b>${M.spelledName(top)}</b>.` + staffBlock(spec),
-      a11yText: a11y(`Name the interval from ${M.spelledName(sc[0], { unicode: false })} up to ${M.spelledName(top, { unicode: false })}.`, spec),
-      choices: choices(rng, iv.name, INTERVAL_NAME_POOL),
+      prompt: `Name the interval from <b>${M.spelledName(low)}</b> up to <b>${M.spelledName(high)}</b>.` + staffBlock(spec),
+      a11yText: a11y(`Name the interval from ${M.spelledName(low, { unicode: false })} up to ${M.spelledName(high, { unicode: false })}.`, spec),
+      choices: offered,
       answer: iv.name,
-      explanation: `${M.spelledName(sc[0])} up to ${M.spelledName(top)} spans ${iv.number} letter names and ${M.semitoneCount(iv.semitones)}, making it ${aOrAn(iv.name)} <b>${iv.name}</b>. ${intervalContrast(iv)}`,
-      audio: () => audio().sequence([sc[0], top]),
+      explanation: `${M.spelledName(low)} up to ${M.spelledName(high)} spans ${iv.number} letter names and ${M.semitoneCount(iv.semitones)}, making it ${aOrAn(iv.name)} <b>${iv.name}</b>.${note} ${intervalContrast(iv)}`,
+      audio: () => audio().sequence([low, high]),
       meta: { type: "interval", number: iv.number, quality: iv.quality },
     };
   }
+
+  // Grade 4 caps at five sharps/flats; M.MAJOR_SIGNATURES goes further (to
+  // support Grade 5's g5-key-id), so filter down to this topic's own scope.
+  const GRADE3_MAJOR_KEYS = Object.keys(M.MAJOR_SIGNATURES).filter((k) => Math.abs(M.MAJOR_SIGNATURES[k]) <= 4);
+  const GRADE3_MINOR_KEYS = ["A", "E", "B", "F#", "C#", "D", "G", "C", "F"];
+  const GRADE4_MAJOR_KEYS = Object.keys(M.MAJOR_SIGNATURES).filter((k) => Math.abs(M.MAJOR_SIGNATURES[k]) <= 5);
+  const GRADE4_MINOR_KEYS = ["A", "E", "B", "F#", "C#", "G#", "D", "G", "C", "F", "Bb"];
 
   // Grade 4 measures between any two notes of a key, not only up from the
   // tonic, so the minor forms supply the augmented 2nd and 5th and the
@@ -557,77 +570,36 @@
   const G4_INTERVAL_POOL = [...INTERVAL_NAME_POOL, "augmented 2nd", "diminished 4th", "augmented 5th", "diminished 7th"];
   const isAltered = (iv) => iv.quality === "augmented" || iv.quality === "diminished";
   const octaveDown = (n) => M.spelled(n.letter, n.accidental, n.octave - 1);
-  const G4_ALTERED = ["augmented 2nd", "augmented 4th", "diminished 4th", "augmented 5th", "diminished 5th", "diminished 7th"];
+  const G4_ALTERED = G4_INTERVAL_POOL.filter((n) => /^(augmented|diminished) /.test(n));
+  const G4_INTERVALS = [];
+  [["minor", GRADE4_MINOR_KEYS], ["major", GRADE4_MAJOR_KEYS]].forEach(([mode, keys]) => keys.forEach((key) => G4_FORMS[mode].forEach(([form, formLabel]) => {
+    const sc = [...M.scale(key, form), ...M.scale(key, form, 5).slice(1)];
+    for (let i = 0; i < 7; i++) {
+      for (let j = i + 1; j < i + 7; j++) {
+        let [low, high] = [sc[i], sc[j]];
+        while (M.spelledToMidi(high) > EDITOR_RANGE.treble.maxMidi) [low, high] = [octaveDown(low), octaveDown(high)];
+        G4_INTERVALS.push({ low, high, iv: M.interval(low, high), context: `${keyName(key)} ${formLabel}` });
+      }
+    }
+  })));
   // Nearly half the questions target one augmented or diminished interval,
   // picked evenly, so the major scale's tritone does not crowd out the
   // harmonic-minor ones.
   function g4DiatonicInterval(rng) {
     const want = rng.bool(0.45) ? pick(rng, G4_ALTERED) : null;
-    for (;;) {
-      const p = g4IntervalIn(rng, want);
-      if (p) return p;
-    }
-  }
-  function g4IntervalIn(rng, want) {
-    const mode = want && want !== "augmented 4th" && want !== "diminished 5th" ? "minor" : rng.bool() ? "minor" : "major";
-    const key = pick(rng, mode === "minor" ? GRADE4_MINOR_KEYS : GRADE4_MAJOR_KEYS);
-    const [form, formLabel] = pick(rng, G4_FORMS[mode]);
-    const sc = M.scale(key, form);
-    const at = (k) => (k < 7 ? sc[k] : M.spelled(sc[k - 7].letter, sc[k - 7].accidental, sc[k - 7].octave + 1));
-    const pairs = [];
-    for (let i = 0; i < 7; i++) {
-      for (let j = i + 1; j < i + 7; j++) pairs.push([at(i), at(j)]);
-    }
-    const named = pairs.map(([low, high]) => ({ low, high, iv: M.interval(low, high) }))
-      .filter((x) => (want ? x.iv.name === want : !isAltered(x.iv)));
-    if (!named.length) return null;
-    const p = pick(rng, named);
-    while (M.spelledToMidi(p.high) > EDITOR_RANGE.treble.maxMidi) {
-      p.low = octaveDown(p.low);
-      p.high = octaveDown(p.high);
-    }
-    return Object.assign(p, { context: `${keyName(key)} ${formLabel}` });
+    return pick(rng, G4_INTERVALS.filter((x) => (want ? x.iv.name === want : !isAltered(x.iv))));
   }
   const sameNumber = (iv) => G4_INTERVAL_POOL.filter((n) => n.endsWith(" " + M.ordinal(iv.number)));
 
   function g4IntervalQuestion(rng) {
     const { low, high, iv, context } = g4DiatonicInterval(rng);
-    const spec = { clef: "treble", notes: [low, high] };
-    return {
-      prompt: `Name the interval from <b>${M.spelledName(low)}</b> up to <b>${M.spelledName(high)}</b>.` + staffBlock(spec),
-      a11yText: a11y(`Name the interval from ${M.spelledName(low, { unicode: false })} up to ${M.spelledName(high, { unicode: false })}.`, spec),
-      choices: tieredChoices(rng, iv.name, [sameNumber(iv), G4_INTERVAL_POOL]),
-      answer: iv.name,
-      explanation: `${M.spelledName(low)} up to ${M.spelledName(high)} spans ${iv.number} letter names and ${M.semitoneCount(iv.semitones)}, making it ${aOrAn(iv.name)} <b>${iv.name}</b>. Both notes belong to ${context}. ${intervalContrast(iv)}`,
-      audio: () => audio().sequence([low, high]),
-      meta: { type: "interval", number: iv.number, quality: iv.quality },
-    };
+    return nameIntervalQuestion(low, high, tieredChoices(rng, iv.name, [sameNumber(iv), G4_INTERVAL_POOL]), ` Both notes belong to ${context}.`);
   }
 
   function buildG4IntervalQuestion(rng) {
-    const { low, high, iv, context } = g4DiatonicInterval(rng);
-    const start = seedNote(high, pick(rng, [-2, -1, 1, 2]), EDITOR_RANGE.treble);
-    const target = [low, high];
-    return buildQ({
-      prompt: `Write the note ${aOrAn(iv.name)} <b>${iv.name}</b> above <b>${M.spelledName(low)}</b>. The lower note is fixed; build the upper one.`,
-      a11yText: `Write the note ${aOrAn(iv.name)} ${iv.name} above ${M.spelledName(low, { unicode: false })} using the arrow keys. The lower note is fixed.`,
-      columns: [[low], [start]],
-      editableCols: [1],
-      target,
-      spelling: "exact",
-      ordered: true,
-      meta: { type: "interval", number: iv.number, quality: iv.quality },
-      explanation: `${cap(aOrAn(iv.name))} ${iv.name} above ${M.spelledName(low)} is <b>${M.spelledName(high)}</b>, as in ${context}.` + staffBlock({ clef: "treble", notes: target }),
-      audio: () => audio().sequence(target),
-    });
+    const { low, high, context } = g4DiatonicInterval(rng);
+    return buildIntervalQ(rng, low, high, context);
   }
-
-  // Grade 4 caps at five sharps/flats; M.MAJOR_SIGNATURES goes further (to
-  // support Grade 5's g5-key-id), so filter down to this topic's own scope.
-  const GRADE3_MAJOR_KEYS = Object.keys(M.MAJOR_SIGNATURES).filter((k) => Math.abs(M.MAJOR_SIGNATURES[k]) <= 4);
-  const GRADE3_MINOR_KEYS = ["A", "E", "B", "F#", "C#", "D", "G", "C", "F"];
-  const GRADE4_MAJOR_KEYS = Object.keys(M.MAJOR_SIGNATURES).filter((k) => Math.abs(M.MAJOR_SIGNATURES[k]) <= 5);
-  const GRADE4_MINOR_KEYS = ["A", "E", "B", "F#", "C#", "G#", "D", "G", "C", "F", "Bb"];
   function keySignatureQuestion(rng) {
     const minor = rng.bool();
     const mode = minor ? "minor" : "major";
@@ -732,7 +704,9 @@
   // Grade 4 adds the crotchet- and semiquaver-beat metres; its drill leans on
   // those so the earlier ones do not swamp them.
   function timeClassifyQuestion(rng, grade = 3) {
-    const t = pick(rng, grade >= 4 && rng.bool(0.7) ? G4_TIMES : grade >= 4 ? TIMES : G3_TIMES);
+    let pool = G3_TIMES;
+    if (grade >= 4) pool = rng.bool(0.7) ? G4_TIMES : TIMES;
+    const t = pick(rng, pool);
     return {
       prompt: `How is the time signature <b>${t.sig}</b> described?`,
       choices: choices(rng, t.cat, TIME_CATS),
@@ -740,20 +714,17 @@
       explanation: `<b>${t.sig}</b> is <b>${t.cat}</b>: ${t.why}.`,
     };
   }
-  // Grade 2 adds the dotted semibreve and the dotted crotchet and quaver rests.
-  const DOTTED_PAIRS = [
-    ["semibreve", "minims", 3], ["semibreve", "crotchets", 6],
-    ["minim", "crotchets", 3], ["minim", "quavers", 6],
-    ["crotchet", "quavers", 3], ["crotchet", "semiquavers", 6],
-    ["quaver", "semiquavers", 3],
-  ];
+  // A dot adds half, so each plain pair holding 2 or 4 holds 3 or 6 when dotted.
+  const DOTTED_PAIRS = VALUE_PAIRS.filter(([, , n]) => n <= 4).map(([b, s, n]) => [b, s, (n * 3) / 2]);
+  // The only dotted rests Grade 2 names.
   const DOTTED_RESTS = ["crotchet", "quaver"];
   function dottedPairQuestion(rng) {
     const [base, small, n] = pick(rng, DOTTED_PAIRS);
     const rest = DOTTED_RESTS.includes(base) && rng.bool(0.6);
-    const whole = `dotted ${base}${rest ? " rest" : ""}`;
+    const plainValue = rest ? `${base} rest` : base;
+    const whole = `dotted ${plainValue}`;
     const glyph = rest ? "" : noteValueGlyph(base) + "<b>.</b> ";
-    const explanation = `A ${base}${rest ? " rest" : ""} lasts ${(n * 2) / 3} ${small}, and the dot adds half as much again (${n / 3} more), so a ${whole} lasts <b>${n} ${small}</b>.`
+    const explanation = `A ${plainValue} lasts ${(n * 2) / 3} ${small}, and the dot adds half as much again (${n / 3} more), so a ${whole} lasts <b>${n} ${small}</b>.`
       + (rest ? " Rests take dots exactly as notes do." : "");
     if (!rest && rng.bool()) {
       const answer = `dotted ${base}`;
@@ -1477,12 +1448,13 @@
   const CHORD_PAIRS = [1, 2, 4, 5].flatMap((a) => [1, 2, 4, 5].filter((b) => b !== a).map((b) => [a, b]));
   const harmonises = (pair, mel) => TRIAD_DEGREES[pair[0]].includes(mel[0]) && TRIAD_DEGREES[pair[1]].includes(mel[1]);
   const CADENCE_HARMONY_KEYS = ["C", "G", "D", "F"];
-  const ROMAN_HARMONY = { 1: "I", 2: "ii", 4: "IV", 5: "V" };
-  const pairLabel = (pair) => pair.map((d) => ROMAN_HARMONY[d]).join(" - ");
+  const pairLabel = (pair) => pair.map((d) => ROMAN[d]).join(" - ");
   const isCadencePair = (pair) => CADENCE_PAIRS.some((c) => c.chords.join() === pair.join());
   function nearest(note, from) {
-    const options = [-1, 0, 1].map((d) => M.spelled(note.letter, note.accidental, note.octave + d));
-    return options.reduce((a, b) => (Math.abs(M.spelledToMidi(b) - M.spelledToMidi(from)) < Math.abs(M.spelledToMidi(a) - M.spelledToMidi(from)) ? b : a));
+    const target = M.spelledToMidi(from);
+    const distance = (n) => Math.abs(M.spelledToMidi(n) - target);
+    return [-1, 0, 1].map((d) => M.spelled(note.letter, note.accidental, note.octave + d))
+      .reduce((a, b) => (distance(b) < distance(a) ? b : a));
   }
   function cadenceHarmonyQuestion(rng) {
     const key = pick(rng, CADENCE_HARMONY_KEYS);
@@ -1503,7 +1475,7 @@
       a11yText: a11y(`The last two melody notes of a phrase in ${key} major: ${M.spelledName(mel[0], { unicode: false })} then ${M.spelledName(mel[1], { unicode: false })}. Choose the chord pair that harmonises the cadence.`, spec),
       choices: tieredChoices(rng, correct, [fails.filter(isCadencePair).map(pairLabel), fails.map(pairLabel)]),
       answer: correct,
-      explanation: `${m1} belongs to chord ${ROMAN_HARMONY[c.chords[0]]} and ${m2} to chord ${ROMAN_HARMONY[c.chords[1]]}, so <b>${correct}</b> harmonises both notes and makes ${aOrAn(c.name)} ${c.name} cadence.`
+      explanation: `${m1} belongs to chord ${ROMAN[c.chords[0]]} and ${m2} to chord ${ROMAN[c.chords[1]]}, so <b>${correct}</b> harmonises both notes and makes ${aOrAn(c.name)} ${c.name} cadence.`
         + (alsoFit.length ? ` ${alsoFit.join(" or ")} would also fit these two notes.` : "")
         + " Each other choice has a chord that does not contain the melody note above it.",
       audio: () => audio().events(resolving(chord1, chord2)),
@@ -2304,11 +2276,15 @@
     };
   }
 
+  const V7_LABELS = ["V7", "V7b (first inversion)", "V7c (second inversion)", "V7d (third inversion)"];
+  const SEVENTH_FIGURES = ["7", "6/5", "4/3", "4/2"];
+  const CHORD_MEMBER = ["root", "3rd", "5th", "7th"];
+  const FIGURE_KEYS = { major: ["C", "G", "D", "F", "Bb"], minor: ["A", "E", "D", "G", "C"] };
   function dominant7thQuestion(rng) {
-    const key = pick(rng, ["C", "G", "D", "F", "Bb"]);
+    const key = pick(rng, FIGURE_KEYS.major);
     const inv = pick(rng, [0, 1, 2, 3]);
-    const labels = ["V7", "V7b (first inversion)", "V7c (second inversion)", "V7d (third inversion)"];
-    const figures = ["7", "6/5", "4/3", "4/2"];
+    const labels = V7_LABELS;
+    const figures = SEVENTH_FIGURES;
     const correct = labels[inv];
     return {
       prompt: `In <b>${key} major</b>, a dominant 7th chord is shown with figured bass <b>${figures[inv]}</b>. Which inversion is it?`,
@@ -2338,12 +2314,12 @@
   // Supertonic 7th (ii7): Grade 6 covers root position (figure 7) and first
   // inversion (figure 6/5) only.
   function supertonic7thQuestion(rng) {
-    const key = pick(rng, ["C", "G", "D", "F", "Bb"]);
+    const key = pick(rng, FIGURE_KEYS.major);
     const inv = pick(rng, [0, 1]);
     const figures = ["7", "6/5"];
     const labels = ["ii7 (root position)", "ii7b (first inversion)"];
     const positionPool = ["ii7 (root position)", "ii7b (first inversion)", "ii7c (second inversion)", "ii7d (third inversion)"];
-    const figurePool = ["7", "6/5", "4/3", "4/2"];
+    const figurePool = SEVENTH_FIGURES;
     const notes = diatonicSeventh(key, "major", 2, inv);
     const spec = { clef: "treble", keySignature: M.keySignature(key, "major"), notes: [notes] };
     const bass = M.spelledName(notes[0]);
@@ -2368,13 +2344,9 @@
   }
 
   // Dominant 7th read from the notes on the stave rather than from its figure.
-  const V7_LABELS = ["V7", "V7b (first inversion)", "V7c (second inversion)", "V7d (third inversion)"];
-  const SEVENTH_FIGURES = ["7", "6/5", "4/3", "4/2"];
-  const CHORD_MEMBER = ["root", "3rd", "5th", "7th"];
-  const G6_KEYS = { major: ["C", "G", "D", "F", "Bb"], minor: ["A", "E", "D", "G", "C"] };
   function dominant7thNotationQuestion(rng) {
     const mode = rng.bool(0.6) ? "major" : "minor";
-    const key = pick(rng, G6_KEYS[mode]);
+    const key = pick(rng, FIGURE_KEYS[mode]);
     const inv = rng.int(0, 3);
     const notes = diatonicSeventh(key, mode, 5, inv);
     const spec = { clef: "treble", keySignature: M.keySignature(key, mode), notes: [notes] };
@@ -2409,31 +2381,26 @@
 
   const POSITION_LETTER = ["", "b", "c", "d"];
   const FIGURED_CHORDS = {
-    major: [[1, "I", 3], [2, "ii", 3], [4, "IV", 3], [5, "V", 3], [6, "vi", 3], [5, "V7", 4], [2, "ii7", 4]],
-    minor: [[1, "i", 3], [4, "iv", 3], [5, "V", 3], [6, "VI", 3], [5, "V7", 4]],
+    major: [[1, "I"], [2, "ii"], [4, "IV"], [5, "V"], [6, "vi"], [5, "V7"], [2, "ii7"]],
+    minor: [[1, "i"], [4, "iv"], [5, "V"], [6, "VI"], [5, "V7"]],
   };
   function figuredChordsIn(key, mode) {
     const sig = M.keySignature(key, mode);
-    return FIGURED_CHORDS[mode].flatMap(([degree, roman, size]) => Array.from({ length: size }, (_, inv) => {
-      const notes = size === 3 ? M.triad(key, mode, degree, inv) : diatonicSeventh(key, mode, degree, inv);
+    return FIGURED_CHORDS[mode].flatMap(([degree, roman]) => Array.from({ length: roman.endsWith("7") ? 4 : 3 }, (_, inv) => {
+      const notes = roman.endsWith("7") ? diatonicSeventh(key, mode, degree, inv) : M.triad(key, mode, degree, inv);
       return { notes, inv, label: roman + POSITION_LETTER[inv], roman, figure: figureFor(notes, inv, sig) };
     }));
   }
-  const inBassClef = (n) => {
-    let b = n;
-    while (M.spelledToMidi(b) > M.noteToMidi("C4")) b = octaveDown(b);
-    return b;
-  };
 
   // Grade 7: a bass note and its figure, in a key, name the chord - the step
   // before realising a figured bass in four parts.
   function figuredBassInKeyQuestion(rng) {
     const mode = rng.bool(0.6) ? "major" : "minor";
-    const key = pick(rng, G6_KEYS[mode]);
+    const key = pick(rng, FIGURE_KEYS[mode]);
     const all = figuredChordsIn(key, mode);
     const c = pick(rng, all);
     const sig = M.keySignature(key, mode);
-    const bass = inBassClef(c.notes[0]);
+    const [bass] = placeFrom([c.notes[0]], M.spelled("D", 0, 3));
     const spec = { clef: "bass", keySignature: sig, notes: [bass] };
     const shown = c.figure || "no figure";
     const k = `${keyName(key)} ${mode}`;
@@ -2445,7 +2412,7 @@
       a11yText: a11y(`In ${k}, a bass note figured ${shown}. Which chord does it call for?`, spec),
       choices: tieredChoices(rng, c.label, [sameBass, sameRoot, all.map((x) => x.label)]),
       answer: c.label,
-      explanation: `Counting up from <b>${M.spelledName(c.notes[0])}</b>, the figure ${shown === "no figure" ? "(none means 5/3)" : shown} gives ${noteList(c.notes)}: <b>${c.label}</b>, with its ${CHORD_MEMBER[c.inv]} in the bass.`
+      explanation: `Counting up from <b>${M.spelledName(c.notes[0])}</b>, the figure ${c.figure || "(none means 5/3)"} gives ${noteList(c.notes)}: <b>${c.label}</b>, with its ${CHORD_MEMBER[c.inv]} in the bass.`
         + (altered ? ` The accidental in the figure raises ${M.spelledName(altered)}, the leading note of ${k}, which the key signature does not give.` : ""),
       audio: () => audio().chord(c.notes),
     };
@@ -2957,7 +2924,7 @@
           id: "g3-compound", title: "Simple & compound time",
           why: "The written contrast between 6/8 and 2/4 is whether each beat normally divides into three or two. Medieval mensural notation called triple division <i>perfect</i> and duple <i>imperfect</i>, partly through Christian symbolism; modern compound time signatures were standardised later. Performance style, tempo and accent determine whether a written metre actually lilts or marches.",
           what: "<p>In compound time (6/8, 9/8, 12/8) the beat is a dotted note dividing into three; divide the top number by three for the number of beats.</p>",
-          questions: Q("rhythm.metre.simple-compound", "Classify simple and compound metre", "rhythm", "recognise", 3, (rng) => timeClassifyQuestion(rng)),
+          questions: Q("rhythm.metre.simple-compound", "Classify simple and compound metre", "rhythm", "recognise", 3, timeClassifyQuestion),
         },
         {
           id: "g3-quality", title: "Interval quality", domain: "Physics",

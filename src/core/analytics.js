@@ -283,7 +283,7 @@
     else parts.push(`Solid through Grade ${level}.`);
     const partial = grades.filter((g) => g.grade <= level).reduce((sum, g) => sum + g.partialSecure, 0);
     if (partial) {
-      parts.push(`${partial} of the objectives counted have no writing drill yet, so they are checked by recognising and calculating only.`);
+      parts.push(`${partial} of the objectives counted have no writing drill yet.`);
     }
     if (working) parts.push(`Working on Grade ${working.grade}.`);
     beyond.forEach((g) => parts.push(`Grade ${g.grade} building blocks: ${g.secure} of ${g.assessable}.`));

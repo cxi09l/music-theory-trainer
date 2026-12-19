@@ -11,9 +11,6 @@ const ask = (topicId, objectiveId, seed, n = 300) => {
 const plain = (s) => s.replace(/<[^>]*>/g, " ");
 
 describe("objectives test their own grade's scope", () => {
-  // Objectives whose questions are indistinguishable, sampled with the same seed.
-  const SHARED = {};
-
   it("no two objectives share an identical generator", () => {
     const families = content.grades.flatMap((g) => g.topics
       .filter((t) => typeof t.questions === "function")
@@ -29,7 +26,7 @@ describe("objectives test their own grade's scope", () => {
     const clashes = [];
     families.forEach((f) => {
       const key = fingerprint(f);
-      if (seen.has(key) && SHARED[f.id] !== seen.get(key)) clashes.push(`${seen.get(key)} = ${f.id}`);
+      if (seen.has(key)) clashes.push(`${seen.get(key)} = ${f.id}`);
       else seen.set(key, f.id);
     });
     expect(clashes).toEqual([]);
@@ -102,9 +99,8 @@ describe("Grade 7 figured bass in a key", () => {
   it("each bass note and figure names only one chord", () => {
     const byPrompt = new Map();
     qs.forEach((q) => {
-      const prompt = q.prompt;
-      if (byPrompt.has(prompt)) expect(byPrompt.get(prompt)).toBe(q.answer);
-      else byPrompt.set(prompt, q.answer);
+      if (byPrompt.has(q.prompt)) expect(byPrompt.get(q.prompt)).toBe(q.answer);
+      else byPrompt.set(q.prompt, q.answer);
     });
   });
 });
