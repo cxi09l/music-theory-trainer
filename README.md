@@ -27,7 +27,8 @@ always gets the deployed build; a new file under `src/` must be added to its `SH
 (a test fails until it is).
 
 Locally, just open `index.html` in a browser (`open index.html` on macOS), or serve the
-folder with any static server. The hosted/served version is preferable because browsers
+folder: `npm start` runs a small dependency-free server (`scripts/serve.mjs`, Node
+built-ins only) at http://127.0.0.1:8000/, and any static server works too. The hosted/served version is preferable because browsers
 persist `localStorage` reliably over `http(s)://` but not always over `file://` (the app
 detects this and offers a file backup).
 
@@ -35,6 +36,7 @@ detects this and offers a file backup).
 
 ```bash
 npm install
+npm start            # serve the app at http://127.0.0.1:8000/
 npm run check        # lint + content validation + tests (exactly what CI runs)
 
 npm test             # vitest (watch: npm run test:watch)
