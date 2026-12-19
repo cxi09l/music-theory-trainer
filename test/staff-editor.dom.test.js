@@ -232,7 +232,7 @@ describe("staffEditor - piano entry and respelling", () => {
   it("respells a note and keeps that spelling when the same pitch is played again", () => {
     const ed = SE.create({ clef: "treble", columns: [[C4, note("E", 0, 4), note("G", 0, 4)]], range: trebleRange });
     ed.play([65, 70, 72]);
-    const slot = [...ed.el.querySelectorAll(".note-slot")].find((s) => s.getAttribute("aria-label") === "A#4");
+    const slot = [...ed.el.querySelectorAll(".note-slot")].find((s) => s.getAttribute("aria-label") === "A sharp 4");
     key(slot, "r");
     expect(names(ed)).toEqual(["F4", "B♭4", "C5"]);
     ed.play([65, 70, 72]);

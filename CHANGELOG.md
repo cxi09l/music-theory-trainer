@@ -21,6 +21,36 @@
   answer resumes at the next question instead of recording it twice, and an
   interrupted quiz can be resumed for a day even after iOS closes the app.
 
+- Practice sessions follow the review schedule. Objectives that are due (or
+  new) are asked first, at most once each per session, and ones not yet due
+  only fill spare slots, least recently practised first, so a month of daily
+  practice spreads evenly across a grade instead of repeating the same few.
+  A correct answer moves an objective up a box only when it was due, so one
+  long sitting can't mark a topic secure. New lower-grade objectives start
+  from the grade nearest the one being studied.
+- Days, streaks and due dates follow the local calendar rather than UTC, and a
+  review due in a day comes due at midnight, not 24 hours to the minute after
+  the last answer.
+
+- Drills that kept asking the same handful of questions now vary. Triplets
+  and duplets are asked about across note values (what one or two groups last,
+  how many tuplet notes fill a longer note), not only by definition. Note-value questions
+  run both ways round and reach the semibreve in demisemiquavers and the breve
+  in semiquavers. Double-dotted values are counted in several units, tones
+  and semitones use more pairs, irregular metres also ask for the beat unit,
+  and melodic minor is asked ascending as well as descending, with answers
+  that name the raised notes rather than the form. Building a
+  dominant 7th covers every Grade 5 major key, and raising the leading note
+  covers every Grade 3 minor key.
+- The enharmonic question no longer lists the note it asks about as a wrong
+  answer.
+- Screen readers hear note names as words ("B flat 4") in the spoken
+  description of notated questions, staff descriptions and staff-editor notes.
+- Tests now fail the build when a written-theory objective has fewer than ten
+  distinct questions (unless its syllabus range is that small), when a
+  distractor is the answer written another way, when one answer or answer
+  position dominates, or when text read aloud spells an accidental as a sign.
+
 - Terms and signs at Grades 1-5 are asked four ways: what a term means, which
   term has a given meaning, how a passage marked with the term should be played
   (the term is drawn on a short phrase), and which of four is the slowest,

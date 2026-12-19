@@ -208,13 +208,14 @@
   }
 
   function describe(spec) {
-    if (spec.staves) {
-      const kind = spec.brace ? "Grand staff" : spec.staves.length + " staves";
-      const names = ["Upper stave", "Lower stave"];
-      return kind + ". " + spec.staves.map((s, i) =>
-        (spec.staves.length === 2 ? names[i] : "Stave " + (i + 1)) + ": " + describeStave(s)).join(" ");
-    }
-    return describeStave(spec);
+    return M.spokenAccidentals(spec.staves ? describeStaves(spec) : describeStave(spec));
+  }
+
+  function describeStaves(spec) {
+    const kind = spec.brace ? "Grand staff" : spec.staves.length + " staves";
+    const names = ["Upper stave", "Lower stave"];
+    return kind + ". " + spec.staves.map((s, i) =>
+      (spec.staves.length === 2 ? names[i] : "Stave " + (i + 1)) + ": " + describeStave(s)).join(" ");
   }
 
   // --- Placeholder (pure) --------------------------------------------------

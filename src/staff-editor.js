@@ -418,7 +418,7 @@
       columns.forEach((col, ci) => col.forEach((n, ni) => {
         const head = layout.heads[ci][ni];
         if (!head) return;
-        const name = N.noteName(n);
+        const name = M.spokenAccidentals(N.noteName(n));
         head.classList.add("note-slot");
         head.dataset.col = String(ci);
         head.dataset.note = String(ni);

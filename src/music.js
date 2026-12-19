@@ -107,6 +107,15 @@
       .join("");
   }
 
+  // Text read aloud: "B♭4" and "Bb4" both become "B flat 4", since a screen
+  // reader voices "b" as a letter and "♭" as "music flat sign".
+  const ANY_NOTE = /(?<![A-Za-z0-9#&])([A-G])(bb?|##?|♯♯?|♭♭?|𝄪|𝄫)(?![A-Za-z])(\d?)/gu;
+  const ACCIDENTAL_WORD = { "2": "double sharp", "1": "sharp", "-1": "flat", "-2": "double flat" };
+  function spokenAccidentals(text) {
+    return String(text).replace(ANY_NOTE, (_, letter, acc, octave) =>
+      [letter, ACCIDENTAL_WORD[parseSpelled(letter + acc).accidental], octave].filter(Boolean).join(" "));
+  }
+
   function parseSpelled(name, octave = 4) {
     const m = /^([A-Ga-g])(#{1,2}|b{1,2}|x|♯{1,2}|♭{1,2}|𝄪|𝄫)?$/.exec(String(name).trim());
     if (!m) throw new Error("Bad note name: " + name);
@@ -353,7 +362,7 @@
     LETTERS, LETTER_SEMITONES, ACCIDENTAL, DEGREE_NAMES, SCALE_STEPS,
     MAJOR_SIGNATURES, SHARP_ORDER, FLAT_ORDER,
     noteToMidi, midiToFreq, noteToFreq,
-    spelled, spelledToMidi, spelledName, prettyAccidentals, parseSpelled, sameSound,
+    spelled, spelledToMidi, spelledName, prettyAccidentals, spokenAccidentals, parseSpelled, sameSound,
     diatonic, fromDiatonic,
     keySignature, keyAccidental, relativeMajorOf, relativeMinorOf,
     scale, interval, intervalQuality, intervalSemitones, invertInterval, semitoneCount,

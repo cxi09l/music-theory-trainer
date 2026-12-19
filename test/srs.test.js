@@ -2,6 +2,8 @@ import { describe, it, expect } from "vitest";
 
 const { srs } = globalThis.MTT;
 const DAY = srs.DAY;
+// Far enough apart that every box's interval has elapsed between answers.
+const GAP = 30 * DAY;
 
 describe("srs - Leitner promotion/demotion", () => {
   it("a correct answer promotes one box and schedules further out", () => {
@@ -11,21 +13,21 @@ describe("srs - Leitner promotion/demotion", () => {
     expect(c1.seen).toBe(1);
     expect(c1.correct).toBe(1);
     expect(c1.streak).toBe(1);
-    expect(c1.dueAt).toBe(srs.intervalMs(1));
+    expect(c1.dueAt).toBe(srs.startOfDay(0, 1));
   });
 
   it("promotion caps at MAX_BOX", () => {
     let c = srs.defaultCard();
-    for (let i = 0; i < 10; i++) c = srs.update(c, { correct: true, now: i });
+    for (let i = 0; i < 10; i++) c = srs.update(c, { correct: true, now: i * GAP });
     expect(c.box).toBe(srs.MAX_BOX);
   });
 
   it("a miss demotes and resets the streak", () => {
     let c = srs.defaultCard();
     c = srs.update(c, { correct: true, now: 0 });
-    c = srs.update(c, { correct: true, now: 1 }); // box 2
+    c = srs.update(c, { correct: true, now: GAP }); // box 2
     expect(c.box).toBe(2);
-    c = srs.update(c, { correct: false, now: 2 });
+    c = srs.update(c, { correct: false, now: 2 * GAP });
     expect(c.box).toBe(1);
     expect(c.streak).toBe(0);
     expect(c.lapses).toBe(1);
@@ -80,7 +82,7 @@ describe("srs - guess guard on brand-new cards (issue #50)", () => {
 
   it("the guard only applies at box 0 - a fast correct higher up promotes", () => {
     let c = srs.update(srs.defaultCard(), { correct: true, now: 0 }); // box 1
-    c = srs.update(c, { correct: true, responseMs: 200, choices: 2, now: 1 });
+    c = srs.update(c, { correct: true, responseMs: 200, choices: 2, now: GAP });
     expect(c.box).toBe(2);
   });
 });
@@ -95,8 +97,8 @@ describe("srs - graded quality (issue #47)", () => {
 
   it("a near miss holds the box without counting as a lapse", () => {
     let c = srs.defaultCard();
-    for (let i = 0; i < 2; i++) c = srs.update(c, { correct: true, now: i }); // box 2
-    const held = srs.update(c, { quality: 0.6, now: 3 });
+    for (let i = 0; i < 2; i++) c = srs.update(c, { correct: true, now: i * GAP }); // box 2
+    const held = srs.update(c, { quality: 0.6, now: 3 * GAP });
     expect(held.box).toBe(2); // unchanged
     expect(held.lapses).toBe(0);
     expect(held.correct).toBe(c.correct); // not credited as a clean success
@@ -105,8 +107,8 @@ describe("srs - graded quality (issue #47)", () => {
 
   it("a poor take demotes like an outright miss", () => {
     let c = srs.defaultCard();
-    for (let i = 0; i < 2; i++) c = srs.update(c, { correct: true, now: i }); // box 2
-    const missed = srs.update(c, { quality: 0.2, now: 3 });
+    for (let i = 0; i < 2; i++) c = srs.update(c, { correct: true, now: i * GAP }); // box 2
+    const missed = srs.update(c, { quality: 0.2, now: 3 * GAP });
     expect(missed.box).toBe(1);
     expect(missed.lapses).toBe(1);
     expect(missed.streak).toBe(0);
@@ -146,16 +148,56 @@ describe("srs - due logic", () => {
     expect(srs.isDue(null, 12345)).toBe(true);
   });
 
-  it("a scheduled card is due only once its interval has elapsed", () => {
-    const c = srs.update(srs.defaultCard(), { correct: true, now: 1000 }); // box 1, +1 day
-    expect(srs.isDue(c, 1000 + DAY - 1)).toBe(false);
-    expect(srs.isDue(c, 1000 + DAY)).toBe(true);
+  it("a scheduled card comes due at the start of its due day", () => {
+    const evening = new Date(2026, 4, 12, 19, 0).getTime();
+    const c = srs.update(srs.defaultCard(), { correct: true, now: evening }); // box 1, +1 day
+    expect(srs.isDue(c, new Date(2026, 4, 12, 23, 59).getTime())).toBe(false);
+    expect(srs.isDue(c, new Date(2026, 4, 13, 0, 0).getTime())).toBe(true);
+    expect(srs.isDue(c, new Date(2026, 4, 13, 18, 0).getTime())).toBe(true);
+  });
+
+  it("counts intervals in calendar days across a DST change", () => {
+    const beforeSpringForward = new Date(2026, 2, 7, 21, 0).getTime();
+    let c = srs.update(srs.defaultCard(), { correct: true, now: beforeSpringForward - GAP });
+    c = srs.update(c, { correct: true, now: beforeSpringForward }); // box 2, +2 days
+    expect(c.dueAt).toBe(new Date(2026, 2, 9).getTime());
+    expect(new Date(c.dueAt).getHours()).toBe(0);
+  });
+
+  it("a correct answer before the card is due neither promotes nor reschedules it", () => {
+    const morning = new Date(2026, 4, 12, 9, 0).getTime();
+    const first = srs.update(srs.defaultCard(), { correct: true, now: morning });
+    let c = first;
+    for (let h = 10; h < 17; h++) {
+      c = srs.update(c, { correct: true, now: new Date(2026, 4, 12, h, 0).getTime() });
+    }
+    expect(c.box).toBe(1);
+    expect(c.dueAt).toBe(first.dueAt);
+    expect(c.correct).toBe(8);
+    expect(c.streak).toBe(8);
+    c = srs.update(c, { correct: true, now: first.dueAt });
+    expect(c.box).toBe(2);
+  });
+
+  it("a near miss before the card is due leaves its schedule alone", () => {
+    let c = srs.update(srs.defaultCard(), { correct: true, now: 0 });
+    c = srs.update(c, { correct: true, now: GAP }); // box 2
+    const held = srs.update(c, { quality: 0.6, now: GAP + 1000 });
+    expect(held.box).toBe(2);
+    expect(held.dueAt).toBe(c.dueAt);
+  });
+
+  it("a miss before the card is due demotes it", () => {
+    let c = srs.update(srs.defaultCard(), { correct: true, now: 0 });
+    c = srs.update(c, { correct: true, now: GAP }); // box 2
+    c = srs.update(c, { correct: false, now: GAP + 1000 });
+    expect(c.box).toBe(1);
   });
 
   it("response time is tracked as a rolling average and clamped", () => {
     let c = srs.update(srs.defaultCard(), { correct: true, responseMs: 2000, now: 0 });
     expect(c.avgMs).toBe(2000);
-    c = srs.update(c, { correct: true, responseMs: 4000, now: 1 });
+    c = srs.update(c, { correct: true, responseMs: 4000, now: GAP });
     expect(c.avgMs).toBeGreaterThan(2000);
     expect(c.avgMs).toBeLessThan(4000);
     const walked = srs.update(srs.defaultCard(), { correct: true, responseMs: 10 * 60 * 1000, now: 0 });

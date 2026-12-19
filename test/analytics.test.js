@@ -6,12 +6,12 @@ const topics = session.quizableTopics(content);
 
 function masteredCard() {
   let c = srs.defaultCard();
-  for (let i = 0; i < 6; i++) c = srs.update(c, { correct: true, now: i });
+  for (let i = 0; i < 6; i++) c = srs.update(c, { correct: true, now: i * 30 * srs.DAY });
   return c; // box 5, 100% accuracy
 }
 function shakyCard() {
   let c = srs.defaultCard();
-  for (let i = 0; i < 6; i++) c = srs.update(c, { correct: i % 2 === 0, now: i });
+  for (let i = 0; i < 6; i++) c = srs.update(c, { correct: i % 2 === 0, now: i * 30 * srs.DAY });
   return c;
 }
 
