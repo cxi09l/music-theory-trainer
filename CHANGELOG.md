@@ -21,6 +21,26 @@
   distractor is the answer written another way, when one answer or answer
   position dominates, or when text read aloud spells an accidental as a sign.
 
+- Terms and signs at Grades 1-5 are asked four ways: what a term means, which
+  term has a given meaning, how a passage marked with the term should be played
+  (the term is drawn on a short phrase), and which of four is the slowest,
+  fastest, quietest or loudest. Wrong answers come from the same kind of term
+  first (tempo with tempo, French with French), and near-synonyms such as
+  ritardando and rallentando are never set against each other. Each term's
+  feedback explains the word itself (its literal meaning and how it differs from
+  its neighbours) instead of a shared note about Italian.
+- A new signs drill at each grade draws staccato, staccatissimo, tenuto, accent
+  and marcato marks, slurs and ties (and asks which is which), hairpins, the
+  pause, repeat marks, first- and second-time bars, 8va lines and pedal marks.
+  The Library gains Signs and Qualifying words sections.
+- The vocabulary grows: Italian qualifiers (molto, poco, sempre, senza, ma non
+  troppo, subito, assai, quasi), Larghetto and Andantino, and French terms from
+  Grade 4 and German terms at Grade 5. These cover the French and German words
+  on the current written-theory syllabus plus other common ones (très, en
+  dehors, sehr, etwas and so on) that appear on real scores.
+- Staff notation can draw articulation marks, words above and dynamics below
+  a note, slurs, hairpins, 8va lines, pedal brackets, repeat bar lines and
+  first- and second-time brackets.
 - The hosted app works offline once it has been opened: a service worker keeps
   a copy of the whole app, including the notation library and the piano sound,
   and an online visit always loads the latest version. The app can be added to

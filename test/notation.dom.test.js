@@ -229,3 +229,68 @@ describe("notation - ornaments, grace notes, marks and bar accidentals", () => {
     expect(glyphs(host).filter((g) => g === FLAT || g === NATURAL)).toEqual([FLAT, NATURAL, FLAT]);
   });
 });
+
+describe("notation - performance signs", () => {
+  const four = () => [sp("E", 0, 4), sp("F", 0, 4), sp("G", 0, 4), sp("A", 0, 4)];
+  const plain = { clef: "treble", notes: four() };
+  const ink = (spec) => {
+    const { host } = draw(spec);
+    return { paths: host.querySelectorAll("path").length, texts: [...host.querySelectorAll("text")].map((t) => t.textContent) };
+  };
+  const base = ink(plain);
+
+  it("describes articulation, words, dynamics and spanning signs by how they look", () => {
+    const notes = four();
+    notes[0] = Object.assign({}, notes[0], { articulation: "staccato", dynamic: "p", text: "dolce" });
+    notes[3] = Object.assign({}, notes[3], { articulation: "fermata" });
+    expect(N.describe({ clef: "treble", notes, slurs: [[0, 3]], hairpins: [[0, 2, "cresc"], [2, 3, "dim"]], ottava: [[1, 2]], pedal: [[0, 3]] }))
+      .toBe("Treble clef. Notes: E4 with a dot with the word dolce above marked p, F4, G4, A4 with an arc over a dot. "
+        + "A curved line joins notes 1-4. An opening wedge (<) under notes 1-3. A closing wedge (>) under notes 3-4. "
+        + "8va and a dashed line over notes 2-3. Ped. and a bracket under notes 1-4.");
+  });
+
+  it("describes styled bar lines and first- and second-time brackets", () => {
+    expect(N.describe({ clef: "treble", startBar: "repeat-begin", barlines: [1], barStyles: { 1: "repeat-end" }, endBar: "final",
+      voltas: [[1, 1, "1."], [2, 3, "2.", true]], notes: four() }))
+      .toBe("Treble clef. Notes: a thick then thin bar line with two dots after it, E4, F4, "
+        + "a thin then thick bar line with two dots before it, G4, A4, a thin then thick bar line. "
+        + "A closed bracket labelled 1. over notes 2-2. A bracket open at its end labelled 2. over notes 3-4.");
+  });
+
+  it.each(["staccato", "staccatissimo", "tenuto", "accent", "marcato", "fermata"])("draws a %s glyph", (articulation) => {
+    const notes = four().map((n) => Object.assign({}, n, { articulation }));
+    expect(ink({ clef: "treble", notes }).texts.length).toBe(base.texts.length + 4);
+  });
+
+  it("prints words above and dynamics below as text", () => {
+    const notes = four();
+    notes[0] = Object.assign({}, notes[0], { text: "rit.", dynamic: "mf" });
+    expect(ink({ clef: "treble", notes }).texts).toEqual(expect.arrayContaining(["rit.", "mf"]));
+  });
+
+  it("draws slurs, hairpins and pedal brackets as extra lines", () => {
+    for (const extra of [{ slurs: [[0, 3]] }, { hairpins: [[0, 3, "dim"]] }, { pedal: [[0, 3]] }]) {
+      const drawn = ink(Object.assign({}, plain, extra));
+      expect(drawn.paths, JSON.stringify(extra)).toBeGreaterThan(base.paths);
+    }
+  });
+
+  it("labels the ottava line and each volta", () => {
+    expect(ink(Object.assign({}, plain, { ottava: [[0, 3]] })).texts).toEqual(expect.arrayContaining(["8", "va"]));
+    expect(ink(Object.assign({}, plain, { barlines: [1], voltas: [[0, 1, "1."], [2, 3, "2.", true]] })).texts)
+      .toEqual(expect.arrayContaining(["1.", "2."]));
+  });
+
+  it("draws repeat bar lines", () => {
+    const { count } = draw(Object.assign({}, plain, { startBar: "repeat-begin", barlines: [1], barStyles: { 1: "repeat-end" }, endBar: "final" }));
+    expect(count(".vf-stavebarline")).toBeGreaterThanOrEqual(3);
+  });
+
+  it("draws every sign the terms topics can show", () => {
+    const r = rng.create("draw-signs");
+    for (const s of content.helpers.signs) {
+      const { host } = draw(s.spec(r));
+      expect(host.querySelector("svg .vf-stave"), s.id).toBeTruthy();
+    }
+  });
+});
