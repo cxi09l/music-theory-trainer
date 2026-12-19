@@ -2,7 +2,7 @@ import { describe, it, expect } from "vitest";
 import { staffSpecsIn as specsOf } from "./staff-specs.js";
 import { answerable } from "./choice-checks.js";
 
-const { content, session, validate, rng, diagnose } = globalThis.MTT;
+const { content, session, validate, rng } = globalThis.MTT;
 const music = globalThis.MTT.music;
 
 const topics = session.quizableTopics(content);
@@ -450,11 +450,11 @@ describe("content generators - property/smoke tests", () => {
     const r = rng.create("synonym-" + id);
     for (let i = 0; i < 200; i++) {
       for (const q of answerable(topic.questions(r))) {
-        const answer = diagnose.parseIntervalName(q.answer);
+        const answer = music.parseIntervalName(q.answer);
         if (!answer) continue;
         for (const c of q.choices) {
           if (c === q.answer) continue;
-          expect(diagnose.parseIntervalName(c), `${id}: "${c}" beside "${q.answer}"`).not.toEqual(answer);
+          expect(music.parseIntervalName(c), `${id}: "${c}" beside "${q.answer}"`).not.toEqual(answer);
         }
       }
     }

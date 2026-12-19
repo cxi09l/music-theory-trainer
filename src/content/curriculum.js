@@ -24,7 +24,6 @@
  *
  * This is the file to grow. The engine (session, srs, ui) is content-agnostic.
  */
-import M from "../music.js";
 import N from "../notation.js";
 import curriculum from "../core/curriculum-manifest.js";
 import labs from "../labs.js";
@@ -45,7 +44,7 @@ import extractGenerators from "./generators/extract.js";
 const { Q, QM, andList } = helpers;
 const { buildNoteQuestion, buildTonicTriadQuestion, buildIntervalAboveQuestion,
   buildHarmonicSeventhQuestion, buildDominantSeventhQuestion } = buildTasks;
-const { barlinesQuestion, beamingQuestion, completeBarQuestion, tupletBuildQuestion, fillGapQuestion } = rhythmBuild;
+const { barlinesQuestion, beamingQuestion, gradeBeamingQuestion, completeBarQuestion, tupletBuildQuestion, fillGapQuestion } = rhythmBuild;
 const { keySignatureBuildQuestion, rewriteMelodyQuestion, transposeMelodyQuestion, scaleBuildQuestion,
   triadBuildQuestion, enharmonicBuildQuestion, ledgerBuildQuestion, accidentalBuildQuestion, chromaticBuildQuestion } = pitchBuild;
 const SCOPE = curriculum.WRITTEN_SCOPE;
@@ -57,9 +56,8 @@ const { readNotesQuestion, ledgerReadQuestion, accidentalReadQuestion, altoClefQ
 const { VALUE_PAIRS_DEMI, noteValueQuestion, timeClassifyQuestion, dottedPairQuestion,
   dottedValueQuestion, tupletQuestion, breveValueQuestion, simpleTimeQuestion,
   barCompletionQuestion, irregularTimeQuestion, irregularDivisionQuestion } = rhythmGenerators;
-const { keySigSubset, degreeNumberQuestion, relativeKeyQuestion, melodicMinorQuestion,
-  minorFormQuestion, degreeNameQuestion, keySignatureQuestion, chromaticScaleQuestion,
-  keyIdQuestion } = keysGenerators;
+const { keySignatureQuestion, degreeNumberQuestion, relativeKeyQuestion, melodicMinorQuestion,
+  minorFormQuestion, degreeNameQuestion, chromaticScaleQuestion } = keysGenerators;
 const { toneSemitoneQuestion, intervalNumberQuestion, intervalQuestion, g4IntervalQuestion,
   buildG4IntervalQuestion, buildG5IntervalQuestion, intervalQualityQuestion,
   compoundIntervalQuestion, intervalInversionQuestion } = intervalsGenerators;
@@ -103,7 +101,7 @@ function gradeVocabulary(grade) {
 }
 
 // How to approach a set of questions on one extract, for every grade's set.
-const READ_AN_EXTRACT = "<p>Take in the whole extract before answering anything. Check the <b>clef</b>, the <b>key signature</b> and the <b>time signature</b> first: most of the later questions depend on them. A sharp or flat in the key signature applies to every note with that letter name, in every octave. Bars are counted from the first, and notes within a bar left to right, leaving out rests.</p>";
+const READ_AN_EXTRACT = "<p>Take in the whole extract before answering anything. Check the <b>clef</b>, the <b>key signature</b> and the <b>time signature</b> first: most of the later questions depend on them. A sharp or flat in the key signature applies to every note with that letter name, in every octave. Bars are counted from the first, and notes within a bar left to right, leaving out rests.</p><p>Some questions are statements to mark true or false, or sentences to finish with one of several endings; others want a number, such as how many times a note appears or which bar holds something. For a count, go bar by bar and tick off each one, since one missed note changes the answer.</p>";
 const MELODY_WHY = "A melody is where keys, rhythms and signs meet. Reading them together is what lets you play or sing it, and it shows how the pieces depend on each other: the same key signature means one key or another depending on the notes it governs.";
 
 const grades = [
@@ -136,10 +134,10 @@ const grades = [
         history: "The flat, natural and sharp signs all began as the letter b. Medieval singers wrote a round b for the 'soft' B (our B♭) and a square b for the 'hard' B (our B♮). The round b became ♭; the square b became both ♮ and ♯.",
         what: "<p>C major (no sharps or flats), then G major (1 sharp) and D major (2 sharps) clockwise, and F major (1 flat) anticlockwise. Plus naming simple intervals by number, and numbering each note of the scale as a degree, counting the tonic as 1.</p>",
         questions: QM([
-          Q("keys.signature.g1", "Recognise Grade 1 key signatures", "keys", "recognise", 1, (rng) => keySigSubset(rng, SCOPE[1].majorKeys)),
-          Q("intervals.number.g1", "Count intervals by number", "intervals", "calculate", 1, (rng) => intervalNumberQuestion(rng, SCOPE[1].majorKeys)),
-          Q("keys.degree-number.g1", "Number the degrees of Grade 1 scales", "keys", "recognise", 1, (rng) => degreeNumberQuestion(rng, SCOPE[1].majorKeys)),
-          Q("keys.scale.construct.major.g1", "Write major scales with accidentals", "keys", "construct", 1, (rng) => scaleBuildQuestion(rng, SCOPE[1].majorKeys.filter((k) => k !== "C"), "major", SCOPE[1].clefs)),
+          Q("keys.signature.g1", "Recognise Grade 1 key signatures", "keys", "recognise", 1, (rng) => keySignatureQuestion(rng, 1, "major")),
+          Q("intervals.number.g1", "Count intervals by number", "intervals", "calculate", 1, (rng) => intervalNumberQuestion(rng, 1)),
+          Q("keys.degree-number.g1", "Number the degrees of Grade 1 scales", "keys", "recognise", 1, (rng) => degreeNumberQuestion(rng, 1)),
+          Q("keys.scale.construct.major.g1", "Write major scales with accidentals", "keys", "construct", 1, (rng) => scaleBuildQuestion(rng, 1, "major", ["C"])),
         ], [30, 25, 20, 25]),
       },
       {
@@ -160,8 +158,8 @@ const grades = [
         history: "<i>Triad</i> is from Latin <i>trias</i>, 'a group of three'. The German theorist Johannes Lippius is credited with the term <i>trias harmonica</i>, 'harmonic triad', in 1612.",
         what: "<p>A <b>triad</b> is three notes a 3rd apart: a root, the note a 3rd above, and the note a 5th above. Built on the <b>tonic</b> (the key note), it is the <b>tonic triad</b> - C-E-G in C major. It is the most stable chord in the key, which is why so many pieces begin and end on it.</p>",
         questions: QM([
-          Q("harmony.tonic-triad.construct.g1", "Construct tonic triads", "harmony", "construct", 1, (rng) => buildTonicTriadQuestion(rng, SCOPE[1].majorKeys)),
-          Q("harmony.tonic-triad.identify.g1", "Identify tonic triads", "harmony", "recognise", 1, (rng) => tonicTriadQuestion(rng, SCOPE[1].majorKeys)),
+          Q("harmony.tonic-triad.construct.g1", "Construct tonic triads", "harmony", "construct", 1, (rng) => buildTonicTriadQuestion(rng, 1)),
+          Q("harmony.tonic-triad.identify.g1", "Identify tonic triads", "harmony", "recognise", 1, (rng) => tonicTriadQuestion(rng, 1)),
         ], (rng) => rng.bool(0.35) ? 0 : 1),
       },
       {
@@ -174,7 +172,7 @@ const grades = [
       {
         id: "g1-melody", title: "Questions on a melody",
         why: "Each drill so far isolates one skill, but music never arrives that way: the same few bars carry a key, a metre, note names, intervals and performance directions all at once. Reading a melody means taking them in together, and noticing how they connect, such as a key signature that changes how every F is played.",
-        exam: "The paper sets a group of short questions on one printed melody, drawing on everything in the grade.",
+        exam: "The last section of the paper prints one short melody and asks five one-mark questions on it, drawing on everything in the grade: a true-or-false statement, a question with one answer to choose, and sentences to complete.",
         what: READ_AN_EXTRACT + "<p>To name the key, read the key signature, then look at the last note: a melody usually ends on its key note. A <b>tie</b> joins two notes of the same pitch; a <b>slur</b> joins different pitches.</p>",
         questions: Q("analysis.extract.g1", "Answer questions on a melody", "notation", "analyse", 1, (rng) => extractQuestion(rng, 1)),
       },
@@ -188,11 +186,11 @@ const grades = [
         why: "A major key a 5th higher keeps all but one note of the old key, and the one that changes is raised to become its new leading note. So each step round the circle of fifths adds exactly one sharp (or, going the other way, one flat). A relative minor shares its major's signature because it uses the same seven notes, starting from the major's 6th.",
         what: "<p>Major keys out to A, B♭ and E♭, plus the minor keys <b>A, E and D minor</b> - the relative minors of C, G and F major. The minor's signature comes from its <i>relative major</i>.</p>",
         questions: QM([
-          Q("keys.signature.major.g2", "Recognise Grade 2 major key signatures", "keys", "recognise", 2, (rng) => keySigSubset(rng, SCOPE[2].majorKeys)),
-          Q("keys.signature.minor.g2", "Recognise Grade 2 minor key signatures", "keys", "recognise", 2, (rng) => keySigSubset(rng, SCOPE[2].minorKeys, "minor")),
-          Q("keys.relative.g2", "Pair relative major and minor keys", "keys", "recognise", 2, (rng) => relativeKeyQuestion(rng, SCOPE[2].minorKeys.map(M.relativeMajorOf))),
-          Q("keys.degree-number.g2", "Number the degrees of Grade 2 scales", "keys", "recognise", 2, (rng) => degreeNumberQuestion(rng, SCOPE[2].added.majorKeys, SCOPE[2].added.minorKeys)),
-          Q("keys.scale.construct.harmonic-minor.g2", "Write harmonic minor scales with accidentals", "keys", "construct", 2, (rng) => scaleBuildQuestion(rng, SCOPE[2].minorKeys, "harmonicMinor", SCOPE[2].clefs)),
+          Q("keys.signature.major.g2", "Recognise Grade 2 major key signatures", "keys", "recognise", 2, (rng) => keySignatureQuestion(rng, 2, "major")),
+          Q("keys.signature.minor.g2", "Recognise Grade 2 minor key signatures", "keys", "recognise", 2, (rng) => keySignatureQuestion(rng, 2, "minor")),
+          Q("keys.relative.g2", "Pair relative major and minor keys", "keys", "recognise", 2, (rng) => relativeKeyQuestion(rng, 2)),
+          Q("keys.degree-number.g2", "Number the degrees of Grade 2 scales", "keys", "recognise", 2, (rng) => degreeNumberQuestion(rng, 2)),
+          Q("keys.scale.construct.harmonic-minor.g2", "Write harmonic minor scales with accidentals", "keys", "construct", 2, (rng) => scaleBuildQuestion(rng, 2, "harmonicMinor")),
         ], [30, 17, 17, 16, 20]),
       },
       {
@@ -200,7 +198,7 @@ const grades = [
         why: "The beat isn't always a crotchet. A minim can be the beat (2/2, 3/2, 4/2) or a quaver can (3/8) - the bottom number tells you which. And a triplet lets three notes share the space of two, borrowing a moment of the compound feel inside simple time.",
         what: "<p>The <b>bottom</b> number still names the beat by how many fill a semibreve: 2 = minim, 4 = crotchet, 8 = quaver. So <b>2/2</b> is two minim beats, <b>3/2</b> three, <b>4/2</b> four, and <b>3/8</b> three quaver beats. A <b>triplet</b> fits three equal notes into the time of two, marked with a small <b>3</b>.</p>",
         questions: QM([
-          Q("rhythm.time-signature.simple.g2", "Interpret Grade 2 time signatures", "rhythm", "calculate", 2, (rng) => simpleTimeQuestion(rng, SCOPE[2].timeSignatures)),
+          Q("rhythm.time-signature.simple.g2", "Interpret Grade 2 time signatures", "rhythm", "calculate", 2, (rng) => simpleTimeQuestion(rng, 2)),
           Q("rhythm.tuplet.triplet", "Recognise triplets", "rhythm", "recognise", 2, (rng) => tupletQuestion(rng, "triplet")),
           Q("rhythm.barlines.g2", "Add bar lines in minim-beat and quaver-beat metres", "rhythm", "construct", 2, (rng) => barlinesQuestion(rng, 2, SCOPE[2].added.timeSignatures)),
           Q("rhythm.tuplet.construct.triplet", "Mark triplets", "rhythm", "construct", 2, (rng) => tupletBuildQuestion(rng, "triplet")),
@@ -211,7 +209,7 @@ const grades = [
         why: "Counting letter names gives an interval a number that ignores sharps and flats: C-E and C♯-E♭ are both 3rds, though they span different numbers of semitones. The number tells you how the notes sit on the staff; the exact size, the quality, is a separate fact you add later.",
         history: "Interval names are ordinal numbers inherited from Latin (<i>tertia</i>, 'third'; <i>quinta</i>, 'fifth'). Ordinals count positions starting from the first, so both end notes are counted and a note against itself is a unison, 'one', never zero. The older Greek names counted the same way: the 5th was <i>diapente</i>, 'through five'.",
         what: "<p>Count the lower note as 1 and step up the letters to the higher note. C up to G is C-D-E-F-G = a 5th. The same count works regardless of any sharps or flats.</p>",
-        questions: Q("intervals.number.g2", "Count Grade 2 intervals by number", "intervals", "calculate", 2, (rng) => intervalNumberQuestion(rng, SCOPE[2].majorKeys, SCOPE[2].minorKeys)),
+        questions: Q("intervals.number.g2", "Count Grade 2 intervals by number", "intervals", "calculate", 2, (rng) => intervalNumberQuestion(rng, 2)),
       },
       {
         id: "g2-rhythm", title: "Note values & rests",
@@ -234,8 +232,8 @@ const grades = [
         history: "<i>Major</i> and <i>minor</i> are Latin for 'greater' and 'lesser': the major 3rd is the larger of the two 3rds.",
         what: "<p>The tonic triad is still root + 3rd + 5th on the key note. In a <b>minor</b> key the 3rd is a semitone lower than in major (A-C-E, not A-C♯-E), which is the whole difference in colour. The 5th is unchanged.</p>",
         questions: QM([
-          Q("harmony.tonic-triad.construct.g2", "Construct Grade 2 tonic triads", "harmony", "construct", 2, (rng) => buildTonicTriadQuestion(rng, SCOPE[2].majorKeys, SCOPE[2].minorKeys)),
-          Q("harmony.tonic-triad.identify.g2", "Identify major and minor tonic triads", "harmony", "recognise", 2, (rng) => tonicTriadQuestion(rng, SCOPE[2].majorKeys, SCOPE[2].minorKeys)),
+          Q("harmony.tonic-triad.construct.g2", "Construct Grade 2 tonic triads", "harmony", "construct", 2, (rng) => buildTonicTriadQuestion(rng, 2)),
+          Q("harmony.tonic-triad.identify.g2", "Identify major and minor tonic triads", "harmony", "recognise", 2, (rng) => tonicTriadQuestion(rng, 2)),
         ], (rng) => rng.bool(0.3) ? 0 : 1),
       },
       {
@@ -248,7 +246,7 @@ const grades = [
       {
         id: "g2-melody", title: "Questions on a melody",
         why: MELODY_WHY,
-        exam: "As at Grade 1, a group of short questions on one printed melody, now with this grade's keys, metres and signs.",
+        exam: "As at Grade 1, five one-mark questions on one printed melody, now with this grade's keys, metres and signs, and a number to find, such as how often a note occurs.",
         what: READ_AN_EXTRACT + "<p>From this grade a key signature can stand for a major key or its <b>relative minor</b>. A minor melody almost always shows the leading note, its raised 7th, as an accidental, so look for it: if it is there, the key is minor; if not, and the melody ends on the major key note, it is major.</p>",
         questions: Q("analysis.extract.g2", "Answer questions on a melody", "notation", "analyse", 2, (rng) => extractQuestion(rng, 2)),
       },
@@ -272,11 +270,11 @@ const grades = [
         why: "Each step further round the circle adds one more accidental, and the new one is always in the same place in the scale: a new sharp is the new key's leading note, and a new flat is the new key's 4th. A relative minor starts on its major's 6th, a minor 3rd below the major's tonic, and borrows its signature.",
         what: "<p>All major and minor keys up to <b>four sharps or flats</b>: the majors C, G, D, A, E and F, B♭, E♭, A♭, and the minors A, E, B, F♯, C♯ and D, G, C, F. A minor key takes the key signature of its relative major, a minor 3rd above it.</p><p>Each new key brings its tonic triad and its scale degrees, numbered from the tonic as 1.</p>",
         questions: QM([
-          Q("keys.signature.major.g3", "Recognise Grade 3 major key signatures", "keys", "recognise", 3, (rng) => keySigSubset(rng, SCOPE[3].majorKeys)),
-          Q("keys.signature.minor.g3", "Recognise Grade 3 minor key signatures", "keys", "recognise", 3, (rng) => keySigSubset(rng, SCOPE[3].minorKeys, "minor")),
-          Q("keys.degree-number.g3", "Number the degrees of Grade 3 scales", "keys", "recognise", 3, (rng) => degreeNumberQuestion(rng, SCOPE[3].added.majorKeys, SCOPE[3].added.minorKeys)),
-          Q("harmony.tonic-triad.identify.g3", "Identify Grade 3 tonic triads", "harmony", "recognise", 3, (rng) => tonicTriadQuestion(rng, SCOPE[3].added.majorKeys, SCOPE[3].added.minorKeys)),
-          Q("harmony.tonic-triad.construct.g3", "Construct Grade 3 tonic triads", "harmony", "construct", 3, (rng) => buildTonicTriadQuestion(rng, SCOPE[3].added.majorKeys, SCOPE[3].added.minorKeys)),
+          Q("keys.signature.major.g3", "Recognise Grade 3 major key signatures", "keys", "recognise", 3, (rng) => keySignatureQuestion(rng, 3, "major")),
+          Q("keys.signature.minor.g3", "Recognise Grade 3 minor key signatures", "keys", "recognise", 3, (rng) => keySignatureQuestion(rng, 3, "minor")),
+          Q("keys.degree-number.g3", "Number the degrees of Grade 3 scales", "keys", "recognise", 3, (rng) => degreeNumberQuestion(rng, 3)),
+          Q("harmony.tonic-triad.identify.g3", "Identify Grade 3 tonic triads", "harmony", "recognise", 3, (rng) => tonicTriadQuestion(rng, 3)),
+          Q("harmony.tonic-triad.construct.g3", "Construct Grade 3 tonic triads", "harmony", "construct", 3, (rng) => buildTonicTriadQuestion(rng, 3)),
           Q("keys.signature.construct.g3", "Write Grade 3 key signatures", "keys", "construct", 3, (rng) => keySignatureBuildQuestion(rng, 3)),
         ], [24, 24, 14, 12, 10, 16]),
       },
@@ -295,9 +293,9 @@ const grades = [
         id: "g3-quality", title: "Interval quality", domain: "Physics",
         why: "Interval numbers count letters, so two 3rds can differ by a semitone: C-E spans four semitones (major), C-E♭ three (minor). Quality names the exact size. 4ths, 5ths and octaves don't come in a major and minor pair the way 3rds do; their usual size is called perfect.",
         history: "'Perfect' and 'imperfect' come from medieval classifications of consonance: the unison, 4th, 5th and octave were the perfect consonances, 3rds and 6ths imperfect. Simple frequency ratios help explain how some of these intervals sound, but how they feel in music also depends on style, timbre, context and learned convention.",
-        what: "<p>2nds, 3rds, 6ths and 7ths are major or minor; unisons, 4ths, 5ths and octaves are perfect. One semitone outside gives augmented or diminished.</p>",
+        what: "<p>2nds, 3rds, 6ths and 7ths are major or minor; unisons, 4ths, 5ths and octaves are perfect. One semitone outside gives augmented or diminished.</p><p>At this grade every interval is measured up from the key note, in a major key or in the harmonic or melodic form of a minor key. Above a major key note every interval is major or perfect; above a minor one the 3rd is minor, and the 6th and 7th are minor or major depending on the form.</p>",
         questions: QM([
-          Q("intervals.quality.construct.g3", "Construct intervals by quality", "intervals", "construct", 3, (rng) => buildIntervalAboveQuestion(rng, M.LETTERS)),
+          Q("intervals.quality.construct.g3", "Construct intervals by quality", "intervals", "construct", 3, (rng) => buildIntervalAboveQuestion(rng, 3)),
           Q("intervals.quality.identify.g3", "Identify interval number and quality", "intervals", "calculate", 3, intervalQuestion),
         ], (rng) => rng.bool(0.3) ? 0 : 1),
       },
@@ -325,7 +323,7 @@ const grades = [
       {
         id: "g3-melody", title: "Questions on a melody",
         why: MELODY_WHY,
-        exam: "As at Grades 1 and 2, a group of short questions on one printed melody, now with this grade's keys, compound metres and interval types.",
+        exam: "As at Grades 1 and 2, five one-mark questions on one printed melody, now with this grade's keys, compound metres and interval types.",
         what: READ_AN_EXTRACT + "<p>In <b>compound time</b> the top number divides by 3 and the beat is a dotted note: 6/8 has two dotted-crotchet beats, not six quaver beats. Intervals between the key note and a note above it now take a <b>type</b> as well as a number: major, minor or perfect.</p>",
         questions: Q("analysis.extract.g3", "Answer questions on a melody", "notation", "analyse", 3, (rng) => extractQuestion(rng, 3)),
       },
@@ -355,7 +353,7 @@ const grades = [
         why: "Key signatures aren't arbitrary - they fall straight out of the circle of fifths. Each step clockwise adds one sharp, each step anticlockwise adds one flat, always in a fixed order (FCGDAEB / BEADGCF). That order isn't arbitrary either: each new sharp is a 5th above the previous one (F♯→C♯→G♯→...), and each new flat a 5th below (B♭→E♭→A♭→...). The same interval that generates the keys generates their accidentals.",
         what: "<p>This level covers all major and minor keys up to five sharps and five flats, in both clefs, plus harmonic and melodic minor forms.</p>",
         questions: QM([
-          Q("keys.signature.g4", "Recognise Grade 4 key signatures", "keys", "recognise", 4, keySignatureQuestion),
+          Q("keys.signature.g4", "Recognise Grade 4 key signatures", "keys", "recognise", 4, (rng) => keySignatureQuestion(rng, 4)),
           Q("keys.signature.construct.g4", "Write Grade 4 key signatures", "keys", "construct", 4, (rng) => keySignatureBuildQuestion(rng, 4)),
         ], (rng) => rng.bool(0.6) ? 0 : 1),
       },
@@ -438,11 +436,11 @@ const grades = [
         ], [75, 25]),
       },
       {
-        id: "g4-passage", title: "Questions on a passage",
+        id: "g4-passage", title: "Questions on a melody or passage",
         why: "A part is written for someone to play. Knowing the instrument tells you why the passage sits where it does, which clef it uses and which instruments share its family, and the theory of the grade explains what the player is asked to do.",
-        exam: "A group of questions on a passage for an orchestral instrument, including a question about the instrument itself.",
-        what: READ_AN_EXTRACT + "<p>The passage is written in the clef its instrument reads, which may be the <b>alto clef</b> for the viola. Degrees now have their <b>technical names</b> (tonic, supertonic, mediant and so on), any two neighbouring notes can be asked as an interval, and an <b>ornament</b> sign may appear on a note.</p>",
-        questions: Q("analysis.extract.g4", "Answer questions on a passage", "notation", "analyse", 4, (rng) => extractQuestion(rng, 4)),
+        exam: "The section doubles to ten one-mark questions, on a melody or on a passage for a named orchestral instrument (with a question on the instrument itself): mostly numbers to find, such as a count or a bar number, then statements to mark true or false and answers to choose.",
+        what: READ_AN_EXTRACT + "<p>A passage is written in the clef its instrument reads, which may be the <b>alto clef</b> for the viola. Degrees now have their <b>technical names</b> (tonic, supertonic, mediant and so on), any two neighbouring notes can be asked as an interval, or counted (how many times the music moves by a perfect 4th), and an <b>ornament</b> sign may appear on a note.</p>",
+        questions: Q("analysis.extract.g4", "Answer questions on a melody or passage", "notation", "analyse", 4, (rng) => extractQuestion(rng, 4)),
       },
     ],
   },
@@ -454,14 +452,14 @@ const grades = [
         why: "A key signature lists exactly the notes the key needs, so the key can be read off it. In a sharp key the last sharp is the leading note, a semitone below the major tonic; with two or more flats, the second-to-last flat names the major key. Each signature also stands for a minor key, a minor 3rd below its relative major.",
         what: "<p>All major and minor keys up to <b>six</b> sharps and flats. Recognise a key from its signature, and give the signature of any named key. A minor key borrows the signature of its relative major (a minor 3rd above).</p>",
         questions: QM([
-          Q("keys.identify.g5", "Identify all Grade 5 keys", "keys", "recognise", 5, keyIdQuestion),
+          Q("keys.identify.g5", "Identify all Grade 5 keys", "keys", "recognise", 5, (rng) => keySignatureQuestion(rng, 5)),
           Q("keys.signature.construct.g5", "Write Grade 5 key signatures", "keys", "construct", 5, (rng) => keySignatureBuildQuestion(rng, 5)),
         ], (rng) => rng.bool(0.6) ? 0 : 1),
       },
       {
         id: "g5-intervals", title: "All intervals, compound & inverted",
         why: "An interval's number follows the spelling and its quality gives the exact size, so C-G♯ (augmented 5th) and C-A♭ (minor 6th) sound the same on a piano but are different intervals: they belong to different keys and move differently. Inverted intervals add up to 9, not 8, because the note the two intervals share is counted in both.",
-        what: "<p>Name any simple interval by number and quality, including <b>augmented</b> and <b>diminished</b>. A <b>compound</b> interval is larger than an octave (a 9th, 10th...). To <b>invert</b> an interval, the numbers add to 9 and the quality flips (major↔minor, augmented↔diminished, perfect stays perfect).</p><p>Writing an interval means finding the right letter first (count up the number), then the accidental that gives the quality.</p>",
+        what: "<p>Name any interval from any note by number and quality, including chromatic intervals such as the <b>augmented 3rd</b>, <b>diminished 6th</b>, <b>augmented 7th</b> and <b>diminished octave</b>. A <b>compound</b> interval is larger than an octave (a 9th, 10th... up to a 15th, two octaves) and takes the quality of the simple interval an octave smaller. To <b>invert</b> an interval, the numbers add to 9 and the quality flips (major↔minor, augmented↔diminished, perfect stays perfect).</p><p>Writing an interval means finding the right letter first (count up the number), then the accidental that gives the quality.</p>",
         questions: QM([
           Q("intervals.quality.g5", "Name all interval qualities", "intervals", "calculate", 5, intervalQualityQuestion),
           Q("intervals.inversion", "Invert intervals", "intervals", "calculate", 5, intervalInversionQuestion),
@@ -528,21 +526,21 @@ const grades = [
       {
         id: "g5-irregular", title: "Irregular metres & divisions",
         why: "Not every bar splits evenly. A top number of 5 or 7 won't divide into neat 2s or 3s, so the beats fall into unequal groups - the off-kilter drive of a Balkan dance or 'Take Five'. And not every beat splits evenly either: note values only ever halve, so five or seven notes to a beat need a number written over them.",
-        what: "<p><b>Unequal</b> (often called irregular, asymmetric or additive) metres such as <b>5/4, 7/8 and 5/8</b> combine longer and shorter beats or pulse groups - 5/8 may be 3+2 or 2+3, while 7/8 may be 2+2+3 or another ordering. Beaming, accents and performance tell you which grouping applies.</p><p>A beat can also be split irregularly. A <b>quintuplet</b>, <b>sextuplet</b> or <b>septuplet</b> fits 5, 6 or 7 equal notes into the time of <b>4</b> of the same value, marked with the number over the group: five semiquavers in the time of a crotchet, say.</p><p class=\"muted\" style=\"font-size:.9em\"><b>Whose history?</b> These metres have long histories in Balkan, Turkish and other performance traditions. They became prominent in twentieth-century Western concert music through composers including Bartók and Stravinsky, but that reception history is not their origin.</p>",
+        what: "<p><b>Unequal</b> (often called irregular, asymmetric or additive) metres such as <b>5/4, 7/8 and 5/8</b> combine longer and shorter beats or pulse groups - 5/8 may be 3+2 or 2+3, while 7/8 may be 2+2+3 or another ordering. Beaming, accents and performance tell you which grouping applies.</p><p>A beat can also be split irregularly. A <b>quintuplet</b> or <b>sextuplet</b> fits 5 or 6 equal notes into the time of <b>4</b> of the same value, marked with the number over the group: five semiquavers in the time of a crotchet, say.</p><p class=\"muted\" style=\"font-size:.9em\"><b>Whose history?</b> These metres have long histories in Balkan, Turkish and other performance traditions. They became prominent in twentieth-century Western concert music through composers including Bartók and Stravinsky, but that reception history is not their origin.</p>",
         questions: QM([
           Q("rhythm.metre.irregular", "Interpret irregular metres", "rhythm", "calculate", 5, irregularTimeQuestion),
           Q("rhythm.tuplet.irregular", "Calculate irregular divisions", "rhythm", "calculate", 5, irregularDivisionQuestion),
           Q("rhythm.barlines.g5", "Add bar lines in irregular metres", "rhythm", "construct", 5, (rng) => barlinesQuestion(rng, 5, SCOPE[5].added.timeSignatures)),
-          Q("rhythm.beaming.g5", "Beam irregular bars into groups of 2 and 3", "rhythm", "construct", 5, (rng) => beamingQuestion(rng, 5, ["5/8", "7/8"])),
-          Q("rhythm.tuplet.construct.irregular", "Mark irregular divisions", "rhythm", "construct", 5, (rng) => tupletBuildQuestion(rng, rng.pick(["quintuplet", "sextuplet", "septuplet"]))),
+          Q("rhythm.beaming.g5", "Beam Grade 5 metres, irregular bars in groups of 2 and 3", "rhythm", "construct", 5, (rng) => gradeBeamingQuestion(rng, 5)),
+          Q("rhythm.tuplet.construct.irregular", "Mark irregular divisions", "rhythm", "construct", 5, (rng) => tupletBuildQuestion(rng, rng.pick(SCOPE[5].added.tuplets))),
         ], (rng) => rng.int(0, 4)),
       },
       {
-        id: "g5-passage", title: "Questions on a passage",
+        id: "g5-passage", title: "Questions on a piano piece or passage",
         why: "Theory exists to explain real music. A passage brings every grade's material together on one page, and noticing things across it, such as a rhythm that comes back or the highest point of a phrase, is how a player starts to see its shape rather than just its notes.",
-        exam: "A group of questions on a passage for an orchestral instrument, testing general musical observation as well as the grade's theory.",
-        what: READ_AN_EXTRACT + "<p>A cello, bassoon or trombone part may move into the <b>tenor clef</b> for its higher notes. Look across the passage as well as at single notes: which bar repeats a rhythm, where the highest note falls, what the signs ask for. Any key up to six sharps or flats, and any metre of the grade, may appear.</p>",
-        questions: Q("analysis.extract.g5", "Answer questions on a passage", "notation", "analyse", 5, (rng) => extractQuestion(rng, 5)),
+        exam: "Ten one-mark questions on a short piano piece or a passage for an orchestral instrument, testing general musical observation as well as the grade's theory: mostly statements to mark true or false, with numbers to find and answers to choose, including which instrument could play part of a piano piece.",
+        what: READ_AN_EXTRACT + "<p>Piano music sits on two staves joined by a brace: the right hand reads the upper, usually treble, the left hand the lower, usually bass. Notes struck together line up vertically, so an interval between the hands is read from one stave to the other, and is often more than an octave (a <b>compound</b> interval). To say whether an instrument could play a phrase at the same pitch, find the phrase's lowest and highest notes and compare them with the instrument's range: a violin cannot go below the G below middle C, and a double bass or tuba rarely rises far above middle C. A cello, bassoon or trombone part may move into the <b>tenor clef</b> for its higher notes. Look across the passage as well as at single notes: which bar repeats a rhythm, where the highest note falls, what the signs ask for. Any key up to six sharps or flats, and any metre of the grade, may appear.</p>",
+        questions: Q("analysis.extract.g5", "Answer questions on a piano piece or passage", "notation", "analyse", 5, (rng) => extractQuestion(rng, 5)),
       },
     ],
   },

@@ -11,8 +11,8 @@ import curriculum from "../../core/curriculum-manifest.js";
 import helpers from "../helpers.js";
 import buildTasks from "../build-tasks.js";
 
-const { pick, choices, tieredChoices, taggedChoices, staffBlock, kbBlock, a11y, keyName, aOrAn } = helpers;
-const { EDITOR_RANGE, buildIntervalQ, pickKeyAndMode, pickScopeKey } = buildTasks;
+const { pick, pickAdded, choices, tieredChoices, taggedChoices, staffBlock, kbBlock, a11y, keyName, aOrAn } = helpers;
+const { EDITOR_RANGE, buildIntervalQ, pickGradeKey, intervalAboveTonic, KEY_FORMS } = buildTasks;
 const inKey = (q, key, mode) => Object.assign(q, { meta: { ...q.meta, key, mode } });
 const SCOPE = curriculum.WRITTEN_SCOPE;
 
@@ -37,10 +37,12 @@ function intervalContrast(iv) {
   return `<b>Diminished</b> means made smaller: this ${noun} has been shrunk a semitone below its minor form. Widen it by a semitone and it becomes a <b>minor ${noun}</b>.`;
 }
 
-const INTERVAL_NAME_POOL = [
-  "minor 2nd", "major 2nd", "minor 3rd", "major 3rd", "perfect 4th", "augmented 4th",
-  "diminished 5th", "perfect 5th", "minor 6th", "major 6th", "minor 7th", "major 7th", "perfect octave",
-];
+const INTERVAL_NAME_POOL = SCOPE[3].intervals;
+const G4_INTERVAL_POOL = SCOPE[4].intervals;
+const numberOf = (name) => M.parseIntervalName(name).number;
+const sameNumber = (name, pool) => pool.filter((n) => numberOf(n) === numberOf(name));
+// Choices for naming an interval: the other qualities of its number first.
+const intervalChoices = (rng, name, pool) => tieredChoices(rng, name, [sameNumber(name, pool), pool]);
 
 const TS_PAIRS = [
   ["E", "F", "semitone"], ["B", "C", "semitone"], ["C", "D", "tone"], ["F", "G", "tone"],
@@ -65,18 +67,17 @@ function toneSemitoneQuestion(rng) {
 
 // Interval-number choices led by the steps-between count and the semitone count.
 function intervalNumberChoices(rng, number, semitones) {
-  const pool = ["2nd", "3rd", "4th", "5th", "6th", "7th", "octave", "unison"];
+  const pool = SCOPE[1].intervalNumbers;
   const answer = M.ordinal(number);
-  const tagged = [];
-  if (number > 1) tagged.push([M.ordinal(number - 1), "interval-exclusive-count"]);
-  if (semitones >= 1 && semitones <= 8 && semitones !== number) tagged.push([M.ordinal(semitones), "interval-semitone-count"]);
+  const tagged = [[M.ordinal(number - 1), "interval-exclusive-count"], [M.ordinal(semitones), "interval-semitone-count"]]
+    .filter(([c]) => c !== answer && pool.includes(c));
   const { choices: list, distractors } = taggedChoices(rng, answer, tagged, pool);
   return { choices: list, answer, meta: { type: "intervalNumber", number, semitones, distractors } };
 }
 
 // Minor keys use the harmonic form.
-function intervalNumberQuestion(rng, majors, minors = []) {
-  const { key, mode } = pickKeyAndMode(rng, majors, minors);
+function intervalNumberQuestion(rng, grade) {
+  const { key, mode } = pickGradeKey(rng, grade);
   const sc = M.scale(key, mode === "minor" ? "harmonicMinor" : "major");
   const top = pick(rng, sc.slice(1));
   const iv = M.interval(sc[0], top);
@@ -92,10 +93,8 @@ function intervalNumberQuestion(rng, majors, minors = []) {
 }
 
 function intervalQuestion(rng) {
-  const { key, mode } = pickScopeKey(rng, 3);
-  const sc = M.scale(key, mode === "minor" ? "naturalMinor" : "major");
-  const top = pick(rng, sc.slice(1));
-  return inKey(nameIntervalQuestion(sc[0], top, choices(rng, M.interval(sc[0], top).name, INTERVAL_NAME_POOL)), key, mode);
+  const { key, mode, low, high } = intervalAboveTonic(rng, 3);
+  return inKey(nameIntervalQuestion(low, high, intervalChoices(rng, M.interval(low, high).name, INTERVAL_NAME_POOL)), key, mode);
 }
 function nameIntervalQuestion(low, high, offered, note = "") {
   const iv = M.interval(low, high);
@@ -115,37 +114,31 @@ function nameIntervalQuestion(low, high, offered, note = "") {
 // tonic, so the minor forms supply the augmented 2nd and 5th and the
 // diminished 4th and 7th, and the major scale the augmented 4th and
 // diminished 5th.
-const G4_FORMS = {
-  major: [["major", "major"]],
-  minor: [["harmonicMinor", "harmonic minor"], ["melodicMinorAsc", "melodic minor (ascending)"], ["naturalMinor", "natural minor"]],
-};
-const G4_INTERVAL_POOL = [...INTERVAL_NAME_POOL, "augmented 2nd", "diminished 4th", "augmented 5th", "diminished 7th"];
-const isAltered = (iv) => iv.quality === "augmented" || iv.quality === "diminished";
 const octaveDown = (n) => M.spelled(n.letter, n.accidental, n.octave - 1);
-const G4_ALTERED = G4_INTERVAL_POOL.filter((n) => /^(augmented|diminished) /.test(n));
-const G4_INTERVALS = [];
-[["minor", SCOPE[4].minorKeys], ["major", SCOPE[4].majorKeys]].forEach(([mode, keys]) => keys.forEach((key) => G4_FORMS[mode].forEach(([form, formLabel]) => {
+function fitTreble(low, high) {
+  while (M.spelledToMidi(high) > EDITOR_RANGE.treble.maxMidi) [low, high] = [octaveDown(low), octaveDown(high)];
+  return [low, high];
+}
+const G4_BY_NAME = new Map(G4_INTERVAL_POOL.map((name) => [name, []]));
+[["minor", SCOPE[4].minorKeys], ["major", SCOPE[4].majorKeys]].forEach(([mode, keys]) => keys.forEach((key) => KEY_FORMS[mode].forEach(([form, formLabel]) => {
   const sc = [...M.scale(key, form), ...M.scale(key, form, 5).slice(1)];
   for (let i = 0; i < 7; i++) {
-    for (let j = i + 1; j < i + 7; j++) {
-      let [low, high] = [sc[i], sc[j]];
-      while (M.spelledToMidi(high) > EDITOR_RANGE.treble.maxMidi) [low, high] = [octaveDown(low), octaveDown(high)];
-      G4_INTERVALS.push({ low, high, iv: M.interval(low, high), context: `${keyName(key)} ${formLabel}`, key, mode });
+    for (let j = i + 1; j <= i + 7; j++) {
+      const [low, high] = fitTreble(sc[i], sc[j]);
+      const iv = M.interval(low, high);
+      if (G4_BY_NAME.has(iv.name)) G4_BY_NAME.get(iv.name).push({ low, high, iv, context: `${keyName(key)} ${formLabel}`, key, mode });
     }
   }
 })));
-// Nearly half the questions target one augmented or diminished interval,
-// picked evenly, so the major scale's tritone does not crowd out the
-// harmonic-minor ones.
+// The name comes first, then a key and pair of notes that give it, so the
+// intervals every scale holds many times do not crowd out the rarer ones.
 function g4DiatonicInterval(rng) {
-  const want = rng.bool(0.45) ? pick(rng, G4_ALTERED) : null;
-  return pick(rng, G4_INTERVALS.filter((x) => (want ? x.iv.name === want : !isAltered(x.iv))));
+  return pick(rng, G4_BY_NAME.get(pickAdded(rng, G4_INTERVAL_POOL, SCOPE[4].added.intervals)));
 }
-const sameNumber = (iv) => G4_INTERVAL_POOL.filter((n) => n.endsWith(" " + M.ordinal(iv.number)));
 
 function g4IntervalQuestion(rng) {
   const { low, high, iv, context, key, mode } = g4DiatonicInterval(rng);
-  return inKey(nameIntervalQuestion(low, high, tieredChoices(rng, iv.name, [sameNumber(iv), G4_INTERVAL_POOL]), ` Both notes belong to ${context}.`), key, mode);
+  return inKey(nameIntervalQuestion(low, high, intervalChoices(rng, iv.name, G4_INTERVAL_POOL), ` Both notes belong to ${context}.`), key, mode);
 }
 
 function buildG4IntervalQuestion(rng) {
@@ -153,40 +146,44 @@ function buildG4IntervalQuestion(rng) {
   return inKey(buildIntervalQ(rng, low, high, context), key, mode);
 }
 
-// Full interval identification including augmented/diminished, from natural-ish
-// roots so spellings stay sane. The qualities come from constructing the upper
-// note with M.transpose, then re-deriving the name with M.interval.
-/** @type {[number, string][]} */
-const G5_INTERVALS = [
-  [2, "minor"], [2, "major"], [3, "minor"], [3, "major"],
-  [4, "perfect"], [4, "augmented"], [5, "diminished"], [5, "perfect"],
-  [6, "minor"], [6, "major"], [7, "minor"], [7, "major"], [8, "perfect"],
-];
-// Simple intervals sit on a root in octave 4; compound ones start lower so
-// the upper note stays inside the treble editor's range.
-const G5_COMPOUND_ROOTS = ["A", "A#", "Bb", "B"].map((n) => [n, 3]).concat(["C", "C#", "Db", "D", "D#", "Eb"].map((n) => [n, 4]));
-const G5_COMPOUND_BUILDS = [
-  [9, "minor"], [9, "major"], [10, "minor"], [10, "major"], [11, "perfect"], [12, "perfect"], [13, "minor"], [13, "major"],
-];
+// Grade 5 names any interval, simple or compound, from any note: here the
+// key notes of its keys. A root whose upper note would need more than a
+// double sharp or flat, or that cannot sit in the treble editor's range with
+// its upper note, is left out.
+const G5_POOL = SCOPE[5].intervals;
+const isCompound = (name) => numberOf(name) > 8;
+const G5_SIMPLE = G5_POOL.filter((n) => !isCompound(n));
+const G5_COMPOUND = G5_POOL.filter(isCompound);
+const G5_ROOTS = [...new Set([...SCOPE[5].majorKeys, ...SCOPE[5].minorKeys])].map((key) => M.parseSpelled(key, 4));
+const G5_PAIRS = new Map(G5_POOL.map((name) => {
+  const { number, quality } = M.parseIntervalName(name);
+  const pairs = G5_ROOTS.map((root) => fitTreble(root, M.transpose(root, number, quality)))
+    .filter(([low, high]) => Math.abs(high.accidental) <= 2 && M.spelledToMidi(low) >= EDITOR_RANGE.treble.minMidi);
+  if (!pairs.length) throw new Error("No Grade 5 root gives a " + name);
+  return [name, pairs];
+}));
+// A pool's names, with those Grade 5 adds, for pickAdded.
+const g5Names = (pool) => ({ pool, added: pool.filter((n) => SCOPE[5].added.intervals.includes(n)) });
+const G5_ALL = g5Names(G5_POOL), G5_SIMPLE_NAMES = g5Names(G5_SIMPLE), G5_COMPOUND_NAMES = g5Names(G5_COMPOUND);
+const pickG5Name = (rng, { pool, added }) => pickAdded(rng, pool, added);
+function g5Interval(rng, names) {
+  const [low, high] = pick(rng, G5_PAIRS.get(pickG5Name(rng, names)));
+  return { low, high };
+}
+
 function buildG5IntervalQuestion(rng) {
-  const compound = rng.bool(0.4);
-  const [num, qual] = pick(rng, compound ? G5_COMPOUND_BUILDS : G5_INTERVALS);
-  const root = compound
-    ? M.parseSpelled(...pick(rng, G5_COMPOUND_ROOTS))
-    : M.spelled(pick(rng, M.LETTERS), pick(rng, [-1, 0, 0, 1]), 4);
-  return buildIntervalQ(rng, root, M.transpose(root, num, qual));
+  const { low, high } = g5Interval(rng, G5_ALL);
+  return buildIntervalQ(rng, low, high);
 }
 
 function intervalQualityQuestion(rng) {
-  const root = M.parseSpelled(pick(rng, M.LETTERS), 4);
-  const [num, qual] = pick(rng, G5_INTERVALS);
-  const top = M.transpose(root, num, qual);
+  const { low: root, high: top } = g5Interval(rng, G5_SIMPLE_NAMES);
   const iv = M.interval(root, top);
   const spec = { clef: "treble", notes: [root, top] };
   return {
     prompt: `Name this interval (number <i>and</i> quality) from <b>${M.spelledName(root)}</b> up to <b>${M.spelledName(top)}</b>.` + staffBlock(spec),
     a11yText: a11y(`Name the interval from ${M.spelledName(root, { unicode: false })} up to ${M.spelledName(top, { unicode: false })}.`, spec),
-    choices: choices(rng, iv.name, INTERVAL_NAME_POOL),
+    choices: intervalChoices(rng, iv.name, G5_SIMPLE),
     answer: iv.name,
     explanation: `${M.spelledName(root)} up to ${M.spelledName(top)} is ${iv.number} letter names and ${M.semitoneCount(iv.semitones)} - ${aOrAn(iv.name)} <b>${iv.name}</b>. ${intervalContrast(iv)}`,
     audio: () => audio.sequence([root, top]),
@@ -194,20 +191,17 @@ function intervalQualityQuestion(rng) {
   };
 }
 
-// Compound intervals (greater than an octave).
+// Compound intervals (greater than an octave). The simple interval an octave
+// smaller is the likeliest slip, so it is always offered.
 function compoundIntervalQuestion(rng) {
-  const root = M.parseSpelled(pick(rng, ["C", "D", "E", "F", "G"]), 3);
-  const [num, qual] = pick(rng, [[2, "major"], [3, "major"], [3, "minor"], [6, "major"], [7, "minor"]]);
-  const top = M.transpose(root, num + 7, qual); // an octave higher
+  const { low: root, high: top } = g5Interval(rng, G5_COMPOUND_NAMES);
   const iv = M.interval(root, top);
-  const simple = M.interval(root, M.transpose(root, num, qual));
+  const simple = M.interval(root, octaveDown(top));
   const spec = { clef: "treble", notes: [root, top] };
   return {
     prompt: `This interval is larger than an octave. Name it (as a compound interval) from <b>${M.spelledName(root)}</b> up to <b>${M.spelledName(top)}</b>.` + staffBlock(spec),
     a11yText: a11y(`Name this compound interval from ${M.spelledName(root, { unicode: false })} up to ${M.spelledName(top, { unicode: false })}.`, spec),
-    choices: choices(rng, iv.name, [
-      simple.name, "major 9th", "minor 9th", "major 10th", "minor 10th", "perfect 11th", "perfect 12th", "major 13th",
-    ]),
+    choices: tieredChoices(rng, iv.name, [[simple.name], sameNumber(iv.name, G5_COMPOUND), G5_COMPOUND]),
     answer: iv.name,
     explanation: `It spans ${iv.number} letter names - ${aOrAn(iv.name)} <b>${iv.name}</b>. Reduce it by an octave (7 letter names) and you get its simple form, ${aOrAn(simple.name)} <b>${simple.name}</b>.`,
     audio: () => audio.sequence([root, top]),
@@ -215,9 +209,14 @@ function compoundIntervalQuestion(rng) {
   };
 }
 
-// Interval inversion.
+// Interval inversion, for the simple intervals whose inversion Grade 5 also
+// names.
+const INVERTIBLE = g5Names(G5_SIMPLE.filter((name) => {
+  const { number, quality } = M.parseIntervalName(name);
+  return number < 8 && G5_SIMPLE.includes(M.invertInterval(number, quality).name);
+}));
 function intervalInversionQuestion(rng) {
-  const [num, qual] = pick(rng, G5_INTERVALS.filter(([n]) => n >= 2 && n <= 7));
+  const { number: num, quality: qual } = M.parseIntervalName(pickG5Name(rng, INVERTIBLE));
   const original = qual + " " + M.ordinal(num);
   const inv = M.invertInterval(num, qual);
   // Concrete example rooted on C for the explanation staff.
@@ -231,7 +230,7 @@ function intervalInversionQuestion(rng) {
     : [`the quality flips (${qual} becomes ${inv.quality})`, "Quality flips because inverting turns a major interval's extra semitone into a deficit, and vice versa."];
   return {
     prompt: `What is the <b>inversion</b> of ${aOrAn(original)} <b>${original}</b>?`,
-    choices: choices(rng, inv.name, INTERVAL_NAME_POOL),
+    choices: intervalChoices(rng, inv.name, G5_SIMPLE),
     answer: inv.name,
     explanation: `Invert ${aOrAn(original)} ${original} and you get ${aOrAn(inv.name)} <b>${inv.name}</b>: the numbers add up to 9 (${num} + ${inv.number}), and ${qualityRule[0]}. The sum-to-9 rule follows from the octave: both intervals together span 8 letter-names (C to C), but the shared boundary note is counted in both, so ${num} + ${inv.number} = 8 + 1 = 9. ${qualityRule[1]}`
       + `<div style="display:flex;gap:12px;align-items:flex-start;flex-wrap:wrap;margin-top:10px">`
@@ -242,7 +241,7 @@ function intervalInversionQuestion(rng) {
   };
 }
 
-const api = { INTERVAL_NAME_POOL, G4_INTERVAL_POOL, intervalNumberChoices, toneSemitoneQuestion, intervalNumberQuestion, intervalQuestion,
+const api = { INTERVAL_NAME_POOL, G4_INTERVAL_POOL, intervalNumberChoices, intervalChoices, toneSemitoneQuestion, intervalNumberQuestion, intervalQuestion,
   g4IntervalQuestion, buildG4IntervalQuestion, buildG5IntervalQuestion, intervalQualityQuestion,
   compoundIntervalQuestion, intervalInversionQuestion };
 

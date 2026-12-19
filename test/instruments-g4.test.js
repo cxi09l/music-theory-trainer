@@ -2,6 +2,7 @@ import { describe, it, expect } from "vitest";
 import data from "../src/content/data/instruments.js";
 import { families } from "./choice-checks.js";
 import { staffSpecsIn } from "./staff-specs.js";
+import terminology from "../src/content/generators/terminology.js";
 
 const { rng, validate, content, notation: N, music: M } = globalThis.MTT;
 const { INSTRUMENTS, FAMILY_EXTREMES } = data;
@@ -76,5 +77,12 @@ describe("Grade 4 percussion pitch", () => {
       }
     });
     expect(new Set(qs.map((q) => q.answer))).toEqual(new Set([...g4, "definite pitch", "indefinite pitch"]));
+  });
+});
+
+describe("instrument ranges", () => {
+  it("cover only instruments a Grade 4 passage can be written for", () => {
+    const passage = new Set(terminology.PASSAGE_INSTRUMENTS.map((i) => i.name));
+    Object.keys(data.SOUNDING_RANGES).forEach((name) => expect(passage.has(name), name).toBe(true));
   });
 });

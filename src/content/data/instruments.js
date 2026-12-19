@@ -4,11 +4,11 @@
 
 // Transposing instruments (Bb, A, F): written <-> sounding pitch.
 const TRANSPOSERS = [
-  { name: "B♭ clarinet", number: 2, quality: "major", semis: -2, blurb: "sounds a major 2nd lower than written" },
-  { name: "B♭ trumpet", number: 2, quality: "major", semis: -2, blurb: "sounds a major 2nd lower than written" },
-  { name: "clarinet in A", number: 3, quality: "minor", semis: -3, blurb: "sounds a minor 3rd lower than written" },
-  { name: "horn in F", number: 5, quality: "perfect", semis: -7, blurb: "sounds a perfect 5th lower than written" },
-  { name: "cor anglais", number: 5, quality: "perfect", semis: -7, blurb: "sounds a perfect 5th lower than written (in F)" },
+  { name: "B♭ clarinet", key: "Bb", number: 2, quality: "major", semis: -2, blurb: "sounds a major 2nd lower than written" },
+  { name: "B♭ trumpet", key: "Bb", number: 2, quality: "major", semis: -2, blurb: "sounds a major 2nd lower than written" },
+  { name: "clarinet in A", key: "A", number: 3, quality: "minor", semis: -3, blurb: "sounds a minor 3rd lower than written" },
+  { name: "horn in F", key: "F", number: 5, quality: "perfect", semis: -7, blurb: "sounds a perfect 5th lower than written" },
+  { name: "cor anglais", key: "F", number: 5, quality: "perfect", semis: -7, blurb: "sounds a perfect 5th lower than written (in F)" },
 ];
 
 // Instruments: family, the clef each normally reads (`upper` for its higher
@@ -78,6 +78,20 @@ const INSTRUMENT_GRADES = {
 };
 const gradeOf = new Map(Object.entries(INSTRUMENT_GRADES).flatMap(([g, names]) => names.map((n) => [n, +g])));
 INSTRUMENTS.forEach((i) => { i.lvl = gradeOf.get(i.name) ?? Infinity; });
+// Sounding ranges in ordinary orchestral writing, [lowest, highest] as
+// [note, octave]. Each top is the conservative usual limit rather than the
+// furthest a virtuoso reaches; the B♭ trumpet's is its written F♯3-C6 a
+// major 2nd lower. Sources are in FACT-CHECK.md.
+const SOUNDING_RANGES = {
+  violin: [["G", 3], ["E", 7]],
+  flute: [["C", 4], ["C", 7]],
+  oboe: [["B♭", 3], ["G", 6]],
+  trumpet: [["E", 3], ["B♭", 5]],
+  bassoon: [["B♭", 1], ["C", 5]],
+  trombone: [["E", 2], ["D", 5]],
+  tuba: [["F", 1], ["C", 4]],
+  "double bass": [["E", 1], ["G", 3]],
+};
 const FAMILY_SOUND = {
   strings: "a bowed or plucked string",
   brass: "the player's lips buzzing in a cup mouthpiece",
@@ -125,7 +139,7 @@ const VOICES = [
   { name: "bass", note: "lowest male voice", why: "from Italian <i>basso</i> (low) - the foundation the harmony is built up from" },
 ];
 
-const api = { TRANSPOSERS, INSTRUMENTS, INSTRUMENT_GRADES, FAMILY_SOUND, LIKE_SOUNDS, CLEF_WHY, FAMILIES,
-  FAMILY_ADJECTIVE, FAMILY_EXTREMES, FAMILY_WHY, PITCH_WHY, VOICES };
+const api = { TRANSPOSERS, INSTRUMENTS, INSTRUMENT_GRADES, SOUNDING_RANGES, FAMILY_SOUND, LIKE_SOUNDS, CLEF_WHY,
+  FAMILIES, FAMILY_ADJECTIVE, FAMILY_EXTREMES, FAMILY_WHY, PITCH_WHY, VOICES };
 
 export default api;
