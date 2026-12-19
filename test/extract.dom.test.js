@@ -1,14 +1,17 @@
 // @vitest-environment jsdom
-import { describe, it, expect, beforeEach } from "vitest";
+import { describe, it, expect, beforeEach, beforeAll, afterAll } from "vitest";
 import { bootApp, buttonByText, finishSession } from "./app-harness.js";
 
 const OBJECTIVE = "analysis.extract.g1";
+const { music: M, notation: N } = globalThis.MTT;
 
 const PARTS = [
   { prompt: "Which key is this melody in?", choices: ["C major", "G major", "F major"], answer: "G major", explanation: "One sharp." },
   { prompt: "Name the first note of bar 2.", choices: ["E", "F♯", "D"], answer: "F♯", explanation: "From the key signature." },
   { prompt: "Is the curved line a tie or a slur?", choices: ["a tie", "a slur"], answer: "a tie", explanation: "Same pitch." },
 ];
+
+let asked = PARTS;
 
 function extractTopic() {
   return {
@@ -17,7 +20,7 @@ function extractTopic() {
     title: "Extract test",
     questions: () => ({
       prompt: "Read this melody, then answer the questions about it.",
-      extract: { parts: PARTS.map((p) => Object.assign({}, p)) },
+      extract: { parts: asked.map((p) => Object.assign({}, p)) },
       meta: { objectiveId: OBJECTIVE, taskKind: "analyse", strand: "notation", difficulty: 1 },
     }),
   };
@@ -88,5 +91,29 @@ describe("DOM - extract sets", () => {
     finishSession();
     expect(main().textContent).toMatch(/Nice work/);
     expect(buttonByText(/Practise again/)).toBeTruthy();
+  });
+});
+
+describe("DOM - notated choices", () => {
+  const bar = (letter) => N.staffHTML({ clef: "treble", notes: [M.spelled(letter, 0, 4), M.spelled(letter, 0, 5)] });
+  const STAFF_PART = { prompt: "Which of these sounds the same as bar 1?", choices: [bar("C"), bar("D"), bar("E")], answer: bar("D"), explanation: "Same pitches." };
+  beforeAll(() => { asked = [STAFF_PART, PARTS[0]]; });
+  afterAll(() => { asked = PARTS; });
+
+  it("draws each choice as a labelled stave, picked by number key", () => {
+    const labels = enabledChoices().map((b) => b.querySelector('.staff[role="img"]').getAttribute("aria-label"));
+    expect(labels).toEqual(["Treble clef. Notes: C4, C5.", "Treble clef. Notes: D4, D5.", "Treble clef. Notes: E4, E5."]);
+    document.dispatchEvent(new KeyboardEvent("keydown", { key: "1", bubbles: true }));
+    const feedback = main().querySelector(".extract-feedback");
+    expect(feedback.classList.contains("bad")).toBe(true);
+    expect(feedback.textContent).toContain("the answer is choice 2");
+  });
+
+  it("logs a notated answer as its stave's text", () => {
+    pick(bar("C")); nextPart();
+    pick("G major");
+    const miss = instance.ctx.store.get().misses[0];
+    expect(miss.yourAnswer).toBe("1. Treble clef. Notes: C4, C5. · 2. G major");
+    expect(miss.correctAnswer).toBe("1. Treble clef. Notes: D4, D5. · 2. G major");
   });
 });

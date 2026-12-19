@@ -31,8 +31,8 @@ const mode = answerModes.register({
     return kind === "idk" ? IDK_TEXT : stripTags(pickedBtn ? pickedBtn._choice : "");
   },
   correctAnswer: function (q) { return stripTags(q.answer); },
-  verdict: function (kind, q) { return missVerdict(kind, q.answer); },
-  missAnnouncement: function (q) { return "Not quite. The answer is " + q.answer + ". "; },
+  verdict: function (kind, q) { return missVerdict(kind, q.answer, q.choices); },
+  missAnnouncement: function (q) { return "Not quite. The answer is " + stripTags(q.answer) + ". "; },
   revealHtml: function () { return ""; },
 });
 

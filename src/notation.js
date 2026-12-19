@@ -14,6 +14,9 @@
  *   glyphBeside(name)      -> the same, for a sign printed beside its name
  *   glyphNames()           -> every name glyph() accepts
  *   describe(spec)         -> plain-text alternative (pure)
+ *   plainText(html)        -> html as text, each staff placeholder read as its
+ *                             label (pure)
+ *   isStaffHTML(html)      -> true if html holds a staff placeholder (pure)
  *   staff(spec)            -> placeholder element, hydrating
  *   hydrate(root)          -> Promise; draws unrendered placeholders under root
  *   autoHydrate(root)      -> hydrate now and whenever staves are added
@@ -349,6 +352,18 @@ function staffHTML(spec) {
   const label = escapeAttr(spec.label || describe(spec));
   const json = escapeAttr(JSON.stringify(spec));
   return `<div class="staff" role="img" aria-label="${label}" data-staff="${json}"></div>`;
+}
+
+// Matches what staffHTML writes, capturing the label.
+const STAFF_PLACEHOLDER = /<div class="staff" role="img" aria-label="([^"]*)"[^>]*><\/div>/;
+const TAG_OR_STAFF = new RegExp(STAFF_PLACEHOLDER.source + "|<[^>]*>", "g");
+const unescapeAttr = (s) => s.replace(/&quot;/g, '"').replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&amp;/g, "&");
+
+function isStaffHTML(html) { return STAFF_PLACEHOLDER.test(String(html)); }
+
+function plainText(html) {
+  return String(html).replace(TAG_OR_STAFF, (_, label) => (label === undefined ? "" : ` ${unescapeAttr(label)} `))
+    .replace(/\s+/g, " ").trim();
 }
 
 // --- Loading -------------------------------------------------------------
@@ -864,7 +879,7 @@ function keyboardHTML(midiSet) {
 }
 
 const api = {
-  staff, staffHTML, glyph, glyphBeside, glyphNames, describe, hydrate, autoHydrate, load, isReady, render,
+  staff, staffHTML, plainText, isStaffHTML, glyph, glyphBeside, glyphNames, describe, hydrate, autoHydrate, load, isReady, render,
   noteName, keyboardHTML, isDynamicLetters, keySignatureNotes, topLine, middleLine,
 };
 

@@ -504,9 +504,9 @@ function render(main, ctx, arg) {
       const line = C.el(`<div class="mock-part ${right ? "ok" : "bad"}"></div>`);
       if (q && q.extract) line.appendChild(C.el(`<p class="mock-part-ask"><b>${k + 1}.</b> ${part.prompt}</p>`));
       const yours = q && q.buildTask ? C.escapeHtml(stripTags(pick == null ? BLANK : pick)) : shown(pick, part.choices);
-      line.appendChild(C.el(`<p class="mock-part-answer"><span aria-hidden="true">${right ? "✓" : "✗"}</span>`
+      line.appendChild(C.el(`<div class="mock-part-answer"><span aria-hidden="true">${right ? "✓" : "✗"}</span>`
         + `<span class="sr-only">${right ? "Right." : "Wrong."}</span> Your answer: ${yours}`
-        + `${right ? "" : ` · Answer: <b>${answer}</b>`}</p>`));
+        + `${right ? "" : ` · Answer: <b>${answer}</b>`}</div>`));
       if (part.explanation) line.appendChild(C.el(`<div class="why-line">${part.explanation}</div>`));
       box.appendChild(line);
     });
