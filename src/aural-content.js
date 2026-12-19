@@ -1,7 +1,7 @@
 /* aural-content.js - grade aural trainer topics, Grades 1-8.
  *
  * Stores aural practice topics in MTT.content.auralGrades after
- * content.js has loaded. Covers:
+ * content/index.js has loaded. Covers:
  *   - Time signature identification (clapping/pulse tasks)
  *   - Spot the change (beginning or end)
  *   - Major/minor tonality

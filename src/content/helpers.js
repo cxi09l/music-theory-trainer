@@ -1,0 +1,155 @@
+/* content/helpers.js - authoring helpers for the content files.
+ *
+ * `Q` and `QM` wire a generator to its learning objective (core/objectives.js);
+ * the rest are the rng-threaded choice builders and the staff, keyboard and
+ * plain-text (a11y) helpers that generators share.
+ *
+ * Creates the internal `MTT.contentParts` namespace that the content files use
+ * to share pieces with each other, one bucket per kind: helpers, data,
+ * generators, curriculum and reference. Only content/index.js publishes the
+ * public surface, `MTT.content`.
+ */
+(function (global) {
+  "use strict";
+
+  const M = global.MTT.music;
+  const N = global.MTT.notation;
+  const O = global.MTT.objectives;
+  const P = (global.MTT.contentParts = {
+    helpers: {}, data: {}, generators: {}, curriculum: {}, reference: {},
+  });
+
+  function Q(id, title, strand, taskKind, difficulty, generator) {
+    return O.wrap(O.define(id, title, strand, taskKind, difficulty), generator);
+  }
+
+  function QM(generators, select) {
+    return O.mix(generators, select);
+  }
+
+  // --- Authoring helpers (all rng-threaded) ------------------------------
+
+  function pick(rng, arr) { return rng.pick(arr); }
+
+  // n answer choices including the correct one plus distinct distractors.
+  // Pass excludeEnharmonic: true for questions whose answer is a specific
+  // note/pitch, so no two choices sound the same: F# is never a "wrong" choice
+  // beside Gb, and C# and Db never both appear, which would mark both wrong.
+  function choices(rng, correct, distractors, n = 4, { excludeEnharmonic = false } = {}) {
+    const key = excludeEnharmonic ? M.spelledPitchClass : undefined;
+    return tieredChoices(rng, correct, [distractors], { n, key });
+  }
+
+  // Up to n - 1 distractors taken tier by tier, so the first tiers (the closest
+  // relatives of the answer) are used up before the later ones are touched.
+  // Choices with the same `key` count as the same choice.
+  function tieredChoices(rng, correct, tiers, { n = 4, key = (d) => d } = {}) {
+    const out = [];
+    const taken = new Set([key(correct)]);
+    for (const tier of tiers) {
+      for (const d of rng.shuffle([...new Set(tier)])) {
+        if (out.length >= n - 1) break;
+        if (taken.has(key(d))) continue;
+        taken.add(key(d));
+        out.push(d);
+      }
+    }
+    return rng.shuffle([correct, ...out]);
+  }
+
+  // Choices that offer the wrong answers a known misconception produces before
+  // any others. `tagged` is [[choice, misconceptionId]]; the tags of those
+  // that make it onto the list go in `distractors` for core/diagnose.js.
+  function taggedChoices(rng, correct, tagged, rest, { n = 4, key = (d) => d } = {}) {
+    const list = tieredChoices(rng, correct, [tagged.map(([c]) => c), rest], { n, key });
+    return { choices: list, distractors: tagsOn(list, correct, tagged) };
+  }
+
+  function tagsOn(list, correct, tagged) {
+    const distractors = {};
+    tagged.forEach(([c, id]) => { if (c !== correct && list.includes(c) && !(c in distractors)) distractors[c] = id; });
+    return distractors;
+  }
+
+  function poolPitch(pool, note) {
+    return pool.find((x) => M.sameSound(M.parseSpelled(x), note));
+  }
+
+  function staffBlock(spec) {
+    return `<div class="staff-wrap">${N.staffHTML(spec)}</div>`;
+  }
+
+  function kbBlock(midiSet) {
+    return `<div class="kb-wrap">${N.keyboardHTML(midiSet)}</div>`;
+  }
+
+  // Plain-text alternative for a staff-bearing prompt.
+  function a11y(text, spec) {
+    return text + " " + (spec.label || N.describe(spec));
+  }
+
+  function keyName(key) { return M.spelledName(M.parseSpelled(key)); }
+
+  const aOrAn = M.aOrAn;
+
+  const cap = (s) => s[0].toUpperCase() + s.slice(1);
+
+  const sigCount = M.sigCount;
+
+  // "F♯ C♯ G♯"
+  function sigOrder(sig) { return sig.accidentals.map((l) => l + (sig.type === "sharp" ? "♯" : "♭")).join(" "); }
+
+  function noteList(notes) { return notes.map((n) => M.spelledName(n)).join("-"); }
+
+  // `bass` plus a note at each [number, quality] interval above it.
+  function stack(bass, intervals) {
+    return [bass, ...intervals.map(([num, qual]) => M.transpose(bass, num, qual))];
+  }
+
+  // Move a chord by whole octaves so its lowest note is `floor` or up to a 7th above.
+  function placeFrom(notes, floor) {
+    const k = Math.ceil((M.diatonic(floor) - M.diatonic(notes[0])) / 7);
+    return notes.map((n) => M.spelled(n.letter, n.accidental, n.octave + k));
+  }
+  const TREBLE_CHORD_FLOOR = M.spelled("B", 0, 3);
+
+  // A chord and the chord it moves to, as one sound for audio().events().
+  const resolving = (chord, next) => [{ at: 0, beats: 2.4, notes: chord }, { at: 2.6, beats: 2.4, notes: next }];
+
+  // Move a spelled note `steps` diatonic steps (accidental reset), for seeding a
+  // start position a little away from the target so there is something to do.
+  function diatonicShift(n, steps) { return M.fromDiatonic(M.diatonic(n) + steps); }
+
+  // The note `step` letters from `n`, inflected by the key signature.
+  function stepInKey(n, step, sig) {
+    const t = diatonicShift(n, step);
+    return M.spelled(t.letter, M.keyAccidental(sig, t.letter), t.octave);
+  }
+
+  function phrase(rng, n, extra) {
+    const start = diatonicShift(M.spelled("E", 0, 4), rng.int(0, 5));
+    const dir = rng.bool() ? 1 : -1;
+    return Array.from({ length: n }, (_, i) => Object.assign(diatonicShift(start, dir * [0, 1, 2, 1, 0, 1][i]), extra ? extra(i) : {}));
+  }
+
+  // Two crotchet-minim bars with a curve between bars: a tie (same pitch) or a
+  // slur (a step apart).
+  function tieSpec(rng, slur) {
+    const n = phrase(rng, 3);
+    const held = Object.assign({}, n[1], { duration: "h" });
+    const next = slur ? diatonicShift(n[1], 1) : n[1];
+    return {
+      clef: "treble", timeSignature: "3/4", barlines: [1],
+      notes: [n[0], slur ? held : Object.assign(held, { tieToNext: true }), next, Object.assign({}, n[2], { duration: "h" })],
+      slurs: slur ? [[1, 2]] : [],
+      label: `Treble clef, time signature 3/4. A curved line joins ${N.noteName(held)} in the first bar to ${N.noteName(next)} in the second.`,
+    };
+  }
+
+  const api = { Q, QM, pick, choices, tieredChoices, taggedChoices, tagsOn, poolPitch, staffBlock,
+    kbBlock, a11y, keyName, aOrAn, cap, sigCount, sigOrder, noteList, stack, placeFrom,
+    TREBLE_CHORD_FLOOR, resolving, diatonicShift, stepInKey, phrase, tieSpec };
+
+  Object.assign(P.helpers, api);
+  if (typeof module !== "undefined" && module.exports) module.exports = api;
+})(typeof globalThis !== "undefined" ? globalThis : this);

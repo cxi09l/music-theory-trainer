@@ -38,9 +38,20 @@ files in `src/` directly as classic scripts.
 
 ## Adding a practice topic
 
-Topics live in `src/content.js`. The engine (`session`, `srs`, the UI) is
-content-agnostic: add a topic with a `questions` generator and it is
-automatically picked up into daily practice for its grade and below.
+Topics live in `src/content/curriculum.js`; their question generators live in
+`src/content/generators/<strand>.js` (one file per strand, matching the strand
+of the objective), and pure data tables in `src/content/data/`. The engine
+(`session`, `srs`, the UI) is content-agnostic: add a topic with a `questions`
+generator and it is automatically picked up into daily practice for its grade
+and below.
+
+The content files share pieces through the internal `MTT.contentParts`
+namespace. Each file reads what it uses from the buckets of files loaded before
+it (`const { pick, choices } = P.helpers;`) and adds the names other files need
+to its own bucket (`P.generators` for a generator), so a generator used by the
+curriculum goes in its file's `api` list. A new content file goes into
+`index.html`, `scripts/app-modules.mjs` and the `sw.js` precache, after the
+files it reads from; `test/load-order.test.js` checks the three agree.
 
 ```js
 {
@@ -75,7 +86,7 @@ A generator returns a **Question**:
 }
 ```
 
-Helpers in `src/content.js` (`choices(rng, correct, distractors)`,
+Helpers in `src/content/helpers.js` (`choices(rng, correct, distractors)`,
 `pick(rng, arr)`, `staffBlock(spec)`) keep generators short. `meta.type` (one of
 `interval`, `keysig`, `inversion`, `chordQuality`) lets `core/diagnose.js` explain
 the *likely confusion* behind a wrong answer - add it where it applies. The `Q`

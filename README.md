@@ -72,7 +72,14 @@ index.html ── loads, in order:
 ├── src/core/persist.js    durable: persist()+IndexedDB+linked file      MTT.persist
 ├── src/core/gist.js       optional private GitHub Gist sync             MTT.gist
 ├── src/labs.js            deterministic music-lab models + evidence     MTT.labs
-├── src/content.js         the curriculum (Grades 1-8) + generators      MTT.content
+├── src/content/           the curriculum (Grades 1-8), split by kind    MTT.content
+│   ├── helpers.js         Q/QM objective wiring; rng-threaded choice, staff, a11y helpers
+│   ├── data/*.js          pure data tables (keys, clefs, terms, signs, instruments, chords)
+│   ├── build-tasks.js     constructed-answer (interactive staff) task authoring
+│   ├── generators/*.js    question generators, one file per strand
+│   ├── curriculum.js      the topic tree (prose + Q wiring), explainer index + links
+│   ├── reference.js       Reference tab look-up tables
+│   └── index.js           assembles and publishes MTT.content
 ├── src/core/session.js    session assembly (filter, order, validate)    MTT.session
 ├── src/core/placement.js  adaptive onboarding placement diagnostic      MTT.placement
 ├── src/core/state.js      central state store (DOM-free)                MTT.state
@@ -87,8 +94,10 @@ index.html ── loads, in order:
 
 **Responsibilities are kept separate:** theory maths lives only in `music.js`, notation
 rendering only in `notation.js`, the audio engine only in `audio.js`, and the curriculum
-only in `content.js`. The quiz engine is content-agnostic - growing `content.js` grows
-the app with no changes elsewhere.
+only in `src/content/`. The quiz engine is content-agnostic - growing `src/content/` grows
+the app with no changes elsewhere. The content files share pieces with each other through
+one internal namespace, `MTT.contentParts` (buckets `helpers`, `data`, `generators`,
+`curriculum`, `reference`); only `content/index.js` publishes `MTT.content`.
 
 Critical data shapes (`SpelledNote`, `Interval`, `KeySig`, `Question`, `Card`) are
 documented as JSDoc typedefs in their modules.
