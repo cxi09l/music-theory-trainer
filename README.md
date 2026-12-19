@@ -81,6 +81,8 @@ index.html ── loads, in order:
 │                          sung phrase, multi-echo, pulse tap, clap;
 │                          plus shared piano capture and mic takes
 ├── src/ui/views/*.js      home, learn, quiz, explainer, playground      MTT.ui.views.*
+├── src/ui/explainers/*.js one page per explainer id + registry          MTT.ui.explainers
+├── src/ui/app/*.js        header, MIDI, theme, sync, save-warning       MTT.ui.controllers.*
 ├── src/ui/app.js          orchestrator: wires store + router + header   MTT.app
 └── src/main.js            browser entry (auto-boot on DOMContentLoaded)
 ```
