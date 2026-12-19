@@ -776,6 +776,9 @@ footer.note { text-align: center; color: var(--ink-faint); font-size: .82rem; pa
 }
 .settings-menu .menu-link + .menu-link { border-bottom: 1px solid var(--line); border-radius: var(--radius-sm) var(--radius-sm) 0 0; margin-bottom: 4px; }
 
+.piano-practice { margin-bottom: 12px; padding-bottom: 10px; border-bottom: 1px solid var(--line); }
+.piano-practice-note { font-size: .85em; margin: 0 0 6px; }
+
 /* --- First-run onboarding ----------------------------------------------- */
 .onboard-card { display: flex; flex-direction: column; align-items: center; gap: 6px; }
 .grade-picker { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; margin-top: 10px; }

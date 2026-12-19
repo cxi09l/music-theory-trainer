@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- With a MIDI keyboard connected, aural rhythm tasks accept taps on any piano
+  key: clap-back is graded like a clapped take, and in pulse tasks a harder
+  press marks the strong beat. Sing-back tasks gain a practice step, finding
+  the phrase on the piano before singing it; a piano take is shown but not
+  scored, because the exam asks for singing.
 - Sing-back pitch detection reads notes accurately. The detector stopped on the
   edge of each pitch dip instead of its bottom, so readings ran up to half a
   semitone flat and E3 or E4 could register as E-flat.
