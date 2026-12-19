@@ -1,4 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach, afterAll, vi } from "vitest";
+import { standIn } from "./stand-in.js";
 
 const { audio } = globalThis.MTT;
 
@@ -12,7 +13,7 @@ const fakePiano = {
   cancel() {},
 };
 
-const realPiano = globalThis.MTT.audioPiano;
+let restorePiano = () => {};
 const loading = [];
 const unsubscribe = audio.onLoadingChange((on) => loading.push(on));
 
@@ -21,7 +22,7 @@ beforeEach(() => {
   ready = false;
   played = [];
   loading.length = 0;
-  globalThis.MTT.audioPiano = fakePiano;
+  restorePiano = standIn(globalThis.MTT.audioPiano, fakePiano);
   globalThis.AudioContext = class {};
   audio.setEnabled(true);
 });
@@ -29,11 +30,11 @@ beforeEach(() => {
 afterEach(() => {
   audio.cancel();
   vi.useRealTimers();
+  restorePiano();
 });
 
 afterAll(() => {
   unsubscribe();
-  globalThis.MTT.audioPiano = realPiano;
   delete globalThis.AudioContext;
 });
 

@@ -1,34 +1,39 @@
 /* content/index.js - assembles the written and aural curricula, explainers,
  * reference and authoring helpers into the public surface.
  *
- * Public surface: global `MTT.content`.
+ * Default export: the module's API object.
  */
-(function (global) {
-  "use strict";
+import O from "../core/objectives.js";
+import helpers from "./helpers.js";
+import termsData from "./data/terms.js";
+import signsData from "./data/signs.js";
+import buildTasks from "./build-tasks.js";
+import terminologyGenerators from "./generators/terminology.js";
+import writtenCurriculum from "./curriculum.js";
+import referenceContent from "./reference.js";
+import auralCurriculum from "./aural/curriculum.js";
 
-  const O = global.MTT.objectives;
-  const P = global.MTT.contentParts;
-  const { pick, choices, staffBlock, buildNoteQuestion, buildTonicTriadQuestion,
-    buildIntervalAboveQuestion, buildHarmonicSeventhQuestion, buildDominantSeventhQuestion } = P.helpers;
-  const { TERMS, SIGNS } = P.data;
-  const { synonyms } = P.generators;
-  const { grades, auralGrades, explainers } = P.curriculum;
-  const { reference } = P.reference;
+const { pick, choices, staffBlock } = helpers;
+const { buildNoteQuestion, buildTonicTriadQuestion, buildIntervalAboveQuestion,
+  buildHarmonicSeventhQuestion, buildDominantSeventhQuestion } = buildTasks;
+const { TERMS } = termsData;
+const { SIGNS } = signsData;
+const { synonyms } = terminologyGenerators;
+const { grades, explainers } = writtenCurriculum;
+const { auralGrades } = auralCurriculum;
+const { reference } = referenceContent;
 
-  grades.concat(auralGrades).forEach((grade) => O.attach(grade.topics));
+grades.concat(auralGrades).forEach((grade) => O.attach(grade.topics));
 
-  const api = {
-    grades, explainers, reference,
-    helpers: {
-      choices, pick, staffBlock,
-      buildNoteQuestion, buildTonicTriadQuestion, buildIntervalAboveQuestion,
-      buildHarmonicSeventhQuestion, buildDominantSeventhQuestion,
-      terms: Object.freeze(TERMS), signs: Object.freeze(SIGNS), synonyms,
-    },
-    auralGrades,
-  };
+const api = {
+  grades, explainers, reference,
+  helpers: {
+    choices, pick, staffBlock,
+    buildNoteQuestion, buildTonicTriadQuestion, buildIntervalAboveQuestion,
+    buildHarmonicSeventhQuestion, buildDominantSeventhQuestion,
+    terms: Object.freeze(TERMS), signs: Object.freeze(SIGNS), synonyms,
+  },
+  auralGrades,
+};
 
-  global.MTT = global.MTT || {};
-  global.MTT.content = api;
-  if (typeof module !== "undefined" && module.exports) module.exports = api;
-})(typeof globalThis !== "undefined" ? globalThis : this);
+export default api;

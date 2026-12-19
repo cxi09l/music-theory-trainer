@@ -4,25 +4,19 @@
  * (the id used in content.explainers). The explainer view looks builders up here
  * when a page without a lab is opened.
  *
- * Public surface: global `MTT.ui.explainers` ({ register, get }).
+ * Default export: `{ register, get }`.
  */
-(function (global) {
-  "use strict";
 
-  const builders = {};
+const builders = {};
 
-  function register(id, build) {
-    builders[id] = build;
-  }
+function register(id, build) {
+  builders[id] = build;
+}
 
-  function get(id) {
-    return builders[id] || null;
-  }
+function get(id) {
+  return builders[id] || null;
+}
 
-  const api = { register, get };
+const api = { register, get };
 
-  global.MTT = global.MTT || {};
-  global.MTT.ui = global.MTT.ui || {};
-  global.MTT.ui.explainers = api;
-  if (typeof module !== "undefined" && module.exports) module.exports = api;
-})(typeof globalThis !== "undefined" ? globalThis : this);
+export default api;

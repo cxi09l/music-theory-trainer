@@ -11,9 +11,11 @@ npm install
 npm run check     # lint + content validation + tests (what CI runs)
 ```
 
-Run the app with no build at all: open `index.html` in a browser, or serve the
-folder. There is no bundler and no transpile step - the browser loads the source
-files in `src/` directly as classic scripts.
+Run the app with no build at all: `npm start` serves the folder at
+http://127.0.0.1:8000/ (any static server works too). There is no bundler and no
+transpile step - the browser loads the ES modules in `src/` directly. Opening
+`index.html` from disk does not work, because browsers refuse to load modules
+over `file://`.
 
 ## Ground rules
 
@@ -36,6 +38,28 @@ files in `src/` directly as classic scripts.
   engine, and VexFlow for staff notation, which loads only when a staff is first
   drawn. Each is listed with its licence in `THIRD_PARTY_NOTICES.md`.
 
+## Adding a file
+
+Every file under `src/` (apart from `theme-boot.js`, the audio worklet and
+`src/vendor/`) is an ES module:
+
+- Import what it uses with a relative path that includes the extension
+  (`import M from "../music.js";`), and call through the imported object
+  (`M.scale(...)`) rather than destructuring another module's API, so tests can
+  stand in for one of its members.
+- Default-export the module's API as one object (`export default api;`).
+- Import the new file from the module that uses it. A file nothing imports is
+  never loaded; `test/modules.test.js` fails if a file under `src/` is not
+  reachable from `src/main.js`.
+- Add it to the `SHELL` list in `sw.js` so it works offline; the same test fails
+  until it is there.
+- Shipped code runs untranspiled on Safari 15, so `npm run lint` rejects newer
+  syntax such as top-level `await` and regex lookbehind.
+
+Tests reach modules through `globalThis.MTT`, a test-only aggregate built by
+`test/setup.js` from `test/mtt-core.js` and `test/mtt-ui.js`. If a test needs the
+new module by name, add it there.
+
 ## Adding a practice topic
 
 Written topics live in `src/content/curriculum.js`; their question generators
@@ -49,13 +73,13 @@ in `data.js` and `helpers.js`. The engine
 generator and it is automatically picked up into daily practice for its grade
 and below.
 
-The content files share pieces through the internal `MTT.contentParts`
-namespace. Each file reads what it uses from the buckets of files loaded before
-it (`const { pick, choices } = P.helpers;`) and adds the names other files need
-to its own bucket (`P.generators` for a generator), so a generator used by the
-curriculum goes in its file's `api` list. A new content file goes into
-`index.html`, `scripts/app-modules.mjs` and the `sw.js` precache, after the
-files it reads from; `test/load-order.test.js` checks the three agree.
+Content files import what they use from each other directly. Each one
+default-exports the names it contributes as its `api` object, and a file that
+uses them imports that object and destructures it
+(`import helpers from "../helpers.js";` then `const { pick, choices } = helpers;`).
+So a generator the curriculum uses goes in its file's `api` list, and
+`curriculum.js` imports that generator file. A new content file is imported by
+the file that uses it (see "Adding a file").
 
 ```js
 {
@@ -78,7 +102,7 @@ A generator returns a **Question**:
   choices: ["a", "b", "c", "d"],     // 2+ unique, non-empty strings, including the answer
   answer: "b",                       // must be one of choices
   explanation: "Because ...",        // optional, instructional
-  audio: () => MTT.audio.sequence(notes), // optional
+  audio: () => audio.sequence(notes),   // optional; import audio from "../../audio.js"
   a11yText: "Plain text ...",        // REQUIRED when the prompt embeds notation
   meta: {
     objectiveId: "intervals.quality.identify.g5",
@@ -107,7 +131,8 @@ the manifest must not reproduce a publisher's syllabus wording.
 
 What a written topic may draw on at each grade (the major and minor keys, time
 signatures and clefs) lives in `WRITTEN_SCOPE` in the same file, and nowhere
-else. Read a grade's pool from it (`MTT.curriculum.WRITTEN_SCOPE[3].minorKeys`,
+else. Read a grade's pool from it (import `curriculum` from
+`src/core/curriculum-manifest.js`, then `curriculum.WRITTEN_SCOPE[3].minorKeys`,
 or `.added.minorKeys` for only the keys new at that grade) rather than writing
 the list out. A topic that deliberately drills less than its grade's scope, or
 in a different order, keeps its own named pool next to its use. Generators draw
@@ -124,6 +149,28 @@ samples each generator and holds it to those parameters.
 Non-drillable, open-ended topics (composition, harmonisation) should set
 `questions: null` and `tags: ["comingNext"]`; the UI shows a clear "coming next"
 note instead of a broken practice button.
+
+## Adding an answer mode
+
+An answer mode is a file in `src/ui/quiz/` that imports the registry
+(`import answerModes from "./answer-modes.js";`), registers its mode object with
+`answerModes.register({ id, rank, claims, ... })` (the fields are documented at
+the top of `answer-modes.js`) and default-exports the registered mode. Modes for
+sung or played answers wrap their definition in `performedMode(def)` from
+`performed.js`. Nothing imports a mode for its exports, so add a side-effect
+import to `src/ui/views/quiz.js` (`import "../quiz/my-mode.js";`) next to the
+others. Modes are asked in ascending `rank`, and modes with equal rank in the
+order `quiz.js` imports them, so put the import where that order is right.
+
+## Adding an explainer page
+
+An explainer page is a file in `src/ui/explainers/` that defines
+`build(host, env)`, registers it under its explainer id with
+`explainers.register("my-id", build)` (importing `explainers` from
+`./registry.js`), and default-exports `{ build }`. Add a side-effect import to
+`src/ui/views/explainer.js` (`import "../explainers/my-id.js";`) next to the
+others, and list the explainer in the `explainers` index in
+`src/content/curriculum.js` so it appears in the Explainers grid.
 
 ## Testing your topic
 

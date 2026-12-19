@@ -16,61 +16,56 @@
  * The store is injected (defaults to the global localStorage) so tests can use
  * a fake.
  *
- * Public surface: global `MTT.quizResume`.
+ * Default export: the module's API object.
  */
-(function (global) {
-  "use strict";
 
-  const KEY = "mtt.quiz-resume.v1";
-  const MAX_AGE_MS = 24 * 60 * 60 * 1000;
+const KEY = "mtt.quiz-resume.v1";
+const MAX_AGE_MS = 24 * 60 * 60 * 1000;
 
-  function getStore(store) {
-    if (store) return store;
-    try {
-      return global.localStorage || null;
-    } catch {
-      return null;
-    }
+function getStore(store) {
+  if (store) return store;
+  try {
+    return globalThis.localStorage || null;
+  } catch {
+    return null;
   }
+}
 
-  function save(snapshot, store) {
-    const s = getStore(store);
-    if (!s) return false;
-    try {
-      s.setItem(KEY, JSON.stringify(snapshot));
-      return true;
-    } catch {
-      return false;
-    }
+function save(snapshot, store) {
+  const s = getStore(store);
+  if (!s) return false;
+  try {
+    s.setItem(KEY, JSON.stringify(snapshot));
+    return true;
+  } catch {
+    return false;
   }
+}
 
-  // `now` drops a snapshot whose `savedAt` is more than MAX_AGE_MS old.
-  function load(store, now) {
-    const s = getStore(store);
-    if (!s) return null;
-    let raw;
-    try {
-      raw = JSON.parse(s.getItem(KEY));
-    } catch {
-      return null; // corruption-safe
-    }
-    if (!raw || typeof raw !== "object") return null;
-    if (now != null && !(Number.isFinite(raw.savedAt) && now - raw.savedAt <= MAX_AGE_MS)) {
-      clear(store);
-      return null;
-    }
-    return raw;
+// `now` drops a snapshot whose `savedAt` is more than MAX_AGE_MS old.
+function load(store, now) {
+  const s = getStore(store);
+  if (!s) return null;
+  let raw;
+  try {
+    raw = JSON.parse(s.getItem(KEY));
+  } catch {
+    return null; // corruption-safe
   }
-
-  function clear(store) {
-    const s = getStore(store);
-    if (!s) return;
-    try { s.removeItem(KEY); } catch { /* ok */ }
+  if (!raw || typeof raw !== "object") return null;
+  if (now != null && !(Number.isFinite(raw.savedAt) && now - raw.savedAt <= MAX_AGE_MS)) {
+    clear(store);
+    return null;
   }
+  return raw;
+}
 
-  const api = { KEY, MAX_AGE_MS, save, load, clear };
+function clear(store) {
+  const s = getStore(store);
+  if (!s) return;
+  try { s.removeItem(KEY); } catch { /* ok */ }
+}
 
-  global.MTT = global.MTT || {};
-  global.MTT.quizResume = api;
-  if (typeof module !== "undefined" && module.exports) module.exports = api;
-})(typeof globalThis !== "undefined" ? globalThis : this);
+const api = { KEY, MAX_AGE_MS, save, load, clear };
+
+export default api;

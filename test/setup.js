@@ -1,22 +1,24 @@
 /**
- * Loads the app's classic-script modules onto `globalThis` in the same
- * dependency order the browser uses (the lists live in scripts/app-modules.mjs).
- * Each module attaches its API to `globalThis.MTT.<name>` and also sets
- * `module.exports`, so requiring them here mirrors the real runtime exactly -
- * no bundler, no ESM rewrite.
+ * Builds `globalThis.MTT`, the test-only aggregate of the app's modules under
+ * the names tests use (test/mtt-core.js, test/mtt-ui.js). The modules
+ * themselves never read it: they import each other, so these are the same
+ * instances the app wires together.
  *
- * `main.js` is deliberately excluded: it is the only module that touches the
- * DOM at load time (auto-boot). DOM tests call `MTT.app.boot()` themselves.
+ * `main.js` is not loaded here: it boots the app as it evaluates. DOM tests
+ * call `MTT.app.boot()` themselves.
  */
-import { CORE_MODULES, UI_MODULES, loadModule, loadModules } from "../scripts/app-modules.mjs";
+import { createRequire } from "node:module";
+import core from "./mtt-core.js";
 
-loadModules(CORE_MODULES);
+const require = createRequire(import.meta.url);
+
+globalThis.MTT = { ...core };
 
 // UI modules are loaded only when a DOM is present (jsdom test files).
 if (typeof document !== "undefined") {
   // jsdom has no canvas, so VexFlow gets fixed text metrics: SVG structure can
   // be asserted, layout cannot.
-  const VexFlow = loadModule("vendor/vexflow-bravura.js");
+  const VexFlow = require("../src/vendor/vexflow-bravura.js");
   VexFlow.Element.setTextMeasurementCanvas({
     getContext: () => ({
       font: "",
@@ -30,5 +32,5 @@ if (typeof document !== "undefined") {
   globalThis.VexFlow = VexFlow;
   await globalThis.MTT.notation.load();
 
-  loadModules(UI_MODULES);
+  Object.assign(globalThis.MTT, (await import("./mtt-ui.js")).default);
 }

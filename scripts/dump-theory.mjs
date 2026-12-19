@@ -4,14 +4,8 @@
  * Notes are { letter, accidental, octave } with accidental -2..2, so the
  * checker builds its own pitch names rather than parsing the app's spelling.
  */
-import { createRequire } from "node:module";
-import { fileURLToPath } from "node:url";
 import { writeFileSync } from "node:fs";
-import path from "node:path";
-
-const require = createRequire(import.meta.url);
-const root = path.dirname(fileURLToPath(import.meta.url));
-const M = require(path.join(root, "..", "src", "music.js"));
+import M from "../src/music.js";
 
 const ACCIDENTALS = [-2, -1, 0, 1, 2];
 const note = (n) => ({ letter: n.letter, accidental: n.accidental, octave: n.octave });

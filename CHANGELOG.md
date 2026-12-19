@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Motif can no longer be opened straight from a file on disk: open it from the
+  hosted site, or serve a downloaded copy with a local web server (`npm start`
+  in the project folder). Browsers won't run the app's code from a file, so a
+  page opened that way shows a short note saying this instead of the app.
 - The app now suggests a change of working grade from your practice. Once
   you're solid through your grade, the end of a daily session offers the next
   one; if you're struggling at your grade and the one below isn't secure, it

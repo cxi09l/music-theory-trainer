@@ -26,15 +26,17 @@ After one visit it also works offline, and "Add to Home Screen" installs it as a
 always gets the deployed build; a new file under `src/` must be added to its `SHELL` list
 (a test fails until it is).
 
-Locally, just open `index.html` in a browser (`open index.html` on macOS), or serve the
-folder with any static server. The hosted/served version is preferable because browsers
-persist `localStorage` reliably over `http(s)://` but not always over `file://` (the app
-detects this and offers a file backup).
+Locally, serve the folder: `npm start` runs a small dependency-free server
+(`scripts/serve.mjs`, Node built-ins only) at http://127.0.0.1:8000/ (pass another port as
+`npm start -- 8080`). Any static server works too. Opening `index.html` straight from disk
+does not work: the app is made of ES modules, which browsers refuse to load from
+`file://`, so the page shows a note pointing to the hosted site or `npm start` instead.
 
 ## Developing
 
 ```bash
 npm install
+npm start            # serve the app at http://127.0.0.1:8000/
 npm run check        # lint + content validation + tests (exactly what CI runs)
 
 npm test             # vitest (watch: npm run test:watch)
@@ -43,45 +45,61 @@ npm run validate-content   # schema-check the curriculum + 60 questions/generato
 npm run coverage     # test coverage report
 ```
 
-No build step is required to *run* the app; the tooling above is only for development.
+No build step is required to *run* the app, only a static server; the tooling above is
+only for development.
 
 ## Architecture
 
-The app is split into small modules, each a classic browser script that attaches its API
-to a single global `MTT` namespace and also exports via `module.exports` so the test
-runner can load it. `index.html` loads them in dependency order; there is no bundler.
-Node tooling (the test setup, `validate-content`) takes the same order from
-`scripts/app-modules.mjs`, and `test/load-order.test.js` keeps that list, `index.html`
-and the `sw.js` precache in step: a new module goes into all three.
+The app is split into small native ES modules under `src/`, which the browser loads
+directly: `index.html` has a single module script, `src/main.js`, and every other module
+arrives through `import` statements with explicit relative paths
+(`import M from "../music.js";`). There is no bundler and no transpile step, and the
+test suite and Node scripts import the exact same files.
+
+Each module default-exports one API object; callers import it and call through it
+(`M.scale(...)`), so the dependency graph is written down in each file's imports rather
+than in a hand-kept script order. Modules that exist to register themselves are imported
+by their owner: `ui/views/quiz.js` imports every answer mode in `ui/quiz/`, and
+`ui/views/explainer.js` imports every explainer page in `ui/explainers/`.
+
+Three things stay outside the import graph: `src/theme-boot.js`, a classic script in
+`<head>` that stamps the saved theme before first paint; `src/audio-capture-worklet.js`,
+loaded by `audioWorklet.addModule`; and the vendored libraries in `src/vendor/`, injected
+with a script tag the first time they are needed. `test/modules.test.js` checks that every
+other file under `src/` is reachable from `main.js` and that the `sw.js` precache lists
+every file the page can load.
 
 ```
-index.html ── loads, in order:
+index.html ── <script src="src/theme-boot.js">          theme before first paint (classic)
+│             <script type="module" src="src/main.js">  the one module entry
 │
-├── src/core/rng.js                   seeded PRNG (deterministic randomness)         MTT.rng
-├── src/music.js                      theory model: notes, intervals, scales,        MTT.music
+├── src/main.js                       browser entry: boots the app, registers sw.js
+├── src/core/rng.js                   seeded PRNG (deterministic randomness)
+├── src/music.js                      theory model: notes, intervals, scales,
 │                                     key sigs, triads, transposition, inversion
-├── src/core/topics.js                topic list + lookup across both curricula      MTT.topics
-├── src/core/objectives.js            learning-objective metadata for questions      MTT.objectives
-├── src/core/validate.js              Topic + Question schema contracts              MTT.validate
-├── src/core/diagnose.js              diagnostic feedback (likely-confusion hints)   MTT.diagnose
-├── src/notation.js                   staff placeholders + text description;         MTT.notation
+├── src/core/topics.js                topic list + lookup across both curricula
+├── src/core/objectives.js            learning-objective metadata for questions
+├── src/core/validate.js              Topic + Question schema contracts
+├── src/core/diagnose.js              diagnostic feedback (likely-confusion hints)
+├── src/notation.js                   staff placeholders + text description;
 │                                     draws them with VexFlow (lazy-loaded)
-├── src/staff-editor.js               interactive, keyboard-first music staff        MTT.staffEditor
-├── src/audio.js                      Web Audio synth (autoplay-safe lifecycle)      MTT.audio
-├── src/audio-piano.js                sampled piano audio (lazy-loaded)              MTT.audioPiano
-├── src/audio-input.js                microphone pitch and onset detection           MTT.audioInput
-├── src/midi-input.js                 MIDI keyboard input via Web MIDI               MTT.midiInput
-├── src/rhythm-grade.js               pure timing analysis for pulse and clap tasks  MTT.rhythmGrade
-├── src/sing-grade.js                 pure analysis of a sung phrase                 MTT.singGrade
-├── src/core/srs.js                   Leitner spaced repetition + response signals   MTT.srs
-├── src/core/curriculum-manifest.js   written and listening objectives by stage      MTT.curriculum
-├── src/core/analytics.js             local-only weak-area analytics                 MTT.analytics
-├── src/core/storage.js               versioned persistence + migration + backup     MTT.storage
-├── src/core/quiz-resume.js           snapshot for resuming an interrupted quiz      MTT.quizResume
-├── src/core/persist.js               durable: persist()+IndexedDB+linked file       MTT.persist
-├── src/core/gist.js                  optional private GitHub Gist sync              MTT.gist
-├── src/labs.js                       deterministic music-lab models + evidence      MTT.labs
-├── src/content/                      written and aural curricula, split by kind     MTT.content
+├── src/staff-editor.js               interactive, keyboard-first music staff
+├── src/audio.js                      Web Audio synth (autoplay-safe lifecycle)
+├── src/audio-piano.js                sampled piano audio (lazy-loaded)
+├── src/audio-input.js                microphone pitch and onset detection
+├── src/audio-capture-worklet.js      AudioWorklet that frames mic audio (addModule)
+├── src/midi-input.js                 MIDI keyboard input via Web MIDI
+├── src/rhythm-grade.js               pure timing analysis for pulse and clap tasks
+├── src/sing-grade.js                 pure analysis of a sung phrase
+├── src/core/srs.js                   Leitner spaced repetition + response signals
+├── src/core/curriculum-manifest.js   written and listening objectives by stage
+├── src/core/analytics.js             local-only weak-area analytics
+├── src/core/storage.js               versioned persistence + migration + backup
+├── src/core/quiz-resume.js           snapshot for resuming an interrupted quiz
+├── src/core/persist.js               durable: persist()+IndexedDB+linked file
+├── src/core/gist.js                  optional private GitHub Gist sync
+├── src/labs.js                       deterministic music-lab models + evidence
+├── src/content/                      written and aural curricula, split by kind
 │   ├── helpers.js         Q/QM objective wiring; rng-threaded choice, staff, a11y helpers
 │   ├── data/*.js          pure data tables (clef ranges, metres, terms, signs, instruments, chords)
 │   ├── build-tasks.js     constructed-answer (interactive staff) task authoring
@@ -89,41 +107,47 @@ index.html ── loads, in order:
 │   ├── curriculum.js      the written topic tree (prose + Q wiring), explainer index + links
 │   ├── reference.js       Reference tab look-up tables
 │   ├── aural/             the aural curriculum (Initial Grade to Grade 8)
-│   │   ├── melody-engine.js  seeded, spec-constrained melody generator   MTT.auralGen
+│   │   ├── melody-engine.js  seeded, spec-constrained melody generator
 │   │   ├── data.js        melody specs, sung-pitch tolerance, clap-back rhythms
 │   │   ├── helpers.js     playback routing, mic-task targets, click tracks, choices
 │   │   ├── generators/*.js  question generators, one file per aural strand
 │   │   └── curriculum.js  the aural topic tree
-│   └── index.js           assembles and publishes MTT.content
-├── src/core/session.js               session assembly (filter, order, validate)     MTT.session
-├── src/core/placement.js             adaptive onboarding placement diagnostic       MTT.placement
-├── src/core/state.js                 central state store (DOM-free)                 MTT.state
-├── src/ui/icons.js                   category glyphs for topic tiles                MTT.ui.icons
-├── src/ui/components.js              reusable, accessible DOM primitives            MTT.ui.components
-├── src/ui/keyboard.js                on-screen piano keyboard                       MTT.ui.keyboard
-├── src/ui/curriculum-dashboard.js    shared Learn and Aural navigator               MTT.ui.curriculumDashboard
-├── src/ui/lab-visuals.js             responsive diagrams for music-lab results      MTT.ui.labVisuals
-├── src/ui/lab.js                     shared four-stage lab + optional note          MTT.ui.lab
-├── src/ui/router.js                  view routing + focus/announce on change        MTT.ui.router
-├── src/ui/views/*.js                 home, learn, quiz, explainer, playground       MTT.ui.views.*
-├── src/ui/quiz/*.js                  answer modes, one per file: choice, build,     MTT.ui.answerModes
+│   └── index.js           assembles the content tree the rest of the app reads
+├── src/core/session.js               session assembly (filter, order, validate)
+├── src/core/placement.js             adaptive onboarding placement diagnostic
+├── src/core/state.js                 central state store (DOM-free)
+├── src/ui/icons.js                   category glyphs for topic tiles
+├── src/ui/components.js              reusable, accessible DOM primitives
+├── src/ui/keyboard.js                on-screen piano keyboard
+├── src/ui/curriculum-dashboard.js    shared Learn and Aural navigator
+├── src/ui/grade-suggestion.js        "move to Grade N?" prompt (quiz end, Progress)
+├── src/ui/lab-visuals.js             responsive diagrams for music-lab results
+├── src/ui/lab.js                     shared four-stage lab + optional note
+├── src/ui/router.js                  view routing + focus/announce on change
+├── src/ui/views/*.js                 home, learn, aural, quiz, placement, explainer,
+│                                     playground, progress, reference, data
+├── src/ui/quiz/answer-modes.js       answer-mode registry
+├── src/ui/quiz/*.js                  answer modes, one per file: choice, build,
 │                                     sung phrase, multi-echo, pulse tap, clap;
 │                                     plus shared piano capture and mic takes
-├── src/ui/explainers/*.js            one page per explainer id + registry           MTT.ui.explainers
-├── src/ui/app/*.js                   header, MIDI, theme, sync, save-warning        MTT.ui.controllers.*
-├── src/ui/app.js                     orchestrator: wires store + router + header    MTT.app
-└── src/main.js                       browser entry (auto-boot on DOMContentLoaded)
+├── src/ui/explainers/registry.js     explainer page registry
+├── src/ui/explainers/*.js            one page per explainer id
+├── src/ui/app/*.js                   header, MIDI, theme, sync, save-warning, environment
+├── src/ui/app.js                     orchestrator: wires store + router + header
+├── src/theme-boot.js                 stamps the saved theme before first paint (classic)
+└── src/vendor/                       VexFlow, WebAudioFont player, piano soundfont
+                                      (unmodified; injected on first use)
 ```
 
 **Responsibilities are kept separate:** theory maths lives only in `music.js`, notation
 rendering only in `notation.js`, the audio engine only in `audio.js`, and the curriculum
 only in `src/content/`. The quiz engine is content-agnostic - growing `src/content/` grows
-the app with no changes elsewhere. The content files share pieces with each other through
-one internal namespace, `MTT.contentParts` (buckets `helpers`, `data`, `generators`,
-`curriculum`, `reference`); only `content/index.js` publishes `MTT.content`. It carries
-the written and aural topic trees as `grades` and `auralGrades`; code that lists topics or
-finds one by id uses `MTT.topics` (`list`, `find`, `locate`), which walks both and gives
-each topic its grade and session domain.
+the app with no changes elsewhere. The content files import what they need from each other directly: each
+default-exports the names it contributes (a data table, a strand's generators, a topic
+tree), and only `content/index.js` assembles the content tree the rest of the app reads.
+That tree carries the written and aural topic trees as `grades` and `auralGrades`; code
+that lists topics or finds one by id uses `core/topics.js` (`list`, `find`, `locate`),
+which walks both and gives each topic its grade and session domain.
 
 The practice loop (`ui/views/quiz.js`) is likewise
 agnostic about how a question is answered: it asks the answer-mode registry
@@ -133,12 +157,14 @@ answer controls and supplies the mode-specific feedback wording.
 Critical data shapes (`SpelledNote`, `Interval`, `KeySig`, `Question`, `Card`) are
 documented as JSDoc typedefs in their modules.
 
-### Why classic scripts and not ES modules?
+### Why native modules and no build?
 
-ES modules don't load over `file://` in most browsers (CORS), which would break the
-"just open `index.html`" promise. So each module is a small IIFE attaching to `MTT`. The
-same files set `module.exports` when required by Node, so the test suite loads the *exact
-same source* the browser runs - no bundler, no second copy.
+Every browser the app supports (Safari 15 included) loads ES modules natively, so the
+dependency graph can live in each file's `import` lines with nothing to build: what the
+browser runs is what the tests import, with no bundle or second copy. The price is that
+browsers refuse to load modules from `file://`, so the app has to be opened from the
+hosted site or a local server (`npm start`); `index.html` carries a short note in
+`<main>` that says so, which boot replaces.
 
 ## Deterministic generation & testing
 
@@ -254,7 +280,7 @@ or hand-edited state is merged onto defaults so no key is ever missing.
   all of it, for finding things directly, not only via practice.
 - **Linkable pages**: hash routing (`#reference/keys`, `#explore/harmonic-series`,
   `#learn/g4-key-signatures`) makes individual pages bookmarkable/shareable and the
-  back/forward buttons work - with no server (fine on GitHub Pages and file://).
+  back/forward buttons work - with no server-side routing (fine on GitHub Pages).
 - **Grades 1-6** carry full practice drills; **Grades 7-8** carry the drillable
   identification items (chromatic chords, augmented sixths, secondary dominants) plus
   clearly-flagged "coming next" topics for the open-ended composition/analysis work that

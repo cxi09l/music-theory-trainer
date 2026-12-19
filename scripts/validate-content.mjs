@@ -1,15 +1,14 @@
 /* Standalone content validator (run via `npm run validate-content`).
  *
- * Loads the app modules and asserts: the whole curriculum is structurally valid,
+ * Imports the app modules and asserts: the whole curriculum is structurally valid,
  * and a large sample of generated questions from every generator passes the
  * Question schema under a fixed seed. Exits non-zero on any failure, so CI fails
  * fast on malformed content.
  */
-import { CORE_MODULES, loadModules } from "./app-modules.mjs";
-
-loadModules(CORE_MODULES);
-
-const { content, validate, topics: T, rng } = MTT;
+import content from "../src/content/index.js";
+import validate from "../src/core/validate.js";
+import T from "../src/core/topics.js";
+import rng from "../src/core/rng.js";
 
 let failures = 0;
 function fail(msg) { failures++; console.error("FAIL:", msg); }

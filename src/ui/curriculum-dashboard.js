@@ -1,143 +1,143 @@
 /* ui/curriculum-dashboard.js - shared Learn and Aural curriculum navigator. */
-(function (global) {
-  "use strict";
+import analyticsApi from "../core/analytics.js";
+import icons from "./icons.js";
 
-  const THEORY_STRANDS = [
-    { id: "notation", label: "Notation & clefs" },
-    { id: "rhythm", label: "Rhythm & metre" },
-    { id: "keys", label: "Keys & scales" },
-    { id: "intervals", label: "Intervals" },
-    { id: "harmony", label: "Harmony & analysis" },
-    { id: "terminology", label: "Terms & instruments" },
-  ];
+const THEORY_STRANDS = [
+  { id: "notation", label: "Notation & clefs" },
+  { id: "rhythm", label: "Rhythm & metre" },
+  { id: "keys", label: "Keys & scales" },
+  { id: "intervals", label: "Intervals" },
+  { id: "harmony", label: "Harmony & analysis" },
+  { id: "terminology", label: "Terms & instruments" },
+];
 
-  const AURAL_STRANDS = [
-    { id: "pulse-rhythm", label: "Pulse & rhythm" },
-    { id: "pitch-memory", label: "Pitch & memory" },
-    { id: "sight-singing", label: "Singing from notation" },
-    { id: "harmony-tonality", label: "Harmony & tonality" },
-    { id: "musical-features", label: "Musical features" },
-  ];
+const AURAL_STRANDS = [
+  { id: "pulse-rhythm", label: "Pulse & rhythm" },
+  { id: "pitch-memory", label: "Pitch & memory" },
+  { id: "sight-singing", label: "Singing from notation" },
+  { id: "harmony-tonality", label: "Harmony & tonality" },
+  { id: "musical-features", label: "Musical features" },
+];
 
-  function gradeLabel(grade) {
-    return grade === 0 ? "Initial Grade" : `Grade ${grade}`;
+function gradeLabel(grade) {
+  return grade === 0 ? "Initial Grade" : `Grade ${grade}`;
+}
+
+function shortTitle(topic) {
+  return topic.title.replace(/^Aural:\s*/i, "");
+}
+
+function inferTheoryStrand(topic) {
+  const text = `${topic.id} ${topic.title}`.toLowerCase();
+  if (/rhythm|time|metre|meter|triplet|duplet|note.value/.test(text)) return "rhythm";
+  if (/key|scale|degree/.test(text)) return "keys";
+  if (/interval|tone|semitone/.test(text)) return "intervals";
+  if (/chord|triad|cadence|harmony|modulation|figured|composition|analysis/.test(text)) return "harmony";
+  if (/term|instrument|voice|ornament/.test(text)) return "terminology";
+  return "notation";
+}
+
+function theoryTopicStrands(topic) {
+  const valid = new Set(THEORY_STRANDS.map((strand) => strand.id));
+  const ids = (topic.objectives || []).map((objective) => objective.strand).filter((id) => valid.has(id));
+  return [...new Set(ids.length ? ids : [inferTheoryStrand(topic)])];
+}
+
+function auralTopicStrands(topic) {
+  const ids = new Set();
+  const objectiveStrands = (topic.objectives || []).map((objective) => objective.strand);
+  const title = topic.title.toLowerCase();
+  if (objectiveStrands.includes("aural-rhythm")) ids.add("pulse-rhythm");
+  if (/sight-sing/.test(topic.id)) ids.add("sight-singing");
+  else if (objectiveStrands.includes("aural-pitch")) ids.add("pitch-memory");
+  if (objectiveStrands.includes("aural-harmony") || /tonality/.test(title)) ids.add("harmony-tonality");
+  if (objectiveStrands.includes("aural-features") && !/^aural:\s*major or minor/i.test(topic.title)) {
+    ids.add("musical-features");
   }
+  return [...ids];
+}
 
-  function shortTitle(topic) {
-    return topic.title.replace(/^Aural:\s*/i, "");
+function topicFormats(topic, hasLesson) {
+  const formats = [];
+  if (hasLesson) formats.push("Lesson");
+  if (typeof topic.questions === "function") formats.push("Practice");
+  if (topic.lab) formats.push("Lab");
+  if ((topic.tags || []).includes("simulation")) formats.push("Simulation");
+  return formats;
+}
+
+function availableForRecommendation(topic) {
+  return typeof topic.questions === "function";
+}
+
+function recommendationScore(entry, currentGrade) {
+  const statusScore = { due: 90, "needs-work": 75, "in-progress": 55, new: 35, secure: 0 };
+  let score = statusScore[entry.progress.status] || 0;
+  if (entry.grade === currentGrade) score += 100;
+  else if (entry.grade < currentGrade) score += Math.max(15, 35 - (currentGrade - entry.grade) * 3);
+  else if (entry.grade === currentGrade + 1) score += 10;
+  score += entry.progress.due * 2 + entry.progress.weak;
+  return score;
+}
+
+function recommendedEntry(entries, currentGrade) {
+  return entries.filter((entry) => availableForRecommendation(entry.topic)).slice().sort((a, b) => {
+    const score = recommendationScore(b, currentGrade) - recommendationScore(a, currentGrade);
+    return score || a.order - b.order;
+  })[0] || null;
+}
+
+function recommendationReason(entry) {
+  const focus = entry.progress.focus && entry.progress.focus.title;
+  if (entry.progress.status === "due") return focus ? `Review ${focus}.` : "This skill is due for review.";
+  if (entry.progress.status === "needs-work") return focus ? `Strengthen ${focus}.` : "This topic needs more practice.";
+  if (entry.progress.status === "in-progress") return "Continue the skills you have started here.";
+  if (entry.progress.status === "secure") return "Keep this secure with a short review.";
+  return "Start here for the next useful step at your grade.";
+}
+
+function prefersPractice(entry, kind) {
+  return availableForRecommendation(entry.topic)
+    && (kind === "aural" || entry.progress.status !== "new");
+}
+
+function statusDetail(progress) {
+  if (progress.focus && (progress.status === "due" || progress.status === "needs-work")) {
+    return `${progress.label}: ${progress.focus.title}`;
   }
+  if (progress.legacy && progress.total > 1) return `${progress.label}; skill-level detail starts with your next answer`;
+  return progress.label;
+}
 
-  function inferTheoryStrand(topic) {
-    const text = `${topic.id} ${topic.title}`.toLowerCase();
-    if (/rhythm|time|metre|meter|triplet|duplet|note.value/.test(text)) return "rhythm";
-    if (/key|scale|degree/.test(text)) return "keys";
-    if (/interval|tone|semitone/.test(text)) return "intervals";
-    if (/chord|triad|cadence|harmony|modulation|figured|composition|analysis/.test(text)) return "harmony";
-    if (/term|instrument|voice|ornament/.test(text)) return "terminology";
-    return "notation";
-  }
+function render(root, options) {
+  const C = options.C;
+  const analytics = analyticsApi;
+  const srsMap = options.srsMap || {};
+  const now = options.now == null ? Date.now() : options.now;
+  const kind = options.kind;
+  const strands = kind === "aural" ? AURAL_STRANDS : THEORY_STRANDS;
+  const topicStrands = kind === "aural" ? auralTopicStrands : theoryTopicStrands;
+  const entries = [];
 
-  function theoryTopicStrands(topic) {
-    const valid = new Set(THEORY_STRANDS.map((strand) => strand.id));
-    const ids = (topic.objectives || []).map((objective) => objective.strand).filter((id) => valid.has(id));
-    return [...new Set(ids.length ? ids : [inferTheoryStrand(topic)])];
-  }
-
-  function auralTopicStrands(topic) {
-    const ids = new Set();
-    const objectiveStrands = (topic.objectives || []).map((objective) => objective.strand);
-    const title = topic.title.toLowerCase();
-    if (objectiveStrands.includes("aural-rhythm")) ids.add("pulse-rhythm");
-    if (/sight-sing/.test(topic.id)) ids.add("sight-singing");
-    else if (objectiveStrands.includes("aural-pitch")) ids.add("pitch-memory");
-    if (objectiveStrands.includes("aural-harmony") || /tonality/.test(title)) ids.add("harmony-tonality");
-    if (objectiveStrands.includes("aural-features") && !/^aural:\s*major or minor/i.test(topic.title)) {
-      ids.add("musical-features");
-    }
-    return [...ids];
-  }
-
-  function topicFormats(topic, hasLesson) {
-    const formats = [];
-    if (hasLesson) formats.push("Lesson");
-    if (typeof topic.questions === "function") formats.push("Practice");
-    if (topic.lab) formats.push("Lab");
-    if ((topic.tags || []).includes("simulation")) formats.push("Simulation");
-    return formats;
-  }
-
-  function availableForRecommendation(topic) {
-    return typeof topic.questions === "function";
-  }
-
-  function recommendationScore(entry, currentGrade) {
-    const statusScore = { due: 90, "needs-work": 75, "in-progress": 55, new: 35, secure: 0 };
-    let score = statusScore[entry.progress.status] || 0;
-    if (entry.grade === currentGrade) score += 100;
-    else if (entry.grade < currentGrade) score += Math.max(15, 35 - (currentGrade - entry.grade) * 3);
-    else if (entry.grade === currentGrade + 1) score += 10;
-    score += entry.progress.due * 2 + entry.progress.weak;
-    return score;
-  }
-
-  function recommendedEntry(entries, currentGrade) {
-    return entries.filter((entry) => availableForRecommendation(entry.topic)).slice().sort((a, b) => {
-      const score = recommendationScore(b, currentGrade) - recommendationScore(a, currentGrade);
-      return score || a.order - b.order;
-    })[0] || null;
-  }
-
-  function recommendationReason(entry) {
-    const focus = entry.progress.focus && entry.progress.focus.title;
-    if (entry.progress.status === "due") return focus ? `Review ${focus}.` : "This skill is due for review.";
-    if (entry.progress.status === "needs-work") return focus ? `Strengthen ${focus}.` : "This topic needs more practice.";
-    if (entry.progress.status === "in-progress") return "Continue the skills you have started here.";
-    if (entry.progress.status === "secure") return "Keep this secure with a short review.";
-    return "Start here for the next useful step at your grade.";
-  }
-
-  function prefersPractice(entry, kind) {
-    return availableForRecommendation(entry.topic)
-      && (kind === "aural" || entry.progress.status !== "new");
-  }
-
-  function statusDetail(progress) {
-    if (progress.focus && (progress.status === "due" || progress.status === "needs-work")) {
-      return `${progress.label}: ${progress.focus.title}`;
-    }
-    if (progress.legacy && progress.total > 1) return `${progress.label}; skill-level detail starts with your next answer`;
-    return progress.label;
-  }
-
-  function render(root, options) {
-    const C = options.C;
-    const analytics = global.MTT.analytics;
-    const srsMap = options.srsMap || {};
-    const now = options.now == null ? Date.now() : options.now;
-    const kind = options.kind;
-    const strands = kind === "aural" ? AURAL_STRANDS : THEORY_STRANDS;
-    const topicStrands = kind === "aural" ? auralTopicStrands : theoryTopicStrands;
-    const entries = [];
-
-    (options.grades || []).forEach((gradeGroup) => {
-      (gradeGroup.topics || []).forEach((topic) => {
-        entries.push({
-          topic,
-          grade: gradeGroup.grade,
-          order: entries.length,
-          strands: topicStrands(topic),
-          progress: analytics.topicProgress(srsMap, topic, now),
-        });
+  (options.grades || []).forEach((gradeGroup) => {
+    (gradeGroup.topics || []).forEach((topic) => {
+      entries.push({
+        topic,
+        grade: gradeGroup.grade,
+        order: entries.length,
+        strands: topicStrands(topic),
+        progress: analytics.topicProgress(srsMap, topic, now),
       });
     });
+  });
 
-    let selectedGrade = entries.some((entry) => entry.grade === options.currentGrade)
-      ? options.currentGrade
-      : (options.grades[0] && options.grades[0].grade);
-    let selectedStrand = "all";
-    let query = "";
+  let selectedGrade = entries.some((entry) => entry.grade === options.currentGrade)
+    ? options.currentGrade
+    : (options.grades[0] && options.grades[0].grade);
+  let selectedStrand = "all";
+  let query = "";
 
-    const dashboard = C.el(`
+  const dashboard = C.el(`
       <div class="curriculum-dashboard">
         <section class="curriculum-cue" aria-labelledby="curriculum-recommendation-heading">
           <div class="curriculum-cue-copy">
@@ -183,183 +183,179 @@
           <span class="muted"><b>Simulation</b> exam-style conditions, coming next</span>
         </div>
       </div>`);
-    root.appendChild(dashboard);
+  root.appendChild(dashboard);
 
-    const recommendation = recommendedEntry(entries, options.currentGrade);
-    const recommendationHeading = dashboard.querySelector("#curriculum-recommendation-heading");
-    const recommendationReasonEl = dashboard.querySelector(".curriculum-cue-reason");
-    const recommendationMeta = dashboard.querySelector(".curriculum-cue-meta");
-    const recommendationAction = dashboard.querySelector(".curriculum-cue-action");
-    if (recommendation) {
-      recommendationHeading.textContent = shortTitle(recommendation.topic);
-      recommendationReasonEl.textContent = recommendationReason(recommendation);
-      recommendationMeta.textContent = `${gradeLabel(recommendation.grade)} · ${statusDetail(recommendation.progress)}`;
-      const practise = prefersPractice(recommendation, kind);
-      recommendationAction.appendChild(C.button(
-        practise ? "Start practice" : "Open lesson",
-        () => (practise ? options.onPractice : options.onLesson)(recommendation.topic, recommendation.grade),
-      ));
-    } else {
-      recommendationHeading.textContent = "Choose a curriculum topic";
-      recommendationReasonEl.textContent = "Select a grade below to begin.";
-    }
-
-    function renderPriority(status, emptyText) {
-      const list = dashboard.querySelector(`[data-priority-list="${status}"]`);
-      const matches = entries.filter((entry) => entry.progress.status === status)
-        .sort((a, b) => {
-          const gradeOrder = Math.abs(a.grade - options.currentGrade) - Math.abs(b.grade - options.currentGrade);
-          return gradeOrder || b.progress[status === "due" ? "due" : "weak"] - a.progress[status === "due" ? "due" : "weak"] || a.order - b.order;
-        }).slice(0, 3);
-      if (!matches.length) {
-        list.appendChild(C.el(`<p class="curriculum-priority-empty">${emptyText}</p>`));
-        return;
-      }
-      matches.forEach((entry) => {
-        const button = document.createElement("button");
-        button.type = "button";
-        button.className = "curriculum-priority-item";
-        button.innerHTML = `<span><b>${shortTitle(entry.topic)}</b><small>${statusDetail(entry.progress)}</small></span><span>${gradeLabel(entry.grade)} <span aria-hidden="true">→</span></span>`;
-        button.addEventListener("click", () => {
-          const open = availableForRecommendation(entry.topic) ? options.onPractice : options.onLesson;
-          open(entry.topic, entry.grade);
-        });
-        list.appendChild(button);
-      });
-    }
-    renderPriority("due", "Nothing is due. New review items appear after practice.");
-    renderPriority("needs-work", "No weak skills yet. This fills in as you practise.");
-
-    const gradeRail = dashboard.querySelector(".grade-rail");
-    gradeRail.setAttribute("aria-label", kind === "aural" ? "Choose listening curriculum by grade" : "Choose lessons by grade");
-    (options.grades || []).forEach((gradeGroup) => {
-      const button = document.createElement("button");
-      button.type = "button";
-      button.className = "grade-rail-button";
-      button.dataset.curriculumGrade = String(gradeGroup.grade);
-      button.setAttribute("aria-label", `Show ${gradeLabel(gradeGroup.grade)} curriculum`);
-      button.innerHTML = `<span>${gradeGroup.grade === 0 ? "I" : gradeGroup.grade}</span>${gradeGroup.grade === options.currentGrade ? "<small>Your grade</small>" : ""}`;
-      button.addEventListener("click", () => {
-        selectedGrade = gradeGroup.grade;
-        query = "";
-        dashboard.querySelector(".curriculum-search input").value = "";
-        renderResults(true);
-      });
-      gradeRail.appendChild(button);
-    });
-
-    const strandControls = dashboard.querySelector(".curriculum-strands");
-    [{ id: "all", label: "All strands" }].concat(strands).forEach((strand) => {
-      const button = document.createElement("button");
-      button.type = "button";
-      button.className = "curriculum-strand-button";
-      button.dataset.strand = strand.id;
-      button.textContent = strand.label;
-      button.addEventListener("click", () => {
-        selectedStrand = strand.id;
-        renderResults(false);
-      });
-      strandControls.appendChild(button);
-    });
-
-    const search = dashboard.querySelector(".curriculum-search input");
-    search.placeholder = kind === "aural" ? "Find a listening skill" : "Find a lesson";
-    search.addEventListener("input", () => {
-      query = search.value.trim().toLowerCase();
-      renderResults(false);
-    });
-
-    function cardFor(entry) {
-      const topic = entry.topic;
-      const coming = !availableForRecommendation(topic);
-      const formats = topicFormats(topic, Boolean(options.onLesson));
-      const icon = global.MTT.ui.icons.iconHtml(topic.id);
-      const progress = coming
-        ? `<span class="pill outline curriculum-progress">Coming next</span>`
-        : `<span class="pill curriculum-progress status-${entry.progress.status}">${entry.progress.label}</span>`;
-      const card = C.el(
-        `<article class="card topic curriculum-topic-card" data-curriculum-topic="${topic.id}">`
-        + `<div class="topic-head">${icon}<h3>${shortTitle(topic)}</h3>${progress}</div>`
-        + `<div class="curriculum-card-meta"><span>${gradeLabel(entry.grade)}</span><span>${formats.join(" · ")}</span></div>`
-        + `<div class="why">${topic.why || ""}</div>`
-        + `<div class="curriculum-objective-progress">${coming ? "Guided practice is planned." : statusDetail(entry.progress)}</div>`
-        + `<div class="curriculum-card-actions" role="group" aria-label="Study ${shortTitle(topic)}"></div>`
-        + `</article>`,
-      );
-      const actions = card.querySelector(".curriculum-card-actions");
-      const primaryIsPractice = prefersPractice(entry, kind);
-
-      function addAction(label, handler, primary) {
-        const button = C.button(label, () => handler(topic, entry.grade, button), {
-          className: `curriculum-card-action${primary ? " primary" : ""}`,
-          ariaLabel: `${label}: ${shortTitle(topic)}`,
-        });
-        actions.appendChild(button);
-      }
-
-      if (options.onLesson) addAction(coming ? "Preview lesson" : "Lesson", options.onLesson, !primaryIsPractice);
-      if (!coming) addAction("Practice", options.onPractice, primaryIsPractice);
-      if (topic.lab && options.onLab) addAction("Lab", options.onLab, false);
-      return card;
-    }
-
-    function renderResults(moveFocus) {
-      gradeRail.querySelectorAll(".grade-rail-button").forEach((button) => {
-        const on = Number(button.dataset.curriculumGrade) === selectedGrade;
-        button.classList.toggle("on", on);
-        button.setAttribute("aria-pressed", on ? "true" : "false");
-      });
-      strandControls.querySelectorAll(".curriculum-strand-button").forEach((button) => {
-        const on = button.dataset.strand === selectedStrand;
-        button.classList.toggle("on", on);
-        button.setAttribute("aria-pressed", on ? "true" : "false");
-      });
-
-      let matches = query ? entries : entries.filter((entry) => entry.grade === selectedGrade);
-      if (query) {
-        matches = matches.filter((entry) => `${entry.topic.title} ${entry.topic.why || ""} ${entry.topic.history || ""}`.toLowerCase().includes(query));
-      }
-      if (selectedStrand !== "all") matches = matches.filter((entry) => entry.strands.includes(selectedStrand));
-
-      const results = dashboard.querySelector(".curriculum-results");
-      C.clear(results);
-      const heading = C.el(`<div class="learn-grade-heading"><div><p class="eyebrow"></p><h2 tabindex="-1"></h2></div><p></p></div>`);
-      heading.querySelector(".eyebrow").textContent = query ? "Across every grade" : "Selected curriculum";
-      heading.querySelector("h2").textContent = query ? "Search results" : gradeLabel(selectedGrade);
-      heading.lastElementChild.textContent = `${matches.length} ${matches.length === 1 ? "topic" : "topics"}`;
-      results.appendChild(heading);
-      if (!matches.length) {
-        results.appendChild(C.el(`<div class="card curriculum-empty"><h3>No matching topics</h3><p>Try another strand or a broader search.</p></div>`));
-      } else {
-        const grid = C.el(`<div class="grid learn-grid curriculum-grid"></div>`);
-        matches.forEach((entry) => grid.appendChild(cardFor(entry)));
-        results.appendChild(grid);
-      }
-      if (moveFocus) {
-        C.focus(heading.querySelector("h2"));
-        C.announce(`${gradeLabel(selectedGrade)} curriculum shown.`);
-      } else if (query || selectedStrand !== "all") {
-        C.announce(`${matches.length} curriculum ${matches.length === 1 ? "topic" : "topics"} shown.`);
-      }
-    }
-
-    renderResults(false);
-    return dashboard;
+  const recommendation = recommendedEntry(entries, options.currentGrade);
+  const recommendationHeading = dashboard.querySelector("#curriculum-recommendation-heading");
+  const recommendationReasonEl = dashboard.querySelector(".curriculum-cue-reason");
+  const recommendationMeta = dashboard.querySelector(".curriculum-cue-meta");
+  const recommendationAction = dashboard.querySelector(".curriculum-cue-action");
+  if (recommendation) {
+    recommendationHeading.textContent = shortTitle(recommendation.topic);
+    recommendationReasonEl.textContent = recommendationReason(recommendation);
+    recommendationMeta.textContent = `${gradeLabel(recommendation.grade)} · ${statusDetail(recommendation.progress)}`;
+    const practise = prefersPractice(recommendation, kind);
+    recommendationAction.appendChild(C.button(
+      practise ? "Start practice" : "Open lesson",
+      () => (practise ? options.onPractice : options.onLesson)(recommendation.topic, recommendation.grade),
+    ));
+  } else {
+    recommendationHeading.textContent = "Choose a curriculum topic";
+    recommendationReasonEl.textContent = "Select a grade below to begin.";
   }
 
-  const api = {
-    THEORY_STRANDS,
-    AURAL_STRANDS,
-    gradeLabel,
-    theoryTopicStrands,
-    auralTopicStrands,
-    topicFormats,
-    recommendedEntry,
-    render,
-  };
+  function renderPriority(status, emptyText) {
+    const list = dashboard.querySelector(`[data-priority-list="${status}"]`);
+    const matches = entries.filter((entry) => entry.progress.status === status)
+      .sort((a, b) => {
+        const gradeOrder = Math.abs(a.grade - options.currentGrade) - Math.abs(b.grade - options.currentGrade);
+        return gradeOrder || b.progress[status === "due" ? "due" : "weak"] - a.progress[status === "due" ? "due" : "weak"] || a.order - b.order;
+      }).slice(0, 3);
+    if (!matches.length) {
+      list.appendChild(C.el(`<p class="curriculum-priority-empty">${emptyText}</p>`));
+      return;
+    }
+    matches.forEach((entry) => {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = "curriculum-priority-item";
+      button.innerHTML = `<span><b>${shortTitle(entry.topic)}</b><small>${statusDetail(entry.progress)}</small></span><span>${gradeLabel(entry.grade)} <span aria-hidden="true">→</span></span>`;
+      button.addEventListener("click", () => {
+        const open = availableForRecommendation(entry.topic) ? options.onPractice : options.onLesson;
+        open(entry.topic, entry.grade);
+      });
+      list.appendChild(button);
+    });
+  }
+  renderPriority("due", "Nothing is due. New review items appear after practice.");
+  renderPriority("needs-work", "No weak skills yet. This fills in as you practise.");
 
-  global.MTT = global.MTT || {};
-  global.MTT.ui = global.MTT.ui || {};
-  global.MTT.ui.curriculumDashboard = api;
-  if (typeof module !== "undefined" && module.exports) module.exports = api;
-})(typeof globalThis !== "undefined" ? globalThis : this);
+  const gradeRail = dashboard.querySelector(".grade-rail");
+  gradeRail.setAttribute("aria-label", kind === "aural" ? "Choose listening curriculum by grade" : "Choose lessons by grade");
+  (options.grades || []).forEach((gradeGroup) => {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "grade-rail-button";
+    button.dataset.curriculumGrade = String(gradeGroup.grade);
+    button.setAttribute("aria-label", `Show ${gradeLabel(gradeGroup.grade)} curriculum`);
+    button.innerHTML = `<span>${gradeGroup.grade === 0 ? "I" : gradeGroup.grade}</span>${gradeGroup.grade === options.currentGrade ? "<small>Your grade</small>" : ""}`;
+    button.addEventListener("click", () => {
+      selectedGrade = gradeGroup.grade;
+      query = "";
+      dashboard.querySelector(".curriculum-search input").value = "";
+      renderResults(true);
+    });
+    gradeRail.appendChild(button);
+  });
+
+  const strandControls = dashboard.querySelector(".curriculum-strands");
+  [{ id: "all", label: "All strands" }].concat(strands).forEach((strand) => {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "curriculum-strand-button";
+    button.dataset.strand = strand.id;
+    button.textContent = strand.label;
+    button.addEventListener("click", () => {
+      selectedStrand = strand.id;
+      renderResults(false);
+    });
+    strandControls.appendChild(button);
+  });
+
+  const search = dashboard.querySelector(".curriculum-search input");
+  search.placeholder = kind === "aural" ? "Find a listening skill" : "Find a lesson";
+  search.addEventListener("input", () => {
+    query = search.value.trim().toLowerCase();
+    renderResults(false);
+  });
+
+  function cardFor(entry) {
+    const topic = entry.topic;
+    const coming = !availableForRecommendation(topic);
+    const formats = topicFormats(topic, Boolean(options.onLesson));
+    const icon = icons.iconHtml(topic.id);
+    const progress = coming
+      ? `<span class="pill outline curriculum-progress">Coming next</span>`
+      : `<span class="pill curriculum-progress status-${entry.progress.status}">${entry.progress.label}</span>`;
+    const card = C.el(
+      `<article class="card topic curriculum-topic-card" data-curriculum-topic="${topic.id}">`
+      + `<div class="topic-head">${icon}<h3>${shortTitle(topic)}</h3>${progress}</div>`
+      + `<div class="curriculum-card-meta"><span>${gradeLabel(entry.grade)}</span><span>${formats.join(" · ")}</span></div>`
+      + `<div class="why">${topic.why || ""}</div>`
+      + `<div class="curriculum-objective-progress">${coming ? "Guided practice is planned." : statusDetail(entry.progress)}</div>`
+      + `<div class="curriculum-card-actions" role="group" aria-label="Study ${shortTitle(topic)}"></div>`
+      + `</article>`,
+    );
+    const actions = card.querySelector(".curriculum-card-actions");
+    const primaryIsPractice = prefersPractice(entry, kind);
+
+    function addAction(label, handler, primary) {
+      const button = C.button(label, () => handler(topic, entry.grade, button), {
+        className: `curriculum-card-action${primary ? " primary" : ""}`,
+        ariaLabel: `${label}: ${shortTitle(topic)}`,
+      });
+      actions.appendChild(button);
+    }
+
+    if (options.onLesson) addAction(coming ? "Preview lesson" : "Lesson", options.onLesson, !primaryIsPractice);
+    if (!coming) addAction("Practice", options.onPractice, primaryIsPractice);
+    if (topic.lab && options.onLab) addAction("Lab", options.onLab, false);
+    return card;
+  }
+
+  function renderResults(moveFocus) {
+    gradeRail.querySelectorAll(".grade-rail-button").forEach((button) => {
+      const on = Number(button.dataset.curriculumGrade) === selectedGrade;
+      button.classList.toggle("on", on);
+      button.setAttribute("aria-pressed", on ? "true" : "false");
+    });
+    strandControls.querySelectorAll(".curriculum-strand-button").forEach((button) => {
+      const on = button.dataset.strand === selectedStrand;
+      button.classList.toggle("on", on);
+      button.setAttribute("aria-pressed", on ? "true" : "false");
+    });
+
+    let matches = query ? entries : entries.filter((entry) => entry.grade === selectedGrade);
+    if (query) {
+      matches = matches.filter((entry) => `${entry.topic.title} ${entry.topic.why || ""} ${entry.topic.history || ""}`.toLowerCase().includes(query));
+    }
+    if (selectedStrand !== "all") matches = matches.filter((entry) => entry.strands.includes(selectedStrand));
+
+    const results = dashboard.querySelector(".curriculum-results");
+    C.clear(results);
+    const heading = C.el(`<div class="learn-grade-heading"><div><p class="eyebrow"></p><h2 tabindex="-1"></h2></div><p></p></div>`);
+    heading.querySelector(".eyebrow").textContent = query ? "Across every grade" : "Selected curriculum";
+    heading.querySelector("h2").textContent = query ? "Search results" : gradeLabel(selectedGrade);
+    heading.lastElementChild.textContent = `${matches.length} ${matches.length === 1 ? "topic" : "topics"}`;
+    results.appendChild(heading);
+    if (!matches.length) {
+      results.appendChild(C.el(`<div class="card curriculum-empty"><h3>No matching topics</h3><p>Try another strand or a broader search.</p></div>`));
+    } else {
+      const grid = C.el(`<div class="grid learn-grid curriculum-grid"></div>`);
+      matches.forEach((entry) => grid.appendChild(cardFor(entry)));
+      results.appendChild(grid);
+    }
+    if (moveFocus) {
+      C.focus(heading.querySelector("h2"));
+      C.announce(`${gradeLabel(selectedGrade)} curriculum shown.`);
+    } else if (query || selectedStrand !== "all") {
+      C.announce(`${matches.length} curriculum ${matches.length === 1 ? "topic" : "topics"} shown.`);
+    }
+  }
+
+  renderResults(false);
+  return dashboard;
+}
+
+const api = {
+  THEORY_STRANDS,
+  AURAL_STRANDS,
+  gradeLabel,
+  theoryTopicStrands,
+  auralTopicStrands,
+  topicFormats,
+  recommendedEntry,
+  render,
+};
+
+export default api;

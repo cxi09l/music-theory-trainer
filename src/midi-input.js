@@ -28,182 +28,177 @@
  *   { type: "inputs",  inputs: [{ id, name, manufacturer }] }
  * `time` is a DOMHighResTimeStamp on the performance.now() clock.
  *
- * Public surface: global `MTT.midiInput`, plus `MTT.midiInput.create(opts)`.
+ * Default export: the app's shared MIDI input, plus `create(opts)` for another.
  */
-(function (global) {
-  "use strict";
 
-  const DUPLICATE_WINDOW_MS = 100;
-  const PEDAL_THRESHOLD = 64;
-  const SUSTAIN_CC = 64;
+const DUPLICATE_WINDOW_MS = 100;
+const PEDAL_THRESHOLD = 64;
+const SUSTAIN_CC = 64;
 
-  /**
-   * @param {{ navigator?: object, now?: () => number }} [opts]
-   */
-  function create(opts) {
-    opts = opts || {};
-    const nav = opts.navigator !== undefined ? opts.navigator : global.navigator;
-    const now = opts.now || (() => (global.performance && global.performance.now ? global.performance.now() : Date.now()));
+/**
+ * @param {{ navigator?: object, now?: () => number }} [opts]
+ */
+function create(opts) {
+  opts = opts || {};
+  const nav = opts.navigator !== undefined ? opts.navigator : globalThis.navigator;
+  const now = opts.now || (() => (globalThis.performance && globalThis.performance.now ? globalThis.performance.now() : Date.now()));
 
-    let access = null;
-    let connecting = null;
-    const listeners = [];
-    const keysDown = new Set();
-    let pedalDown = false;
-    const recentNoteOns = [];
+  let access = null;
+  let connecting = null;
+  const listeners = [];
+  const keysDown = new Set();
+  let pedalDown = false;
+  const recentNoteOns = [];
 
-    function isAvailable() {
-      return !!(nav && typeof nav.requestMIDIAccess === "function");
-    }
+  function isAvailable() {
+    return !!(nav && typeof nav.requestMIDIAccess === "function");
+  }
 
-    function isConnected() {
-      return !!access;
-    }
+  function isConnected() {
+    return !!access;
+  }
 
-    function emit(event) {
-      listeners.slice().forEach((fn) => {
-        try { fn(event); } catch { /* one bad listener must not starve the others */ }
-      });
-    }
+  function emit(event) {
+    listeners.slice().forEach((fn) => {
+      try { fn(event); } catch { /* one bad listener must not starve the others */ }
+    });
+  }
 
-    function subscribe(fn) {
-      listeners.push(fn);
-      return () => {
-        const i = listeners.indexOf(fn);
-        if (i >= 0) listeners.splice(i, 1);
-      };
-    }
-
-    function inputs() {
-      if (!access) return [];
-      const out = [];
-      access.inputs.forEach((port) => {
-        if (port.state && port.state !== "connected") return;
-        out.push({ id: port.id, name: port.name || "MIDI input", manufacturer: port.manufacturer || "" });
-      });
-      return out;
-    }
-
-    function isDuplicateNoteOn(midi, port, time) {
-      while (recentNoteOns.length && time - recentNoteOns[0].time > DUPLICATE_WINDOW_MS) recentNoteOns.shift();
-      const dup = recentNoteOns.some((r) => r.midi === midi && r.port !== port);
-      recentNoteOns.push({ midi, port, time });
-      return dup;
-    }
-
-    function handleMessage(data, time, port) {
-      if (!data || data.length < 2) return;
-      const type = data[0] & 0xf0;
-      const d1 = data[1], d2 = data[2] || 0;
-      const t = time > 0 ? time : now();
-
-      if (type === 0x90 && d2 > 0) {
-        if (isDuplicateNoteOn(d1, port, now())) return;
-        keysDown.add(d1);
-        emit({ type: "noteon", midi: d1, velocity: d2, time: t });
-      } else if (type === 0x80 || type === 0x90) {
-        if (!keysDown.delete(d1)) return;
-        emit({ type: "noteoff", midi: d1, time: t });
-      } else if (type === 0xb0 && d1 === SUSTAIN_CC) {
-        const down = d2 >= PEDAL_THRESHOLD;
-        if (down === pedalDown) return;
-        pedalDown = down;
-        emit({ type: "pedal", down, time: t });
-      }
-    }
-
-    function wirePorts() {
-      access.inputs.forEach((port) => {
-        port.onmidimessage = (e) => handleMessage(e.data, e.timeStamp, port.id);
-      });
-    }
-
-    function announceInputs() {
-      const list = inputs();
-      emit({ type: "inputs", inputs: list });
-      return list;
-    }
-
-    /** Request access and start listening. Resolves to the connected inputs. */
-    function connect() {
-      if (access) return Promise.resolve(inputs());
-      if (!isAvailable()) return Promise.reject(new Error("This browser has no Web MIDI support."));
-      if (!connecting) {
-        connecting = Promise.resolve(nav.requestMIDIAccess({ sysex: false })).then((a) => {
-          access = a;
-          wirePorts();
-          access.onstatechange = () => {
-            wirePorts();
-            announceInputs();
-          };
-          return announceInputs();
-        }).finally(() => { connecting = null; });
-      }
-      return connecting;
-    }
-
-    function disconnect() {
-      if (!access) return;
-      access.inputs.forEach((port) => { port.onmidimessage = null; });
-      access.onstatechange = null;
-      access = null;
-      keysDown.clear();
-      pedalDown = false;
-      recentNoteOns.length = 0;
-      emit({ type: "inputs", inputs: [] });
-    }
-
-    /** Keys physically held down, ascending. */
-    function held() {
-      return [...keysDown].sort((a, b) => a - b);
-    }
-
-    /**
-     * Start recording. The returned function stops it and returns the take:
-     *   notes   [{ midi, velocity, onsetMs, endMs }] in onset order, times
-     *           relative to the start; a key still down at stop ends then
-     *   onsets  onset times in ms, for the rhythm graders
-     */
-    function record() {
-      const t0 = now();
-      const events = [];
-      const unsubscribe = subscribe((e) => {
-        if (e.type === "noteon" || e.type === "noteoff") events.push(e);
-      });
-      return function stop() {
-        unsubscribe();
-        return toTake(events, t0, now());
-      };
-    }
-
-    return {
-      isAvailable, isConnected, connect, disconnect, subscribe,
-      inputs, held, record,
+  function subscribe(fn) {
+    listeners.push(fn);
+    return () => {
+      const i = listeners.indexOf(fn);
+      if (i >= 0) listeners.splice(i, 1);
     };
   }
 
-  function toTake(events, t0, tEnd) {
-    const open = new Map();
-    const notes = [];
-    events.forEach((e) => {
-      if (e.type === "noteon") {
-        if (open.has(e.midi)) open.get(e.midi).endMs = e.time - t0;
-        const note = { midi: e.midi, velocity: e.velocity, onsetMs: e.time - t0, endMs: null };
-        open.set(e.midi, note);
-        notes.push(note);
-      } else if (e.type === "noteoff" && open.has(e.midi)) {
-        open.get(e.midi).endMs = e.time - t0;
-        open.delete(e.midi);
-      }
+  function inputs() {
+    if (!access) return [];
+    const out = [];
+    access.inputs.forEach((port) => {
+      if (port.state && port.state !== "connected") return;
+      out.push({ id: port.id, name: port.name || "MIDI input", manufacturer: port.manufacturer || "" });
     });
-    open.forEach((note) => { note.endMs = tEnd - t0; });
-    return { notes, onsets: notes.map((n) => n.onsetMs) };
+    return out;
   }
 
-  const api = create();
-  api.create = create;
+  function isDuplicateNoteOn(midi, port, time) {
+    while (recentNoteOns.length && time - recentNoteOns[0].time > DUPLICATE_WINDOW_MS) recentNoteOns.shift();
+    const dup = recentNoteOns.some((r) => r.midi === midi && r.port !== port);
+    recentNoteOns.push({ midi, port, time });
+    return dup;
+  }
 
-  global.MTT = global.MTT || {};
-  global.MTT.midiInput = api;
-  if (typeof module !== "undefined" && module.exports) module.exports = api;
-})(typeof globalThis !== "undefined" ? globalThis : this);
+  function handleMessage(data, time, port) {
+    if (!data || data.length < 2) return;
+    const type = data[0] & 0xf0;
+    const d1 = data[1], d2 = data[2] || 0;
+    const t = time > 0 ? time : now();
+
+    if (type === 0x90 && d2 > 0) {
+      if (isDuplicateNoteOn(d1, port, now())) return;
+      keysDown.add(d1);
+      emit({ type: "noteon", midi: d1, velocity: d2, time: t });
+    } else if (type === 0x80 || type === 0x90) {
+      if (!keysDown.delete(d1)) return;
+      emit({ type: "noteoff", midi: d1, time: t });
+    } else if (type === 0xb0 && d1 === SUSTAIN_CC) {
+      const down = d2 >= PEDAL_THRESHOLD;
+      if (down === pedalDown) return;
+      pedalDown = down;
+      emit({ type: "pedal", down, time: t });
+    }
+  }
+
+  function wirePorts() {
+    access.inputs.forEach((port) => {
+      port.onmidimessage = (e) => handleMessage(e.data, e.timeStamp, port.id);
+    });
+  }
+
+  function announceInputs() {
+    const list = inputs();
+    emit({ type: "inputs", inputs: list });
+    return list;
+  }
+
+  /** Request access and start listening. Resolves to the connected inputs. */
+  function connect() {
+    if (access) return Promise.resolve(inputs());
+    if (!isAvailable()) return Promise.reject(new Error("This browser has no Web MIDI support."));
+    if (!connecting) {
+      connecting = Promise.resolve(nav.requestMIDIAccess({ sysex: false })).then((a) => {
+        access = a;
+        wirePorts();
+        access.onstatechange = () => {
+          wirePorts();
+          announceInputs();
+        };
+        return announceInputs();
+      }).finally(() => { connecting = null; });
+    }
+    return connecting;
+  }
+
+  function disconnect() {
+    if (!access) return;
+    access.inputs.forEach((port) => { port.onmidimessage = null; });
+    access.onstatechange = null;
+    access = null;
+    keysDown.clear();
+    pedalDown = false;
+    recentNoteOns.length = 0;
+    emit({ type: "inputs", inputs: [] });
+  }
+
+  /** Keys physically held down, ascending. */
+  function held() {
+    return [...keysDown].sort((a, b) => a - b);
+  }
+
+  /**
+   * Start recording. The returned function stops it and returns the take:
+   *   notes   [{ midi, velocity, onsetMs, endMs }] in onset order, times
+   *           relative to the start; a key still down at stop ends then
+   *   onsets  onset times in ms, for the rhythm graders
+   */
+  function record() {
+    const t0 = now();
+    const events = [];
+    const unsubscribe = subscribe((e) => {
+      if (e.type === "noteon" || e.type === "noteoff") events.push(e);
+    });
+    return function stop() {
+      unsubscribe();
+      return toTake(events, t0, now());
+    };
+  }
+
+  return {
+    isAvailable, isConnected, connect, disconnect, subscribe,
+    inputs, held, record,
+  };
+}
+
+function toTake(events, t0, tEnd) {
+  const open = new Map();
+  const notes = [];
+  events.forEach((e) => {
+    if (e.type === "noteon") {
+      if (open.has(e.midi)) open.get(e.midi).endMs = e.time - t0;
+      const note = { midi: e.midi, velocity: e.velocity, onsetMs: e.time - t0, endMs: null };
+      open.set(e.midi, note);
+      notes.push(note);
+    } else if (e.type === "noteoff" && open.has(e.midi)) {
+      open.get(e.midi).endMs = e.time - t0;
+      open.delete(e.midi);
+    }
+  });
+  open.forEach((note) => { note.endMs = tEnd - t0; });
+  return { notes, onsets: notes.map((n) => n.onsetMs) };
+}
+
+const api = create();
+api.create = create;
+
+export default api;

@@ -14,354 +14,350 @@
  *
  * `localStorage` is injected (defaults to the global) so tests can use a fake.
  *
- * Public surface: global `MTT.storage`.
+ * Default export: the module's API object.
  */
-(function (global) {
-  "use strict";
+import objectivesApi from "./objectives.js";
+import srs from "./srs.js";
+import content from "../content/index.js";
 
-  const KEY = "mtt.v1";
-  const PROBE = "mtt.probe";
-  const CURRENT_VERSION = 3;
-  const MISCONCEPTION_LOG_MAX = 40;
-  const NEWER_VERSION_MESSAGE = "This progress was saved by a newer version of Motif. Reload the app to update it.";
+const KEY = "mtt.v1";
+const PROBE = "mtt.probe";
+const CURRENT_VERSION = 3;
+const MISCONCEPTION_LOG_MAX = 40;
+const NEWER_VERSION_MESSAGE = "This progress was saved by a newer version of Motif. Reload the app to update it.";
 
-  const srs = () => global.MTT.srs;
-
-  function defaultState() {
-    return {
-      stateVersion: CURRENT_VERSION,
-      streak: 0,
-      bestStreak: 0,
-      daysPracticed: 0,
-      lastDay: null,
-      totalAnswered: 0,
-      answersToday: 0,
-      answersTodayDay: null,
-      misses: [],
-      misconceptionLog: [],
-      srs: {}, // objectiveId -> Card (see core/srs.js)
-      legacyTopicSrs: {},
-      labNotes: {},
-      // gradeChosen: false marks a brand-new learner, so the home screen can show
-      // a first-run grade picker instead of a cold dashboard.
-      settings: { sound: true, grade: 4, mode: "daily", reducedMotion: false, theme: "system", gradeChosen: false, sessionLength: 10, midi: false, gradeSuggestionDismissed: null },
-    };
-  }
-
-  function getStore(store) {
-    if (store) return store;
-    try {
-      return global.localStorage || null;
-    } catch {
-      return null;
-    }
-  }
-
-  // Does persistence actually work here? (Some browsers refuse to persist for
-  // file:// pages, which would silently lose streaks.)
-  function probe(store) {
-    const s = getStore(store);
-    if (!s) return false;
-    try {
-      s.setItem(PROBE, "1");
-      s.removeItem(PROBE);
-      return true;
-    } catch {
-      return false;
-    }
-  }
-
-  // --- Migration pipeline --------------------------------------------------
-  // Each step takes the previous-shape object and returns the next-shape object.
-
-  const MIGRATIONS = {
-    // v1 (no stateVersion): { boxes:{id:int}, lastSeen:{id:ts}, ... } ->
-    // v2: { srs:{ id: Card }, stateVersion:2 }.
-    1: function migrateV1toV2(old) {
-      const S = srs();
-      const next = Object.assign(defaultState(), {
-        streak: old.streak || 0,
-        bestStreak: old.bestStreak || 0,
-        daysPracticed: old.daysPracticed || 0,
-        lastDay: old.lastDay || null,
-        totalAnswered: old.totalAnswered || 0,
-      });
-      next.settings = Object.assign(defaultState().settings, old.settings || {});
-      next.srs = {};
-      const boxes = old.boxes || {};
-      const lastSeen = old.lastSeen || {};
-      Object.keys(boxes).forEach((id) => {
-        const box = S.clampBox(boxes[id] || 0);
-        const card = S.defaultCard();
-        card.box = box;
-        // Legacy data tracked only box + lastSeen; approximate the rest so the
-        // box (the meaningful Leitner progress) and scheduling survive.
-        card.seen = Math.max(1, box);
-        card.correct = box;
-        card.evidence = card.seen;
-        card.earned = card.correct;
-        card.lastSeen = lastSeen[id] || null;
-        card.dueAt = card.lastSeen ? S.dueFrom(card.lastSeen, box) : null;
-        next.srs[id] = card;
-      });
-      next.stateVersion = 2;
-      return next;
-    },
-    2: function migrateV2toV3(old) {
-      const S = srs();
-      const next = Object.assign(defaultState(), old, { stateVersion: 3, srs: {} });
-      const oldCards = old.srs && typeof old.srs === "object" ? old.srs : {};
-      next.legacyTopicSrs = Object.assign({}, old.legacyTopicSrs || {}, oldCards);
-
-      Object.keys(oldCards).forEach((topicId) => {
-        const card = S.normalizeCard(oldCards[topicId]);
-        const objectives = global.MTT.objectives
-          ? global.MTT.objectives.forTopic(global.MTT.content, topicId) : [];
-        if (objectives.length === 1) {
-          next.srs[objectives[0].id] = card;
-          return;
-        }
-        if (objectives.length > 1 && card.seen > 0) {
-          const sharedEvidence = Math.min(0.5, S.evidence(card) / objectives.length);
-          const accuracy = S.accuracy(card) || 0;
-          objectives.forEach((objective) => {
-            next.srs[objective.id] = Object.assign(S.defaultCard(), {
-              evidence: sharedEvidence,
-              earned: sharedEvidence * accuracy,
-              avgMs: card.avgMs,
-              lastSeen: card.lastSeen,
-              migratedFromTopic: topicId,
-            });
-          });
-        }
-      });
-      return next;
-    },
+function defaultState() {
+  return {
+    stateVersion: CURRENT_VERSION,
+    streak: 0,
+    bestStreak: 0,
+    daysPracticed: 0,
+    lastDay: null,
+    totalAnswered: 0,
+    answersToday: 0,
+    answersTodayDay: null,
+    misses: [],
+    misconceptionLog: [],
+    srs: {}, // objectiveId -> Card (see core/srs.js)
+    legacyTopicSrs: {},
+    labNotes: {},
+    // gradeChosen: false marks a brand-new learner, so the home screen can show
+    // a first-run grade picker instead of a cold dashboard.
+    settings: { sound: true, grade: 4, mode: "daily", reducedMotion: false, theme: "system", gradeChosen: false, sessionLength: 10, midi: false, gradeSuggestionDismissed: null },
   };
+}
 
-  // Run raw stored data forward to the current version.
-  function migrate(raw) {
-    if (!isPlainObject(raw)) return defaultState();
-    let data = stripUnsafeKeys(raw);
-    let version = versionOf(data);
-    let guard = 0;
-    while (version < CURRENT_VERSION && guard++ < 20) {
-      const step = MIGRATIONS[version];
-      if (!step) break;
-      data = step(data);
-      version = data.stateVersion || version + 1;
-    }
-    const out = normalizeClean(data);
-    if (!Number.isFinite(out.savedAt) && Number.isFinite(raw.savedAt)) out.savedAt = raw.savedAt;
-    return out;
-  }
-
-  // JSON.parse keeps "__proto__" as an own key, and Object.assign would then
-  // replace the target's prototype; drop such keys anywhere in the tree.
-  const UNSAFE_KEYS = new Set(["__proto__", "constructor", "prototype"]);
-  function stripUnsafeKeys(value) {
-    if (Array.isArray(value)) return value.map(stripUnsafeKeys);
-    if (!value || typeof value !== "object") return value;
-    const out = {};
-    Object.keys(value).forEach((k) => { if (!UNSAFE_KEYS.has(k)) out[k] = stripUnsafeKeys(value[k]); });
-    return out;
-  }
-
-  function isPlainObject(v) {
-    return !!v && typeof v === "object" && !Array.isArray(v);
-  }
-
-  function count(v) {
-    return Number.isFinite(v) && v >= 0 ? Math.floor(v) : 0;
-  }
-
-  function dayOrNull(v) {
-    return typeof v === "string" && /^\d{4}-\d{2}-\d{2}$/.test(v) ? v : null;
-  }
-
-  function str(v) {
-    if (typeof v === "string") return v;
-    return v == null ? "" : String(v);
-  }
-
-  function normalizeMiss(m) {
-    if (!isPlainObject(m)) return null;
-    return {
-      topicId: str(m.topicId),
-      topicTitle: str(m.topicTitle),
-      objectiveId: str(m.objectiveId),
-      objectiveTitle: str(m.objectiveTitle),
-      grade: Number.isInteger(m.grade) && m.grade >= 1 && m.grade <= 8 ? m.grade : null,
-      prompt: str(m.prompt),
-      yourAnswer: str(m.yourAnswer),
-      correctAnswer: str(m.correctAnswer),
-      at: Number.isFinite(m.at) ? m.at : null,
-    };
-  }
-
-  function normalizeMisconception(m) {
-    if (!isPlainObject(m) || typeof m.id !== "string" || !m.id) return null;
-    return { id: m.id, objectiveId: str(m.objectiveId), at: Number.isFinite(m.at) ? m.at : null };
-  }
-
-  // Merge onto defaults so a partial or hand-edited object never has missing
-  // keys, and coerce every field the views interpolate into HTML to its
-  // expected type: restored files and synced copies are untrusted input.
-  function normalize(data) {
-    return normalizeClean(isPlainObject(data) ? stripUnsafeKeys(data) : {});
-  }
-
-  function normalizeClean(data) {
-    const out = Object.assign(defaultState(), data);
-    const settings = isPlainObject(data.settings) ? data.settings : {};
-    out.settings = Object.assign(defaultState().settings, settings);
-    out.srs = isPlainObject(data.srs) ? data.srs : {};
-    Object.keys(out.srs).forEach((id) => { out.srs[id] = srs().normalizeCard(isPlainObject(out.srs[id]) ? out.srs[id] : {}); });
-    out.legacyTopicSrs = isPlainObject(data.legacyTopicSrs) ? data.legacyTopicSrs : {};
-    out.labNotes = {};
-    if (isPlainObject(data.labNotes)) {
-      Object.keys(data.labNotes).forEach((id) => {
-        const n = data.labNotes[id];
-        if (isPlainObject(n)) out.labNotes[id] = { prediction: str(n.prediction), observation: str(n.observation) };
-      });
-    }
-    ["streak", "bestStreak", "daysPracticed", "totalAnswered", "answersToday"].forEach((k) => { out[k] = count(out[k]); });
-    out.lastDay = dayOrNull(out.lastDay);
-    out.answersTodayDay = dayOrNull(out.answersTodayDay);
-    out.misses = Array.isArray(data.misses) ? data.misses.map(normalizeMiss).filter(Boolean) : [];
-    out.misconceptionLog = Array.isArray(data.misconceptionLog) ? data.misconceptionLog.map(normalizeMisconception).filter(Boolean).slice(0, MISCONCEPTION_LOG_MAX) : [];
-    if (!Number.isFinite(out.savedAt)) delete out.savedAt;
-    if (!Number.isFinite(out.resetAt)) delete out.resetAt;
-    out.stateVersion = CURRENT_VERSION;
-    if (![1, 2, 3, 4, 5, 6, 7, 8].includes(out.settings.grade)) out.settings.grade = 4;
-    if (out.settings.mode !== "path") out.settings.mode = "daily";
-    if (!["light", "dark", "system"].includes(out.settings.theme)) out.settings.theme = "system";
-    if (![5, 10, 20].includes(out.settings.sessionLength)) out.settings.sessionLength = 10;
-    ["sound", "reducedMotion", "midi"].forEach((k) => {
-      if (typeof out.settings[k] !== "boolean") out.settings[k] = defaultState().settings[k];
-    });
-    const dismissed = out.settings.gradeSuggestionDismissed;
-    const isGrade = (g) => [1, 2, 3, 4, 5, 6, 7, 8].includes(g);
-    out.settings.gradeSuggestionDismissed = isPlainObject(dismissed) && isGrade(dismissed.from) && isGrade(dismissed.to)
-      ? { from: dismissed.from, to: dismissed.to } : null;
-    // A returning learner with any history has effectively already chosen a grade,
-    // so they never see the first-run picker even if the flag is absent (legacy).
-    if (typeof out.settings.gradeChosen !== "boolean") out.settings.gradeChosen = hasHistory(out);
-    return out;
-  }
-
-  function hasHistory(s) {
-    return !!s && (count(s.totalAnswered) > 0 || !!s.lastDay || count(s.streak) > 0
-      || (isPlainObject(s.srs) && Object.keys(s.srs).length > 0)
-      || (Array.isArray(s.misses) && s.misses.length > 0)
-      || (isPlainObject(s.labNotes) && Object.keys(s.labNotes).length > 0));
-  }
-
-  // A copy with no history that was never deliberately reset is what a fresh
-  // or evicted browser starts from; its savedAt says nothing about progress.
-  function isBlank(s) {
-    return !hasHistory(s) && !Number.isFinite(s && s.resetAt);
-  }
-
-  // Valid progress worth asking about before it is overwritten.
-  function holdsProgress(s) {
-    return !validateImport(s) && !isBlank(s);
-  }
-
-  function savedAtOf(s) {
-    return s && Number.isFinite(s.savedAt) ? s.savedAt : 0;
-  }
-
-  // Should `candidate` replace `current`? A blank copy never replaces one with
-  // history; otherwise the newer save wins.
-  function outranks(candidate, current) {
-    if (!candidate) return false;
-    if (!current) return true;
-    const blankCandidate = isBlank(candidate);
-    if (blankCandidate !== isBlank(current)) return !blankCandidate;
-    return savedAtOf(candidate) > savedAtOf(current);
-  }
-
-  function versionOf(raw) {
-    return raw && Number.isInteger(raw.stateVersion) ? raw.stateVersion : 1;
-  }
-
-  function isFromNewerVersion(raw) {
-    return versionOf(raw) > CURRENT_VERSION;
-  }
-
-  // The stored copy as parsed JSON, before migration (null if absent or corrupt).
-  function readRaw(store) {
-    const s = getStore(store);
-    if (!s) return null;
-    try {
-      const raw = JSON.parse(s.getItem(KEY));
-      return isPlainObject(raw) ? raw : null;
-    } catch {
-      return null;
-    }
-  }
-
-  function load(store) {
-    const raw = readRaw(store);
-    return raw ? migrate(raw) : defaultState();
-  }
-
-  function save(state, store) {
-    const s = getStore(store);
-    if (!s) return false;
-    try {
-      s.setItem(KEY, JSON.stringify(state));
-      return true;
-    } catch {
-      return false;
-    }
-  }
-
-  // --- Backup / restore ----------------------------------------------------
-
-  function exportJSON(state) {
-    return JSON.stringify(state, null, 2);
-  }
-
-  // Minimal structural check that an uploaded object is plausibly our state.
-  function validateImport(obj) {
-    if (!isPlainObject(obj)) return "Not a JSON object.";
-    const looksLikeState =
-      "srs" in obj || "boxes" in obj || "streak" in obj || "settings" in obj;
-    if (!looksLikeState) return "This file doesn't look like saved progress.";
-    if (isFromNewerVersion(obj)) return NEWER_VERSION_MESSAGE;
+function getStore(store) {
+  if (store) return store;
+  try {
+    return globalThis.localStorage || null;
+  } catch {
     return null;
   }
+}
 
-  /**
-   * Parse + validate + migrate an uploaded backup.
-   * @returns {{ ok: true, state: object } | { ok: false, error: string }}
-   */
-  function importJSON(text) {
-    let parsed;
-    try {
-      parsed = JSON.parse(text);
-    } catch {
-      return { ok: false, error: "That file isn't valid JSON." };
-    }
-    const err = validateImport(parsed);
-    if (err) return { ok: false, error: err };
-    try {
-      return { ok: true, state: migrate(parsed) };
-    } catch {
-      return { ok: false, error: "That backup couldn't be restored (unexpected shape)." };
-    }
+// Does persistence actually work here? (Some browsers refuse to persist for
+// file:// pages, which would silently lose streaks.)
+function probe(store) {
+  const s = getStore(store);
+  if (!s) return false;
+  try {
+    s.setItem(PROBE, "1");
+    s.removeItem(PROBE);
+    return true;
+  } catch {
+    return false;
   }
+}
 
-  const api = {
-    KEY, CURRENT_VERSION, MIGRATIONS, NEWER_VERSION_MESSAGE, MISCONCEPTION_LOG_MAX,
-    defaultState, probe, migrate, normalize, load, readRaw, save,
-    exportJSON, importJSON, validateImport,
-    isBlank, holdsProgress, outranks, isFromNewerVersion,
+// --- Migration pipeline --------------------------------------------------
+// Each step takes the previous-shape object and returns the next-shape object.
+
+const MIGRATIONS = {
+  // v1 (no stateVersion): { boxes:{id:int}, lastSeen:{id:ts}, ... } ->
+  // v2: { srs:{ id: Card }, stateVersion:2 }.
+  1: function migrateV1toV2(old) {
+    const S = srs;
+    const next = Object.assign(defaultState(), {
+      streak: old.streak || 0,
+      bestStreak: old.bestStreak || 0,
+      daysPracticed: old.daysPracticed || 0,
+      lastDay: old.lastDay || null,
+      totalAnswered: old.totalAnswered || 0,
+    });
+    next.settings = Object.assign(defaultState().settings, old.settings || {});
+    next.srs = {};
+    const boxes = old.boxes || {};
+    const lastSeen = old.lastSeen || {};
+    Object.keys(boxes).forEach((id) => {
+      const box = S.clampBox(boxes[id] || 0);
+      const card = S.defaultCard();
+      card.box = box;
+      // Legacy data tracked only box + lastSeen; approximate the rest so the
+      // box (the meaningful Leitner progress) and scheduling survive.
+      card.seen = Math.max(1, box);
+      card.correct = box;
+      card.evidence = card.seen;
+      card.earned = card.correct;
+      card.lastSeen = lastSeen[id] || null;
+      card.dueAt = card.lastSeen ? S.dueFrom(card.lastSeen, box) : null;
+      next.srs[id] = card;
+    });
+    next.stateVersion = 2;
+    return next;
+  },
+  2: function migrateV2toV3(old) {
+    const S = srs;
+    const next = Object.assign(defaultState(), old, { stateVersion: 3, srs: {} });
+    const oldCards = old.srs && typeof old.srs === "object" ? old.srs : {};
+    next.legacyTopicSrs = Object.assign({}, old.legacyTopicSrs || {}, oldCards);
+
+    Object.keys(oldCards).forEach((topicId) => {
+      const card = S.normalizeCard(oldCards[topicId]);
+      const objectives = objectivesApi
+        ? objectivesApi.forTopic(content, topicId) : [];
+      if (objectives.length === 1) {
+        next.srs[objectives[0].id] = card;
+        return;
+      }
+      if (objectives.length > 1 && card.seen > 0) {
+        const sharedEvidence = Math.min(0.5, S.evidence(card) / objectives.length);
+        const accuracy = S.accuracy(card) || 0;
+        objectives.forEach((objective) => {
+          next.srs[objective.id] = Object.assign(S.defaultCard(), {
+            evidence: sharedEvidence,
+            earned: sharedEvidence * accuracy,
+            avgMs: card.avgMs,
+            lastSeen: card.lastSeen,
+            migratedFromTopic: topicId,
+          });
+        });
+      }
+    });
+    return next;
+  },
+};
+
+// Run raw stored data forward to the current version.
+function migrate(raw) {
+  if (!isPlainObject(raw)) return defaultState();
+  let data = stripUnsafeKeys(raw);
+  let version = versionOf(data);
+  let guard = 0;
+  while (version < CURRENT_VERSION && guard++ < 20) {
+    const step = MIGRATIONS[version];
+    if (!step) break;
+    data = step(data);
+    version = data.stateVersion || version + 1;
+  }
+  const out = normalizeClean(data);
+  if (!Number.isFinite(out.savedAt) && Number.isFinite(raw.savedAt)) out.savedAt = raw.savedAt;
+  return out;
+}
+
+// JSON.parse keeps "__proto__" as an own key, and Object.assign would then
+// replace the target's prototype; drop such keys anywhere in the tree.
+const UNSAFE_KEYS = new Set(["__proto__", "constructor", "prototype"]);
+function stripUnsafeKeys(value) {
+  if (Array.isArray(value)) return value.map(stripUnsafeKeys);
+  if (!value || typeof value !== "object") return value;
+  const out = {};
+  Object.keys(value).forEach((k) => { if (!UNSAFE_KEYS.has(k)) out[k] = stripUnsafeKeys(value[k]); });
+  return out;
+}
+
+function isPlainObject(v) {
+  return !!v && typeof v === "object" && !Array.isArray(v);
+}
+
+function count(v) {
+  return Number.isFinite(v) && v >= 0 ? Math.floor(v) : 0;
+}
+
+function dayOrNull(v) {
+  return typeof v === "string" && /^\d{4}-\d{2}-\d{2}$/.test(v) ? v : null;
+}
+
+function str(v) {
+  if (typeof v === "string") return v;
+  return v == null ? "" : String(v);
+}
+
+function normalizeMiss(m) {
+  if (!isPlainObject(m)) return null;
+  return {
+    topicId: str(m.topicId),
+    topicTitle: str(m.topicTitle),
+    objectiveId: str(m.objectiveId),
+    objectiveTitle: str(m.objectiveTitle),
+    grade: Number.isInteger(m.grade) && m.grade >= 1 && m.grade <= 8 ? m.grade : null,
+    prompt: str(m.prompt),
+    yourAnswer: str(m.yourAnswer),
+    correctAnswer: str(m.correctAnswer),
+    at: Number.isFinite(m.at) ? m.at : null,
   };
+}
 
-  global.MTT = global.MTT || {};
-  global.MTT.storage = api;
-  if (typeof module !== "undefined" && module.exports) module.exports = api;
-})(typeof globalThis !== "undefined" ? globalThis : this);
+function normalizeMisconception(m) {
+  if (!isPlainObject(m) || typeof m.id !== "string" || !m.id) return null;
+  return { id: m.id, objectiveId: str(m.objectiveId), at: Number.isFinite(m.at) ? m.at : null };
+}
+
+// Merge onto defaults so a partial or hand-edited object never has missing
+// keys, and coerce every field the views interpolate into HTML to its
+// expected type: restored files and synced copies are untrusted input.
+function normalize(data) {
+  return normalizeClean(isPlainObject(data) ? stripUnsafeKeys(data) : {});
+}
+
+function normalizeClean(data) {
+  const out = Object.assign(defaultState(), data);
+  const settings = isPlainObject(data.settings) ? data.settings : {};
+  out.settings = Object.assign(defaultState().settings, settings);
+  out.srs = isPlainObject(data.srs) ? data.srs : {};
+  Object.keys(out.srs).forEach((id) => { out.srs[id] = srs.normalizeCard(isPlainObject(out.srs[id]) ? out.srs[id] : {}); });
+  out.legacyTopicSrs = isPlainObject(data.legacyTopicSrs) ? data.legacyTopicSrs : {};
+  out.labNotes = {};
+  if (isPlainObject(data.labNotes)) {
+    Object.keys(data.labNotes).forEach((id) => {
+      const n = data.labNotes[id];
+      if (isPlainObject(n)) out.labNotes[id] = { prediction: str(n.prediction), observation: str(n.observation) };
+    });
+  }
+  ["streak", "bestStreak", "daysPracticed", "totalAnswered", "answersToday"].forEach((k) => { out[k] = count(out[k]); });
+  out.lastDay = dayOrNull(out.lastDay);
+  out.answersTodayDay = dayOrNull(out.answersTodayDay);
+  out.misses = Array.isArray(data.misses) ? data.misses.map(normalizeMiss).filter(Boolean) : [];
+  out.misconceptionLog = Array.isArray(data.misconceptionLog) ? data.misconceptionLog.map(normalizeMisconception).filter(Boolean).slice(0, MISCONCEPTION_LOG_MAX) : [];
+  if (!Number.isFinite(out.savedAt)) delete out.savedAt;
+  if (!Number.isFinite(out.resetAt)) delete out.resetAt;
+  out.stateVersion = CURRENT_VERSION;
+  if (![1, 2, 3, 4, 5, 6, 7, 8].includes(out.settings.grade)) out.settings.grade = 4;
+  if (out.settings.mode !== "path") out.settings.mode = "daily";
+  if (!["light", "dark", "system"].includes(out.settings.theme)) out.settings.theme = "system";
+  if (![5, 10, 20].includes(out.settings.sessionLength)) out.settings.sessionLength = 10;
+  ["sound", "reducedMotion", "midi"].forEach((k) => {
+    if (typeof out.settings[k] !== "boolean") out.settings[k] = defaultState().settings[k];
+  });
+  const dismissed = out.settings.gradeSuggestionDismissed;
+  const isGrade = (g) => [1, 2, 3, 4, 5, 6, 7, 8].includes(g);
+  out.settings.gradeSuggestionDismissed = isPlainObject(dismissed) && isGrade(dismissed.from) && isGrade(dismissed.to)
+    ? { from: dismissed.from, to: dismissed.to } : null;
+  // A returning learner with any history has effectively already chosen a grade,
+  // so they never see the first-run picker even if the flag is absent (legacy).
+  if (typeof out.settings.gradeChosen !== "boolean") out.settings.gradeChosen = hasHistory(out);
+  return out;
+}
+
+function hasHistory(s) {
+  return !!s && (count(s.totalAnswered) > 0 || !!s.lastDay || count(s.streak) > 0
+    || (isPlainObject(s.srs) && Object.keys(s.srs).length > 0)
+    || (Array.isArray(s.misses) && s.misses.length > 0)
+    || (isPlainObject(s.labNotes) && Object.keys(s.labNotes).length > 0));
+}
+
+// A copy with no history that was never deliberately reset is what a fresh
+// or evicted browser starts from; its savedAt says nothing about progress.
+function isBlank(s) {
+  return !hasHistory(s) && !Number.isFinite(s && s.resetAt);
+}
+
+// Valid progress worth asking about before it is overwritten.
+function holdsProgress(s) {
+  return !validateImport(s) && !isBlank(s);
+}
+
+function savedAtOf(s) {
+  return s && Number.isFinite(s.savedAt) ? s.savedAt : 0;
+}
+
+// Should `candidate` replace `current`? A blank copy never replaces one with
+// history; otherwise the newer save wins.
+function outranks(candidate, current) {
+  if (!candidate) return false;
+  if (!current) return true;
+  const blankCandidate = isBlank(candidate);
+  if (blankCandidate !== isBlank(current)) return !blankCandidate;
+  return savedAtOf(candidate) > savedAtOf(current);
+}
+
+function versionOf(raw) {
+  return raw && Number.isInteger(raw.stateVersion) ? raw.stateVersion : 1;
+}
+
+function isFromNewerVersion(raw) {
+  return versionOf(raw) > CURRENT_VERSION;
+}
+
+// The stored copy as parsed JSON, before migration (null if absent or corrupt).
+function readRaw(store) {
+  const s = getStore(store);
+  if (!s) return null;
+  try {
+    const raw = JSON.parse(s.getItem(KEY));
+    return isPlainObject(raw) ? raw : null;
+  } catch {
+    return null;
+  }
+}
+
+function load(store) {
+  const raw = readRaw(store);
+  return raw ? migrate(raw) : defaultState();
+}
+
+function save(state, store) {
+  const s = getStore(store);
+  if (!s) return false;
+  try {
+    s.setItem(KEY, JSON.stringify(state));
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+// --- Backup / restore ----------------------------------------------------
+
+function exportJSON(state) {
+  return JSON.stringify(state, null, 2);
+}
+
+// Minimal structural check that an uploaded object is plausibly our state.
+function validateImport(obj) {
+  if (!isPlainObject(obj)) return "Not a JSON object.";
+  const looksLikeState =
+    "srs" in obj || "boxes" in obj || "streak" in obj || "settings" in obj;
+  if (!looksLikeState) return "This file doesn't look like saved progress.";
+  if (isFromNewerVersion(obj)) return NEWER_VERSION_MESSAGE;
+  return null;
+}
+
+/**
+ * Parse + validate + migrate an uploaded backup.
+ * @returns {{ ok: true, state: object } | { ok: false, error: string }}
+ */
+function importJSON(text) {
+  let parsed;
+  try {
+    parsed = JSON.parse(text);
+  } catch {
+    return { ok: false, error: "That file isn't valid JSON." };
+  }
+  const err = validateImport(parsed);
+  if (err) return { ok: false, error: err };
+  try {
+    return { ok: true, state: migrate(parsed) };
+  } catch {
+    return { ok: false, error: "That backup couldn't be restored (unexpected shape)." };
+  }
+}
+
+const api = {
+  KEY, CURRENT_VERSION, MIGRATIONS, NEWER_VERSION_MESSAGE, MISCONCEPTION_LOG_MAX,
+  defaultState, probe, migrate, normalize, load, readRaw, save,
+  exportJSON, importJSON, validateImport,
+  isBlank, holdsProgress, outranks, isFromNewerVersion,
+};
+
+export default api;

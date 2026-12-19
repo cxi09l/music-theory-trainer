@@ -4,426 +4,424 @@
  * A generator takes the seeded rng and returns a fresh Question (see
  * core/validate.js); content/curriculum.js wires it to its topics.
  */
-(function (global) {
-  "use strict";
+import M from "../../music.js";
+import N from "../../notation.js";
+import curriculum from "../../core/curriculum-manifest.js";
+import helpers from "../helpers.js";
+import timeSignaturesData from "../data/time-signatures.js";
 
-  const M = global.MTT.music;
-  const N = global.MTT.notation;
-  const P = global.MTT.contentParts;
-  const { pick, choices, tieredChoices, taggedChoices, tagsOn, staffBlock, a11y } = P.helpers;
-  const { TIMES } = P.data;
-  const SCOPE = global.MTT.curriculum.WRITTEN_SCOPE;
+const { pick, choices, tieredChoices, taggedChoices, tagsOn, staffBlock, a11y } = helpers;
+const { TIMES } = timeSignaturesData;
+const SCOPE = curriculum.WRITTEN_SCOPE;
 
-  const VALUE_PAIRS = [
-    ["semibreve", "minims", 2], ["minim", "crotchets", 2], ["crotchet", "quavers", 2], ["quaver", "semiquavers", 2],
-    ["semibreve", "crotchets", 4], ["minim", "quavers", 4], ["crotchet", "semiquavers", 4], ["semibreve", "quavers", 8],
-  ];
-  // The shorter end of the tree (demisemiquaver) and the longer (breve), used by
-  // the grades that introduce them.
-  const VALUE_PAIRS_DEMI = [
-    ["semiquaver", "demisemiquavers", 2], ["quaver", "demisemiquavers", 4],
-    ["crotchet", "demisemiquavers", 8], ["minim", "demisemiquavers", 16], ["semibreve", "demisemiquavers", 32],
-  ];
-  const VALUE_PAIRS_BREVE = [
-    ["breve", "semibreves", 2], ["breve", "minims", 4], ["breve", "crotchets", 8], ["breve", "quavers", 16],
-    ["breve", "semiquavers", 32],
-  ];
-  // Asked both ways round: how many short notes fill a long one, and which long
-  // note a run of short ones adds up to. Wrong names come from the same pairs,
-  // so no grade meets a value it has not learned.
-  function noteValueQuestion(rng, pairs) {
-    const set = pairs || VALUE_PAIRS;
-    const [big, small, n] = pick(rng, set);
-    const smallSingular = small.replace(/s$/, "");
-    const explanation = `A ${big} lasts <b>${n} ${small}</b>. ${N.glyph(big)} = ${n} × ${N.glyph(smallSingular)}`;
-    if (rng.bool()) {
-      const names = [...new Set(set.flatMap(([b, s]) => [b, s.replace(/s$/, "")]))];
-      // With one long value in the set, asking for it would always have the
-      // same answer, so ask for the short one instead.
-      if (set.every(([b]) => b === big)) {
-        return {
-          prompt: `Which note fits exactly <b>${n}</b> times into a <b>${N.glyphBeside(big)}${big}</b>?`,
-          a11yText: `Which note fits exactly ${n} times into a ${big}?`,
-          choices: choices(rng, smallSingular, names.filter((v) => v !== big)),
-          answer: smallSingular,
-          explanation,
-          meta: { type: "noteValue", ask: "short" },
-        };
-      }
+const VALUE_PAIRS = [
+  ["semibreve", "minims", 2], ["minim", "crotchets", 2], ["crotchet", "quavers", 2], ["quaver", "semiquavers", 2],
+  ["semibreve", "crotchets", 4], ["minim", "quavers", 4], ["crotchet", "semiquavers", 4], ["semibreve", "quavers", 8],
+];
+// The shorter end of the tree (demisemiquaver) and the longer (breve), used by
+// the grades that introduce them.
+const VALUE_PAIRS_DEMI = [
+  ["semiquaver", "demisemiquavers", 2], ["quaver", "demisemiquavers", 4],
+  ["crotchet", "demisemiquavers", 8], ["minim", "demisemiquavers", 16], ["semibreve", "demisemiquavers", 32],
+];
+const VALUE_PAIRS_BREVE = [
+  ["breve", "semibreves", 2], ["breve", "minims", 4], ["breve", "crotchets", 8], ["breve", "quavers", 16],
+  ["breve", "semiquavers", 32],
+];
+// Asked both ways round: how many short notes fill a long one, and which long
+// note a run of short ones adds up to. Wrong names come from the same pairs,
+// so no grade meets a value it has not learned.
+function noteValueQuestion(rng, pairs) {
+  const set = pairs || VALUE_PAIRS;
+  const [big, small, n] = pick(rng, set);
+  const smallSingular = small.replace(/s$/, "");
+  const explanation = `A ${big} lasts <b>${n} ${small}</b>. ${N.glyph(big)} = ${n} × ${N.glyph(smallSingular)}`;
+  if (rng.bool()) {
+    const names = [...new Set(set.flatMap(([b, s]) => [b, s.replace(/s$/, "")]))];
+    // With one long value in the set, asking for it would always have the
+    // same answer, so ask for the short one instead.
+    if (set.every(([b]) => b === big)) {
       return {
-        prompt: `Which single note lasts as long as <b>${n} ${N.glyphBeside(smallSingular)}${small}</b>?`,
-        a11yText: `Which single note lasts as long as ${n} ${small}?`,
-        choices: choices(rng, big, names.filter((v) => v !== smallSingular)),
-        answer: big,
+        prompt: `Which note fits exactly <b>${n}</b> times into a <b>${N.glyphBeside(big)}${big}</b>?`,
+        a11yText: `Which note fits exactly ${n} times into a ${big}?`,
+        choices: choices(rng, smallSingular, names.filter((v) => v !== big)),
+        answer: smallSingular,
         explanation,
-        meta: { type: "noteValue", ask: "long" },
+        meta: { type: "noteValue", ask: "short" },
       };
     }
-    const counts = ["1", "2", "3", "4", "6", "8", "16", "32"];
-    const { choices: list, distractors } = taggedChoices(rng, String(n),
-      [String(n * 2), String(n / 2)].filter((c) => counts.includes(c)).map((c) => [c, "value-halving"]), counts);
     return {
-      prompt: `How many <b>${N.glyphBeside(smallSingular)}${small}</b> fit in a <b>${N.glyphBeside(big)}${big}</b>?`,
-      a11yText: `How many ${small} fit in a ${big}?`,
-      choices: list,
-      answer: String(n),
+      prompt: `Which single note lasts as long as <b>${n} ${N.glyphBeside(smallSingular)}${small}</b>?`,
+      a11yText: `Which single note lasts as long as ${n} ${small}?`,
+      choices: choices(rng, big, names.filter((v) => v !== smallSingular)),
+      answer: big,
       explanation,
-      meta: { type: "noteValue", ask: "count", n, big, small, distractors },
+      meta: { type: "noteValue", ask: "long" },
     };
   }
-  const timesIn = (sigs) => TIMES.filter((t) => sigs.includes(t.sig));
-  const G3_TIMES = timesIn(SCOPE[3].timeSignatures);
-  const G4_TIMES = timesIn(SCOPE[4].timeSignatures);
-  const G4_NEW_TIMES = timesIn(SCOPE[4].added.timeSignatures);
-  const TIME_CATS = ["simple duple", "simple triple", "simple quadruple", "compound duple", "compound triple", "compound quadruple"];
-  // Grade 4 adds the crotchet- and semiquaver-beat metres; its drill leans on
-  // those so the earlier ones do not swamp them.
-  function timeClassifyQuestion(rng, grade = 3) {
-    let pool = G3_TIMES;
-    if (grade >= 4) pool = rng.bool(0.7) ? G4_NEW_TIMES : G4_TIMES;
-    const t = pick(rng, pool);
-    const [kind, count] = t.cat.split(" ");
-    const top = Number(t.sig.split("/")[0]);
-    const tagged = [];
-    if (kind === "compound") tagged.push([`simple ${count}`, "compound-grouping"]);
-    else if (top % 3 === 0) tagged.push([`compound ${count}`, "compound-top-number"]);
-    const { choices: list, distractors } = taggedChoices(rng, t.cat, tagged, TIME_CATS);
-    return {
-      prompt: `How is the time signature <b>${t.sig}</b> described?`,
-      choices: list,
-      answer: t.cat,
-      explanation: `<b>${t.sig}</b> is <b>${t.cat}</b>: ${t.why}.`,
-      meta: { type: "metre", sig: t.sig, distractors },
-    };
-  }
-  // A dot adds half, so each plain pair holding 2 or 4 holds 3 or 6 when dotted.
-  const DOTTED_PAIRS = VALUE_PAIRS.filter(([, , n]) => n <= 4).map(([b, s, n]) => [b, s, (n * 3) / 2]);
-  // The only dotted rests Grade 2 names.
-  const DOTTED_RESTS = ["crotchet", "quaver"];
-  function dottedPairQuestion(rng) {
-    const [base, small, n] = pick(rng, DOTTED_PAIRS);
-    const rest = DOTTED_RESTS.includes(base) && rng.bool(0.6);
-    const plainValue = rest ? `${base} rest` : base;
-    const whole = `dotted ${plainValue}`;
-    const glyph = N.glyphBeside(whole) + " ";
-    const explanation = `A ${plainValue} lasts ${(n * 2) / 3} ${small}, and the dot adds half as much again (${n / 3} more), so a ${whole} lasts <b>${n} ${small}</b>.`
-      + (rest ? " Rests take dots exactly as notes do." : "");
-    const plain = (n * 2) / 3;
-    if (!rest && rng.bool()) {
-      const answer = `dotted ${base}`;
-      const list = tieredChoices(rng, answer, [[base, ...DOTTED_PAIRS.map(([b]) => `dotted ${b}`)], VALUE_PAIRS.map(([b]) => b)]);
-      return {
-        prompt: `Which note lasts as long as <b>${n} ${small}</b>?`,
-        choices: list,
-        answer,
-        explanation,
-        meta: { type: "dotted", ask: "name", base, plain, distractors: tagsOn(list, answer, [[base, "dot-ignored"]]) },
-      };
-    }
-    const { choices: list, distractors } = taggedChoices(rng, String(n),
-      [[String(plain), "dot-ignored"], [String(plain * 2), "dot-doubles"]], ["2", "3", "4", "6", "8", "12"]);
-    return {
-      prompt: `How many <b>${small}</b> fill a <b>${glyph}${whole}</b>?`,
-      a11yText: `How many ${small} fill a ${whole}?`,
-      choices: list,
-      answer: String(n),
-      explanation,
-      meta: { type: "dotted", ask: "count", plain, distractors },
-    };
-  }
-  // Lengths in demisemiquavers. A double dot adds half and then a quarter, so
-  // only a unit a quarter of the note's length or shorter gives a whole count.
-  const DOTTABLE = [["quaver", 4], ["crotchet", 8], ["minim", 16], ["semibreve", 32], ["breve", 64]];
-  const DOT_UNITS = [["demisemiquaver", 1], ["semiquaver", 2], ["quaver", 4], ["crotchet", 8]];
-  function dottedValueQuestion(rng) {
-    const [name, len] = pick(rng, DOTTABLE);
-    const [unit, size] = pick(rng, DOT_UNITS.filter(([, u]) => u * 4 <= len));
-    const base = len / size;
-    const dd = base + base / 2 + base / 4;
-    const { choices: list, distractors } = taggedChoices(rng, String(dd),
-      [[String(base), "dot-ignored"], [String(base + base / 2), "double-dot-one-dot"], [String(base * 2), "double-dot-halves"]], [String(dd + 1)]);
-    return {
-      prompt: `A <b>double-dotted ${name}</b> lasts how many ${unit}s?`,
-      choices: list,
-      answer: String(dd),
-      meta: { type: "doubleDotted", plain: base, distractors },
-      explanation: `A ${name} is ${base} ${unit}s. The first dot adds half (${base / 2}), the second dot adds half again (${base / 4}): ${base} + ${base / 2} + ${base / 4} = <b>${dd}</b>.`,
-    };
-  }
-  // `fills` maps each value to the note one group of it lasts, then two groups.
-  const TUPLETS = {
-    triplet: {
-      played: 3, normal: 2,
-      a: "3 notes in the time of 2", d: ["2 notes in the time of 3", "3 notes in the time of 4", "3 notes in the time of 1"],
-      why: "it fits three equal notes into the time of two, so it appears in simple time",
-      fills: { semiquaver: ["quaver", "crotchet"], quaver: ["crotchet", "minim"], crotchet: ["minim", "semibreve"], minim: ["semibreve"] },
-    },
-    duplet: {
-      played: 2, normal: 3,
-      a: "2 notes in the time of 3", d: ["3 notes in the time of 2", "2 notes in the time of 4", "4 notes in the time of 3"],
-      why: "it squeezes two equal notes into a space that normally holds three, so it appears in compound time",
-      fills: { semiquaver: ["dotted quaver", "dotted crotchet"], quaver: ["dotted crotchet", "dotted minim"], crotchet: ["dotted minim"] },
-    },
+  const counts = ["1", "2", "3", "4", "6", "8", "16", "32"];
+  const { choices: list, distractors } = taggedChoices(rng, String(n),
+    [String(n * 2), String(n / 2)].filter((c) => counts.includes(c)).map((c) => [c, "value-halving"]), counts);
+  return {
+    prompt: `How many <b>${N.glyphBeside(smallSingular)}${small}</b> fit in a <b>${N.glyphBeside(big)}${big}</b>?`,
+    a11yText: `How many ${small} fit in a ${big}?`,
+    choices: list,
+    answer: String(n),
+    explanation,
+    meta: { type: "noteValue", ask: "count", n, big, small, distractors },
   };
-  const SPAN_NAMES = ["semibreve", "minim", "crotchet", "quaver", "dotted minim", "dotted crotchet", "dotted quaver"];
-  function tupletQuestion(rng, kind) {
-    const t = TUPLETS[kind];
-    const form = rng.int(0, 2);
-    if (form === 0) {
-      return {
-        prompt: `What does <b>a ${kind}</b> mean?`,
-        choices: choices(rng, t.a, t.d),
-        answer: t.a,
-        explanation: `A ${kind} means <b>${t.a}</b> - ${t.why}.`,
-      };
-    }
-    const v = pick(rng, Object.keys(t.fills));
-    const groups = rng.int(1, t.fills[v].length);
-    const target = t.fills[v][groups - 1];
-    const explanation = `A ${kind} plays <b>${t.played}</b> ${v}s in the time of <b>${t.normal}</b> ordinary ones, which together make a <b>${t.fills[v][0]}</b>.`
-      + (groups > 1 ? ` Two groups make a <b>${target}</b>.` : "");
-    if (form === 1) {
-      const group = groups > 1 ? `Two ${kind}s of ${v}s, one after the other,` : `A ${kind} of ${t.played} ${v}s`;
-      return {
-        prompt: `${group} last${groups > 1 ? "" : "s"} as long as which single note?`,
-        choices: choices(rng, target, SPAN_NAMES.filter((n) => n !== v)),
-        answer: target,
-        explanation,
-      };
-    }
-    const n = String(t.played * groups);
-    return {
-      prompt: `How many ${kind} ${v}s fill a ${target}?`,
-      choices: choices(rng, n, ["1", "2", "3", "4", "6", "8"]),
-      answer: n,
-      explanation,
-    };
-  }
-  // Grade 4 also drills the breve (the longest common value) by value.
-  function breveValueQuestion(rng) {
-    return noteValueQuestion(rng, VALUE_PAIRS_BREVE);
-  }
-
-  // Grade 1: a time signature is two stacked numbers, not a fraction. The top
-  // counts the beats in a bar; the bottom names the beat (by how many fit a
-  // semibreve: 2 = minim, 4 = crotchet, 8 = quaver).
-  const SIMPLE_BEAT_UNIT = { 2: M.BEAT_UNIT[2], 4: M.BEAT_UNIT[4], 8: M.BEAT_UNIT[8] };
-  // Time-signature choices led by the answer the other number would give.
-  function timesigChoices(rng, sig, ask, answer, pool) {
-    const [top, bottom] = sig.split("/").map(Number);
-    const swapped = ask === "beats" ? String(bottom) : M.BEAT_UNIT[top];
-    const tagged = top !== bottom && pool.includes(swapped) ? [[swapped, "timesig-top-bottom"]] : [];
-    const { choices: list, distractors } = taggedChoices(rng, answer, tagged, pool);
-    return { choices: list, answer, meta: { type: "timesig", sig, ask, distractors } };
-  }
-
-  function simpleTimeQuestion(rng, sigs) {
-    const sig = pick(rng, sigs || SCOPE[1].timeSignatures);
-    const [top, bottom] = sig.split("/").map(Number);
-    if (rng.bool()) {
-      return {
-        prompt: `How many beats are in each bar of <b>${sig}</b>?`,
-        ...timesigChoices(rng, sig, "beats", String(top), ["2", "3", "4", "6"]),
-        explanation: `A time signature is two numbers stacked, not a fraction. The <b>top</b> number counts the beats in a bar and the <b>bottom</b> names the beat, so <b>${sig}</b> has <b>${top}</b> beats per bar. The bar-line falls after every ${top} beats.`,
-      };
-    }
-    const unit = SIMPLE_BEAT_UNIT[bottom];
-    const mapStr = Object.entries(SIMPLE_BEAT_UNIT)
-      .map(([b, u]) => (Number(b) === bottom ? `<b>${b} = ${u}</b>` : `${b} = ${u}`))
-      .join(", ");
-    return {
-      prompt: `In <b>${sig}</b>, which note value gets one beat?`,
-      ...timesigChoices(rng, sig, "unit", unit, ["crotchet", "minim", "quaver", "semibreve"]),
-      explanation: `The bottom number names the beat by how many fill a semibreve: ${mapStr}. So in <b>${sig}</b> the beat is a <b>${unit}</b>. (The bottom is a power of two because every note value is reached by halving the semibreve.)`,
-    };
-  }
-
-  // Grade 1 bar completion: a notated bar with one value missing. Lengths are
-  // in quavers. A gap sits only where that value is idiomatic: a minim on beat
-  // 1 or 3 of 4/4 (beat 1 or 2 of 3/4, notes only), a crotchet on any beat, a
-  // quaver sharing its beat with a written quaver.
-  const BAR_VALUES = {
-    semibreve: { len: 8, duration: "w" },
-    "dotted minim": { len: 6, duration: "h", dots: 1 },
-    minim: { len: 4, duration: "h" },
-    crotchet: { len: 2, duration: "q" },
-    quaver: { len: 1, duration: "8" },
-    semiquaver: { len: 0.5, duration: "16" },
+}
+const timesIn = (sigs) => TIMES.filter((t) => sigs.includes(t.sig));
+const G3_TIMES = timesIn(SCOPE[3].timeSignatures);
+const G4_TIMES = timesIn(SCOPE[4].timeSignatures);
+const G4_NEW_TIMES = timesIn(SCOPE[4].added.timeSignatures);
+const TIME_CATS = ["simple duple", "simple triple", "simple quadruple", "compound duple", "compound triple", "compound quadruple"];
+// Grade 4 adds the crotchet- and semiquaver-beat metres; its drill leans on
+// those so the earlier ones do not swamp them.
+function timeClassifyQuestion(rng, grade = 3) {
+  let pool = G3_TIMES;
+  if (grade >= 4) pool = rng.bool(0.7) ? G4_NEW_TIMES : G4_TIMES;
+  const t = pick(rng, pool);
+  const [kind, count] = t.cat.split(" ");
+  const top = Number(t.sig.split("/")[0]);
+  const tagged = [];
+  if (kind === "compound") tagged.push([`simple ${count}`, "compound-grouping"]);
+  else if (top % 3 === 0) tagged.push([`compound ${count}`, "compound-top-number"]);
+  const { choices: list, distractors } = taggedChoices(rng, t.cat, tagged, TIME_CATS);
+  return {
+    prompt: `How is the time signature <b>${t.sig}</b> described?`,
+    choices: list,
+    answer: t.cat,
+    explanation: `<b>${t.sig}</b> is <b>${t.cat}</b>: ${t.why}.`,
+    meta: { type: "metre", sig: t.sig, distractors },
   };
-  const BAR_PITCHES = M.scale("C", "major");
-
-  function minimFits(barLen, p) { return barLen === 8 ? p % 4 === 0 : p === 0 || p === 2; }
-
-  function barCompletionQuestion(rng) {
-    const sig = pick(rng, SCOPE[1].timeSignatures);
-    const barLen = Number(sig.split("/")[0]) * 2;
-    const isRest = rng.bool();
-    const answers = ["crotchet", "quaver"];
-    if (barLen === 8 || (barLen === 6 && !isRest)) answers.push("minim");
-    const value = pick(rng, answers);
-    const gapLen = BAR_VALUES[value].len;
-
-    let gapAt;
-    if (value === "minim") gapAt = pick(rng, [0, 2, 4].filter((p) => p + 4 <= barLen && minimFits(barLen, p)));
-    else if (value === "crotchet") gapAt = 2 * rng.int(0, barLen / 2 - 1);
-    else gapAt = rng.int(0, barLen - 1);
-
-    const pitch = () => Object.assign({}, pick(rng, BAR_PITCHES));
-    const note = (name) => Object.assign(pitch(), { duration: BAR_VALUES[name].duration, dots: BAR_VALUES[name].dots || 0 });
-    const columns = [];
-    const beams = [];
-    function fill(from, to) {
-      let p = from;
-      while (p < to) {
-        const options = ["crotchet", "quavers"];
-        if (p + 4 <= to && minimFits(barLen, p)) options.push("minim");
-        if (p === 0 && barLen === 8 && to - p >= 6) options.push("dotted minim");
-        const choice = pick(rng, options);
-        if (choice === "quavers") {
-          beams.push([columns.length, columns.length + 1]);
-          columns.push(note("quaver"), note("quaver"));
-          p += 2;
-        } else {
-          columns.push(note(choice));
-          p += BAR_VALUES[choice].len;
-        }
-      }
-    }
-    const gap = { gap: true, duration: BAR_VALUES[value].duration };
-    if (value === "quaver") {
-      const beat = gapAt - (gapAt % 2);
-      fill(0, beat);
-      if (gapAt % 2) columns.push(note("quaver"), gap); else columns.push(gap, note("quaver"));
-      fill(beat + 2, barLen);
-    } else {
-      fill(0, gapAt);
-      columns.push(gap);
-      fill(gapAt + gapLen, barLen);
-    }
-
-    const kind = isRest ? "rest" : "note";
-    const label = (name) => (isRest ? name + " rest" : name);
-    const pool = Object.keys(BAR_VALUES).filter((v) => v !== (isRest ? "dotted minim" : "semiquaver"));
-    const answer = label(value);
-    const spec = { clef: "treble", timeSignature: sig, beams, notes: columns };
-    const filledAt = columns.findIndex((c) => c.gap);
-    const filled = columns.slice();
-    filled[filledAt] = isRest ? { rest: true, duration: gap.duration } : Object.assign(pitch(), { duration: gap.duration });
-    const beats = (len) => (len === 1 ? "half a beat" : `${len / 2} beat${len === 2 ? "" : "s"}`);
+}
+// A dot adds half, so each plain pair holding 2 or 4 holds 3 or 6 when dotted.
+const DOTTED_PAIRS = VALUE_PAIRS.filter(([, , n]) => n <= 4).map(([b, s, n]) => [b, s, (n * 3) / 2]);
+// The only dotted rests Grade 2 names.
+const DOTTED_RESTS = ["crotchet", "quaver"];
+function dottedPairQuestion(rng) {
+  const [base, small, n] = pick(rng, DOTTED_PAIRS);
+  const rest = DOTTED_RESTS.includes(base) && rng.bool(0.6);
+  const plainValue = rest ? `${base} rest` : base;
+  const whole = `dotted ${plainValue}`;
+  const glyph = N.glyphBeside(whole) + " ";
+  const explanation = `A ${plainValue} lasts ${(n * 2) / 3} ${small}, and the dot adds half as much again (${n / 3} more), so a ${whole} lasts <b>${n} ${small}</b>.`
+    + (rest ? " Rests take dots exactly as notes do." : "");
+  const plain = (n * 2) / 3;
+  if (!rest && rng.bool()) {
+    const answer = `dotted ${base}`;
+    const list = tieredChoices(rng, answer, [[base, ...DOTTED_PAIRS.map(([b]) => `dotted ${b}`)], VALUE_PAIRS.map(([b]) => b)]);
     return {
-      prompt: `Which single <b>${kind}</b> completes this bar of <b>${sig}</b>?` + staffBlock(spec),
-      a11yText: a11y(`Which single ${kind} completes this bar of ${sig}?`, spec),
-      choices: choices(rng, answer, pool.map(label)),
+      prompt: `Which note lasts as long as <b>${n} ${small}</b>?`,
+      choices: list,
       answer,
-      explanation: `<b>${sig}</b> holds ${barLen / 2} crotchet beats. The written values fill ${beats(barLen - gapLen)}, so the gap is ${beats(gapLen)}: a <b>${answer}</b>.`
-        + staffBlock(Object.assign({}, spec, { notes: filled })),
+      explanation,
+      meta: { type: "dotted", ask: "name", base, plain, distractors: tagsOn(list, answer, [[base, "dot-ignored"]]) },
     };
   }
-
-  // Grade 5: irregular (asymmetric) metre. A prime top number won't split into
-  // equal 2s or 3s, so the bar falls into unequal groups - the lopsided lilt of
-  // Balkan folk dance and a lot of 20th-century music.
-  const IRREGULAR_TIMES = [
-    { sig: "5/4", beats: 5, unit: "crotchet", group: "2+3 or 3+2" },
-    { sig: "7/8", beats: 7, unit: "quaver", group: "2+2+3" },
-    { sig: "5/8", beats: 5, unit: "quaver", group: "3+2 or 2+3" },
-    { sig: "7/4", beats: 7, unit: "crotchet", group: "4+3 or 3+4" },
-  ];
-  function irregularTimeQuestion(rng) {
-    const t = pick(rng, IRREGULAR_TIMES);
-    const form = rng.int(0, 2);
-    if (form === 0) {
-      return {
-        prompt: `How many ${t.unit} beats are in a bar of <b>${t.sig}</b>?`,
-        ...timesigChoices(rng, t.sig, "beats", String(t.beats), ["4", "5", "6", "7", "8"]),
-        explanation: `<b>${t.sig}</b> holds <b>${t.beats}</b> ${t.unit}s per bar. Because ${t.beats} won't divide evenly into 2s or 3s, the beats clump into unequal groups (often ${t.group}) - the source of irregular metre's off-balance drive.`,
-      };
-    }
-    if (form === 1) {
-      return {
-        prompt: `In <b>${t.sig}</b>, which note value is counted as one beat?`,
-        ...timesigChoices(rng, t.sig, "unit", t.unit, ["minim", "crotchet", "quaver", "semiquaver"]),
-        explanation: `In irregular time the bottom number names the note value counted, so <b>${t.sig}</b> counts in <b>${t.unit}s</b>; the top number says there are ${t.beats} of them, grouped unevenly (often ${t.group}).`,
-      };
-    }
+  const { choices: list, distractors } = taggedChoices(rng, String(n),
+    [[String(plain), "dot-ignored"], [String(plain * 2), "dot-doubles"]], ["2", "3", "4", "6", "8", "12"]);
+  return {
+    prompt: `How many <b>${small}</b> fill a <b>${glyph}${whole}</b>?`,
+    a11yText: `How many ${small} fill a ${whole}?`,
+    choices: list,
+    answer: String(n),
+    explanation,
+    meta: { type: "dotted", ask: "count", plain, distractors },
+  };
+}
+// Lengths in demisemiquavers. A double dot adds half and then a quarter, so
+// only a unit a quarter of the note's length or shorter gives a whole count.
+const DOTTABLE = [["quaver", 4], ["crotchet", 8], ["minim", 16], ["semibreve", 32], ["breve", 64]];
+const DOT_UNITS = [["demisemiquaver", 1], ["semiquaver", 2], ["quaver", 4], ["crotchet", 8]];
+function dottedValueQuestion(rng) {
+  const [name, len] = pick(rng, DOTTABLE);
+  const [unit, size] = pick(rng, DOT_UNITS.filter(([, u]) => u * 4 <= len));
+  const base = len / size;
+  const dd = base + base / 2 + base / 4;
+  const { choices: list, distractors } = taggedChoices(rng, String(dd),
+    [[String(base), "dot-ignored"], [String(base + base / 2), "double-dot-one-dot"], [String(base * 2), "double-dot-halves"]], [String(dd + 1)]);
+  return {
+    prompt: `A <b>double-dotted ${name}</b> lasts how many ${unit}s?`,
+    choices: list,
+    answer: String(dd),
+    meta: { type: "doubleDotted", plain: base, distractors },
+    explanation: `A ${name} is ${base} ${unit}s. The first dot adds half (${base / 2}), the second dot adds half again (${base / 4}): ${base} + ${base / 2} + ${base / 4} = <b>${dd}</b>.`,
+  };
+}
+// `fills` maps each value to the note one group of it lasts, then two groups.
+const TUPLETS = {
+  triplet: {
+    played: 3, normal: 2,
+    a: "3 notes in the time of 2", d: ["2 notes in the time of 3", "3 notes in the time of 4", "3 notes in the time of 1"],
+    why: "it fits three equal notes into the time of two, so it appears in simple time",
+    fills: { semiquaver: ["quaver", "crotchet"], quaver: ["crotchet", "minim"], crotchet: ["minim", "semibreve"], minim: ["semibreve"] },
+  },
+  duplet: {
+    played: 2, normal: 3,
+    a: "2 notes in the time of 3", d: ["3 notes in the time of 2", "2 notes in the time of 4", "4 notes in the time of 3"],
+    why: "it squeezes two equal notes into a space that normally holds three, so it appears in compound time",
+    fills: { semiquaver: ["dotted quaver", "dotted crotchet"], quaver: ["dotted crotchet", "dotted minim"], crotchet: ["dotted minim"] },
+  },
+};
+const SPAN_NAMES = ["semibreve", "minim", "crotchet", "quaver", "dotted minim", "dotted crotchet", "dotted quaver"];
+function tupletQuestion(rng, kind) {
+  const t = TUPLETS[kind];
+  const form = rng.int(0, 2);
+  if (form === 0) {
     return {
-      prompt: `Which of these is an <b>irregular</b> (asymmetric) time signature?`,
-      choices: choices(rng, t.sig, ["2/4", "3/4", "4/4", "6/8", "9/8", "12/8"]),
-      answer: t.sig,
-      explanation: `<b>${t.sig}</b> is irregular: its beats group unevenly (${t.group}). The others divide cleanly into twos (simple/compound duple), threes (triple) or fours. Holst put 'Mars' in five and Brubeck's 'Take Five' is in 5/4.`,
+      prompt: `What does <b>a ${kind}</b> mean?`,
+      choices: choices(rng, t.a, t.d),
+      answer: t.a,
+      explanation: `A ${kind} means <b>${t.a}</b> - ${t.why}.`,
     };
   }
-
-  // Grade 5: irregular divisions of simple time values. Note values only halve,
-  // so a beat splits naturally into 2, 4 or 8. A group of 5, 6 or 7 has no note
-  // value of its own; it borrows the next smaller value and is played in the
-  // time of four of them, with the count written over the group.
-  const IRREGULAR_GROUPS = [
-    { name: "quintuplet", count: 5 },
-    { name: "sextuplet", count: 6 },
-    { name: "septuplet", count: 7 },
-  ];
-  const DIVISION_VALUES = [
-    { name: "semiquaver", duration: "16", whole: "crotchet", crotchets: 1 },
-    { name: "quaver", duration: "8", whole: "minim", crotchets: 2 },
-    { name: "demisemiquaver", duration: "32", whole: "quaver", crotchets: 0.5 },
-  ];
-  const GAP_NAMES = { 1: "crotchet", 2: "minim", 3: "dotted minim" };
-  const DIVISION_BARS = DIVISION_VALUES.slice(0, 2).map((value) => {
-    const options = [];
-    [2, 3, 4].forEach((bar) => [0, 1].forEach((fillers) => {
-      const gap = bar - value.crotchets - fillers;
-      if (GAP_NAMES[gap]) options.push({ bar, fillers, gap });
-    }));
-    return { value, options };
-  });
-  const beatCount = (n) => (n === 1 ? "one beat" : n + " beats");
-  function irregularDivisionQuestion(rng) {
-    const group = pick(rng, IRREGULAR_GROUPS);
-    if (rng.bool(0.4)) {
-      const value = pick(rng, DIVISION_VALUES);
-      const asCount = rng.bool();
-      const answer = asCount ? "4" : value.whole;
-      return {
-        prompt: asCount
-          ? `In simple time, a <b>${group.name}</b> of ${value.name}s is played in the time of how many ${value.name}s?`
-          : `In simple time, a <b>${group.name}</b> of ${value.name}s lasts as long as which single note?`,
-        choices: asCount
-          ? choices(rng, answer, ["2", "3", "5", "6", "7", "8"])
-          : choices(rng, answer, ["semiquaver", "quaver", "crotchet", "minim", "semibreve"]),
-        answer,
-        explanation: `A ${group.name} squeezes <b>${group.count}</b> ${value.name}s into the time of <b>4</b>, so the group lasts one <b>${value.whole}</b>. Note values only halve, giving groups of 2, 4 or 8; a group of 5, 6 or 7 fits none of those, so it borrows the next value down and the small ${group.count} over it tells the player to fit them evenly into that space.`,
-      };
-    }
-    const { value, options } = pick(rng, DIVISION_BARS);
-    const { bar, fillers, gap } = pick(rng, options);
-    const sig = `${bar}/4`;
-    const start = rng.int(2, 6);
-    const dir = start > 4 ? -1 : 1;
-    const tuplet = Array.from({ length: group.count }, (_, i) =>
-      Object.assign(M.fromDiatonic(4 * 7 + start + dir * i), { duration: value.duration }));
-    const filler = Array.from({ length: fillers }, () => ({ letter: "G", accidental: 0, octave: 4, duration: "q" }));
-    const gapName = GAP_NAMES[gap];
-    const gapValue = BAR_VALUES[gapName];
-    const last = group.count - 1;
-    const spec = {
-      clef: "treble", timeSignature: sig, tuplets: [[0, last, 4]], beams: [[0, last]],
-      notes: [...tuplet, ...filler, { gap: true, duration: gapValue.duration, dots: gapValue.dots || 0 }],
-    };
-    const used = value.crotchets + fillers;
+  const v = pick(rng, Object.keys(t.fills));
+  const groups = rng.int(1, t.fills[v].length);
+  const target = t.fills[v][groups - 1];
+  const explanation = `A ${kind} plays <b>${t.played}</b> ${v}s in the time of <b>${t.normal}</b> ordinary ones, which together make a <b>${t.fills[v][0]}</b>.`
+    + (groups > 1 ? ` Two groups make a <b>${target}</b>.` : "");
+  if (form === 1) {
+    const group = groups > 1 ? `Two ${kind}s of ${v}s, one after the other,` : `A ${kind} of ${t.played} ${v}s`;
     return {
-      prompt: `Which single <b>note</b> completes this bar of <b>${sig}</b>?` + staffBlock(spec),
-      a11yText: a11y(`Which single note completes this bar of ${sig}?`, spec),
-      choices: choices(rng, gapName, ["quaver", "crotchet", "minim", "dotted minim", "semibreve"]),
-      answer: gapName,
-      explanation: `The ${group.name} plays ${group.count} ${value.name}s in the time of 4, so it lasts one ${value.whole}. That uses ${beatCount(used)} of ${bar}, leaving ${beatCount(gap)}: a <b>${gapName}</b>.`,
+      prompt: `${group} last${groups > 1 ? "" : "s"} as long as which single note?`,
+      choices: choices(rng, target, SPAN_NAMES.filter((n) => n !== v)),
+      answer: target,
+      explanation,
     };
   }
+  const n = String(t.played * groups);
+  return {
+    prompt: `How many ${kind} ${v}s fill a ${target}?`,
+    choices: choices(rng, n, ["1", "2", "3", "4", "6", "8"]),
+    answer: n,
+    explanation,
+  };
+}
+// Grade 4 also drills the breve (the longest common value) by value.
+function breveValueQuestion(rng) {
+  return noteValueQuestion(rng, VALUE_PAIRS_BREVE);
+}
 
-  const api = { VALUE_PAIRS_DEMI, noteValueQuestion, timeClassifyQuestion, dottedPairQuestion,
-    dottedValueQuestion, tupletQuestion, breveValueQuestion, simpleTimeQuestion,
-    barCompletionQuestion, irregularTimeQuestion, irregularDivisionQuestion };
+// Grade 1: a time signature is two stacked numbers, not a fraction. The top
+// counts the beats in a bar; the bottom names the beat (by how many fit a
+// semibreve: 2 = minim, 4 = crotchet, 8 = quaver).
+const SIMPLE_BEAT_UNIT = { 2: M.BEAT_UNIT[2], 4: M.BEAT_UNIT[4], 8: M.BEAT_UNIT[8] };
+// Time-signature choices led by the answer the other number would give.
+function timesigChoices(rng, sig, ask, answer, pool) {
+  const [top, bottom] = sig.split("/").map(Number);
+  const swapped = ask === "beats" ? String(bottom) : M.BEAT_UNIT[top];
+  const tagged = top !== bottom && pool.includes(swapped) ? [[swapped, "timesig-top-bottom"]] : [];
+  const { choices: list, distractors } = taggedChoices(rng, answer, tagged, pool);
+  return { choices: list, answer, meta: { type: "timesig", sig, ask, distractors } };
+}
 
-  Object.assign(P.generators, api);
-  if (typeof module !== "undefined" && module.exports) module.exports = api;
-})(typeof globalThis !== "undefined" ? globalThis : this);
+function simpleTimeQuestion(rng, sigs) {
+  const sig = pick(rng, sigs || SCOPE[1].timeSignatures);
+  const [top, bottom] = sig.split("/").map(Number);
+  if (rng.bool()) {
+    return {
+      prompt: `How many beats are in each bar of <b>${sig}</b>?`,
+      ...timesigChoices(rng, sig, "beats", String(top), ["2", "3", "4", "6"]),
+      explanation: `A time signature is two numbers stacked, not a fraction. The <b>top</b> number counts the beats in a bar and the <b>bottom</b> names the beat, so <b>${sig}</b> has <b>${top}</b> beats per bar. The bar-line falls after every ${top} beats.`,
+    };
+  }
+  const unit = SIMPLE_BEAT_UNIT[bottom];
+  const mapStr = Object.entries(SIMPLE_BEAT_UNIT)
+    .map(([b, u]) => (Number(b) === bottom ? `<b>${b} = ${u}</b>` : `${b} = ${u}`))
+    .join(", ");
+  return {
+    prompt: `In <b>${sig}</b>, which note value gets one beat?`,
+    ...timesigChoices(rng, sig, "unit", unit, ["crotchet", "minim", "quaver", "semibreve"]),
+    explanation: `The bottom number names the beat by how many fill a semibreve: ${mapStr}. So in <b>${sig}</b> the beat is a <b>${unit}</b>. (The bottom is a power of two because every note value is reached by halving the semibreve.)`,
+  };
+}
+
+// Grade 1 bar completion: a notated bar with one value missing. Lengths are
+// in quavers. A gap sits only where that value is idiomatic: a minim on beat
+// 1 or 3 of 4/4 (beat 1 or 2 of 3/4, notes only), a crotchet on any beat, a
+// quaver sharing its beat with a written quaver.
+const BAR_VALUES = {
+  semibreve: { len: 8, duration: "w" },
+  "dotted minim": { len: 6, duration: "h", dots: 1 },
+  minim: { len: 4, duration: "h" },
+  crotchet: { len: 2, duration: "q" },
+  quaver: { len: 1, duration: "8" },
+  semiquaver: { len: 0.5, duration: "16" },
+};
+const BAR_PITCHES = M.scale("C", "major");
+
+function minimFits(barLen, p) { return barLen === 8 ? p % 4 === 0 : p === 0 || p === 2; }
+
+function barCompletionQuestion(rng) {
+  const sig = pick(rng, SCOPE[1].timeSignatures);
+  const barLen = Number(sig.split("/")[0]) * 2;
+  const isRest = rng.bool();
+  const answers = ["crotchet", "quaver"];
+  if (barLen === 8 || (barLen === 6 && !isRest)) answers.push("minim");
+  const value = pick(rng, answers);
+  const gapLen = BAR_VALUES[value].len;
+
+  let gapAt;
+  if (value === "minim") gapAt = pick(rng, [0, 2, 4].filter((p) => p + 4 <= barLen && minimFits(barLen, p)));
+  else if (value === "crotchet") gapAt = 2 * rng.int(0, barLen / 2 - 1);
+  else gapAt = rng.int(0, barLen - 1);
+
+  const pitch = () => Object.assign({}, pick(rng, BAR_PITCHES));
+  const note = (name) => Object.assign(pitch(), { duration: BAR_VALUES[name].duration, dots: BAR_VALUES[name].dots || 0 });
+  const columns = [];
+  const beams = [];
+  function fill(from, to) {
+    let p = from;
+    while (p < to) {
+      const options = ["crotchet", "quavers"];
+      if (p + 4 <= to && minimFits(barLen, p)) options.push("minim");
+      if (p === 0 && barLen === 8 && to - p >= 6) options.push("dotted minim");
+      const choice = pick(rng, options);
+      if (choice === "quavers") {
+        beams.push([columns.length, columns.length + 1]);
+        columns.push(note("quaver"), note("quaver"));
+        p += 2;
+      } else {
+        columns.push(note(choice));
+        p += BAR_VALUES[choice].len;
+      }
+    }
+  }
+  const gap = { gap: true, duration: BAR_VALUES[value].duration };
+  if (value === "quaver") {
+    const beat = gapAt - (gapAt % 2);
+    fill(0, beat);
+    if (gapAt % 2) columns.push(note("quaver"), gap); else columns.push(gap, note("quaver"));
+    fill(beat + 2, barLen);
+  } else {
+    fill(0, gapAt);
+    columns.push(gap);
+    fill(gapAt + gapLen, barLen);
+  }
+
+  const kind = isRest ? "rest" : "note";
+  const label = (name) => (isRest ? name + " rest" : name);
+  const pool = Object.keys(BAR_VALUES).filter((v) => v !== (isRest ? "dotted minim" : "semiquaver"));
+  const answer = label(value);
+  const spec = { clef: "treble", timeSignature: sig, beams, notes: columns };
+  const filledAt = columns.findIndex((c) => c.gap);
+  const filled = columns.slice();
+  filled[filledAt] = isRest ? { rest: true, duration: gap.duration } : Object.assign(pitch(), { duration: gap.duration });
+  const beats = (len) => (len === 1 ? "half a beat" : `${len / 2} beat${len === 2 ? "" : "s"}`);
+  return {
+    prompt: `Which single <b>${kind}</b> completes this bar of <b>${sig}</b>?` + staffBlock(spec),
+    a11yText: a11y(`Which single ${kind} completes this bar of ${sig}?`, spec),
+    choices: choices(rng, answer, pool.map(label)),
+    answer,
+    explanation: `<b>${sig}</b> holds ${barLen / 2} crotchet beats. The written values fill ${beats(barLen - gapLen)}, so the gap is ${beats(gapLen)}: a <b>${answer}</b>.`
+      + staffBlock(Object.assign({}, spec, { notes: filled })),
+  };
+}
+
+// Grade 5: irregular (asymmetric) metre. A prime top number won't split into
+// equal 2s or 3s, so the bar falls into unequal groups - the lopsided lilt of
+// Balkan folk dance and a lot of 20th-century music.
+const IRREGULAR_TIMES = [
+  { sig: "5/4", beats: 5, unit: "crotchet", group: "2+3 or 3+2" },
+  { sig: "7/8", beats: 7, unit: "quaver", group: "2+2+3" },
+  { sig: "5/8", beats: 5, unit: "quaver", group: "3+2 or 2+3" },
+  { sig: "7/4", beats: 7, unit: "crotchet", group: "4+3 or 3+4" },
+];
+function irregularTimeQuestion(rng) {
+  const t = pick(rng, IRREGULAR_TIMES);
+  const form = rng.int(0, 2);
+  if (form === 0) {
+    return {
+      prompt: `How many ${t.unit} beats are in a bar of <b>${t.sig}</b>?`,
+      ...timesigChoices(rng, t.sig, "beats", String(t.beats), ["4", "5", "6", "7", "8"]),
+      explanation: `<b>${t.sig}</b> holds <b>${t.beats}</b> ${t.unit}s per bar. Because ${t.beats} won't divide evenly into 2s or 3s, the beats clump into unequal groups (often ${t.group}) - the source of irregular metre's off-balance drive.`,
+    };
+  }
+  if (form === 1) {
+    return {
+      prompt: `In <b>${t.sig}</b>, which note value is counted as one beat?`,
+      ...timesigChoices(rng, t.sig, "unit", t.unit, ["minim", "crotchet", "quaver", "semiquaver"]),
+      explanation: `In irregular time the bottom number names the note value counted, so <b>${t.sig}</b> counts in <b>${t.unit}s</b>; the top number says there are ${t.beats} of them, grouped unevenly (often ${t.group}).`,
+    };
+  }
+  return {
+    prompt: `Which of these is an <b>irregular</b> (asymmetric) time signature?`,
+    choices: choices(rng, t.sig, ["2/4", "3/4", "4/4", "6/8", "9/8", "12/8"]),
+    answer: t.sig,
+    explanation: `<b>${t.sig}</b> is irregular: its beats group unevenly (${t.group}). The others divide cleanly into twos (simple/compound duple), threes (triple) or fours. Holst put 'Mars' in five and Brubeck's 'Take Five' is in 5/4.`,
+  };
+}
+
+// Grade 5: irregular divisions of simple time values. Note values only halve,
+// so a beat splits naturally into 2, 4 or 8. A group of 5, 6 or 7 has no note
+// value of its own; it borrows the next smaller value and is played in the
+// time of four of them, with the count written over the group.
+const IRREGULAR_GROUPS = [
+  { name: "quintuplet", count: 5 },
+  { name: "sextuplet", count: 6 },
+  { name: "septuplet", count: 7 },
+];
+const DIVISION_VALUES = [
+  { name: "semiquaver", duration: "16", whole: "crotchet", crotchets: 1 },
+  { name: "quaver", duration: "8", whole: "minim", crotchets: 2 },
+  { name: "demisemiquaver", duration: "32", whole: "quaver", crotchets: 0.5 },
+];
+const GAP_NAMES = { 1: "crotchet", 2: "minim", 3: "dotted minim" };
+const DIVISION_BARS = DIVISION_VALUES.slice(0, 2).map((value) => {
+  const options = [];
+  [2, 3, 4].forEach((bar) => [0, 1].forEach((fillers) => {
+    const gap = bar - value.crotchets - fillers;
+    if (GAP_NAMES[gap]) options.push({ bar, fillers, gap });
+  }));
+  return { value, options };
+});
+const beatCount = (n) => (n === 1 ? "one beat" : n + " beats");
+function irregularDivisionQuestion(rng) {
+  const group = pick(rng, IRREGULAR_GROUPS);
+  if (rng.bool(0.4)) {
+    const value = pick(rng, DIVISION_VALUES);
+    const asCount = rng.bool();
+    const answer = asCount ? "4" : value.whole;
+    return {
+      prompt: asCount
+        ? `In simple time, a <b>${group.name}</b> of ${value.name}s is played in the time of how many ${value.name}s?`
+        : `In simple time, a <b>${group.name}</b> of ${value.name}s lasts as long as which single note?`,
+      choices: asCount
+        ? choices(rng, answer, ["2", "3", "5", "6", "7", "8"])
+        : choices(rng, answer, ["semiquaver", "quaver", "crotchet", "minim", "semibreve"]),
+      answer,
+      explanation: `A ${group.name} squeezes <b>${group.count}</b> ${value.name}s into the time of <b>4</b>, so the group lasts one <b>${value.whole}</b>. Note values only halve, giving groups of 2, 4 or 8; a group of 5, 6 or 7 fits none of those, so it borrows the next value down and the small ${group.count} over it tells the player to fit them evenly into that space.`,
+    };
+  }
+  const { value, options } = pick(rng, DIVISION_BARS);
+  const { bar, fillers, gap } = pick(rng, options);
+  const sig = `${bar}/4`;
+  const start = rng.int(2, 6);
+  const dir = start > 4 ? -1 : 1;
+  const tuplet = Array.from({ length: group.count }, (_, i) =>
+    Object.assign(M.fromDiatonic(4 * 7 + start + dir * i), { duration: value.duration }));
+  const filler = Array.from({ length: fillers }, () => ({ letter: "G", accidental: 0, octave: 4, duration: "q" }));
+  const gapName = GAP_NAMES[gap];
+  const gapValue = BAR_VALUES[gapName];
+  const last = group.count - 1;
+  const spec = {
+    clef: "treble", timeSignature: sig, tuplets: [[0, last, 4]], beams: [[0, last]],
+    notes: [...tuplet, ...filler, { gap: true, duration: gapValue.duration, dots: gapValue.dots || 0 }],
+  };
+  const used = value.crotchets + fillers;
+  return {
+    prompt: `Which single <b>note</b> completes this bar of <b>${sig}</b>?` + staffBlock(spec),
+    a11yText: a11y(`Which single note completes this bar of ${sig}?`, spec),
+    choices: choices(rng, gapName, ["quaver", "crotchet", "minim", "dotted minim", "semibreve"]),
+    answer: gapName,
+    explanation: `The ${group.name} plays ${group.count} ${value.name}s in the time of 4, so it lasts one ${value.whole}. That uses ${beatCount(used)} of ${bar}, leaving ${beatCount(gap)}: a <b>${gapName}</b>.`,
+  };
+}
+
+const api = { VALUE_PAIRS_DEMI, noteValueQuestion, timeClassifyQuestion, dottedPairQuestion,
+  dottedValueQuestion, tupletQuestion, breveValueQuestion, simpleTimeQuestion,
+  barCompletionQuestion, irregularTimeQuestion, irregularDivisionQuestion };
+
+export default api;
