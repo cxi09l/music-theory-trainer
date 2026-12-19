@@ -15,13 +15,13 @@ import signsData from "../data/signs.js";
 import instrumentsData from "../data/instruments.js";
 import buildTasks from "../build-tasks.js";
 
-const { pick, choices, tieredChoices, staffBlock, a11y, aOrAn, cap, noteList, stepInKey, phrase,
+const { pick, choices, tieredChoices, staffBlock, a11y, aOrAn, andList, clefWalk, cap, noteList, stepInKey, phrase,
   tieSpec } = helpers;
 const { pickScopeKey } = buildTasks;
 const { ORNAMENTS, ORNAMENT_HISTORY } = ornamentsData;
 const { TERMS, LANG_NAME } = termsData;
 const { SIGNS } = signsData;
-const { INSTRUMENTS, FAMILY_SOUND, CLEF_WHY, FAMILIES, FAMILY_EXTREMES, FAMILY_WHY, VOICES } = instrumentsData;
+const { INSTRUMENTS, FAMILY_SOUND, CLEF_WHY, FAMILIES, FAMILY_ADJECTIVE, FAMILY_EXTREMES, FAMILY_WHY, VOICES } = instrumentsData;
 const SCOPE = curriculum.WRITTEN_SCOPE;
 
 const nameOrigin = (o) => (o.ety ? `The name is ${o.ety}.` : `It is also called by its Italian name, ${o.alias}.`);
@@ -252,7 +252,7 @@ function instrumentClefQuestion(rng) {
       prompt: `Which of these instruments regularly switches to the <b>tenor clef</b> for its higher notes?`,
       choices: choices(rng, inst.name, TREBLE_CLEF_READERS),
       answer: inst.name,
-      explanation: `The <b>${inst.name}</b> normally reads the ${inst.clef} clef and moves to the tenor clef (a C clef with middle C on the fourth line) for higher passages, so they stay on the stave instead of climbing a ladder of ledger lines. The ${TENOR_CLEF_USERS.map((i) => i.name).join(", ").replace(/, ([^,]*)$/, " and $1")} all do this; the other choices already read the treble clef.`,
+      explanation: `The <b>${inst.name}</b> normally reads the ${inst.clef} clef and moves to the tenor clef (a C clef with middle C on the fourth line) for higher passages, so they stay on the stave instead of climbing a ladder of ledger lines. The ${andList(TENOR_CLEF_USERS.map((i) => i.name))} all do this; the other choices already read the treble clef.`,
     };
   }
   const inst = pick(rng, CLEF_READERS);
@@ -272,54 +272,53 @@ function instrumentSoundQuestion(rng) {
     explanation: `The ${inst.name} sounds by <b>${soundOf(inst)}</b>, which places it in the ${inst.family} family. A family is defined by <i>how</i> it makes its sound, not its shape or material${inst.family === "woodwind" ? ": the metal saxophone is woodwind because it uses a reed" : ""}.`,
   };
 }
-// Grade 4: a short passage for a named orchestral instrument, with a simple
-// question about that instrument: its family, another member of the family,
-// or the family's highest or lowest member. The passage sits around the
-// middle of the instrument's usual clef, well inside its range.
-const PASSAGE_INSTRUMENTS = INSTRUMENTS.filter((i) => FAMILY_EXTREMES[i.family]);
+// Percussion is left out: most of it is unpitched, so it has no clear highest
+// or lowest member.
+const PASSAGE_INSTRUMENTS = INSTRUMENTS.filter((i) => i.family !== "percussion");
+const membersOf = (family) => PASSAGE_INSTRUMENTS.filter((i) => i.family === family).map((i) => i.name);
 
-function passageFor(rng, clef) {
-  const middle = N.middleLine(clef);
-  let d = middle + rng.int(-2, 2);
-  return Array.from({ length: 6 }, () => {
-    const n = M.fromDiatonic(d);
-    d = Math.max(middle - 3, Math.min(middle + 3, d + pick(rng, [-2, -1, 1, 2])));
-    return M.spelled(n.letter, 0, n.octave);
-  });
-}
+const PASSAGE_KINDS = {
+  family: (rng, inst) => ({
+    question: `Which family of instruments does the ${inst.name} belong to?`,
+    answer: inst.family,
+    distractors: FAMILIES,
+    why: `The ${inst.name} is in the <b>${inst.family}</b> family: ${FAMILY_WHY[inst.family]}.`,
+  }),
+  relative: (rng, inst) => {
+    const answer = pick(rng, membersOf(inst.family).filter((m) => m !== inst.name));
+    return {
+      question: `Which of these instruments belongs to the same family as the ${inst.name}?`,
+      answer,
+      distractors: PASSAGE_INSTRUMENTS.filter((i) => i.family !== inst.family).map((i) => i.name),
+      why: `The ${inst.name} and the <b>${answer}</b> are both ${FAMILY_ADJECTIVE[inst.family]} instruments: ${FAMILY_WHY[inst.family]}. The other choices are in other families.`,
+    };
+  },
+  extreme: (rng, inst) => {
+    const end = pick(rng, ["highest", "lowest"]);
+    const adj = FAMILY_ADJECTIVE[inst.family];
+    const extremes = FAMILY_EXTREMES[inst.family];
+    return {
+      question: `The ${inst.name} is ${aOrAn(adj)} ${adj} instrument. Which ${adj} instrument sounds <b>${end}</b>?`,
+      answer: extremes[end],
+      distractors: membersOf(inst.family),
+      why: `Of the ${andList(membersOf(inst.family))}, the <b>${extremes[end]}</b> sounds ${end}: ${extremes.why}.`,
+    };
+  },
+};
 
+// The passage sits around the middle of the instrument's usual clef, well
+// inside its range.
 function instrumentPassageQuestion(rng) {
   const inst = pick(rng, PASSAGE_INSTRUMENTS);
-  const spec = { clef: inst.clef, notes: passageFor(rng, inst.clef), accidentals: "none" };
-  const intro = `This passage is for the <b>${inst.name}</b>.`;
-  const family = inst.family;
-  const members = PASSAGE_INSTRUMENTS.filter((i) => i.family === family).map((i) => i.name);
-  const kind = pick(rng, ["family", "relative", "extreme"]);
-  let question, answer, distractors, why;
-  if (kind === "family") {
-    question = `Which family of instruments does the ${inst.name} belong to?`;
-    answer = family;
-    distractors = FAMILIES;
-    why = `The ${inst.name} is in the <b>${family}</b> family: ${FAMILY_WHY[family]}.`;
-  } else if (kind === "relative") {
-    question = `Which of these instruments belongs to the same family as the ${inst.name}?`;
-    answer = pick(rng, members.filter((m) => m !== inst.name));
-    distractors = PASSAGE_INSTRUMENTS.filter((i) => i.family !== family).map((i) => i.name);
-    why = `The ${inst.name} and the <b>${answer}</b> are both ${family} instruments: ${FAMILY_WHY[family]}. The other choices are in other families.`;
-  } else {
-    const end = pick(rng, ["highest", "lowest"]);
-    question = `The ${inst.name} is ${family === "strings" ? "a string" : `${aOrAn(family)} ${family}`} instrument. Which ${family === "strings" ? "string" : family} instrument sounds <b>${end}</b>?`;
-    answer = FAMILY_EXTREMES[family][end];
-    distractors = members;
-    why = `Of the ${members.join(", ").replace(/, ([^,]*)$/, " and $1")}, the <b>${answer}</b> sounds ${end}: ${FAMILY_EXTREMES[family].why}.`;
-  }
+  const spec = { clef: inst.clef, notes: clefWalk(rng, inst.clef, 2, 3, 6).map(M.fromDiatonic), accidentals: "none" };
+  const { question, answer, distractors, why } = PASSAGE_KINDS[pick(rng, Object.keys(PASSAGE_KINDS))](rng, inst);
+  const text = `This passage is for the <b>${inst.name}</b>. ${question}`;
   return {
-    prompt: `${intro} ${question}` + staffBlock(spec),
-    a11yText: a11y(`This passage is for the ${inst.name}. ${question.replace(/<[^>]+>/g, "")}`, spec),
-    choices: choices(rng, answer, distractors.filter((d) => d !== answer)),
+    prompt: text + staffBlock(spec),
+    a11yText: a11y(text.replace(/<[^>]+>/g, ""), spec),
+    choices: choices(rng, answer, distractors),
     answer,
     explanation: `<b>${cap(answer)}.</b> ${why}`,
-    audio: () => audio.sequence(spec.notes),
   };
 }
 
@@ -333,7 +332,7 @@ function instrumentQuestion(rng) {
       prompt: `Which family does the <b>${inst.name}</b> belong to?`,
       choices: choices(rng, inst.family, FAMILIES),
       answer: inst.family,
-      explanation: `The ${inst.name} is a <b>${inst.family}</b> instrument: ${FAMILY_WHY[inst.family]}. A family is defined by <i>how</i> it makes its sound, not its shape or material.`,
+      explanation: `The ${inst.name} is ${aOrAn(FAMILY_ADJECTIVE[inst.family])} <b>${FAMILY_ADJECTIVE[inst.family]}</b> instrument: ${FAMILY_WHY[inst.family]}. A family is defined by <i>how</i> it makes its sound, not its shape or material.`,
     };
   }
   const order = rng.bool();

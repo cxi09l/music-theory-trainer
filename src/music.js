@@ -259,6 +259,10 @@ function ordinal(n) {
 }
 
 // Spoken sound, not spelling, decides: "a unison", "an 8th", "an 11th".
+function andList(items) {
+  if (items.length < 2) return items.join("");
+  return items.slice(0, -1).join(", ") + " and " + items[items.length - 1];
+}
 function aOrAn(word) { return /^(?!uni)([aeiou]|8|11|18)/i.test(word) ? "an" : "a"; }
 
 // Reduce a (possibly compound) interval number to its simple 1..8 equivalent,
@@ -474,7 +478,7 @@ const api = {
   diatonic, fromDiatonic, letterInClef,
   keySignature, sigCount, keyUsesFlats, keyAccidental, relativeMajorOf, relativeMinorOf,
   scale, interval, intervalQuality, intervalSemitones, invertInterval, semitoneCount,
-  simpleNumber, ordinal, aOrAn, transpose, chordTriad, triad, seventh, triadQuality, byPitch, degreeName,
+  simpleNumber, ordinal, aOrAn, andList, transpose, chordTriad, triad, seventh, triadQuality, byPitch, degreeName,
   ROMAN_NUMERALS, romanNumeral, romanDegree,
 };
 

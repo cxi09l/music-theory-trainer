@@ -142,8 +142,22 @@ function tieSpec(rng, slur) {
   };
 }
 
+// `length` diatonic positions moving by steps and skips, starting within
+// `start` of the clef's middle line and turning back before passing `reach`.
+function clefWalk(rng, clef, start, reach, length = 4) {
+  const middle = N.middleLine(clef);
+  let p = middle + rng.int(-start, start);
+  const positions = [p];
+  for (let i = 1; i < length; i++) {
+    const next = p + pick(rng, [-2, -1, 1, 2]);
+    p = Math.abs(next - middle) <= reach ? next : p - (next - p);
+    positions.push(p);
+  }
+  return positions;
+}
+
 const api = { Q, QM, pick, choices, tieredChoices, taggedChoices, tagsOn, poolPitch, staffBlock,
-  kbBlock, a11y, keyName, aOrAn, cap, sigCount, sigOrder, noteList, stack, placeFrom,
+  kbBlock, a11y, keyName, aOrAn, andList: M.andList, clefWalk, cap, sigCount, sigOrder, noteList, stack, placeFrom,
   TREBLE_CHORD_FLOOR, resolving, diatonicShift, stepInKey, phrase, tieSpec };
 
 export default api;

@@ -40,8 +40,9 @@ const CLEF_WHY = {
   bass: "it suits a part that sits mostly below middle C",
 };
 const FAMILIES = ["strings", "woodwind", "brass", "percussion"];
+const FAMILY_ADJECTIVE = { strings: "string", woodwind: "woodwind", brass: "brass", percussion: "percussion" };
 // The highest- and lowest-sounding of each family's standard instruments in
-// INSTRUMENTS (no piccolo, cor anglais or contrabassoon), and why.
+// INSTRUMENTS (no piccolo, cor anglais or contrabassoon).
 const FAMILY_EXTREMES = {
   strings: { highest: "violin", lowest: "double bass", why: "the smaller the instrument and the shorter its strings, the higher it sounds" },
   woodwind: { highest: "flute", lowest: "bassoon", why: "the longer the tube of air, the lower it sounds (the bassoon's tube is folded back on itself to keep it a manageable size)" },
@@ -62,6 +63,6 @@ const VOICES = [
   { name: "bass", note: "lowest male voice", why: "from Italian <i>basso</i> (low) - the foundation the harmony is built up from" },
 ];
 
-const api = { TRANSPOSERS, INSTRUMENTS, FAMILY_SOUND, CLEF_WHY, FAMILIES, FAMILY_EXTREMES, FAMILY_WHY, VOICES };
+const api = { TRANSPOSERS, INSTRUMENTS, FAMILY_SOUND, CLEF_WHY, FAMILIES, FAMILY_ADJECTIVE, FAMILY_EXTREMES, FAMILY_WHY, VOICES };
 
 export default api;
