@@ -34,6 +34,31 @@ afterAll(() => {
   delete globalThis.MTT.audioPiano;
 });
 
+describe("sound notifications", () => {
+  it("tells subscribers each time a sound starts, until they unsubscribe", async () => {
+    ready = true;
+    let heard = 0;
+    const stop = audio.onSound(() => heard++);
+    audio.sequence([60, 64]);
+    audio.after(() => audio.note(67), 100);
+    await vi.advanceTimersByTimeAsync(150);
+    expect(heard).toBe(2);
+    stop();
+    audio.note(60);
+    expect(heard).toBe(2);
+  });
+
+  it("stays quiet while sound is off", () => {
+    ready = true;
+    let heard = 0;
+    const stop = audio.onSound(() => heard++);
+    audio.setEnabled(false);
+    audio.note(60);
+    stop();
+    expect(heard).toBe(0);
+  });
+});
+
 describe("audio waits for the sampled piano", () => {
   it("holds a sound until the piano is ready, showing the loading state meanwhile", async () => {
     audio.sequence([60, 64]);
