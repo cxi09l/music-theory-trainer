@@ -22,7 +22,10 @@ const REVIEW_DATE = "2026-12-19";
 // Written-theory specification, 2020 edition.
 // Keys are "stage.item"; stages 1-5 number their items, stages 6-8 do not,
 // so there item 1 is the harmonic vocabulary and items 2-5 are the question
-// types in the order the document lists them.
+// types in the order the document lists them. Items 2.5 and 3.5 are not
+// numbered in the document: stages 2 and 3 add to Grade 1 "as in Grade 1",
+// which carries the melody questions forward, and the marking criteria assess
+// music in context at every stage, so these stand for that carried-forward point.
 const SPECIFICATION = Object.freeze({
   "1.1": ["note-values", "rests", "ties", "single-dots"],
   "1.2": ["simple-time-signatures", "bar-lines", "grouping"],
@@ -33,10 +36,12 @@ const SPECIFICATION = Object.freeze({
   "2.2": ["two-ledger-lines"],
   "2.3": ["relative-keys", "harmonic-minor-construction", "key-signatures", "tonic-triads", "degree-numbers", "intervals-above-tonic"],
   "2.4": ["terms-and-signs"],
+  "2.5": ["music-in-context"],
   "3.1": ["compound-time-signatures", "grouping", "demisemiquavers"],
   "3.2": ["ledger-lines-beyond-two", "octave-transposition-treble-bass"],
   "3.3": ["key-signatures", "minor-scale-forms", "tonic-triads", "degree-numbers", "interval-number-and-type"],
   "3.4": ["terms-and-signs"],
+  "3.5": ["music-in-context"],
   "4.1": ["all-simple-and-compound-metres", "grouping", "breve", "double-dots", "duplets"],
   "4.2": ["alto-clef", "same-pitch-different-clefs", "octave-transposition-alto", "double-accidentals", "cancelling-double-accidentals", "enharmonic-equivalents"],
   "4.3": ["key-signatures", "technical-names", "chromatic-scale", "intervals-within-octave"],
@@ -225,8 +230,8 @@ const MANIFEST = Object.freeze([
     objective: "Answer simple questions about a short melody",
     requiredTaskForms: ["analyse"],
     prerequisiteIds: ["notation.staff-pitch.g1", "rhythm.simple-metre.g1", "terminology.performance.g1"],
-    status: "planned",
-    trackingIssue: 71,
+    implementations: [family("analysis.extract.g1", "analyse")],
+    status: "implemented",
   }),
 
   objective({
@@ -372,6 +377,17 @@ const MANIFEST = Object.freeze([
   }),
 
   objective({
+    id: "analysis.melody.g2",
+    stage: 2,
+    sourceReferences: ["2.5/music-in-context"],
+    strand: "notation",
+    objective: "Answer questions on a melody using stage-two keys and metres",
+    requiredTaskForms: ["analyse"],
+    prerequisiteIds: ["analysis.melody.g1", "keys.relative.g2"],
+    implementations: [family("analysis.extract.g2", "analyse")],
+    status: "implemented",
+  }),
+  objective({
     id: "keys.minor-scale-forms.g3",
     stage: 3,
     sourceReferences: ["3.3/minor-scale-forms"],
@@ -512,6 +528,17 @@ const MANIFEST = Object.freeze([
     status: "implemented",
   }),
 
+  objective({
+    id: "analysis.melody.g3",
+    stage: 3,
+    sourceReferences: ["3.5/music-in-context"],
+    strand: "notation",
+    objective: "Answer questions on a melody using stage-three keys, metres and intervals",
+    requiredTaskForms: ["analyse"],
+    prerequisiteIds: ["analysis.melody.g2", "intervals.quality.g3"],
+    implementations: [family("analysis.extract.g3", "analyse")],
+    status: "implemented",
+  }),
   objective({
     id: "keys.scale-degree-functions.g4",
     stage: 4,
@@ -699,6 +726,17 @@ const MANIFEST = Object.freeze([
   }),
 
   objective({
+    id: "analysis.passage.g4",
+    stage: 4,
+    sourceReferences: ["4.5/orchestral-instruments"],
+    strand: "notation",
+    objective: "Answer questions on a passage for an orchestral instrument",
+    requiredTaskForms: ["analyse"],
+    prerequisiteIds: ["analysis.melody.g3", "terminology.instruments.g4", "terminology.ornaments.g4"],
+    implementations: [family("analysis.extract.g4", "analyse")],
+    status: "implemented",
+  }),
+  objective({
     id: "keys.identification.g5",
     stage: 5,
     sourceReferences: ["5.3/key-signatures"],
@@ -857,9 +895,9 @@ const MANIFEST = Object.freeze([
     strand: "notation",
     objective: "Apply theory to observation questions on a passage",
     requiredTaskForms: ["analyse"],
-    prerequisiteIds: ["analysis.melody.g1", "harmony.cadences.g5", "terminology.instruments-voices.g5"],
-    status: "planned",
-    trackingIssue: 71,
+    prerequisiteIds: ["analysis.passage.g4", "terminology.instruments-voices.g5"],
+    implementations: [family("analysis.extract.g5", "analyse")],
+    status: "implemented",
   }),
 
   objective({

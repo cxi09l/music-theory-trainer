@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+- Each of Grades 1-5 has a new topic of question sets on one printed
+  extract: a melody at Grades 1-3, a passage for a named orchestral
+  instrument at Grades 4 and 5. A set asks five questions in turn, read off
+  the same score: the key, the time signature, a note, a degree or technical
+  name, an interval between two marked notes, a tempo word or dynamic, a sign,
+  a tie or slur, a note value, the bar with the highest note, a bar that
+  repeats the first bar's rhythm, and from Grade 4 an ornament and the
+  instrument. Each part is marked as you answer it; the set counts as right
+  only when every part is, with partial credit for the rest. These complete
+  the written objectives through Grade 5.
 - A new Grade 4 topic, Orchestral instruments, shows a short passage for a
   named instrument and asks a simple question about it: its family, another
   instrument in the same family, or which instrument in the family sounds

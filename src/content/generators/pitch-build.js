@@ -18,7 +18,7 @@ import notationData from "../data/notation.js";
 import instrumentData from "../data/instruments.js";
 import notationGen from "./notation.js";
 
-const { pick, staffBlock, keyName, aOrAn, cap, stepInKey } = helpers;
+const { pick, staffBlock, keyName, aOrAn, cap, stepInKey, keyPitches, keyWalk } = helpers;
 const { buildQ, pickKeyAndMode } = buildTasks;
 const { composeBar, flatten } = rhythmBuild;
 const { ENHARM, LEDGER_NOTES, READ_RANGES } = notationData;
@@ -81,19 +81,9 @@ const MELODY_REACH = 4;
 // never more than MELODY_REACH steps from `centre` (a diatonic step).
 function keyMelody(rng, key, mode, centre) {
   const sig = M.keySignature(key, mode);
-  const scaleNotes = M.scale(key, mode === "minor" ? "harmonicMinor" : "major", 3);
-  const spelling = Object.fromEntries(scaleNotes.slice(0, 7).map((n) => [n.letter, n.accidental]));
   const timeSignature = pick(rng, ["4/4", "3/4", "2/4"]);
   const bars = timeSignature === "2/4" ? 2 : 1;
-  const tonicSteps = (k) => ((k - M.diatonic(scaleNotes[0])) % 7 + 7) % 7;
-  let d = centre + rng.int(-2, 2);
-  while (![0, 2, 4].includes(tonicSteps(d))) d += 1;
-  const pitch = () => {
-    const out = M.fromDiatonic(d);
-    const step = pick(rng, [-2, -1, -1, 1, 1, 2, 3, -3]);
-    d = Math.abs(d + step - centre) <= MELODY_REACH ? d + step : d - step;
-    return M.spelled(out.letter, spelling[out.letter], out.octave);
-  };
+  const pitch = keyWalk(rng, keyPitches(key, mode), centre, MELODY_REACH);
   const groups = Array.from({ length: bars }, () => composeBar(rng, timeSignature, pitch, { rests: false, patterns: MELODY_PATTERNS, noLong: true }));
   const flat = flatten(groups);
   return { sig, timeSignature, flat, notes: flat.events.map((e) => e.note) };

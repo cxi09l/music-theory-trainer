@@ -306,17 +306,23 @@ const PASSAGE_KINDS = {
   },
 };
 
+// One question about a passage's instrument: { question, answer, choices, why }.
+function passageKindQuestion(rng, inst) {
+  const kind = PASSAGE_KINDS[pick(rng, Object.keys(PASSAGE_KINDS))](rng, inst);
+  return Object.assign(kind, { choices: choices(rng, kind.answer, kind.distractors) });
+}
+
 // The passage sits around the middle of the instrument's usual clef, well
 // inside its range.
 function instrumentPassageQuestion(rng) {
   const inst = pick(rng, PASSAGE_INSTRUMENTS);
   const spec = { clef: inst.clef, notes: clefWalk(rng, inst.clef, 2, 3, 6).map(M.fromDiatonic), accidentals: "none" };
-  const { question, answer, distractors, why } = PASSAGE_KINDS[pick(rng, Object.keys(PASSAGE_KINDS))](rng, inst);
+  const { question, answer, choices: list, why } = passageKindQuestion(rng, inst);
   const text = `This passage is for the <b>${inst.name}</b>. ${question}`;
   return {
     prompt: text + staffBlock(spec),
     a11yText: a11y(text.replace(/<[^>]+>/g, ""), spec),
-    choices: choices(rng, answer, distractors),
+    choices: list,
     answer,
     explanation: `<b>${cap(answer)}.</b> ${why}`,
   };
@@ -354,6 +360,7 @@ function instrumentQuestion(rng) {
 }
 
 const api = { ornamentQuestion, ornamentSignQuestion, synonyms, termQuestion, signQuestion,
-  instrumentQuestion, instrumentPassageQuestion };
+  instrumentQuestion, instrumentPassageQuestion, termMeaningQuestion, termsUpTo, signsUpTo, writtenForm, withSign,
+  passageKindQuestion, PASSAGE_INSTRUMENTS };
 
 export default api;

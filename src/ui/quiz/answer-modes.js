@@ -1,4 +1,4 @@
-/* ui/quiz/answer-modes.js - the registry of ways to answer a practice question.
+/** ui/quiz/answer-modes.js - the registry of ways to answer a practice question.
  *
  * Each answer mode lives in its own file under src/ui/quiz/ and registers
  * itself here. The practice loop (ui/views/quiz.js) asks forQuestion(q) which
@@ -36,6 +36,8 @@
  *   revealHtml(q)       extra HTML at the end of the reveal
  *
  * Default export: the module's API object.
+ *
+ * @typedef {HTMLButtonElement & { _choice?: string }} ChoiceButton
  */
 
 const modes = [];
@@ -58,6 +60,40 @@ function stripTags(html) {
   return String(html).replace(/<[^>]*>/g, "").replace(/\s+/g, " ").trim();
 }
 
-const api = { register, forQuestion, byId, stripTags };
+const IDK_TEXT = "(said I don't know)";
+
+// A numbered button per choice (keys 1-9 pick them) and an "I don't know"
+// button, appended to `view`. onPick(choice, button) gets null for both when
+// the learner doesn't know.
+function choiceControls(view, C, choices, onPick) {
+  const wrap = C.el(`<div class="choices" role="group" aria-label="Answer choices" style="margin-top:16px"></div>`);
+  const buttons = choices.map((choice, i) => {
+    const btn = /** @type {ChoiceButton} */ (document.createElement("button"));
+    btn.className = "choice";
+    btn.type = "button";
+    btn.innerHTML = `<span class="choice-key" aria-hidden="true">${i + 1}</span> ${choice}`;
+    btn._choice = choice;
+    btn.addEventListener("click", () => onPick(choice, btn));
+    wrap.appendChild(btn);
+    return btn;
+  });
+  view.appendChild(wrap);
+  const idkBtn = document.createElement("button");
+  idkBtn.className = "idk-btn";
+  idkBtn.type = "button";
+  idkBtn.textContent = "I don't know - explain";
+  idkBtn.addEventListener("click", () => onPick(null, null));
+  view.appendChild(idkBtn);
+  return { buttons, idkBtn };
+}
+
+// Reveal wording for a picked answer that was wrong, or for "I don't know".
+function missVerdict(kind, answer) {
+  return kind === "wrong"
+    ? `<span class="no">✗ Not quite</span> - the answer is <b>${answer}</b>.`
+    : `<span class="idk-label">The answer is <b>${answer}</b>.</span>`;
+}
+
+const api = { register, forQuestion, byId, stripTags, choiceControls, missVerdict, IDK_TEXT };
 
 export default api;

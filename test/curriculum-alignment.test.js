@@ -273,6 +273,12 @@ const WHOLE_SCOPE_DRILLS = [
   ["harmony.augmented-sixths", "majorKeys"],
   ["harmony.augmented-sixths", "minorKeys"],
   ["harmony.secondary-dominants", "majorKeys"],
+  ["analysis.extract.g1", "majorKeys"],
+  ["analysis.extract.g1", "clefs"],
+  ["analysis.extract.g3", "minorKeys"],
+  ["analysis.extract.g4", "clefs"],
+  ["analysis.extract.g5", "majorKeys"],
+  ["analysis.extract.g5", "clefs"],
 ];
 
 function drawn(q, fact) {

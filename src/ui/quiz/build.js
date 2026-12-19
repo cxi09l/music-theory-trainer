@@ -15,6 +15,7 @@ import answerModes from "./answer-modes.js";
 import pianoCapture from "./piano-capture.js";
 
 const { pianoInput } = pianoCapture;
+const { IDK_TEXT } = answerModes;
 
 // Constructed-answer questions (q.buildTask): the learner builds the answer on
 // an interactive staff instead of choosing from a list.
@@ -146,7 +147,7 @@ const mode = answerModes.register({
   countsChoices: false,
   unscoredConfidence: null,
   yourAnswer: function (kind, pickedBtn, detail) {
-    if (kind === "idk") return "(said I don't know)";
+    if (kind === "idk") return IDK_TEXT;
     return detail || "(built the wrong notes)";
   },
   correctAnswer: function (q) {

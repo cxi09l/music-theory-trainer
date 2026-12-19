@@ -518,17 +518,24 @@ main { max-width: var(--maxw); margin: 0 auto; padding: clamp(18px, 3.5vw, 40px)
 .kb-wrap { margin: 10px 0 4px; overflow-x: auto; }
 
 /* Answer reveal. */
-.reveal {
+.feedback {
   margin-top: 16px; padding: 14px 16px; border-radius: var(--radius-sm);
   border: 1px solid var(--line); border-left-width: 3px; animation: fade .2s ease;
 }
-.reveal.good { background: var(--good-soft); border-left-color: var(--good); }
-.reveal.bad { background: var(--bad-soft); border-left-color: var(--bad); }
-.reveal.idk { background: var(--surface-2); border-left-color: var(--ink-faint); }
-.reveal .ok { font-weight: 700; color: var(--good); }
-.reveal .no { font-weight: 700; color: var(--bad); }
-.reveal .idk-label { font-weight: 700; color: var(--ink); }
-.reveal .why-line { margin-top: 8px; color: var(--ink); font-size: .95rem; }
+.feedback.good { background: var(--good-soft); border-left-color: var(--good); }
+.feedback.bad { background: var(--bad-soft); border-left-color: var(--bad); }
+.feedback.idk { background: var(--surface-2); border-left-color: var(--ink-faint); }
+.feedback .ok { font-weight: 700; color: var(--good); }
+.feedback .no { font-weight: 700; color: var(--bad); }
+.feedback .idk-label { font-weight: 700; color: var(--ink); }
+.feedback .why-line { margin-top: 8px; color: var(--ink); font-size: .95rem; }
+
+/* Extract sets: the parts asked one by one under the shared extract. */
+.extract-part { margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--line); }
+.extract-part:first-child { border-top: 0; padding-top: 0; }
+.extract-count { margin: 0 0 4px; font-size: .85rem; }
+.extract-ask { font-weight: 600; margin-bottom: 12px; }
+.extract-next { margin-top: 12px; }
 .diag-line { border-left: 3px solid var(--accent); padding-left: 12px; margin-top: 8px; font-size: .93rem; }
 
 /* --- Why explainers ----------------------------------------------------- */

@@ -156,8 +156,34 @@ function clefWalk(rng, clef, start, reach, length = 4) {
   return positions;
 }
 
+// Notes of a key by diatonic step, spelled from its major or harmonic minor
+// scale, and the scale degree (1-7) of any step.
+function keyPitches(key, mode) {
+  const scale = M.scale(key, mode === "minor" ? "harmonicMinor" : "major", 3);
+  const spelling = Object.fromEntries(scale.slice(0, 7).map((n) => [n.letter, n.accidental]));
+  const tonic = M.diatonic(scale[0]);
+  return {
+    at: (d) => { const n = M.fromDiatonic(d); return M.spelled(n.letter, spelling[n.letter], n.octave); },
+    degree: (d) => (((d - tonic) % 7) + 7) % 7 + 1,
+  };
+}
+
+// A melody's next-note function: steps and small leaps in the key, starting
+// on a note of the tonic triad near `centre`, turning back before it strays
+// more than `reach` steps from it.
+function keyWalk(rng, pitches, centre, reach) {
+  let d = centre + rng.int(-2, 2);
+  while (![1, 3, 5].includes(pitches.degree(d))) d += 1;
+  return () => {
+    const out = pitches.at(d);
+    const step = pick(rng, [-2, -1, -1, 1, 1, 2, 3, -3]);
+    d = Math.abs(d + step - centre) <= reach ? d + step : d - step;
+    return out;
+  };
+}
+
 const api = { Q, QM, pick, choices, tieredChoices, taggedChoices, tagsOn, poolPitch, staffBlock,
   kbBlock, a11y, keyName, aOrAn, andList: M.andList, clefWalk, cap, sigCount, sigOrder, noteList, stack, placeFrom,
-  TREBLE_CHORD_FLOOR, resolving, diatonicShift, stepInKey, phrase, tieSpec };
+  TREBLE_CHORD_FLOOR, resolving, diatonicShift, stepInKey, phrase, tieSpec, keyPitches, keyWalk };
 
 export default api;

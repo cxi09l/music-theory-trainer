@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { families, plain, soundOf, SPELLING_IS_THE_SKILL } from "./choice-checks.js";
+import { answerable, families, plain, soundOf, SPELLING_IS_THE_SKILL } from "./choice-checks.js";
 
 const { content, rng } = globalThis.MTT;
 
@@ -35,6 +35,10 @@ function sample(family) {
   return samples.get(family.id);
 }
 
+function picked(family) {
+  return sample(family).flatMap(answerable);
+}
+
 // Built answers and sung or tapped self-reports are not picked from a list.
 const chosen = all.filter((f) => f.taskKind !== "perform"
   && !f.topic.questions.forObjective(f.id, rng.create("probe-" + f.id)).buildTask);
@@ -68,7 +72,7 @@ describe("corpus quality - pool depth", () => {
 
 describe("corpus quality - distractor validity", () => {
   it.each(chosen.map((f) => [f.id, f]))("%s: no distractor is another way of writing the answer", (id, family) => {
-    for (const q of sample(family)) {
+    for (const q of picked(family)) {
       const answerText = plain(q.answer);
       const answerSound = soundOf(q.answer);
       for (const c of q.choices) {
@@ -86,7 +90,7 @@ describe("corpus quality - balance", () => {
   it.each(chosen.map((f) => [f.id, f]))("%s: the answer lands evenly across positions", (id, family) => {
     const seen = [];
     const expected = [];
-    for (const q of sample(family)) {
+    for (const q of picked(family)) {
       const at = q.choices.indexOf(q.answer);
       seen[at] = (seen[at] || 0) + 1;
       for (let i = 0; i < q.choices.length; i++) expected[i] = (expected[i] || 0) + 1 / q.choices.length;
@@ -100,9 +104,10 @@ describe("corpus quality - balance", () => {
 
   it.each(chosen.map((f) => [f.id, f]))("%s: no single answer dominates", (id, family) => {
     const counts = new Map();
-    sample(family).forEach((q) => counts.set(q.answer, (counts.get(q.answer) || 0) + 1));
+    const items = picked(family);
+    items.forEach((q) => counts.set(q.answer, (counts.get(q.answer) || 0) + 1));
     const [top, n] = [...counts].sort((a, b) => b[1] - a[1])[0];
-    expect(n / SAMPLES, `${id}: "${top}" is the answer ${n} times in ${SAMPLES}`).toBeLessThanOrEqual(MAX_ANSWER_SHARE);
+    expect(n / items.length, `${id}: "${top}" is the answer ${n} times in ${items.length}`).toBeLessThanOrEqual(MAX_ANSWER_SHARE);
   });
 });
 
