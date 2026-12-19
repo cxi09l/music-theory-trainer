@@ -28,28 +28,11 @@ function renderBuildTask(view, q, C, ctx, onResult) {
   const gradeOpts = { spelling: task.spelling, ignoreOctave: task.ignoreOctave, ordered: task.ordered };
 
   const panel = C.el(`<div class="build-panel"></div>`);
-  const editor = SE.create({
-    clef: task.clef,
-    keySignature: task.keySignature || null,
-    columns: task.columns,
-    editableCols: task.editableCols,
-    range: task.range,
-    allowAccidentals: task.allowAccidentals,
-    label: task.label,
-    rhythm: task.rhythm,
-    timeSignature: task.timeSignature,
-    barlines: task.barlines,
-    beams: task.beams,
-    tuplets: task.tuplets,
-    tools: task.tools,
-    durations: task.durations,
-    tuplet: task.tuplet,
-    endBar: task.endBar,
-    signature: task.signature,
+  const editor = SE.create(Object.assign({}, task, {
     onChange: task.liveValidate
       ? function (notes) { editor.setValidity(SE.slotValidity(notes, task.target, gradeOpts)); }
       : null,
-  });
+  }));
   panel.appendChild(editor.el);
   const stopPiano = task.piano === false ? function () {} : buildFromPiano(panel, editor, task, C, ctx);
 

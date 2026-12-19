@@ -20,14 +20,18 @@
 import M from "./music.js";
 import RM from "./rhythm-model.js";
 
-const SIGN = { 1: "sharp", "-1": "flat" };
+const SIGN = M.ACCIDENTAL_WORD;
 const ORDINAL = ["first", "second", "third", "fourth", "fifth", "sixth", "seventh"];
-
-function name(n) { return M.spelledName(n) + n.octave; }
-function same(a, b) { return a.letter === b.letter && a.accidental === b.accidental && a.octave === b.octave; }
-function pitchClass(n) { return M.spelledName(n); }
+const name = M.spelledNoteName;
 
 function marksOf() { return { columns: {}, boundaries: {}, signs: {} }; }
+
+// A one-note answer is marked on its only column.
+function singleMark(message) {
+  const marks = marksOf();
+  if (message) marks.columns[0] = message;
+  return result(marks, message);
+}
 
 function result(marks, message) {
   const correct = ["columns", "boundaries", "signs"].every((k) => !Object.keys(marks[k]).length);
@@ -39,36 +43,30 @@ function checkNotes(model, spec) {
   const notes = model.events.map((e) => e.notes[0]);
   notes.forEach((n, i) => {
     const want = spec.target[i];
-    if (!want || !same(n, want)) marks.columns[i] = want ? `should be ${name(want)}` : "not needed";
+    if (!want || !M.sameSpelling(n, want)) marks.columns[i] = want ? `should be ${name(want)}` : "not needed";
   });
   const wrong = Object.keys(marks.columns).length;
   return result(marks, `${wrong} note${wrong === 1 ? " is" : "s are"} not right yet.`);
 }
 
 function checkChord(model, spec) {
-  const marks = marksOf();
-  const built = M.byPitch(model.events[0].notes);
-  const want = spec.target.map(pitchClass);
-  const have = built.map(pitchClass);
-  let message = "";
+  const want = spec.target.map(M.spelledName);
+  const have = M.byPitch(model.events[0].notes).map(M.spelledName);
   if (have.length !== want.length || [...have].sort().join() !== [...want].sort().join()) {
-    message = `The chord needs ${want.join(", ")}.`;
-  } else if (have.join() !== want.join()) {
-    message = `The notes are right, but ${want[0]} belongs at the bottom, then ${want.slice(1).join(", then ")} above it.`;
+    return singleMark(`The chord needs ${want.join(", ")}.`);
   }
-  if (message) marks.columns[0] = message;
-  return result(marks, message);
+  if (have.join() !== want.join()) {
+    return singleMark(`The notes are right, but ${want[0]} belongs at the bottom, then ${want.slice(1).join(", then ")} above it.`);
+  }
+  return singleMark("");
 }
 
 function checkEnharmonic(model, spec) {
-  const marks = marksOf();
   const n = model.events[0].notes[0];
   const given = spec.given;
-  let message = "";
-  if (M.spelledToMidi(n) !== M.spelledToMidi(given)) message = `${name(n)} is not the same pitch as ${name(given)}.`;
-  else if (n.letter === given.letter) message = "That is the same spelling: use another letter name.";
-  if (message) marks.columns[0] = message;
-  return result(marks, message);
+  if (M.spelledToMidi(n) !== M.spelledToMidi(given)) return singleMark(`${name(n)} is not the same pitch as ${name(given)}.`);
+  if (n.letter === given.letter) return singleMark("That is the same spelling: use another letter name.");
+  return singleMark("");
 }
 
 function checkSignature(model, spec) {

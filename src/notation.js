@@ -24,7 +24,7 @@
  *                             for the first stave, in viewBox units
  *   keySignatureNotes(sig, clef) -> the signature's signs at their standard
  *                             places, in writing order
- *   middleLine(clef)       -> the middle line's diatonic step
+ *   topLine(clef), middleLine(clef) -> the top and middle lines' diatonic steps
  *   noteName(note)         -> "F#4"
  *   isDynamicLetters(text) -> true for p, mf, sfz...; false for words
  *   keyboardHTML(midiSet)  -> read-only one-octave keyboard SVG
@@ -383,7 +383,7 @@ const SIG_LINES = { sharp: [0, 1.5, -0.5, 1, 2.5, 0.5, 2], flat: [2, 0.5, 2.5, 1
 const SIG_SHIFT = { treble: 0, alto: 0.5, bass: 1, tenor: -0.5 };
 const TENOR_SHARP_LINES = [3, 1, 2.5, 0.5, 2, 0, 1.5];
 const SIG_STEP = 11; // horizontal room for one sign, in VexFlow units
-const SIG_CODE = { 1: "\uE262", "-1": "\uE260", 0: "\uE261" };
+const SIG_CODE = { 1: GLYPHS.sharp[0], "-1": GLYPHS.flat[0], 0: GLYPHS.natural[0] };
 
 // The notes a key signature marks, in writing order and at their standard
 // line or space for `clef`: [{ letter, accidental, octave }].
@@ -817,7 +817,7 @@ function keyboardHTML(midiSet) {
 
 const api = {
   staff, staffHTML, glyph, glyphBeside, glyphNames, describe, hydrate, autoHydrate, load, isReady, render,
-  noteName, keyboardHTML, isDynamicLetters, keySignatureNotes, middleLine,
+  noteName, keyboardHTML, isDynamicLetters, keySignatureNotes, topLine, middleLine,
 };
 
 export default api;

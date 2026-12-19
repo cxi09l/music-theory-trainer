@@ -112,7 +112,7 @@ const grades = [
           Q("intervals.number.g1", "Count intervals by number", "intervals", "calculate", 1, (rng) => intervalNumberQuestion(rng, SCOPE[1].majorKeys)),
           Q("keys.degree-number.g1", "Number the degrees of Grade 1 scales", "keys", "recognise", 1, (rng) => degreeNumberQuestion(rng, SCOPE[1].majorKeys)),
           Q("keys.scale.construct.major.g1", "Write major scales with accidentals", "keys", "construct", 1, (rng) => scaleBuildQuestion(rng, SCOPE[1].majorKeys.filter((k) => k !== "C"), "major", SCOPE[1].clefs)),
-        ], (rng) => { const r = rng.next(); return r < 0.3 ? 0 : r < 0.55 ? 1 : r < 0.75 ? 2 : 3; }),
+        ], [30, 25, 20, 25]),
       },
       {
         id: "g1-time", title: "Time signatures & beats",
@@ -158,7 +158,7 @@ const grades = [
           Q("keys.relative.g2", "Pair relative major and minor keys", "keys", "recognise", 2, (rng) => relativeKeyQuestion(rng, SCOPE[2].minorKeys.map(M.relativeMajorOf))),
           Q("keys.degree-number.g2", "Number the degrees of Grade 2 scales", "keys", "recognise", 2, (rng) => degreeNumberQuestion(rng, SCOPE[2].added.majorKeys, SCOPE[2].added.minorKeys)),
           Q("keys.scale.construct.harmonic-minor.g2", "Write harmonic minor scales with accidentals", "keys", "construct", 2, (rng) => scaleBuildQuestion(rng, SCOPE[2].minorKeys, "harmonicMinor", SCOPE[2].clefs)),
-        ], (rng) => { const r = rng.next(); return r < 0.3 ? 0 : r < 0.47 ? 1 : r < 0.64 ? 2 : r < 0.8 ? 3 : 4; }),
+        ], [30, 17, 17, 16, 20]),
       },
       {
         id: "g2-time", title: "Minim-beat & quaver-beat metres, and triplets",
@@ -169,7 +169,7 @@ const grades = [
           Q("rhythm.tuplet.triplet", "Recognise triplets", "rhythm", "recognise", 2, (rng) => tupletQuestion(rng, "triplet")),
           Q("rhythm.barlines.g2", "Add bar lines in minim-beat and quaver-beat metres", "rhythm", "construct", 2, (rng) => barlinesQuestion(rng, 2, SCOPE[2].added.timeSignatures)),
           Q("rhythm.tuplet.construct.triplet", "Mark triplets", "rhythm", "construct", 2, (rng) => tupletBuildQuestion(rng, "triplet")),
-        ], (rng) => { const r = rng.next(); return r < 0.4 ? 0 : r < 0.6 ? 1 : r < 0.8 ? 2 : 3; }),
+        ], [40, 20, 20, 20]),
       },
       {
         id: "g2-intervals", title: "Intervals by number",
@@ -214,7 +214,7 @@ const grades = [
           Q("keys.minor-scale.construct-leading-note", "Construct the harmonic-minor leading note", "keys", "construct", 3, buildHarmonicSeventhQuestion),
           Q("keys.minor-scale.melodic-descending", "Recognise melodic minor in each direction", "keys", "recognise", 3, melodicMinorQuestion),
           Q("keys.minor-scale.forms", "Distinguish the three minor-scale forms", "keys", "recognise", 3, minorFormQuestion),
-        ], (rng) => { const r = rng.next(); return r < 0.25 ? 0 : r < 0.45 ? 1 : 2; }),
+        ], [25, 20, 55]),
       },
       {
         id: "g3-keys", title: "Keys up to 4 sharps and flats",
@@ -227,7 +227,7 @@ const grades = [
           Q("harmony.tonic-triad.identify.g3", "Identify Grade 3 tonic triads", "harmony", "recognise", 3, (rng) => tonicTriadQuestion(rng, SCOPE[3].added.majorKeys, SCOPE[3].added.minorKeys)),
           Q("harmony.tonic-triad.construct.g3", "Construct Grade 3 tonic triads", "harmony", "construct", 3, (rng) => buildTonicTriadQuestion(rng, SCOPE[3].added.majorKeys, SCOPE[3].added.minorKeys)),
           Q("keys.signature.construct.g3", "Write Grade 3 key signatures", "keys", "construct", 3, (rng) => keySignatureBuildQuestion(rng, 3)),
-        ], (rng) => { const r = rng.next(); return r < 0.24 ? 0 : r < 0.48 ? 1 : r < 0.62 ? 2 : r < 0.74 ? 3 : r < 0.84 ? 4 : 5; }),
+        ], [24, 24, 14, 12, 10, 16]),
       },
       {
         id: "g3-compound", title: "Simple & compound time",
@@ -307,7 +307,7 @@ const grades = [
           Q("notation.clef.alto", "Read the alto clef", "notation", "recognise", 4, altoClefQuestion),
           Q("notation.note.construct.alto", "Place notes in the alto clef", "notation", "construct", 4, (rng) => buildNoteQuestion(rng, "alto")),
           Q("notation.rewrite.clef.g4", "Rewrite a melody in or out of the alto clef", "notation", "transcribe", 4, (rng) => rewriteMelodyQuestion(rng, 4)),
-        ], (rng) => { const r = rng.next(); return r < 0.45 ? 0 : r < 0.7 ? 1 : 2; }),
+        ], [45, 25, 30]),
       },
       {
         id: "g4-double-acc", title: "Double sharps/flats & enharmonics",
@@ -386,7 +386,7 @@ const grades = [
           Q("intervals.inversion", "Invert intervals", "intervals", "calculate", 5, intervalInversionQuestion),
           Q("intervals.compound", "Name compound intervals", "intervals", "calculate", 5, compoundIntervalQuestion),
           Q("intervals.construct.g5", "Write simple and compound intervals above any note", "intervals", "construct", 5, buildG5IntervalQuestion),
-        ], (rng) => { const r = rng.next(); return r < 0.4 ? 0 : r < 0.6 ? 1 : r < 0.8 ? 2 : 3; }),
+        ], [40, 20, 20, 20]),
       },
       {
         id: "g5-chords", title: "Chords & cadences",
@@ -400,7 +400,7 @@ const grades = [
           Q("harmony.cadence.choose-chords", "Choose chords at cadence points", "harmony", "calculate", 5, cadenceHarmonyQuestion),
           Q("harmony.cadence.interrupted", "Recognise the interrupted cadence (beyond Grade 5)", "harmony", "recognise", 5, interruptedCadenceQuestion),
           Q("harmony.chord.construct-inversion", "Write chords in root position and inversion", "harmony", "construct", 5, (rng) => triadBuildQuestion(rng, 5)),
-        ], (rng) => { const r = rng.next(); return r < 0.18 ? 0 : r < 0.4 ? 1 : r < 0.6 ? 2 : r < 0.76 ? 3 : r < 0.84 ? 4 : 5; }),
+        ], [18, 22, 20, 16, 8, 16]),
       },
       {
         id: "g5-ornaments", title: "Ornament signs", domain: "History",
@@ -417,7 +417,7 @@ const grades = [
           Q("notation.clefs.four", "Read treble, bass, alto and tenor clefs", "notation", "recognise", 5, fourClefQuestion),
           Q("notation.clefs.octave-rewrite", "Recognise a melody rewritten in another clef", "notation", "recognise", 5, clefRewriteQuestion),
           Q("notation.rewrite.clef.g5", "Rewrite a melody in or out of the tenor clef", "notation", "transcribe", 5, (rng) => rewriteMelodyQuestion(rng, 5)),
-        ], (rng) => { const r = rng.next(); return r < 0.45 ? 0 : r < 0.7 ? 1 : 2; }),
+        ], [45, 25, 30]),
       },
       {
         id: "g5-transposition", title: "Transposition", domain: "History",

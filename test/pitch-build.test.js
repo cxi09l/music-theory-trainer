@@ -1,6 +1,8 @@
 import { describe, it, expect } from "vitest";
 import SC from "../src/staff-check.js";
+import PB from "../src/content/generators/pitch-build.js";
 import { families } from "./choice-checks.js";
+import { staffSpecsIn } from "./staff-specs.js";
 
 const { rng, validate, content, music: M, curriculum } = globalThis.MTT;
 const SAMPLES = 80;
@@ -71,10 +73,25 @@ describe("pitch build drills", () => {
     });
   });
 
+  it("asks every rewrite a grade lists, each involving the clef the grade adds", () => {
+    expect(PB.rewritePairs(3)).toEqual([["treble", "bass", -7], ["bass", "treble", 7]]);
+    [4, 5].forEach((grade) => {
+      const pairs = PB.rewritePairs(grade);
+      const newClef = curriculum.WRITTEN_SCOPE[grade].added.clefs[0];
+      pairs.forEach((p) => expect(p.slice(0, 2)).toContain(newClef));
+      const asked = new Set(ask("notation.rewrite.clef.g" + grade, "pairs" + grade, 400).map((q) => {
+        const source = staffSpecsIn(q.prompt)[0];
+        const shift = M.diatonic(q.buildTask.check.target[0]) - M.diatonic(source.notes[0]);
+        return [source.clef, q.buildTask.clef, shift].join();
+      }));
+      expect(asked).toEqual(new Set(pairs.map((p) => p.join())));
+    });
+  });
+
   it("rewrites a melody keeping each letter and accidental, moved only by octaves", () => {
     ["notation.rewrite.octave.g3", "notation.rewrite.clef.g4", "notation.rewrite.clef.g5"].forEach((id) => {
       ask(id).forEach((q) => {
-        const source = JSON.parse(q.prompt.match(/data-staff="([^"]+)"/)[1].replace(/&quot;/g, "\"").replace(/&amp;/g, "&"));
+        const source = staffSpecsIn(q.prompt)[0];
         const target = q.buildTask.check.target;
         const shifts = new Set(source.notes.map((n, i) => M.diatonic(target[i]) - M.diatonic(n)));
         expect(shifts.size).toBe(1);
@@ -87,7 +104,7 @@ describe("pitch build drills", () => {
 
   it("transposes a melody by the instrument's interval, into the matching key", () => {
     ask("notation.transpose.melody").forEach((q) => {
-      const source = JSON.parse(q.prompt.match(/data-staff="([^"]+)"/)[1].replace(/&quot;/g, "\"").replace(/&amp;/g, "&"));
+      const source = staffSpecsIn(q.prompt)[0];
       const target = q.buildTask.check.target;
       const iv = M.interval(source.notes[0], target[0]);
       const ivDown = M.interval(target[0], source.notes[0]);
@@ -109,7 +126,7 @@ describe("pitch build drills", () => {
     ask("notation.enharmonic.construct").forEach((q) => {
       const given = q.buildTask.check.given;
       q.buildTask.answerText.split(" or ").forEach((text) => {
-        const n = M.parseSpelled(text.slice(0, -1).replace("♯", "#").replace("♭", "b").replace("𝄪", "##").replace("𝄫", "bb"), Number(text.slice(-1)));
+        const n = M.parseSpelled(text.slice(0, -1), Number(text.slice(-1)));
         expect(M.spelledToMidi(n)).toBe(M.spelledToMidi(given));
         expect(n.letter).not.toBe(given.letter);
       });

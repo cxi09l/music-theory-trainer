@@ -3,6 +3,7 @@ import RM from "../src/rhythm-model.js";
 import RB from "../src/content/generators/rhythm-build.js";
 
 import { families } from "./choice-checks.js";
+import { staffSpecsIn } from "./staff-specs.js";
 
 const { rng, validate, content, curriculum } = globalThis.MTT;
 const SAMPLES = 80;
@@ -19,7 +20,7 @@ function startModel(bt) {
 
 // The worked answer each explanation draws, as a model.
 function answerModel(q) {
-  const spec = JSON.parse(q.explanation.match(/data-staff="([^"]+)"/)[1].replace(/&quot;/g, "\"").replace(/&amp;/g, "&"));
+  const spec = staffSpecsIn(q.explanation)[0];
   return {
     timeSignature: spec.timeSignature,
     events: spec.notes.map((n) => ({ notes: [n], duration: n.duration, dots: n.dots || 0, rest: !!n.rest, tie: false })),

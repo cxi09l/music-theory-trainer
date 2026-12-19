@@ -58,13 +58,11 @@
  *   rhythm?: Beat[], timeSignature?: string, barlines?: number[],
  *   beams?: number[][], tuplets?: number[][], tools?: string[],
  *   durations?: string[], maxDots?: number,
- *   tuplet?: { notes: number, occupied: number }, endBar?: string,
- *   signature?: object[] }} EditorOptions
+ *   tuplet?: { notes: number, occupied: number }, endBar?: string }} EditorOptions
  * `resizable` lets editable columns gain and lose notes (one to MAX_PER_COLUMN);
  * it defaults to true when exactly one column is editable, i.e. a chord.
  * `rhythm` gives each column a value; without it every column is a crotchet.
- * `signature` seeds the signs of a key signature being written (the keysig
- * tool); `keySignature` is a fixed one.
+ * `keySignature` is a fixed key signature; the keysig tool writes one.
  */
 import M from "./music.js";
 import N from "./notation.js";
@@ -80,9 +78,10 @@ const MARK_DY = 4; // centres the glyph on the line or space
 const MARK_ABOVE = 14; // a column or gap mark, above the top line
 const DURATION_KEYS = { 7: "w", 6: "h", 5: "q", 4: "8", 3: "16", 2: "32" };
 const DURATION_GLYPH = { w: "semibreve", h: "minim", q: "crotchet", 8: "quaver", 16: "semiquaver", 32: "demisemiquaver" };
-const RHYTHM_TOOLS = ["duration", "dot", "rest", "tie", "insert", "barline", "beam", "tuplet", "keysig"];
+const RHYTHM_TOOLS = ["duration", "dot", "rest", "tie", "insert", "barline", "beam", "tuplet"];
+const TOOLS = RHYTHM_TOOLS.concat("keysig");
 const MAX_SIGNS = 7;
-const SIGN_NAME = { 1: "sharp", "-1": "flat" };
+const SIGN_REACH = 6; // steps either side of the middle line a sign may sit
 const SHAPE_TOOLS = ["barline", "beam", "tuplet"];
 
 // A staff step lands on the adjacent line/space with the accidental the key
@@ -106,15 +105,7 @@ function inRange(n, range) {
 // Every spelling of a sounding pitch (double flat to double sharp), lowest
 // letter first: 66 -> E𝄪, F♯, G♭.
 function spellingsOf(midi, allowAccidentals) {
-  const out = [];
-  M.LETTERS.forEach((letter) => {
-    for (let acc = -2; acc <= 2; acc++) {
-      if (!allowAccidentals && acc !== 0) continue;
-      const rest = midi - acc - M.LETTER_SEMITONES[letter];
-      if (rest % 12 === 0) out.push({ letter, accidental: acc, octave: rest / 12 - 1 });
-    }
-  });
-  return out.sort((a, b) => M.diatonic(a) - M.diatonic(b));
+  return M.spellingsOf(midi).filter((n) => allowAccidentals || n.accidental === 0);
 }
 
 // A played pitch arrives without a spelling. It is written as a natural or
@@ -126,7 +117,7 @@ function plainSpelling(midi, allowAccidentals) {
 }
 
 function copyNote(n) { return { letter: n.letter, accidental: n.accidental, octave: n.octave }; }
-function sameNote(a, b) { return a.letter === b.letter && a.accidental === b.accidental && a.octave === b.octave; }
+const sameNote = M.sameSpelling;
 function sameNotes(a, b) { return a.length === b.length && a.every((n, i) => sameNote(n, b[i])); }
 function copyBeat(b) {
   return { duration: b.duration || "q", dots: b.dots || 0, rest: !!b.rest, tie: !!b.tie };
@@ -189,8 +180,8 @@ function create(options) {
   const range = opts.range || null;
   const allowAccidentals = opts.allowAccidentals !== false;
   const onChange = typeof opts.onChange === "function" ? opts.onChange : null;
-  const tools = new Set((opts.tools || []).filter((t) => RHYTHM_TOOLS.includes(t)));
-  const rhythmic = !!opts.rhythm || tools.size > 0;
+  const tools = new Set((opts.tools || []).filter((t) => TOOLS.includes(t)));
+  const rhythmic = !!opts.rhythm || RHYTHM_TOOLS.some((t) => tools.has(t));
   const shapes = SHAPE_TOOLS.some((t) => tools.has(t));
   const durations = (opts.durations || ["w", "h", "q", "8", "16"]).filter((d) => DURATION_GLYPH[d]);
   const maxDots = opts.maxDots === undefined ? 1 : opts.maxDots;
@@ -207,7 +198,7 @@ function create(options) {
   const joins = new Set();
   (opts.beams || []).forEach(([a, b]) => { for (let i = a; i < b; i++) joins.add(i); });
   let tuplets = (opts.tuplets || []).map((t) => [t[0], t[1], t[2] || 2]);
-  const signature = (opts.signature || []).map(copyNote);
+  const signature = [];
 
   let active = null;
   let validity = null; // last flat "ok"/"error" array, re-applied after re-render
@@ -379,18 +370,11 @@ function create(options) {
     active = slot.dataset.sign !== undefined ? { sign: +slot.dataset.sign } : { col: +slot.dataset.col, note: +slot.dataset.note };
     const lower = k.length === 1 ? k.toLowerCase() : k;
     let handled = true;
-    if (isSign(active)) {
-      if (k === "ArrowUp" || k === "ArrowDown") nudgeActive(k === "ArrowUp" ? 1 : -1);
-      else if (k === "ArrowLeft") moveActive(-1);
-      else if (k === "ArrowRight") moveActive(1);
-      else if (k === "Delete" || k === "Backspace") removeSign();
-      else handled = false;
-      if (handled) e.preventDefault();
-      return;
-    }
-    if (k === "ArrowUp" || k === "ArrowDown") {
+    if (isSign(active) && (k === "Delete" || k === "Backspace")) removeSign();
+    else if (isSign(active) && !k.startsWith("Arrow")) handled = false;
+    else if (k === "ArrowUp" || k === "ArrowDown") {
       const dir = k === "ArrowUp" ? 1 : -1;
-      if (e.shiftKey && allowAccidentals) accidentalActive(dir); else nudgeActive(dir);
+      if (e.shiftKey && noteActive()) accidentalActive(dir); else nudgeActive(dir);
     } else if (k === "ArrowLeft") moveActive(-1);
     else if (k === "ArrowRight") moveActive(1);
     else if (lower === "r" && allowAccidentals) respellActive();
@@ -480,19 +464,21 @@ function create(options) {
     setActiveNote(stepNote(columns[active.col][active.note], dir, keySignature));
   }
 
+  function noteActive() { return allowAccidentals && !!active && !isSign(active); }
+
   function accidentalActive(delta) {
-    if (!allowAccidentals || !active || isSign(active)) return;
+    if (!noteActive()) return;
     const n = columns[active.col][active.note];
     setActiveNote(withAccidental(n, n.accidental + delta));
   }
 
   function naturalActive() {
-    if (!allowAccidentals || !active || isSign(active)) return;
+    if (!noteActive()) return;
     setActiveNote(withAccidental(columns[active.col][active.note], 0));
   }
 
   function respellActive() {
-    if (!allowAccidentals || !active || isSign(active)) return;
+    if (!noteActive()) return;
     const n = columns[active.col][active.note];
     const options = spellingsOf(M.spelledToMidi(n), true)
       .filter((s) => sameNote(s, n) || !occupied(active.col, M.diatonic(s), active.note));
@@ -623,8 +609,7 @@ function create(options) {
   // A new sign starts on the middle line, so where it goes is the learner's call.
   function addSign(acc) {
     if (locked || signature.length >= MAX_SIGNS) return;
-    const middle = M.fromDiatonic(N.middleLine(clef));
-    signature.push({ letter: middle.letter, accidental: acc, octave: middle.octave });
+    signature.push(withAccidental(M.fromDiatonic(N.middleLine(clef)), acc));
     active = { sign: signature.length - 1 };
     changed();
   }
@@ -633,9 +618,8 @@ function create(options) {
     if (locked) return;
     const sign = signature[active.sign];
     const d = M.diatonic(sign) + dir;
-    if (Math.abs(d - N.middleLine(clef)) > 6) return;
-    const at = M.fromDiatonic(d);
-    signature[active.sign] = { letter: at.letter, accidental: sign.accidental, octave: at.octave };
+    if (Math.abs(d - N.middleLine(clef)) > SIGN_REACH) return;
+    signature[active.sign] = withAccidental(M.fromDiatonic(d), sign.accidental);
     changed();
   }
 
@@ -780,8 +764,8 @@ function create(options) {
 
   function staffSpec() {
     const spec = { clef, keySignature, accidentals: rhythmic ? "bar" : "all" };
-    if (tools.has("keysig")) Object.assign(spec, { signature: signature.map((n) => Object.assign({}, n)), signatureRoom: MAX_SIGNS });
-    if (!rhythmic || tools.has("keysig") && !opts.rhythm) return Object.assign(spec, { notes: columns });
+    if (tools.has("keysig")) Object.assign(spec, { signature: signature.map(copyNote), signatureRoom: MAX_SIGNS });
+    if (!rhythmic) return Object.assign(spec, { notes: columns });
     spec.notes = columns.map((col, i) => {
       const r = rhythm[i];
       const head = Object.assign(copyNote(col[0]), { duration: r.duration, dots: r.dots, rest: r.rest, tieToNext: r.tie });
@@ -859,7 +843,7 @@ function create(options) {
 
   function signLabel(i) {
     const n = signature[i];
-    const text = `Sign ${i + 1}: ${SIGN_NAME[n.accidental]} on ${n.letter}${n.octave}`;
+    const text = `Sign ${i + 1}: ${M.ACCIDENTAL_WORD[n.accidental]} on ${n.letter}${n.octave}`;
     return marks && marks.signs && marks.signs[i] ? `${text} (${marks.signs[i]})` : text;
   }
 
