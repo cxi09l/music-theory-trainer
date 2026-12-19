@@ -20,7 +20,13 @@
 - Staff notation can draw articulation marks, words above and dynamics below
   a note, slurs, hairpins, 8va lines, pedal brackets, repeat bar lines and
   first- and second-time brackets.
-
+- The hosted app works offline once it has been opened: a service worker keeps
+  a copy of the whole app, including the notation library and the piano sound,
+  and an online visit always loads the latest version. The app can be added to
+  a phone or tablet home screen and opens full screen with its own icon. Over
+  `file://` it runs uncached.
+- Staff notation uses the fonts built into the notation library instead of
+  downloading second copies from a CDN.
 - Staff-building questions can be answered on a piano: play the notes on a
   connected MIDI keyboard (a chord together), or open the on-screen piano and
   tap them. A piano gives only the pitch, so notes arrive as naturals or

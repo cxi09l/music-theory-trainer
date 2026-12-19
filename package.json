@@ -8,8 +8,8 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "coverage": "vitest run --coverage",
-    "lint": "eslint src test",
-    "lint:fix": "eslint src test --fix",
+    "lint": "eslint src test sw.js",
+    "lint:fix": "eslint src test sw.js --fix",
     "validate-content": "node scripts/validate-content.mjs",
     "check": "npm run lint && npm run validate-content && npm run test"
   },
