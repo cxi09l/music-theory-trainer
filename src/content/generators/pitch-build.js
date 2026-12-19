@@ -18,8 +18,8 @@ import notationData from "../data/notation.js";
 import instrumentData from "../data/instruments.js";
 import notationGen from "./notation.js";
 
-const { pick, staffBlock, keyName, aOrAn, cap, stepInKey, keyPitches, keyWalk } = helpers;
-const { buildQ, pickKeyAndMode } = buildTasks;
+const { pick, pickAdded, staffBlock, keyName, aOrAn, cap, stepInKey, keyPitches, keyWalk } = helpers;
+const { buildQ, pickGradeKey, scopeChords } = buildTasks;
 const { composeBar, flatten } = rhythmBuild;
 const { ENHARM, LEDGER_NOTES, READ_RANGES } = notationData;
 const { ledgerPlace, ledgerExplanation, BLACK_KEY_SKIPS } = notationGen;
@@ -42,16 +42,15 @@ function centreOn(notes, clef) {
 // --- Write the key signature ---------------------------------------------
 
 // Each grade asks for what it adds: Grade 3 its keys in treble and bass,
-// Grade 4 its new keys or any key in the alto clef, Grade 5 its new keys or
-// any key in the tenor clef.
+// Grade 4 any of its keys in the alto clef or its new keys in the others,
+// Grade 5 the same with the tenor clef. Keys lean toward the new ones.
 function keySignatureBuildQuestion(rng, grade) {
-  const scope = SCOPE[grade];
-  const newClef = grade > 3 ? scope.added.clefs[0] : null;
-  let keys = scope, clefs = scope.clefs;
-  if (newClef && rng.bool()) clefs = [newClef];
-  else if (newClef) { keys = scope.added; clefs = scope.clefs.filter((c) => c !== newClef); }
-  const { key, mode, label } = pickKeyAndMode(rng, keys.majorKeys.filter((k) => k !== "C"), keys.minorKeys.filter((k) => k !== "A"));
-  const clef = pick(rng, clefs);
+  const { clefs, added } = SCOPE[grade];
+  const newClef = grade > 3 ? added.clefs[0] : null;
+  const clef = newClef && rng.bool() ? newClef : pick(rng, clefs.filter((c) => c !== newClef));
+  const onlyAdded = newClef && clef !== newClef;
+  const { key, mode, label } = pickGradeKey(rng, grade, (k) => M.keySignature(k.key, k.mode).count !== 0
+    && (!onlyAdded || added[`${k.mode}Keys`].includes(k.key)));
   const sig = M.keySignature(key, mode);
   const target = N.keySignatureNotes(sig, clef);
   const order = (sig.type === "sharp" ? M.SHARP_ORDER : M.FLAT_ORDER).join(" ");
@@ -145,7 +144,7 @@ function rewritePairs(grade) {
 
 function rewriteMelodyQuestion(rng, grade) {
   const [from, to, shift] = pick(rng, rewritePairs(grade));
-  const { key, mode, label } = pickKeyAndMode(rng, SCOPE[grade].majorKeys, SCOPE[grade].minorKeys);
+  const { key, mode, label } = pickGradeKey(rng, grade);
   const melody = keyMelody(rng, key, mode, Math.round((N.middleLine(from) + N.middleLine(to) - shift) / 2));
   const target = melody.notes.map((n) => octaveShift(n, shift / 7));
   const source = melodySpec(from, melody.sig, melody, melody.notes);
@@ -163,7 +162,7 @@ function rewriteMelodyQuestion(rng, grade) {
 
 // Every (instrument, concert key) whose written key has at most six sharps
 // or flats.
-const TRANSPOSITIONS = TRANSPOSERS.flatMap((inst) => SCOPE[5].majorKeys.flatMap((concertKey) => {
+const TRANSPOSITIONS = TRANSPOSERS.filter((inst) => SCOPE[5].transposingKeys.includes(inst.key)).flatMap((inst) => SCOPE[5].majorKeys.flatMap((concertKey) => {
   const writtenKey = M.spelledName(M.transpose(M.parseSpelled(concertKey, 4), inst.number, inst.quality, 1), { unicode: false });
   let writtenSig;
   try { writtenSig = M.keySignature(writtenKey, "major"); } catch { return []; }
@@ -192,6 +191,7 @@ function transposeMelodyQuestion(rng) {
     explanation: `${cap(inst.name)} sounds ${interval} lower than written, so its part is written ${interval} <i>higher</i> than concert pitch. Every note moves by the same interval, letter names and all, and the key moves with it: ${keyName(from.key)} major becomes <b>${keyName(to.key)} major</b>.`
       + staffBlock(melodySpec("treble", to.sig, melody, target)),
     audio: rhythmAudio(melody, toWritten ? melody.notes : target),
+    meta: { transposingKey: inst.key },
   }));
 }
 
@@ -202,9 +202,10 @@ const SCALE_NAME = { major: "major", harmonicMinor: "harmonic minor" };
 
 // One octave, up or down, written with accidentals rather than a key
 // signature. The first note is given; the rest start on it.
-function scaleBuildQuestion(rng, keys, type, clefs) {
-  const key = pick(rng, keys);
-  const clef = pick(rng, clefs);
+function scaleBuildQuestion(rng, grade, type, skip = []) {
+  const keysOf = (scope) => scope[type === "major" ? "majorKeys" : "minorKeys"].filter((k) => !skip.includes(k));
+  const key = pickAdded(rng, keysOf(SCOPE[grade]), keysOf(SCOPE[grade].added));
+  const clef = pick(rng, SCOPE[grade].clefs);
   const notes = centreOn(M.scale(key, type, 4), clef);
   const descending = rng.bool();
   const target = descending ? notes.slice().reverse() : notes;
@@ -230,16 +231,12 @@ function scaleBuildQuestion(rng, keys, type, clefs) {
 const INVERSION_WORDS = ["root position", "first inversion", "second inversion"];
 const INVERSION_LETTER = ["a", "b", "c"];
 const TRIAD_CLEFS = ["treble", "bass"];
-const TRIAD_SCOPE = {
-  4: { degrees: [1, 4, 5], inversions: [0] },
-  5: { degrees: [1, 2, 4, 5], inversions: [0, 1, 2] },
-};
 
 // A triad on a degree of a key, in the key's signature, in a given
 // position: graded from the bottom note up, in any octave.
 function triadBuildQuestion(rng, grade) {
-  const { degrees, inversions } = TRIAD_SCOPE[grade];
-  const { key, mode, label } = pickKeyAndMode(rng, SCOPE[grade].majorKeys, SCOPE[grade].minorKeys);
+  const { degrees, inversions } = scopeChords(grade);
+  const { key, mode, label } = pickGradeKey(rng, grade);
   const degree = pick(rng, degrees);
   const inversion = pick(rng, inversions);
   const clef = pick(rng, TRIAD_CLEFS);

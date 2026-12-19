@@ -7,8 +7,10 @@
  * the app cannot mark). Descriptions and point names are neutral paraphrases,
  * never a publisher's syllabus wording.
  *
- * WRITTEN_SCOPE records, stage by stage, the keys, time signatures and clefs
- * written theory may draw on; the content generators read their pools from it.
+ * WRITTEN_SCOPE records, stage by stage, what written theory may draw on:
+ * keys, time signatures, clefs, note values, rests, tuplets, intervals,
+ * chords, cadences and transposing instruments. The content generators read
+ * their pools from it.
  *
  * LISTENING lists the practical listening tasks with the parameters the
  * specification fixes for each, so tests can hold the generators to them.
@@ -523,7 +525,6 @@ const MANIFEST = Object.freeze([
     prerequisiteIds: ["terminology.performance.g2"],
     implementations: [
       family("terminology.terms.g3", "recognise"),
-      family("terminology.signs.g3", "recognise"),
     ],
     status: "implemented",
   }),
@@ -708,7 +709,10 @@ const MANIFEST = Object.freeze([
     strand: "terminology",
     objective: "Answer introductory orchestral-instrument questions",
     requiredTaskForms: ["recognise"],
-    implementations: [family("terminology.instruments.passage", "recognise")],
+    implementations: [
+      family("terminology.instruments.passage", "recognise"),
+      family("terminology.instruments.percussion", "recognise"),
+    ],
     status: "implemented",
   }),
   objective({
@@ -721,6 +725,7 @@ const MANIFEST = Object.freeze([
     prerequisiteIds: ["terminology.performance.g3"],
     implementations: [
       family("terminology.terms.g4", "recognise"),
+      family("terminology.signs.g4", "recognise"),
     ],
     status: "implemented",
   }),
@@ -730,7 +735,7 @@ const MANIFEST = Object.freeze([
     stage: 4,
     sourceReferences: ["4.5/orchestral-instruments"],
     strand: "notation",
-    objective: "Answer questions on a passage for an orchestral instrument",
+    objective: "Answer questions on a melody or a passage for an orchestral instrument",
     requiredTaskForms: ["analyse"],
     prerequisiteIds: ["analysis.melody.g3", "terminology.instruments.g4", "terminology.ornaments.g4"],
     implementations: [family("analysis.extract.g4", "analyse")],
@@ -845,6 +850,7 @@ const MANIFEST = Object.freeze([
     prerequisiteIds: ["terminology.performance.g4"],
     implementations: [
       family("terminology.terms.g5", "recognise"),
+      family("terminology.signs.g5", "recognise"),
     ],
     status: "implemented",
   }),
@@ -893,7 +899,7 @@ const MANIFEST = Object.freeze([
     stage: 5,
     sourceReferences: ["5.5/general-observation"],
     strand: "notation",
-    objective: "Apply theory to observation questions on a passage",
+    objective: "Apply theory to observation questions on a piano piece or instrumental passage",
     requiredTaskForms: ["analyse"],
     prerequisiteIds: ["analysis.passage.g4", "terminology.instruments-voices.g5"],
     implementations: [family("analysis.extract.g5", "analyse")],
@@ -1112,9 +1118,18 @@ const ENRICHMENT_FAMILIES = Object.freeze([
 // same order. Order is part of the data: generators draw from these lists by
 // index with a seeded rng, so reordering one changes the questions it gives.
 // From stage 6 any major or minor key may be set, which adds the seven
-// sharp and seven flat keys. Metre and clef scope beyond stage 5 is assumed
-// knowledge rather than new material, so stages 6-8 keep stage 5's.
-const WRITTEN_FACTS = ["majorKeys", "minorKeys", "timeSignatures", "clefs"];
+// sharp and seven flat keys, and harmony takes chords on any degree and the
+// interrupted cadence. Every other fact beyond stage 5 is assumed knowledge
+// rather than new material, so stages 6-8 keep stage 5's.
+//
+// Intervals are named by number and quality; stages 1 and 2 name the number
+// only, so they draw on `intervalNumbers` and have no named intervals.
+// Chords are Roman numerals by degree, whatever the chord's quality in the
+// key, and `inversions` uses the a/b/c letters. `cadenceKeys` are the keys a
+// cadence question may be set in; `transposingKeys` the instrument keys a
+// transposition may be for.
+const WRITTEN_FACTS = ["majorKeys", "minorKeys", "timeSignatures", "clefs", "noteValues", "rests", "tuplets",
+  "intervalNumbers", "intervals", "chords", "inversions", "cadences", "cadenceKeys", "transposingKeys"];
 
 function writtenScope(stages) {
   const scope = {};
@@ -1133,23 +1148,63 @@ function writtenScope(stages) {
   return Object.freeze(scope);
 }
 
+const VALUES_G1 = ["semibreve", "minim", "crotchet", "quaver", "semiquaver", "dotted minim", "dotted crotchet", "dotted quaver"];
+const VALUES_G2 = [...VALUES_G1, "dotted semibreve"];
+const VALUES_G3 = [...VALUES_G2, "demisemiquaver", "dotted semiquaver"];
+const VALUES_G4 = [...VALUES_G3, "breve",
+  "double-dotted semibreve", "double-dotted minim", "double-dotted crotchet", "double-dotted quaver"];
+const RESTS_G1 = ["semibreve rest", "minim rest", "crotchet rest", "quaver rest", "semiquaver rest"];
+const RESTS_G2 = [...RESTS_G1, "dotted crotchet rest", "dotted quaver rest"];
+const RESTS_G3 = [...RESTS_G2, "demisemiquaver rest", "dotted semiquaver rest"];
+const RESTS_G4 = [...RESTS_G3, "breve rest", "dotted minim rest"];
+
+const INTERVALS_G3 = ["major 2nd", "minor 3rd", "major 3rd", "perfect 4th", "perfect 5th",
+  "minor 6th", "major 6th", "minor 7th", "major 7th", "perfect octave"];
+const INTERVALS_G4 = [...INTERVALS_G3, "minor 2nd", "augmented 2nd", "diminished 4th", "augmented 4th",
+  "diminished 5th", "augmented 5th", "diminished 7th"];
+const SIMPLE_G5 = [...INTERVALS_G4, "diminished 3rd", "augmented 3rd", "diminished 6th", "augmented 6th",
+  "augmented 7th", "diminished octave", "augmented octave"];
+// An octave above a simple interval, same quality: a major 2nd gives a major 9th.
+const compound = (name) => {
+  const [quality, number] = name.split(" ");
+  return `${quality} ${number === "octave" ? 15 : parseInt(number, 10) + 7}th`;
+};
+const INTERVALS_G5 = [...SIMPLE_G5, ...SIMPLE_G5.map(compound)];
+const G6_MAJORS = ["C", "G", "D", "A", "E", "B", "F#", "C#", "F", "Bb", "Eb", "Ab", "Db", "Gb", "Cb"];
+
 const WRITTEN_SCOPE = writtenScope({
   1: {
     majorKeys: ["C", "G", "D", "F"],
     minorKeys: [],
     timeSignatures: ["2/4", "3/4", "4/4"],
     clefs: ["treble", "bass"],
+    noteValues: VALUES_G1,
+    rests: RESTS_G1,
+    tuplets: [],
+    intervalNumbers: ["2nd", "3rd", "4th", "5th", "6th", "7th", "octave"],
+    intervals: [],
+    chords: ["I"],
+    inversions: ["a"],
+    cadences: [],
+    cadenceKeys: [],
+    transposingKeys: [],
   },
   2: {
     majorKeys: ["C", "G", "D", "A", "F", "Bb", "Eb"],
     minorKeys: ["A", "E", "D"],
     timeSignatures: ["2/4", "3/4", "4/4", "2/2", "3/2", "4/2", "3/8"],
+    noteValues: VALUES_G2,
+    rests: RESTS_G2,
+    tuplets: ["triplet"],
   },
   3: {
     // To four sharps or flats.
     majorKeys: ["C", "G", "D", "A", "E", "F", "Bb", "Eb", "Ab"],
     minorKeys: ["A", "E", "B", "F#", "C#", "D", "G", "C", "F"],
     timeSignatures: ["2/4", "3/4", "4/4", "2/2", "3/2", "4/2", "3/8", "6/8", "9/8", "12/8"],
+    noteValues: VALUES_G3,
+    rests: RESTS_G3,
+    intervals: INTERVALS_G3,
   },
   4: {
     // To five sharps or flats.
@@ -1158,6 +1213,11 @@ const WRITTEN_SCOPE = writtenScope({
     timeSignatures: ["2/4", "3/4", "4/4", "2/2", "3/2", "4/2", "3/8", "6/8", "9/8", "12/8",
       "6/4", "9/4", "4/8", "6/16", "9/16", "12/16"],
     clefs: ["treble", "alto", "bass"],
+    noteValues: VALUES_G4,
+    rests: RESTS_G4,
+    tuplets: ["triplet", "duplet"],
+    intervals: INTERVALS_G4,
+    chords: ["I", "IV", "V"],
   },
   5: {
     // To six sharps or flats.
@@ -1166,10 +1226,20 @@ const WRITTEN_SCOPE = writtenScope({
     timeSignatures: ["2/4", "3/4", "4/4", "2/2", "3/2", "4/2", "3/8", "6/8", "9/8", "12/8",
       "6/4", "9/4", "4/8", "6/16", "9/16", "12/16", "5/4", "7/8", "5/8", "7/4"],
     clefs: ["treble", "alto", "tenor", "bass"],
+    tuplets: ["triplet", "duplet", "quintuplet", "sextuplet"],
+    intervals: INTERVALS_G5,
+    chords: ["I", "II", "IV", "V"],
+    inversions: ["a", "b", "c"],
+    cadences: ["perfect", "plagal", "imperfect"],
+    cadenceKeys: ["C", "G", "D", "F"],
+    transposingKeys: ["Bb", "A", "F"],
   },
   6: {
-    majorKeys: ["C", "G", "D", "A", "E", "B", "F#", "C#", "F", "Bb", "Eb", "Ab", "Db", "Gb", "Cb"],
+    majorKeys: G6_MAJORS,
     minorKeys: ["A", "E", "B", "F#", "C#", "G#", "D#", "A#", "D", "G", "C", "F", "Bb", "Eb", "Ab"],
+    chords: ["I", "II", "III", "IV", "V", "VI", "VII"],
+    cadences: ["perfect", "plagal", "imperfect", "interrupted"],
+    cadenceKeys: G6_MAJORS,
   },
   7: {},
   8: {},
@@ -1294,6 +1364,7 @@ const api = {
   MANIFEST,
   OPEN_ENDED_ALLOWLIST,
   ENRICHMENT_FAMILIES,
+  WRITTEN_FACTS,
   WRITTEN_SCOPE,
   LISTENING,
 };

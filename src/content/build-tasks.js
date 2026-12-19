@@ -11,7 +11,7 @@ import curriculum from "../core/curriculum-manifest.js";
 import helpers from "./helpers.js";
 import notationData from "./data/notation.js";
 
-const { pick, staffBlock, aOrAn, cap, diatonicShift, keyName } = helpers;
+const { pick, pickAdded, staffBlock, aOrAn, cap, diatonicShift, keyName } = helpers;
 const { READ_RANGES, ALTO_NOTES } = notationData;
 const NOTE_POOLS = Object.assign({ alto: ALTO_NOTES }, READ_RANGES);
 const SCOPE = curriculum.WRITTEN_SCOPE;
@@ -106,8 +106,32 @@ function pickScopeKey(rng, grade) {
   return pickKeyAndMode(rng, SCOPE[grade].majorKeys, SCOPE[grade].minorKeys);
 }
 
-function buildTonicTriadQuestion(rng, keys, minorKeys = []) {
-  const { key, mode, label } = pickKeyAndMode(rng, keys, minorKeys);
+// The chord degrees and inversions (0 root position, 1 first, 2 second) a
+// grade sets, from its Roman numerals and a/b/c inversion letters.
+function scopeChords(grade) {
+  return {
+    degrees: SCOPE[grade].chords.map(M.romanDegree),
+    inversions: SCOPE[grade].inversions.map((letter) => "abc".indexOf(letter)),
+  };
+}
+
+const keyEntries = ({ majorKeys, minorKeys }) => [
+  ...majorKeys.map((key) => ({ key, mode: "major" })),
+  ...minorKeys.map((key) => ({ key, mode: "minor" })),
+];
+const GRADE_KEYS = Object.fromEntries(Object.entries(SCOPE).map(([grade, scope]) => [grade, { all: keyEntries(scope), added: keyEntries(scope.added) }]));
+// A key of the grade, weighted toward the keys the grade adds (see pickAdded).
+// `keep` narrows both lists to the keys a question can use.
+function pickGradeKey(rng, grade, keep = () => true) {
+  const { all, added } = GRADE_KEYS[grade];
+  const { key, mode } = pickAdded(rng, all.filter(keep), added.filter(keep));
+  return { key, mode, label: `${keyName(key)} ${mode}` };
+}
+
+const pickGradeMinor = (rng, grade) => pickGradeKey(rng, grade, ({ mode }) => mode === "minor").key;
+
+function buildTonicTriadQuestion(rng, grade) {
+  const { key, mode, label } = pickGradeKey(rng, grade);
   const target = M.triad(key, mode, 1);
   const start = M.chordTriad(M.spelled("C", 0, 4), "major");
   return buildQ({
@@ -123,15 +147,26 @@ function buildTonicTriadQuestion(rng, keys, minorKeys = []) {
   });
 }
 
-const BUILD_INTERVALS = [
-  [2, "major"], [3, "minor"], [3, "major"], [4, "perfect"], [5, "perfect"], [6, "major"],
-];
-// "Write the note a <quality> <number> above <root>" - root fixed, top editable,
-// spelt exactly (so E, not Fb, for a major 3rd above C).
-function buildIntervalAboveQuestion(rng, roots) {
-  const root = M.parseSpelled(pick(rng, roots), 4);
-  const [num, qual] = pick(rng, BUILD_INTERVALS);
-  return buildIntervalQ(rng, root, M.transpose(root, num, qual));
+// The scale forms a key's notes are drawn from, labelled for explanations.
+// Intervals in a minor key use the harmonic or melodic form, whose
+// descending form is the natural minor.
+const KEY_FORMS = {
+  major: [["major", "major"]],
+  minor: [["harmonicMinor", "harmonic minor"], ["melodicMinorAsc", "melodic minor (ascending)"], ["naturalMinor", "natural minor"]],
+};
+// Up to Grade 3 intervals are named above the key note.
+function intervalAboveTonic(rng, grade) {
+  const { key, mode } = pickGradeKey(rng, grade);
+  const sc = M.scale(key, pick(rng, KEY_FORMS[mode])[0]);
+  return { key, mode, low: sc[0], high: pick(rng, sc.slice(1)) };
+}
+
+// "Write the note a <quality> <number> above <tonic>" - tonic fixed, top
+// editable, spelt exactly (so E, not Fb, for a major 3rd above C).
+function buildIntervalAboveQuestion(rng, grade) {
+  const { key, mode, low, high } = intervalAboveTonic(rng, grade);
+  const q = buildIntervalQ(rng, low, high, `${keyName(key)} ${mode}`);
+  return Object.assign(q, { meta: { ...q.meta, key, mode } });
 }
 function buildIntervalQ(rng, low, high, context) {
   const iv = M.interval(low, high);
@@ -155,7 +190,7 @@ function buildIntervalQ(rng, low, high, context) {
 // "Raise the 7th to make <root> harmonic minor" - the natural minor scale is
 // shown with only its 7th degree editable.
 function buildHarmonicSeventhQuestion(rng) {
-  const root = pick(rng, SCOPE[3].minorKeys);
+  const root = pickGradeMinor(rng, 3);
   const natural = M.scale(root, "naturalMinor");
   const target = M.scale(root, "harmonicMinor");
   return buildQ({
@@ -191,8 +226,8 @@ function buildDominantSeventhQuestion(rng, keys) {
   });
 }
 
-const api = { EDITOR_RANGE, inRange, buildQ, rhythmBuildQ, buildNoteQuestion, pickKeyAndMode, pickScopeKey, buildTonicTriadQuestion,
-  buildIntervalAboveQuestion, buildIntervalQ, buildHarmonicSeventhQuestion,
+const api = { EDITOR_RANGE, inRange, buildQ, rhythmBuildQ, buildNoteQuestion, pickScopeKey, pickGradeKey, pickGradeMinor, scopeChords, KEY_FORMS, buildTonicTriadQuestion,
+  intervalAboveTonic, buildIntervalAboveQuestion, buildIntervalQ, buildHarmonicSeventhQuestion,
   buildDominantSeventhQuestion };
 
 export default api;

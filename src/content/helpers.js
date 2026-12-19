@@ -27,6 +27,14 @@ function QM(generators, select) {
 
 function pick(rng, arr) { return rng.pick(arr); }
 
+// A stage's drills mostly ask what that stage adds: this share of draws comes
+// from its `added` scope, the rest from the whole cumulative list, so earlier
+// material is still revised.
+const ADDED_SHARE = 0.5;
+function pickAdded(rng, all, added) {
+  return rng.bool(ADDED_SHARE) && added.length ? pick(rng, added) : pick(rng, all);
+}
+
 // n answer choices including the correct one plus distinct distractors.
 // Pass excludeEnharmonic: true for questions whose answer is a specific
 // note/pitch, so no two choices sound the same: F# is never a "wrong" choice
@@ -182,7 +190,7 @@ function keyWalk(rng, pitches, centre, reach) {
   };
 }
 
-const api = { Q, QM, pick, choices, tieredChoices, taggedChoices, tagsOn, poolPitch, staffBlock,
+const api = { Q, QM, pick, pickAdded, choices, tieredChoices, taggedChoices, tagsOn, poolPitch, staffBlock,
   kbBlock, a11y, keyName, aOrAn, andList: M.andList, clefWalk, cap, sigCount, sigOrder, noteList, stack, placeFrom,
   TREBLE_CHORD_FLOOR, resolving, diatonicShift, stepInKey, phrase, tieSpec, keyPitches, keyWalk };
 

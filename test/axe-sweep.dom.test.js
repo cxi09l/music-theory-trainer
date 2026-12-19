@@ -116,6 +116,31 @@ describe("axe rule sweep - returning learner", () => {
     expect(await violations()).toEqual([]);
   });
 
+  it("a mock paper: landing, questions, overview, hand-in and review", async () => {
+    const press = (re) => [...document.querySelectorAll("#main button")].find((b) => re.test(b.textContent)).click();
+    inst.router.navigate("mock");
+    expect(await violations()).toEqual([]);
+    press(/^Start the paper$/);
+    const seen = new Set();
+    while (!document.querySelector(".mock-overview")) {
+      const kind = document.querySelector(".build-panel") ? "staff" : document.querySelector(".extract-part") ? "extract" : "choice";
+      if (!seen.has(kind)) {
+        seen.add(kind);
+        if (kind !== "staff") document.querySelector(".mock-choice").click();
+        document.querySelector(".mock-flag").click();
+        expect(await violations()).toEqual([]);
+      }
+      press(/^Next →$|^Overview →$/);
+    }
+    expect([...seen].sort()).toEqual(["choice", "extract", "staff"]);
+    expect(await violations()).toEqual([]);
+    press(/^Hand in the paper$/);
+    expect(await violations()).toEqual([]);
+    press(/^Yes, hand it in$/);
+    expect(document.querySelector(".mock-review")).not.toBeNull();
+    expect(await violations()).toEqual([]);
+  });
+
   it("with an explainer open in a modal", async () => {
     inst.router.navigate("learn", writtenTopics[0].id);
     document.querySelector(".dig-deeper").click();

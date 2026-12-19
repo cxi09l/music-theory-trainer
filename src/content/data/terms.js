@@ -1,5 +1,5 @@
-/* content/data/terms.js - the performance terms and the grade that first
- * expects each.
+/* content/data/terms.js - the performance terms and the grade whose
+ * specification list first names each.
  */
 import N from "../../notation.js";
 
@@ -27,6 +27,8 @@ const TERMS = [
     note: "<i>Andante</i> plus the diminutive '-ino': 'a little andante'. Composers once disagreed whether that meant faster or slower; it is now read as slightly faster." },
   { term: "Moderato", lang: "It.", meaning: "at a moderate speed", cat: "tempo", same: "moderate", pace: 3,
     note: "'Moderate', 'restrained': the middle of the tempo range. It also qualifies other words, as in <i>Allegro moderato</i>, a restrained Allegro." },
+  { term: "Comodo (tempo comodo)", lang: "It.", meaning: "at a comfortable, easy speed", cat: "tempo", same: "moderate",
+    note: "'Convenient' or 'comfortable', from Latin <i>commodus</i>, the root of English 'commodious': a relaxed pace, neither pushed nor dragged." },
   { term: "Allegretto", lang: "It.", meaning: "fairly quick, slower than allegro", cat: "tempo", pace: 4,
     note: "<i>Allegro</i> plus the diminutive '-etto': 'a little allegro', so quick but lighter and slower than Allegro." },
   { term: "Allegro", lang: "It.", meaning: "quick and cheerful", cat: "tempo", same: ["fast", "cheerful"], pace: 5,
@@ -58,6 +60,12 @@ const TERMS = [
     note: "<i>Meno</i> 'less' plus <i>mosso</i> 'moved': a new, slower speed at once, not a gradual slowing." },
   { term: "Più mosso", lang: "It.", meaning: "more movement, faster", cat: "tempochange",
     note: "<i>Più</i> 'more' plus <i>mosso</i> 'moved': a new, faster speed at once, unlike the gradual <i>accelerando</i>." },
+  { term: "Come prima", lang: "It.", meaning: "as at first", cat: "tempochange", same: "return",
+    note: "<i>Come</i> 'as' plus <i>prima</i> 'first': go back to the way the music went at the start, usually its speed." },
+  { term: "Alla breve", lang: "It.", meaning: "with a minim beat, two in a bar", cat: "tempochange",
+    note: "Literally 'by the breve': count in minims rather than crotchets, so the music moves in two. Written as a C with a vertical stroke through it, which stands for 2/2." },
+  { term: "Ad libitum (ad lib.)", lang: "Lat.", meaning: "freely, at the performer's choice", cat: "tempochange",
+    note: "Latin for 'at pleasure': the speed, or even whether to play a passage at all, is left to the performer." },
   // Dynamics.
   { term: "pp (pianissimo)", glyph: "pianissimo", lang: "It.", meaning: "very quiet", cat: "dynamics", loud: 1,
     note: "<i>Piano</i> with the superlative '-issimo': 'most quiet'." },
@@ -75,7 +83,7 @@ const TERMS = [
     note: "'Growing', the root of 'crescent', the growing moon. In music it is the growing, not the climax it leads to. An opening hairpin (&lt;) says the same." },
   { term: "Diminuendo (dim.)", glyph: "diminuendo hairpin", lang: "It.", meaning: "gradually getting quieter", cat: "dynamics", same: "quieter",
     note: "'Diminishing'. <i>Decrescendo</i> means the same, and a closing hairpin (&gt;) shows it as a sign." },
-  { term: "sfz (sforzando)", glyph: "sforzando", lang: "It.", meaning: "a sudden strong accent", cat: "dynamics",
+  { term: "sfz (sforzando)", glyph: "sforzando", lang: "It.", meaning: "a sudden strong accent", cat: "dynamics", same: "accent",
     note: "'Forcing': one note or chord is forced out, then the music returns to its surrounding level." },
   { term: "fp (fortepiano)", glyph: "fortepiano", lang: "It.", meaning: "loud, then immediately quiet", cat: "dynamics",
     note: "<i>Forte</i> then <i>piano</i> in one breath: strike loud and drop at once, unlike a gradual <i>diminuendo</i>." },
@@ -87,6 +95,10 @@ const TERMS = [
     note: "'Extinguishing' or 'damping', as a flame is put out: tone and speed both fade." },
   { term: "Perdendosi", lang: "It.", meaning: "fading away to nothing", cat: "dynamics", same: "quieter",
     note: "'Losing itself': the sound fades until it is lost." },
+  { term: "A niente", lang: "It.", meaning: "to nothing, into silence", cat: "dynamics", same: "quieter",
+    note: "'To nothing': usually after a hairpin, as in <i>dim. a niente</i>, the sound shrinks until none is left." },
+  { term: "rfz (rinforzando)", lang: "It.", meaning: "reinforced, a sudden stress", cat: "dynamics", same: "accent",
+    note: "'Reinforcing': a sudden boost of tone on a note or short group, also written <i>rf</i> or <i>rinf.</i>" },
   // Articulation & touch.
   { term: "Legato", lang: "It.", meaning: "smoothly, notes connected", cat: "articulation",
     note: "'Bound' or 'tied together' (<i>legare</i>, to bind, as in 'ligament'): each note joins the next with no gap." },
@@ -98,14 +110,37 @@ const TERMS = [
     note: "'Held' (<i>tenere</i>, to hold): give the note its whole length, often with slight weight. Written as a short line." },
   { term: "Marcato", glyph: "marcato", lang: "It.", meaning: "marked and accented", cat: "articulation",
     note: "'Marked': every note stands out. As a sign (^) it is a stronger accent than &gt;." },
-  { term: "Pizzicato (pizz.)", lang: "It.", meaning: "plucked (strings)", cat: "articulation",
+  // Instrumental directions: how to work the instrument itself.
+  { term: "Pizzicato (pizz.)", lang: "It.", meaning: "plucked (strings)", cat: "technique",
     note: "'Pinched' (<i>pizzicare</i>, to pinch): string players pluck with a finger instead of bowing. <i>Arco</i> cancels it." },
-  { term: "Arco", lang: "It.", meaning: "with the bow (strings)", cat: "articulation",
+  { term: "Arco", lang: "It.", meaning: "with the bow (strings)", cat: "technique",
     note: "Literally 'bow', the same word as an archer's bow and an architectural arch: it cancels <i>pizzicato</i>." },
+  { term: "Con sordino (con sord.)", lang: "It.", meaning: "with the mute", cat: "technique", same: "muted",
+    note: "<i>Sordino</i> is a mute, from <i>sordo</i>, 'deaf' or 'muffled'. A string player clips it onto the bridge, a brass player pushes it into the bell; either way the tone turns veiled and distant. A section all muting is told <i>con sordini</i>." },
+  { term: "Senza sordino (senza sord.)", lang: "It.", meaning: "without the mute", cat: "technique", same: "unmuted",
+    note: "Take the mute off again: the full, open tone comes back. Also written <i>senza sordini</i> for a whole section." },
+  { term: "Avec sourdines", lang: "Fr.", meaning: "with mutes", cat: "technique", same: "muted",
+    note: "The French way of saying <i>con sordini</i>: <i>sourdine</i> comes from the same Latin root, <i>surdus</i>, 'deaf'. A single player reads <i>avec sourdine</i>." },
+  { term: "Sans sourdines", lang: "Fr.", meaning: "without mutes", cat: "technique", same: "unmuted",
+    note: "French for <i>senza sordini</i>: take the mutes off. <i>Sans</i> is the French <i>senza</i>." },
+  { term: "Sul G", lang: "It.", meaning: "play on the G string", cat: "technique",
+    note: "'On the G': a violinist keeps to the lowest string, climbing up it instead of crossing to the next, for a darker and warmer tone. <i>Sul D</i>, <i>sul A</i> and <i>sul C</i> name the other strings the same way." },
+  { term: "Una corda", lang: "It.", meaning: "with the soft pedal (piano)", cat: "technique",
+    note: "'One string'. The left pedal of a grand piano slides the hammers sideways, so each strikes fewer of the strings tuned to its note and the tone turns soft and veiled." },
+  { term: "Tre corde", lang: "It.", meaning: "release the soft pedal (piano)", cat: "technique",
+    note: "'Three strings': let the left pedal up so the hammers strike every string of each note again. <i>Tutte le corde</i>, 'all the strings', means the same." },
+  { term: "Con pedale", lang: "It.", meaning: "with the sustaining pedal (piano)", cat: "technique",
+    note: "Use the right pedal, leaving the exact changes to the player where the composer has not marked each one with <i>Ped.</i> and a release." },
+  { term: "Senza pedale", lang: "It.", meaning: "without the sustaining pedal (piano)", cat: "technique",
+    note: "Keep the right pedal up, so every note stops as its key rises: a dry, clear sound with no blurring between harmonies." },
+  { term: "Mano sinistra (m.s.)", lang: "It.", meaning: "with the left hand", cat: "technique",
+    note: "<i>Sinistra</i> is Latin and Italian for 'left'. Keyboard music marks it where a note on the upper stave is meant for the left hand, often when the hands cross." },
+  { term: "Mano destra (m.d.)", lang: "It.", meaning: "with the right hand", cat: "technique",
+    note: "<i>Destra</i>, 'right', shares its root with English 'dexterity'. French scores use the same letters, for <i>main droite</i>." },
   // Expression & mood.
   { term: "Dolce", lang: "It.", meaning: "sweetly", cat: "expression", same: "sweet",
     note: "'Sweet', the root of 'dulcet': a soft, gentle tone rather than a speed or a volume." },
-  { term: "Cantabile", lang: "It.", meaning: "in a singing style", cat: "expression",
+  { term: "Cantabile", lang: "It.", meaning: "in a singing style", cat: "expression", same: "singing",
     note: "From <i>cantare</i>, to sing: shape the line as a singer would, smoothly and with the melody to the fore." },
   { term: "Espressivo (espress.)", lang: "It.", meaning: "expressively", cat: "expression", same: "expressive",
     note: "'Expressive': play with feeling, letting the line speak more than it would plainly." },
@@ -121,7 +156,7 @@ const TERMS = [
     note: "'Tranquil': calm and unhurried." },
   { term: "Agitato", lang: "It.", meaning: "agitated and restless", cat: "expression",
     note: "'Agitated' or 'stirred up': restless and urgent." },
-  { term: "Giocoso", lang: "It.", meaning: "playfully", cat: "expression",
+  { term: "Giocoso", lang: "It.", meaning: "playfully", cat: "expression", same: "playful",
     note: "From <i>gioco</i>, game, the same root as 'jocular' and 'joke'." },
   { term: "Sotto voce", lang: "It.", meaning: "in an undertone, hushed", cat: "expression",
     note: "Literally 'under the voice': hushed, as if spoken aside." },
@@ -129,6 +164,52 @@ const TERMS = [
     note: "'Sustained' (<i>sostenere</i>, to sustain): hold the tone, often with a slight holding back of speed." },
   { term: "Simile (sim.)", lang: "It.", meaning: "continue in the same manner", cat: "expression",
     note: "'Similar': carry on the articulation or pedalling just marked, so it need not be written on every note." },
+  { term: "Alla marcia", lang: "It.", meaning: "in the style of a march", cat: "expression",
+    note: "<i>Marcia</i> is 'march': a firm, square tread with a steady beat, the step of soldiers rather than dancers." },
+  { term: "Animato", lang: "It.", meaning: "animated, full of life", cat: "expression", same: "lively",
+    note: "'Brought to life', the Italian original of French <i>animé</i>: play with spirit, and the speed often lifts a little too." },
+  { term: "Con forza", lang: "It.", meaning: "with force", cat: "expression", same: "vigour",
+    note: "<i>Forza</i> is force or strength, as in the title of Verdi's opera <i>La forza del destino</i>, 'the force of destiny'." },
+  { term: "Energico", lang: "It.", meaning: "energetically", cat: "expression", same: "vigour",
+    note: "'Energetic', from the same Greek root as English 'energy': vigorous and full of drive." },
+  { term: "Leggiero", lang: "It.", meaning: "lightly", cat: "expression",
+    note: "'Light', a cousin of French <i>léger</i>: a nimble touch with no weight on the notes." },
+  { term: "Pesante", lang: "It.", meaning: "heavily", cat: "expression",
+    note: "From <i>pesare</i>, to weigh: every note carries weight, the opposite of <i>leggiero</i>." },
+  { term: "Risoluto", lang: "It.", meaning: "boldly, with resolve", cat: "expression", same: "firm",
+    note: "'Resolute': firm and determined, with no hesitation." },
+  { term: "Scherzando", lang: "It.", meaning: "playfully, jokingly", cat: "expression", same: "playful",
+    note: "From <i>scherzare</i>, to joke, the root of the <i>scherzo</i>, the quick, light movement that took the minuet's place in many symphonies." },
+  { term: "Semplice", lang: "It.", meaning: "simply, plainly", cat: "expression",
+    note: "'Simple': play without added display or exaggerated expression." },
+  { term: "Triste (tristamente)", lang: "It.", meaning: "sad, sadly", cat: "expression", same: "sad",
+    note: "From Latin <i>tristis</i>, 'sad'. <i>Triste</i> is the adjective and <i>tristamente</i> the adverb." },
+  { term: "Affettuoso", lang: "It.", meaning: "tenderly, with warmth", cat: "expression", same: "tender",
+    note: "From <i>affetto</i>, feeling or affection: warm and loving." },
+  { term: "Amabile", lang: "It.", meaning: "amiably, lovingly", cat: "expression", same: "tender",
+    note: "'Lovable', from <i>amare</i>, to love, the root shared with English 'amiable': gentle and pleasant." },
+  { term: "Appassionato", lang: "It.", meaning: "passionately", cat: "expression",
+    note: "'Impassioned': with strong, urgent feeling, as in the nickname of Beethoven's Piano Sonata Op. 57, the <i>Appassionata</i>." },
+  { term: "Deciso", lang: "It.", meaning: "decisively, firmly", cat: "expression", same: "firm",
+    note: "'Decided': every note placed with certainty and conviction." },
+  { term: "Mesto", lang: "It.", meaning: "sadly, mournfully", cat: "expression", same: "sad",
+    note: "From Latin <i>maestus</i>, 'mournful': a grieving, downcast mood." },
+  { term: "Misterioso", lang: "It.", meaning: "mysteriously", cat: "expression",
+    note: "'Mysterious': hushed and veiled, as if something is being kept hidden." },
+  { term: "Ritmico", lang: "It.", meaning: "rhythmically", cat: "expression",
+    note: "'Rhythmic': keep the rhythm crisp and the pulse strongly felt." },
+  { term: "Cantando", lang: "It.", meaning: "singing", cat: "expression", same: "singing",
+    note: "The present participle of <i>cantare</i>, 'singing': close to <i>cantabile</i>, 'singable', and asking for the same smooth, vocal line." },
+  { term: "Con dolore", lang: "It.", meaning: "with sorrow", cat: "expression", same: "sad",
+    note: "<i>Dolore</i> is pain or grief, from Latin <i>dolor</i>, the root of English 'dolorous'." },
+  { term: "Doloroso", lang: "It.", meaning: "sorrowfully", cat: "expression", same: "sad",
+    note: "The adjective from <i>dolore</i>, grief: aching and sorrowful. The same root names the <i>Via Dolorosa</i>, the 'way of sorrows' in Jerusalem." },
+  { term: "Con spirito", lang: "It.", meaning: "with spirit", cat: "expression", same: "vigour",
+    note: "<i>Spirito</i> is spirit or liveliness: play with life and energy, close in sense to <i>con brio</i>." },
+  { term: "Largamente", lang: "It.", meaning: "broadly", cat: "expression", same: "broad",
+    note: "The adverb from <i>largo</i>: broad and spacious, with a full tone, though not always slower." },
+  { term: "Sonoro", lang: "It.", meaning: "resonant, with a full tone", cat: "expression",
+    note: "'Sonorous', from Latin <i>sonus</i>, sound: let the tone ring out rich and full." },
   // Navigation / structure.
   { term: "Da capo (D.C.)", glyph: "da capo", lang: "It.", meaning: "from the beginning", cat: "navigation",
     note: "Literally 'from the head': go back to the top of the piece, often <i>al Fine</i>, as far as <i>Fine</i>." },
@@ -136,6 +217,8 @@ const TERMS = [
     note: `'From the sign': go back to the ${N.glyph("segno")} sign, not to the beginning.` },
   { term: "Fine", lang: "It.", meaning: "the end", cat: "navigation",
     note: "'End', as in 'finish': after a D.C. or D.S., stop here." },
+  { term: "Attacca", lang: "It.", meaning: "go straight on to the next section", cat: "navigation",
+    note: "'Attach' or 'attack': begin the next movement at once, with no break between." },
   { term: "Coda", glyph: "coda", lang: "It.", meaning: "a closing section", cat: "navigation",
     note: "Literally 'tail': a section added after the main structure to round the piece off." },
   { term: "Fermata (pause)", glyph: "fermata", lang: "It.", meaning: "hold the note or rest longer than written", cat: "navigation",
@@ -143,27 +226,33 @@ const TERMS = [
   { term: "Tacet", lang: "Lat.", meaning: "silent, do not play", cat: "navigation",
     note: "Latin for 'it is silent': the part rests for a whole movement or section." },
   // Qualifying words, which modify the terms around them.
-  { term: "Molto", lang: "It.", meaning: "very, much", cat: "qualifier", same: "very", lvl: 1,
+  { term: "Molto", lang: "It.", meaning: "very, much", cat: "qualifier", same: "very",
     note: "As in <i>molto rit.</i>, 'much slower'. Related to Latin <i>multus</i>, 'many', as in 'multiply'." },
-  { term: "Poco", lang: "It.", meaning: "a little", cat: "qualifier", same: "little", lvl: 1,
+  { term: "Poco", lang: "It.", meaning: "a little", cat: "qualifier", same: "little",
     note: "As in <i>poco rit.</i>, 'slightly slower'. <i>Poco a poco</i> means 'little by little'." },
-  { term: "Con", lang: "It.", meaning: "with", cat: "qualifier", same: "with", lvl: 2,
+  { term: "Con", lang: "It.", meaning: "with", cat: "qualifier", same: "with",
     note: "As in <i>con moto</i>, 'with movement'. It often combines with the article: <i>col</i>, <i>colla</i>." },
-  { term: "Senza", lang: "It.", meaning: "without", cat: "qualifier", same: "without", lvl: 2,
+  { term: "Senza", lang: "It.", meaning: "without", cat: "qualifier", same: "without",
     note: "As in <i>senza rit.</i>, 'without slowing'. The opposite of <i>con</i>." },
-  { term: "Più", lang: "It.", meaning: "more", cat: "qualifier", same: "more", lvl: 2,
+  { term: "E (ed)", lang: "It.", meaning: "and", cat: "qualifier", same: "and",
+    note: "As in <i>lento e tranquillo</i>. Before a vowel it becomes <i>ed</i>: <i>calmo ed espressivo</i>." },
+  { term: "Più", lang: "It.", meaning: "more", cat: "qualifier", same: "more",
     note: "As in <i>più forte</i>, 'louder'. Latin <i>plus</i>, the same root as French <i>plus</i>." },
-  { term: "Meno", lang: "It.", meaning: "less", cat: "qualifier", same: "less", lvl: 2,
+  { term: "Meno", lang: "It.", meaning: "less", cat: "qualifier", same: "less",
     note: "As in <i>meno mosso</i>, 'less movement', slower. Latin <i>minus</i>." },
-  { term: "Sempre", lang: "It.", meaning: "always", cat: "qualifier", same: "always", lvl: 2,
+  { term: "Sempre", lang: "It.", meaning: "always", cat: "qualifier", same: "always",
     note: "As in <i>sempre legato</i>, 'smooth throughout': the instruction lasts until something cancels it." },
-  { term: "Ma non troppo", lang: "It.", meaning: "but not too much", cat: "qualifier", lvl: 2,
+  { term: "Ben", lang: "It.", meaning: "well", cat: "qualifier",
+    note: "Short for <i>bene</i>, as in <i>ben marcato</i>, clearly marked, or <i>ben legato</i>, well joined." },
+  { term: "Prima (primo)", lang: "It.", meaning: "first", cat: "qualifier",
+    note: "<i>Prima volta</i> is the first-time bar, and <i>primo</i> is the upper part in a piano duet, the <i>secondo</i> the lower." },
+  { term: "Ma non troppo", lang: "It.", meaning: "but not too much", cat: "qualifier",
     note: "<i>Ma</i> 'but', <i>non</i> 'not', <i>troppo</i> 'too much': <i>Allegro ma non troppo</i> is quick, but not too quick." },
-  { term: "Subito", lang: "It.", meaning: "suddenly, at once", cat: "qualifier", lvl: 3,
+  { term: "Subito", lang: "It.", meaning: "suddenly, at once", cat: "qualifier",
     note: "As in <i>subito p</i>, quiet at once with no diminuendo. Related to English 'sudden'." },
-  { term: "Assai", lang: "It.", meaning: "very", cat: "qualifier", same: "very", lvl: 3,
+  { term: "Assai", lang: "It.", meaning: "very", cat: "qualifier", same: "very",
     note: "As in <i>Allegro assai</i>, very quick. Related to French <i>assez</i>, which instead means 'rather' or 'enough'." },
-  { term: "Quasi", lang: "It.", meaning: "as if, almost", cat: "qualifier", lvl: 3,
+  { term: "Quasi", lang: "It.", meaning: "as if, almost", cat: "qualifier",
     note: "As in <i>quasi recitativo</i>, 'like a recitative'. The same Latin word English borrowed in 'quasi-'." },
   // French.
   { term: "Lent", lang: "Fr.", meaning: "slow", cat: "tempo", same: "slow",
@@ -231,7 +320,7 @@ const TERMS = [
     note: "From <i>Kraft</i>, 'strength' (as in English 'craft', once meaning power)." },
   { term: "Fröhlich", lang: "Ger.", meaning: "cheerful, joyful", cat: "expression", same: "cheerful",
     note: "'Happy', from <i>froh</i>, glad: the mood that Italian <i>allegro</i> originally named." },
-  { term: "Traurig", lang: "Ger.", meaning: "sad", cat: "expression",
+  { term: "Traurig", lang: "Ger.", meaning: "sad", cat: "expression", same: "sad",
     note: "From <i>Trauer</i>, 'grief' or 'mourning'." },
   { term: "Mit Ausdruck", lang: "Ger.", meaning: "with expression", cat: "expression", same: "expressive",
     note: "<i>Ausdruck</i> is literally 'pressing out', the same image as English 'ex-press'." },
@@ -254,25 +343,41 @@ const TERMS = [
   { term: "Immer", lang: "Ger.", meaning: "always", cat: "qualifier", same: "always",
     note: "The German <i>sempre</i>." },
 ];
-// Roughly which grade first expects each term, so lower grades drill a smaller,
-// gentler vocabulary and each grade widens it. Italian terms not listed here
-// are Grade 5, French terms Grade 4 and German terms Grade 5, unless the entry
-// sets its own `lvl`.
-const TERM_LEVEL = {
-  1: ["Adagio", "Andante", "Moderato", "Allegro", "Lento", "Largo", "Ritardando (rit.)", "Rallentando (rall.)", "Accelerando (accel.)", "A tempo", "p (piano)", "f (forte)", "mf (mezzo-forte)", "mp (mezzo-piano)", "Crescendo (cresc.)", "Diminuendo (dim.)", "Legato", "Staccato", "Dolce"],
-  2: ["Grave", "Vivace", "Presto", "Allegretto", "pp (pianissimo)", "ff (fortissimo)", "Cantabile", "Tenuto (ten.)", "Da capo (D.C.)", "Dal segno (D.S.)", "Fine", "Coda", "Fermata (pause)", "Marcato", "Espressivo (espress.)", "Con moto", "Maestoso", "Più mosso", "Meno mosso", "Sostenuto", "Ritenuto (riten.)", "Simile (sim.)"],
-  3: ["Prestissimo", "Larghetto", "Andantino", "sfz (sforzando)", "fp (fortepiano)", "Allargando", "Stringendo", "Rubato", "Grazioso", "Con brio", "Tranquillo", "Agitato", "Pizzicato (pizz.)", "Arco", "Staccatissimo", "Giocoso", "Calando", "Morendo", "Sotto voce"],
-  4: ["Smorzando (smorz.)", "Perdendosi", "Tacet"],
+// The grade whose specification list first names each term. Grades 1-5 are
+// the Terms lists, with Tenuto, Staccatissimo and the pause from the Signs
+// lists and the words of the Grade 4 and 5 instrumental directions.
+// Grades 6-8 are listed for reference only: no drill reaches past Grade 5.
+// UNLISTED terms appear in no grade's list, so no grade asks them.
+const TERM_GRADES = {
+  1: ["Adagio", "Andante", "Moderato", "Allegretto", "Allegro", "Accelerando (accel.)", "Ritardando (rit.)",
+    "Rallentando (rall.)", "A tempo", "pp (pianissimo)", "p (piano)", "mp (mezzo-piano)", "mf (mezzo-forte)",
+    "f (forte)", "ff (fortissimo)", "Crescendo (cresc.)", "Diminuendo (dim.)", "Legato", "Staccato", "Dolce",
+    "Cantabile", "Da capo (D.C.)", "Fine", "Fermata (pause)"],
+  2: ["Grave", "Largo", "Lento", "Vivace", "Presto", "Ritenuto (riten.)", "Allargando", "Meno mosso", "Più mosso",
+    "fp (fortepiano)", "Staccatissimo", "Tenuto (ten.)", "Espressivo (espress.)", "Grazioso", "Con moto",
+    "Alla marcia", "Dal segno (D.S.)", "Molto", "Poco", "Con", "Senza", "Più", "Meno", "Ma non troppo", "E (ed)"],
+  3: ["Andantino", "Prestissimo", "sfz (sforzando)", "Marcato", "Maestoso", "Sostenuto", "Simile (sim.)",
+    "Tranquillo", "Agitato", "Giocoso", "Animato", "Con forza", "Energico", "Leggiero", "Pesante", "Risoluto",
+    "Scherzando", "Semplice", "Triste (tristamente)", "Sempre", "Subito", "Ben", "Prima (primo)"],
+  4: ["Larghetto", "Comodo (tempo comodo)", "Stringendo", "Rubato", "Come prima", "Alla breve", "Pizzicato (pizz.)",
+    "Arco", "Con brio", "Affettuoso", "Amabile", "Appassionato", "Deciso", "Mesto", "Misterioso", "Ritmico", "Assai",
+    "Lent", "Modéré", "Vite", "Animé", "Retenu", "Douce", "Con sordino (con sord.)", "Senza sordino (senza sord.)",
+    "Avec sourdines", "Sans sourdines", "Sul G"],
+  5: ["Morendo", "Smorzando (smorz.)", "Perdendosi", "A niente", "rfz (rinforzando)", "Ad libitum (ad lib.)",
+    "Sotto voce", "Cantando", "Con dolore", "Doloroso", "Con spirito", "Largamente", "Sonoro", "Attacca", "Quasi",
+    "Langsam", "Mässig", "Schnell", "Lebhaft", "Ruhig", "Traurig", "Una corda", "Tre corde", "Con pedale",
+    "Senza pedale", "Mano sinistra (m.s.)", "Mano destra (m.d.)"],
+  6: ["Calando", "Très", "Un peu", "Avec", "Sans", "Et", "Plus", "Mit Ausdruck", "Sehr", "Etwas", "Mit", "Ohne",
+    "Und", "Nicht"],
+  7: ["Vif", "Cédez", "Mouvement (mouvt)", "Assez", "Mais", "Moins", "Zart", "Süss", "Fröhlich", "Aber"],
+  8: ["En pressant", "En dehors", "Bewegt", "Breit", "Wenig", "Immer"],
 };
-const LANG_LEVEL = { "Fr.": 4, "Ger.": 5 };
-TERMS.forEach((t) => {
-  if (t.lvl) return;
-  const lvl = [1, 2, 3, 4].find((l) => TERM_LEVEL[l].indexOf(t.term) !== -1);
-  t.lvl = lvl || LANG_LEVEL[t.lang] || 5;
-});
+const UNLISTED = ["Coda", "Tacet", "En retenant", "Kräftig"];
+const gradeOf = new Map(Object.entries(TERM_GRADES).flatMap(([g, list]) => list.map((term) => [term, +g])));
+TERMS.forEach((t) => { t.lvl = gradeOf.get(t.term) ?? Infinity; });
 
 const LANG_NAME = { "It.": "Italian", "Fr.": "French", "Ger.": "German", "Lat.": "Latin" };
 
-const api = { TERMS, LANG_NAME };
+const api = { TERMS, TERM_GRADES, UNLISTED, LANG_NAME };
 
 export default api;

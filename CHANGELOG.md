@@ -18,17 +18,87 @@
   fresh phrase, and real music. Interval, chord and sight-singing questions
   stay as composed exercises, as in the exam.
 
-- Mock papers for Grades 1-5, opened from Home. A paper takes two questions
-  from each section of the grade (rhythm, pitch, keys, intervals, chords,
-  terms and signs), mixing staff-writing and choice questions, and ends with
-  a set of questions on one printed extract. Choose a time limit or none.
-  Answers are chosen, then handed in, with no marking and no going back
-  until the paper is handed in, at the end, early, or when time runs out.
-  The review gives the mark overall and by section, every answer with its
-  explanation, and a link to the lesson and practice for each lost mark.
-  A reload carries on at the next question, and past papers can be
-  reviewed or sat again. Mock results are stored on their own and never
-  count as practice.
+- More drills lean toward what their grade adds. Writing key signatures,
+  rewriting a melody in another clef, the Grade 3 minor-scale drills and the
+  Grade 2 dotted-value sums take at least half their keys or values from the
+  grade's new material. A test lists every Grade 1-5 drill that draws keys,
+  metres, intervals or note values, and records why the rest (bar lines and
+  beaming set only in a grade's new metres, tuplets and melodies in a fixed
+  metre, ornaments, extract sets) do not.
+- The question on which instrument could play a phrase at pitch also
+  considers the viola, cello, clarinet and horn, with their usual ranges.
+
+- The instrumental directions are taught at their grades. Grade 4 adds up
+  bow and down bow, con and senza sordino, avec and sans sourdines and sul G;
+  Grade 5 adds una corda, tre corde, con and senza pedale, m.s., m.d. and the
+  spread chord. Grade 1 gains the metronome mark and common time, and Grade 2
+  semi-staccato, the alla breve sign and the multiple-bar rest, each drawn on
+  the staff. Grade 4 gains the bass drum and cymbals and asks which
+  percussion has definite pitch. Grade 5 adds the harp, piccolo, cor anglais,
+  piano and the rest of its percussion list, the mezzo-soprano and baritone
+  voices, and questions on two-stave parts, transposing instruments and
+  definite or indefinite pitch.
+- Grades 1-5 written questions keep to each grade's specified content. The
+  scope table now records each grade's note values, rests, tuplets, interval
+  numbers and named intervals, chords, inversions, cadences and transposing
+  instruments as well as its keys, metres and clefs, and the drills draw
+  their answers and wrong choices from it: Grade 3 offers only the intervals
+  found above a key note, Grade 1 only the key signatures it sets, and no
+  grade meets a value, key or interval from a later one. Drills lean toward
+  what their grade adds, so at least half of a Grade 5 interval drill is
+  compound or chromatic intervals from any key note, and half of a key drill
+  uses the grade's new keys. Rhythm sums stay at the paper's scale (a breve
+  in crotchets, a double-dotted crotchet in semiquavers), Grade 3 interval
+  writing starts from the key note, and Grade 5 drops the septuplet, which it
+  does not set. Extract sets ask about and offer only the note values, rests
+  and intervals their grade sets, and Grade 5 beaming covers the grade's
+  settled metres as well as 5/8 and 7/8.
+
+- Extract question sets now follow the music-in-context section grade by
+  grade: five parts at Grades 1-3 and ten at Grades 4 and 5, one per mark.
+  Parts mix four forms, in the proportions the sample papers use: a
+  statement about the extract to mark true or false, a sentence to complete,
+  one answer to choose, and a number to find (how many times a note or a
+  note value occurs, which bar holds a sign, how many quavers a note is
+  worth, how often the melody moves by a given interval). Grade 4 sets are
+  on a melody or an instrumental passage; Grade 5 sets on a passage or a
+  short piano piece on two staves, with questions on which hand plays a
+  note, the interval between the hands and which instrument could play a
+  phrase at the same pitch. A set never asks two parts about one thing, and
+  every key, metre, interval, term and sign it uses stays within the grade.
+  Fixed: a Grade 2 key question could offer a relative minor from beyond the
+  grade's keys.
+
+- Terms and signs sit at the grade whose specification list first names
+  them, so each grade asks exactly its own list and those before it. Grade 1
+  gains allegretto, cantabile, da capo, fine, pp, ff and the pause, and hands
+  largo, lento, molto and poco to Grade 2. Grade 3 hands stringendo, rubato,
+  con brio and larghetto to Grade 4, and morendo, sotto voce and quasi to
+  Grade 5. Staccatissimo, the strong accent and 8va move to Grade 2, and the
+  pedal marking to Grade 5. Terms the lists name but the app lacked are added
+  (for example alla marcia, pesante, scherzando, mesto, attacca and sonoro).
+  French and German words from later grades' lists, and a few from none, stay
+  in the Reference tab without being asked. Each grade's terms lesson lists
+  exactly what its questions draw on, and the Grade 5 ornament drill only
+  asks for the sign that replaces a written-out ornament.
+- Mock papers for Grades 1-5, opened from Home, set out and marked like the
+  online exam. A paper follows the grade's blueprint from the specification:
+  seven sections with the exam's titles and marks, a question for every 5
+  marks of a section (a section with few objectives asks more than one
+  question from some), staff-writing and choice mixed, and a set of questions
+  on one printed extract for music in context. No topic is shared between
+  sections or with the extract's parts, and no question appears twice. It is
+  timed to the exam's limit, 1 hour 30 minutes at Grades 1-3 and 2 hours at
+  Grades 4-5, with a countdown on every screen, or can be sat untimed. Move
+  back and forth, change any answer (each extract part on its own), flag
+  questions, and use the overview of answered, blank and flagged questions to
+  jump around and to hand in, after a confirmation. Nothing is marked until
+  then. Each section scores its share of the section's real marks, so the
+  result is out of 75 with its band (Distinction, Merit, Pass, Below Pass) and
+  marks by section. The review gives every answer with its explanation and a
+  link to the lesson and practice for each lost mark. A reload carries on with
+  the answers, flags and place, and past papers can be reviewed or sat again.
+  Mock results are stored on their own and never count as practice.
 - Each of Grades 1-5 has a new topic of question sets on one printed
   extract: a melody at Grades 1-3, a passage for a named orchestral
   instrument at Grades 4 and 5. A set asks five questions in turn, read off

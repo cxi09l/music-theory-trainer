@@ -10,7 +10,7 @@ import curriculum from "../../core/curriculum-manifest.js";
 import helpers from "../helpers.js";
 import timeSignaturesData from "../data/time-signatures.js";
 
-const { pick, choices, tieredChoices, taggedChoices, tagsOn, staffBlock, a11y } = helpers;
+const { pick, pickAdded, choices, tieredChoices, taggedChoices, tagsOn, staffBlock, a11y } = helpers;
 const { TIMES } = timeSignaturesData;
 const SCOPE = curriculum.WRITTEN_SCOPE;
 
@@ -20,15 +20,16 @@ const VALUE_PAIRS = [
   ["semibreve", "crotchets", 4], ["minim", "quavers", 4], ["crotchet", "semiquavers", 4], ["semibreve", "quavers", 8],
 ];
 // The shorter end of the tree (demisemiquaver) and the longer (breve), used by
-// the grades that introduce them.
+// the grades that introduce them. Counts stop at 16: the written paper asks
+// how many crotchets make a breve, not how many semiquavers.
 const VALUE_PAIRS_DEMI = [
-  ["semiquaver", "demisemiquavers", 2], ["quaver", "demisemiquavers", 4],
-  ["crotchet", "demisemiquavers", 8], ["minim", "demisemiquavers", 16], ["semibreve", "demisemiquavers", 32],
+  ["semiquaver", "demisemiquavers", 2], ["dotted semiquaver", "demisemiquavers", 3], ["quaver", "demisemiquavers", 4],
+  ["dotted quaver", "demisemiquavers", 6], ["crotchet", "demisemiquavers", 8], ["minim", "demisemiquavers", 16],
 ];
 const VALUE_PAIRS_BREVE = [
   ["breve", "semibreves", 2], ["breve", "minims", 4], ["breve", "crotchets", 8], ["breve", "quavers", 16],
-  ["breve", "semiquavers", 32],
 ];
+const COUNTS = ["1", "2", "3", "4", "6", "8", "12", "16"];
 // Asked both ways round: how many short notes fill a long one, and which long
 // note a run of short ones adds up to. Wrong names come from the same pairs,
 // so no grade meets a value it has not learned.
@@ -60,9 +61,8 @@ function noteValueQuestion(rng, pairs) {
       meta: { type: "noteValue", ask: "long" },
     };
   }
-  const counts = ["1", "2", "3", "4", "6", "8", "16", "32"];
   const { choices: list, distractors } = taggedChoices(rng, String(n),
-    [String(n * 2), String(n / 2)].filter((c) => counts.includes(c)).map((c) => [c, "value-halving"]), counts);
+    [String(n * 2), String(n / 2)].filter((c) => COUNTS.includes(c)).map((c) => [c, "value-halving"]), COUNTS);
   return {
     prompt: `How many <b>${N.glyphBeside(smallSingular)}${small}</b> fit in a <b>${N.glyphBeside(big)}${big}</b>?`,
     a11yText: `How many ${small} fit in a ${big}?`,
@@ -72,17 +72,11 @@ function noteValueQuestion(rng, pairs) {
     meta: { type: "noteValue", ask: "count", n, big, small, distractors },
   };
 }
-const timesIn = (sigs) => TIMES.filter((t) => sigs.includes(t.sig));
-const G3_TIMES = timesIn(SCOPE[3].timeSignatures);
-const G4_TIMES = timesIn(SCOPE[4].timeSignatures);
-const G4_NEW_TIMES = timesIn(SCOPE[4].added.timeSignatures);
 const TIME_CATS = ["simple duple", "simple triple", "simple quadruple", "compound duple", "compound triple", "compound quadruple"];
-// Grade 4 adds the crotchet- and semiquaver-beat metres; its drill leans on
-// those so the earlier ones do not swamp them.
+const pickGradeTime = (rng, grade) => pickAdded(rng, SCOPE[grade].timeSignatures, SCOPE[grade].added.timeSignatures);
 function timeClassifyQuestion(rng, grade = 3) {
-  let pool = G3_TIMES;
-  if (grade >= 4) pool = rng.bool(0.7) ? G4_NEW_TIMES : G4_TIMES;
-  const t = pick(rng, pool);
+  const sig = pickGradeTime(rng, grade);
+  const t = TIMES.find((x) => x.sig === sig);
   const [kind, count] = t.cat.split(" ");
   const top = Number(t.sig.split("/")[0]);
   const tagged = [];
@@ -99,13 +93,15 @@ function timeClassifyQuestion(rng, grade = 3) {
 }
 // A dot adds half, so each plain pair holding 2 or 4 holds 3 or 6 when dotted.
 const DOTTED_PAIRS = VALUE_PAIRS.filter(([, , n]) => n <= 4).map(([b, s, n]) => [b, s, (n * 3) / 2]);
-// The only dotted rests Grade 2 names.
-const DOTTED_RESTS = ["crotchet", "quaver"];
+// Each pair as a dotted note, and as a dotted rest where Grade 2 names one.
+const DOTTED_ITEMS = DOTTED_PAIRS.flatMap(([base, small, n]) => [false, true]
+  .map((rest) => ({ base, small, n, rest, whole: `dotted ${base}${rest ? " rest" : ""}` }))
+  .filter(({ rest, whole }) => !rest || SCOPE[2].rests.includes(whole)));
+const G2_ADDED_VALUES = [...SCOPE[2].added.noteValues, ...SCOPE[2].added.rests];
+const G2_DOTTED_ADDED = DOTTED_ITEMS.filter(({ whole }) => G2_ADDED_VALUES.includes(whole));
 function dottedPairQuestion(rng) {
-  const [base, small, n] = pick(rng, DOTTED_PAIRS);
-  const rest = DOTTED_RESTS.includes(base) && rng.bool(0.6);
+  const { base, small, n, rest, whole } = pickAdded(rng, DOTTED_ITEMS, G2_DOTTED_ADDED);
   const plainValue = rest ? `${base} rest` : base;
-  const whole = `dotted ${plainValue}`;
   const glyph = N.glyphBeside(whole) + " ";
   const explanation = `A ${plainValue} lasts ${(n * 2) / 3} ${small}, and the dot adds half as much again (${n / 3} more), so a ${whole} lasts <b>${n} ${small}</b>.`
     + (rest ? " Rests take dots exactly as notes do." : "");
@@ -118,7 +114,7 @@ function dottedPairQuestion(rng) {
       choices: list,
       answer,
       explanation,
-      meta: { type: "dotted", ask: "name", base, plain, distractors: tagsOn(list, answer, [[base, "dot-ignored"]]) },
+      meta: { type: "dotted", ask: "name", base, plain, value: whole, distractors: tagsOn(list, answer, [[base, "dot-ignored"]]) },
     };
   }
   const { choices: list, distractors } = taggedChoices(rng, String(n),
@@ -129,20 +125,32 @@ function dottedPairQuestion(rng) {
     choices: list,
     answer: String(n),
     explanation,
-    meta: { type: "dotted", ask: "count", plain, distractors },
+    meta: { type: "dotted", ask: "count", plain, value: whole, distractors },
   };
 }
-// Lengths in demisemiquavers. A double dot adds half and then a quarter, so
-// only a unit a quarter of the note's length or shorter gives a whole count.
-/** @type {[string, number][]} */
-const DOTTABLE = [["quaver", 4], ["crotchet", 8], ["minim", 16], ["semibreve", 32], ["breve", 64]];
-/** @type {[string, number][]} */
-const DOT_UNITS = [["demisemiquaver", 1], ["semiquaver", 2], ["quaver", 4], ["crotchet", 8]];
+// Lengths in demisemiquavers. A double dot adds half and then a quarter, so a
+// count comes out whole only in a unit a quarter of the note or shorter, and
+// the paper goes no shorter than an eighth: every answer is 7 or 14 units.
+const LENGTH = { semibreve: 32, minim: 16, crotchet: 8, quaver: 4, semiquaver: 2, demisemiquaver: 1 };
+const DOUBLE_DOTTED = SCOPE[4].noteValues.filter((v) => v.startsWith("double-dotted ")).map((v) => v.split(" ")[1]);
+const DOUBLE_DOT_UNITS = DOUBLE_DOTTED.flatMap((name) => Object.keys(LENGTH)
+  .filter((unit) => [4, 8].includes(LENGTH[name] / LENGTH[unit])).map((unit) => [name, unit]));
 function dottedValueQuestion(rng) {
-  const [name, len] = pick(rng, DOTTABLE);
-  const [unit, size] = pick(rng, DOT_UNITS.filter(([, u]) => u * 4 <= len));
-  const base = len / size;
+  const [name, unit] = pick(rng, DOUBLE_DOT_UNITS);
+  const base = LENGTH[name] / LENGTH[unit];
   const dd = base + base / 2 + base / 4;
+  const explanation = `A ${name} is ${base} ${unit}s. The first dot adds half (${base / 2}), the second dot adds half again (${base / 4}): ${base} + ${base / 2} + ${base / 4} = <b>${dd}</b>.`;
+  if (rng.bool()) {
+    const answer = `double-dotted ${name}`;
+    const list = tieredChoices(rng, answer, [[name, `dotted ${name}`], DOUBLE_DOTTED.map((v) => `double-dotted ${v}`)]);
+    return {
+      prompt: `Which note lasts as long as <b>${dd} ${unit}s</b>?`,
+      choices: list,
+      answer,
+      meta: { type: "doubleDotted", ask: "name", plain: name, distractors: tagsOn(list, answer, [[name, "dot-ignored"]]) },
+      explanation,
+    };
+  }
   const { choices: list, distractors } = taggedChoices(rng, String(dd),
     [[String(base), "dot-ignored"], [String(base + base / 2), "double-dot-one-dot"], [String(base * 2), "double-dot-halves"]], [String(dd + 1)]);
   return {
@@ -150,7 +158,7 @@ function dottedValueQuestion(rng) {
     choices: list,
     answer: String(dd),
     meta: { type: "doubleDotted", plain: base, distractors },
-    explanation: `A ${name} is ${base} ${unit}s. The first dot adds half (${base / 2}), the second dot adds half again (${base / 4}): ${base} + ${base / 2} + ${base / 4} = <b>${dd}</b>.`,
+    explanation,
   };
 }
 // `fills` maps each value to the note one group of it lasts, then two groups.
@@ -220,8 +228,8 @@ function timesigChoices(rng, sig, ask, answer, pool) {
   return { choices: list, answer, meta: { type: "timesig", sig, ask, distractors } };
 }
 
-function simpleTimeQuestion(rng, sigs) {
-  const sig = pick(rng, sigs || SCOPE[1].timeSignatures);
+function simpleTimeQuestion(rng, grade = 1) {
+  const sig = pickGradeTime(rng, grade);
   const [top, bottom] = sig.split("/").map(Number);
   if (rng.bool()) {
     return {
@@ -358,14 +366,11 @@ function irregularTimeQuestion(rng) {
 }
 
 // Grade 5: irregular divisions of simple time values. Note values only halve,
-// so a beat splits naturally into 2, 4 or 8. A group of 5, 6 or 7 has no note
+// so a beat splits naturally into 2, 4 or 8. A group of 5 or 6 has no note
 // value of its own; it borrows the next smaller value and is played in the
 // time of four of them, with the count written over the group.
-const IRREGULAR_GROUPS = [
-  { name: "quintuplet", count: 5 },
-  { name: "sextuplet", count: 6 },
-  { name: "septuplet", count: 7 },
-];
+const GROUP_SIZE = { quintuplet: 5, sextuplet: 6 };
+const IRREGULAR_GROUPS = SCOPE[5].added.tuplets.map((name) => ({ name, count: GROUP_SIZE[name] }));
 const DIVISION_VALUES = [
   { name: "semiquaver", duration: "16", whole: "crotchet", crotchets: 1 },
   { name: "quaver", duration: "8", whole: "minim", crotchets: 2 },
@@ -392,10 +397,10 @@ function irregularDivisionQuestion(rng) {
         ? `In simple time, a <b>${group.name}</b> of ${value.name}s is played in the time of how many ${value.name}s?`
         : `In simple time, a <b>${group.name}</b> of ${value.name}s lasts as long as which single note?`,
       choices: asCount
-        ? choices(rng, answer, ["2", "3", "5", "6", "7", "8"])
+        ? choices(rng, answer, ["2", "3", "8", ...IRREGULAR_GROUPS.map((g) => String(g.count))])
         : choices(rng, answer, ["semiquaver", "quaver", "crotchet", "minim", "semibreve"]),
       answer,
-      explanation: `A ${group.name} squeezes <b>${group.count}</b> ${value.name}s into the time of <b>4</b>, so the group lasts one <b>${value.whole}</b>. Note values only halve, giving groups of 2, 4 or 8; a group of 5, 6 or 7 fits none of those, so it borrows the next value down and the small ${group.count} over it tells the player to fit them evenly into that space.`,
+      explanation: `A ${group.name} squeezes <b>${group.count}</b> ${value.name}s into the time of <b>4</b>, so the group lasts one <b>${value.whole}</b>. Note values only halve, giving groups of 2, 4 or 8; a group of 5 or 6 fits none of those, so it borrows the next value down and the small ${group.count} over it tells the player to fit them evenly into that space.`,
     };
   }
   const { value, options } = pick(rng, DIVISION_BARS);

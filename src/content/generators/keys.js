@@ -11,9 +11,9 @@ import curriculum from "../../core/curriculum-manifest.js";
 import helpers from "../helpers.js";
 import buildTasks from "../build-tasks.js";
 
-const { pick, choices, tieredChoices, taggedChoices, staffBlock, a11y, keyName, cap, sigCount,
+const { pick, pickAdded, choices, tieredChoices, taggedChoices, staffBlock, a11y, keyName, cap, sigCount,
   sigOrder } = helpers;
-const { pickKeyAndMode, pickScopeKey } = buildTasks;
+const { pickGradeKey, pickGradeMinor } = buildTasks;
 const SCOPE = curriculum.WRITTEN_SCOPE;
 
 // The reverse of naming a key's signature: read the drawn signature.
@@ -52,24 +52,36 @@ function keysigChoices(rng, key, mode, pool) {
   return { choices: list, answer, meta: { type: "keysig", key, mode, distractors } };
 }
 
-function keySigSubset(rng, keys, mode) {
-  const key = pick(rng, keys);
-  const m = mode || "major";
-  if (rng.bool()) return readKeySignatureQuestion(rng, key, m, keys);
-  const sig = M.keySignature(key, m);
-  const n = Math.abs(sig.count);
-  const correct = sigCount(sig);
-  const order = sigOrder(sig);
+// The signatures a grade's keys use, as "how many" answers.
+function signatureCounts(grade) {
+  const { majorKeys, minorKeys } = SCOPE[grade];
+  const sigs = [...majorKeys.map((k) => M.keySignature(k, "major")), ...minorKeys.map((k) => M.keySignature(k, "minor"))];
+  return [...new Set(sigs.sort((x, y) => x.count - y.count).map(sigCount))];
+}
+
+// A grade's key signatures, read from the staff or counted from the key name,
+// weighted toward the keys the grade adds. Without a mode, major and minor
+// are equally likely.
+function keySignatureQuestion(rng, grade, mode = rng.bool() ? "major" : "minor") {
+  const keys = SCOPE[grade][`${mode}Keys`];
+  const key = pickAdded(rng, keys, SCOPE[grade].added[`${mode}Keys`]);
+  if (rng.bool()) return readKeySignatureQuestion(rng, key, mode, keys);
+  const sig = M.keySignature(key, mode);
+  const label = `${keyName(key)} ${mode}`;
+  let explanation = sig.count === 0
+    ? `${label} has no sharps or flats.`
+    : `${label} has <b>${sigCount(sig)}</b>: ${sigOrder(sig)}, added in the fixed circle-of-fifths order.`;
+  if (mode === "minor") explanation += ` A minor key borrows the signature of its relative major, ${keyName(M.relativeMajorOf(key))} major.`;
   return {
-    prompt: `How many sharps or flats are in the key signature of <b>${key} ${m}</b>?`,
-    ...keysigChoices(rng, key, m, ["none", "1 sharp", "2 sharps", "3 sharps", "4 sharps", "1 flat", "2 flats", "3 flats", "4 flats"]),
-    explanation: (n === 0 ? `${key} ${m} has no sharps or flats.` : `${key} ${m} has <b>${correct}</b>: ${order}.`) + staffBlock({ clef: "treble", keySignature: sig }),
+    prompt: `How many sharps or flats are in the key signature of <b>${label}</b>?`,
+    ...keysigChoices(rng, key, mode, signatureCounts(grade)),
+    explanation: explanation + staffBlock({ clef: "treble", keySignature: sig }),
   };
 }
 
 // Minor keys use the harmonic form, whose degrees the specification numbers.
-function degreeNumberQuestion(rng, majors, minors = []) {
-  const { key, mode, label: keyLabel } = pickKeyAndMode(rng, majors, minors);
+function degreeNumberQuestion(rng, grade) {
+  const { key, mode, label: keyLabel } = pickGradeKey(rng, grade);
   const sc = M.scale(key, mode === "minor" ? "harmonicMinor" : "major");
   const degree = rng.int(2, 7);
   const note = sc[degree - 1];
@@ -86,19 +98,22 @@ function degreeNumberQuestion(rng, majors, minors = []) {
 }
 
 // Relative keys share a key signature; the parallel key (same tonic) is the
-// usual mix-up, so it is always offered.
-function relativeKeyQuestion(rng, majors) {
+// usual mix-up, so it is offered whenever the grade sets it.
+function relativeKeyQuestion(rng, grade) {
+  const { minorKeys, majorKeys } = SCOPE[grade];
+  const majors = minorKeys.map(M.relativeMajorOf);
   const major = pick(rng, majors);
   const minor = M.relativeMinorOf(major);
   const askMinor = rng.bool();
   const from = askMinor ? `${keyName(major)} major` : `${keyName(minor)} minor`;
   const correct = askMinor ? `${keyName(minor)} minor` : `${keyName(major)} major`;
   const parallel = askMinor ? `${keyName(major)} minor` : `${keyName(minor)} major`;
+  const parallelSet = askMinor ? minorKeys.includes(major) : majorKeys.includes(minor);
   const others = majors.filter((k) => k !== major)
     .map((k) => askMinor ? `${keyName(M.relativeMinorOf(k))} minor` : `${keyName(k)} major`);
   return {
     prompt: `What is the <b>relative ${askMinor ? "minor" : "major"}</b> of <b>${from}</b>?`,
-    choices: tieredChoices(rng, correct, [[parallel], others]),
+    choices: tieredChoices(rng, correct, [parallelSet ? [parallel] : [], others]),
     answer: correct,
     explanation: `${keyName(major)} major and ${keyName(minor)} minor share a key signature, so each is the other's relative. The relative minor's tonic is the 6th degree of the major scale, a minor 3rd below its tonic. ${parallel} has the same tonic as ${from}, which makes it the <i>parallel</i> key, not the relative.` + staffBlock({ clef: "treble", keySignature: M.keySignature(major, "major") }),
   };
@@ -112,7 +127,7 @@ const MELODIC_FORMS = {
 };
 // The raised 6th and 7th appear only going up, so both directions are asked.
 function melodicMinorQuestion(rng) {
-  const root = keyName(pick(rng, SCOPE[3].minorKeys));
+  const root = keyName(pickGradeMinor(rng, 3));
   const up = rng.bool();
   const notes = up ? M.scale(root, "melodicMinorAsc") : M.scale(root, "naturalMinor").slice().reverse();
   const dir = up ? "ascending" : "descending";
@@ -131,7 +146,7 @@ function melodicMinorQuestion(rng) {
   };
 }
 function minorFormQuestion(rng) {
-  const root = keyName(pick(rng, SCOPE[3].minorKeys));
+  const root = keyName(pickGradeMinor(rng, 3));
   const [type, label] = pick(rng, MINOR_FORMS);
   const note = type === "harmonicMinor"
     ? " The 7th is raised a semitone to create a leading note - a semitone below the tonic - so the V chord becomes major and the V→I cadence has the same strong pull as in major. The side-effect is an augmented 2nd between the 6th and raised 7th."
@@ -151,7 +166,7 @@ function minorFormQuestion(rng) {
 
 // Minor keys use the harmonic form, whose raised 7th is the leading note.
 function degreeNameQuestion(rng) {
-  const { key, mode, label: k } = pickScopeKey(rng, 4);
+  const { key, mode, label: k } = pickGradeKey(rng, 4);
   const degree = rng.int(1, 7);
   const sc = M.scale(key, mode === "minor" ? "harmonicMinor" : "major");
   const noteName = M.spelledName(sc[degree - 1]);
@@ -175,32 +190,6 @@ function degreeNameQuestion(rng) {
     audio: () => audio.note(sc[degree - 1]),
   };
 }
-function keySignatureQuestion(rng) {
-  const minor = rng.bool();
-  const mode = minor ? "minor" : "major";
-  const pool = minor ? SCOPE[4].minorKeys : SCOPE[4].majorKeys;
-  const key = pick(rng, pool);
-  if (rng.bool()) return readKeySignatureQuestion(rng, key, mode, pool);
-  const sig = M.keySignature(key, mode);
-  const n = Math.abs(sig.count);
-  const correct = sigCount(sig);
-  const order = sigOrder(sig);
-  let explanation;
-  if (n === 0) {
-    explanation = minor
-      ? `${key} minor has no sharps or flats, sharing the empty signature of its relative major, C.`
-      : `${key} major has no sharps or flats - the one major key with an empty signature.`;
-  } else {
-    explanation = `${key} ${mode} has <b>${correct}</b>: ${order}, added in the fixed circle-of-fifths order.`;
-    if (minor) explanation += ` A minor key borrows the signature of its relative major, ${M.relativeMajorOf(key)} major.`;
-  }
-  return {
-    prompt: `How many sharps or flats are in the key signature of <b>${key} ${mode}</b>?`,
-    ...keysigChoices(rng, key, mode, ["none", "1 sharp", "2 sharps", "3 sharps", "4 sharps", "1 flat", "2 flats", "3 flats", "4 flats", "5 sharps", "5 flats"]),
-    explanation: explanation + staffBlock({ clef: "treble", keySignature: sig }),
-  };
-}
-
 // The harmonic chromatic scale: every letter but the dominant's used twice,
 // the same spelling up and down.
 const CHROMATIC_STEPS = [
@@ -285,25 +274,7 @@ function chromaticScaleQuestion(rng) {
   return rng.bool(0.8) ? chromaticStaffQuestion(rng) : chromaticFactQuestion(rng);
 }
 
-// Key identification, both directions, all keys to 6 sharps/flats.
-function keyIdQuestion(rng) {
-  const mode = rng.bool() ? "major" : "minor";
-  const keys = mode === "major" ? SCOPE[5].majorKeys : SCOPE[5].minorKeys;
-  const key = pick(rng, keys);
-  if (rng.bool()) return readKeySignatureQuestion(rng, key, mode, keys);
-  const sig = M.keySignature(key, mode);
-  const sigText = sig.count === 0 ? "no sharps or flats" : sigCount(sig);
-  const sigSpec = { clef: "treble", keySignature: sig };
-  const distract = ["none", "1 sharp", "2 sharps", "3 sharps", "4 sharps", "5 sharps", "6 sharps", "1 flat", "2 flats", "3 flats", "4 flats", "5 flats", "6 flats"];
-  return {
-    prompt: `What is the key signature of <b>${key} ${mode}</b>?`,
-    ...keysigChoices(rng, key, mode, distract),
-    explanation: (`${key} ${mode} has <b>${sigText}</b>.` + (mode === "minor" ? ` It shares the signature of its relative major, ${M.relativeMajorOf(key)} major.` : "")) + staffBlock(sigSpec),
-  };
-}
-
-const api = { keySigSubset, degreeNumberQuestion, relativeKeyQuestion, melodicMinorQuestion,
-  minorFormQuestion, degreeNameQuestion, keySignatureQuestion, chromaticScaleQuestion,
-  keyIdQuestion };
+const api = { keySignatureQuestion, degreeNumberQuestion, relativeKeyQuestion, melodicMinorQuestion,
+  minorFormQuestion, degreeNameQuestion, chromaticScaleQuestion };
 
 export default api;
