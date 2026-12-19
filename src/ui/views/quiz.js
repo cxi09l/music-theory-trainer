@@ -445,6 +445,7 @@
       listening = false;
 
       if (hasAutoPlay) {
+        if (!(await soundReady(ctx, statusEl))) return;
         // Phase 1: play the phrase with the mic CLOSED. On Android, getUserMedia
         // switches the OS audio session to communication mode, which ducks/cuts
         // any sound currently playing — even on a separate AudioContext — so the
@@ -585,6 +586,15 @@
 
   // A monotonic millisecond clock for tap/onset timing, independent of the
   // injected ctx.now (which tests may stub to Date.now).
+  // Timed tasks open their response window a fixed time after the prompt
+  // starts, so they must not start it while the piano is still loading.
+  // Resolves false if the wait is cancelled (the view went away).
+  function soundReady(ctx, statusEl) {
+    if (!ctx.audio || !ctx.audio.ready) return Promise.resolve(true);
+    statusEl.textContent = "Loading piano sound…";
+    return ctx.audio.ready();
+  }
+
   function nowMs() {
     return (global.performance && global.performance.now) ? global.performance.now() : Date.now();
   }
@@ -651,8 +661,9 @@
       global.setTimeout(function () { btn.classList.remove("tap-flash"); }, 90);
     }
 
-    function begin() {
+    async function begin() {
       startBtn.disabled = true;
+      if (!(await soundReady(ctx, statusEl))) return;
       startBtn.textContent = "🥁 Tapping…";
       taps = []; accents = []; finished = false; capturing = true;
       countEl.textContent = "Taps: 0";
@@ -808,11 +819,12 @@
       }
     }
 
-    startBtn.addEventListener("click", function () {
+    startBtn.addEventListener("click", async function () {
       startBtn.disabled = true;
       finished = false; listening = false; hasClapped = false;
       maxEnergy = 0; frames = []; lastLoudT = 0;
       resultEl.hidden = true;
+      if (!(await soundReady(ctx, statusEl))) return;
       startBtn.textContent = "▶ Playing…";
       statusEl.textContent = "Listen carefully…";
       if (ctx.audio && ctx.audio.cancel) { try { ctx.audio.cancel(); } catch { /* ok */ } }

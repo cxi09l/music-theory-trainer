@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- The first phrase played after the sampled piano loads is no longer silent.
+  Sounds wait for the piano's samples to decode, with a "Loading piano sound"
+  notice, and timed aural tasks start their response window only once the
+  sound plays. The piano starts loading on the first tap anywhere in the app.
 - Grade 5 written theory matches the published scope. Cadence questions use C,
   G, D and F major and the perfect, plagal and imperfect cadences; the
   interrupted cadence appears as a separate extra marked "Beyond Grade 5" that
