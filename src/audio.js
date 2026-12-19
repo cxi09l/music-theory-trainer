@@ -160,7 +160,7 @@ function startWaiting() {
     waitTimer = globalThis.setInterval(() => {
       const p = pianoEngine();
       if (!p || p.isReady()) return finishWaiting();
-      if (Date.now() - waitStarted >= PIANO_WAIT_MS) {
+      if (p.hasFailed() || Date.now() - waitStarted >= PIANO_WAIT_MS) {
         pianoFailed = true;
         finishWaiting();
       }

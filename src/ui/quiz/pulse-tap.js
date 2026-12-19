@@ -26,6 +26,16 @@ function nowMs() {
   return (globalThis.performance && globalThis.performance.now) ? globalThis.performance.now() : Date.now();
 }
 
+// When the input happened, rather than when its handler got to run. Event
+// timeStamp shares performance.now()'s origin in current browsers; one that
+// does not (or is missing) is far from now, so fall back to the handler time.
+const MAX_EVENT_AGE_MS = 1000;
+function eventMs(e) {
+  const now = nowMs();
+  const t = e && e.timeStamp;
+  return Number.isFinite(t) && t > 0 && t <= now && now - t < MAX_EVENT_AGE_MS ? t : now;
+}
+
 // Tap-the-pulse variant (type "pulse"): a steady pulse plays and the learner
 // taps along on every beat, marking the strong (first) beat of each bar. Grades
 // tempo stability, tempo accuracy against the played pulse, and accent
@@ -69,8 +79,8 @@ function renderPulseTap(view, q, C, ctx, onResult) {
   // contact time and makes longer-held accents land late. Keyboard activation
   // arrives as a detail-0 click, so it is handled there.
   function tapButton(label, isAccent, className) {
-    const btn = C.button(label, function (e) { if (e.detail === 0) registerTap(isAccent); }, { className: className });
-    btn.addEventListener("pointerdown", function (e) { if (!e.button) registerTap(isAccent); });
+    const btn = C.button(label, function (e) { if (e.detail === 0) tapFrom(isAccent, e); }, { className: className });
+    btn.addEventListener("pointerdown", function (e) { if (!e.button) tapFrom(isAccent, e); });
     return btn;
   }
   beatBtn.disabled = true;
@@ -87,6 +97,10 @@ function renderPulseTap(view, q, C, ctx, onResult) {
     detachKeys();
     if (unsubscribePiano) { unsubscribePiano(); unsubscribePiano = null; }
     capturing = false;
+  }
+
+  function tapFrom(isAccent, e) {
+    registerTap(isAccent, null, eventMs(e));
   }
 
   function registerTap(isAccent, velocity, time) {
@@ -125,8 +139,8 @@ function renderPulseTap(view, q, C, ctx, onResult) {
     try { task.playFn(); } catch { /* ignore */ }
     keyHandler = function (e) {
       if (e.repeat) return;
-      if (e.code === "Space" || e.key === " ") { e.preventDefault(); registerTap(false); }
-      else if (gradeAccents && (e.key === "a" || e.key === "A")) { e.preventDefault(); registerTap(true); }
+      if (e.code === "Space" || e.key === " ") { e.preventDefault(); tapFrom(false, e); }
+      else if (gradeAccents && (e.key === "a" || e.key === "A")) { e.preventDefault(); tapFrom(true, e); }
     };
     document.addEventListener("keydown", keyHandler);
     endTimer = globalThis.setTimeout(finishAttempt, playMs + 500);

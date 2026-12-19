@@ -17,9 +17,6 @@ import storage from "./storage.js";
 // Answers needed in a day before the streak is credited, whether or not a
 // session ever calls finish().
 const DAY_CREDIT_THRESHOLD = 5;
-// Recent-misses history is deliberately small: a glance-back list for
-// deliberate review, not a full answer log.
-const MISS_LOG_MAX = 20;
 
 function dayStr(ms) {
   return srs.dayKey(ms);
@@ -100,10 +97,11 @@ function create(opts) {
    * Record one answer. now defaults to the injected clock.
    * @param {string} objectiveId
    * @param {{ correct: boolean, responseMs?: number, now?: number,
-   *   confidence?: number }} result
+   *   quality?: number, choices?: number, confidence?: number }} result
    */
   function recordAnswer(objectiveId, result) {
     const now = result.now != null ? result.now : clock();
+    /** @type {{ correct: boolean, responseMs?: number, now: number, quality?: number, choices?: number, confidence?: number }} */
     const update = { correct: result.correct, responseMs: result.responseMs, now };
     if (typeof result.quality === "number") update.quality = result.quality;
     if (typeof result.choices === "number") update.choices = result.choices;
@@ -180,7 +178,7 @@ function create(opts) {
       correctAnswer: entry.correctAnswer,
       at: entry.at != null ? entry.at : clock(),
     };
-    state.misses = [record].concat(state.misses || []).slice(0, MISS_LOG_MAX);
+    state.misses = [record].concat(state.misses || []).slice(0, storage.MISS_LOG_MAX);
     const ids = entry.misconceptions || [];
     const counts = {};
     if (ids.length) {

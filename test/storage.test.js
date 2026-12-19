@@ -162,6 +162,13 @@ describe("storage - untrusted progress files", () => {
     expect(s.srs.x.seen).toBe(0);
   });
 
+  it("caps an imported misses list at the in-app history length", () => {
+    const misses = Array.from({ length: 500 }, (_, i) => ({ prompt: "q" + i }));
+    const s = S.normalize({ misses });
+    expect(s.misses).toHaveLength(S.MISS_LOG_MAX);
+    expect(s.misses[0].prompt).toBe("q0");
+  });
+
   it("keeps only well-formed misconception log entries", () => {
     const s = S.normalize({ misconceptionLog: [{ id: "dot-ignored", objectiveId: 7, at: "x" }, { id: "" }, "junk", null] });
     expect(s.misconceptionLog).toEqual([{ id: "dot-ignored", objectiveId: "7", at: null }]);

@@ -93,6 +93,16 @@ function playButton(label, fn) {
 const FOCUSABLE_SELECTOR =
   'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
+const openModals = new Set();
+
+// Everything behind a modal, minus the live region so announcements still land.
+function makeBackgroundInert(overlay) {
+  const inerted = [...document.body.children]
+    .filter((node) => node !== overlay && !node.hasAttribute("inert") && !node.hasAttribute("aria-live"));
+  for (const node of inerted) node.setAttribute("inert", "");
+  return () => { for (const node of inerted) node.removeAttribute("inert"); };
+}
+
 // Open an explainer in a floating panel without leaving the current view.
 // Returns { body, close } where `body` is the container to render into and
 // `close()` tears down the overlay and returns focus to the opener.
@@ -120,14 +130,17 @@ function openExplainerModal(trigger) {
   panel.appendChild(body);
   overlay.appendChild(panel);
   document.body.appendChild(overlay);
+  const restoreBackground = makeBackgroundInert(overlay);
   // The overlay sits outside <main>, whose observer draws staves and signs.
   const notation = notationApi;
   const drawing = notation ? notation.autoHydrate(body) : null;
 
   function close() {
+    if (!openModals.delete(close)) return;
     if (drawing) drawing.disconnect();
     document.removeEventListener("keydown", onKeydown);
     overlay.remove();
+    restoreBackground();
     if (opener) { try { opener.focus(); } catch { /* ignore */ } }
   }
 
@@ -136,7 +149,7 @@ function openExplainerModal(trigger) {
   function onKeydown(e) {
     if (e.key === "Escape") { e.stopPropagation(); close(); return; }
     if (e.key !== "Tab") return;
-    const items = panel.querySelectorAll(FOCUSABLE_SELECTOR);
+    const items = /** @type {NodeListOf<HTMLElement>} */ (panel.querySelectorAll(FOCUSABLE_SELECTOR));
     if (!items.length) return;
     const first = items[0], last = items[items.length - 1];
     if (e.shiftKey && document.activeElement === first) {
@@ -149,11 +162,19 @@ function openExplainerModal(trigger) {
   closeBtn.addEventListener("click", close);
   overlay.addEventListener("click", (e) => { if (e.target === overlay) close(); });
   document.addEventListener("keydown", onKeydown);
+  openModals.add(close);
 
   closeBtn.focus();
 
   return { body, close };
 }
+
+function closeModals() {
+  for (const close of [...openModals].reverse()) close();
+}
+
+/** @typedef {HTMLDivElement & { update: (frame: { midi: number|null, cents: number, clarity: number }) => void,
+ *   setTarget: (name?: string) => void }} PitchMeter */
 
 // A pitch meter for aural singing tasks. Shows target note, a needle that
 // tracks detected pitch, and colour feedback (on/off pitch).
@@ -163,7 +184,7 @@ function openExplainerModal(trigger) {
 // the ♭/♯ labels are hidden and the meter acts as a plain recording-level bar.
 function pitchMeter(targetName, options) {
   const levelOnly = options && options.levelOnly;
-  const wrap = document.createElement("div");
+  const wrap = /** @type {PitchMeter} */ (document.createElement("div"));
   wrap.className = "pitch-meter" + (levelOnly ? " pitch-meter-level" : "");
   wrap.setAttribute("aria-label", levelOnly ? "Recording level" : "Pitch meter");
   const lowLabel  = levelOnly ? "" : "♭ too low";
@@ -177,9 +198,9 @@ function pitchMeter(targetName, options) {
     + `</div>`
     + `<div class="pitch-reading">–</div>`;
 
-  const bar = wrap.querySelector(".pitch-bar");
-  const needle = wrap.querySelector(".pitch-needle");
-  const reading = wrap.querySelector(".pitch-reading");
+  const bar = /** @type {HTMLElement} */ (wrap.querySelector(".pitch-bar"));
+  const needle = /** @type {HTMLElement} */ (wrap.querySelector(".pitch-needle"));
+  const reading = /** @type {HTMLElement} */ (wrap.querySelector(".pitch-reading"));
 
   wrap.update = function ({ midi, cents, clarity }) {
     if (midi == null || clarity < (audioInput && audioInput.MIN_CLARITY || 0.85)) {
@@ -196,7 +217,7 @@ function pitchMeter(targetName, options) {
     needle.className = "pitch-needle" + (onPitch ? " on-pitch" : " off-pitch");
     const midiName = music.midiToName(midi);
     reading.textContent = midiName + (cents >= 0 ? "+" : "") + cents + "¢";
-    bar.setAttribute("aria-valuenow", clamped);
+    bar.setAttribute("aria-valuenow", String(clamped));
   };
 
   wrap.setTarget = function (name) {
@@ -206,6 +227,6 @@ function pitchMeter(targetName, options) {
   return wrap;
 }
 
-const api = { el, escapeHtml, clear, announce, ensureLiveRegion, focus, cardButton, button, playButton, openExplainerModal, pitchMeter };
+const api = { el, escapeHtml, clear, announce, ensureLiveRegion, focus, cardButton, button, playButton, openExplainerModal, closeModals, pitchMeter };
 
 export default api;

@@ -1,4 +1,4 @@
-import { describe, it, expect, vi } from "vitest";
+import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { readFileSync, readdirSync, existsSync } from "node:fs";
 import path from "node:path";
 import vm from "node:vm";
@@ -39,7 +39,10 @@ function loadWorker() {
     skipWaiting: vi.fn(async () => {}),
     clients: { claim: vi.fn(async () => {}) },
   };
-  const context = vm.createContext({ self, caches, fetch: network.fetch, URL, Request, Response });
+  const context = vm.createContext({
+    self, caches, fetch: network.fetch, URL, Request, Response,
+    setTimeout: (...a) => setTimeout(...a), clearTimeout: (id) => clearTimeout(id),
+  });
   vm.runInContext(read("sw.js"), context);
 
   async function lifecycle(type) {
@@ -114,6 +117,54 @@ describe("service worker fetch", () => {
     await w.request(url);
     w.network.online = false;
     expect(await w.request(url)).toBe("changed");
+  });
+
+  it("revalidates with the server instead of trusting the HTTP cache", async () => {
+    const w = await installedWorker();
+    await w.request(SCOPE + "src/music.js");
+    expect(w.network.fetch).toHaveBeenCalledWith(expect.any(Request), { cache: "no-cache" });
+  });
+
+  it("prefers the cached copy over a server error, and passes the error on without one", async () => {
+    const w = loadWorker();
+    await w.lifecycle("install");
+    w.network.fetch.mockResolvedValueOnce(new Response("down", { status: 503 }));
+    expect(await w.request(SCOPE + "src/music.js")).toBe("precached " + SCOPE + "src/music.js");
+    const bare = loadWorker();
+    bare.network.fetch.mockResolvedValueOnce(new Response("down", { status: 503 }));
+    expect(await bare.request(SCOPE + "styles.css")).toBe("down");
+  });
+
+  describe("when the network stalls", () => {
+    beforeEach(() => vi.useFakeTimers());
+    afterEach(() => vi.useRealTimers());
+
+    function stall(w) {
+      const late = {};
+      w.network.fetch.mockImplementationOnce(() => new Promise((resolve) => { late.reply = resolve; }));
+      return late;
+    }
+
+    it("serves the cached copy, then keeps the late reply", async () => {
+      const w = await installedWorker();
+      const url = SCOPE + "src/music.js";
+      const late = stall(w);
+      const pending = w.request(url);
+      await vi.advanceTimersByTimeAsync(1500);
+      late.reply(new Response("late"));
+      expect(await pending).toBe("precached " + url);
+      w.network.online = false;
+      expect(await w.request(url)).toBe("late");
+    });
+
+    it("keeps waiting when there is no cached copy", async () => {
+      const w = loadWorker();
+      const late = stall(w);
+      const pending = w.request(SCOPE + "styles.css");
+      await vi.advanceTimersByTimeAsync(1500);
+      late.reply(new Response("late"));
+      expect(await pending).toBe("late");
+    });
   });
 
   it("falls back to the precache offline, including lazily loaded vendor files", async () => {

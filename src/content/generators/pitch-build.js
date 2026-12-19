@@ -267,7 +267,7 @@ function triadBuildQuestion(rng, grade) {
     target,
     check: { check: "chord", target },
     answerText: target.map(M.spelledName).join(", ") + " from the bottom up",
-    explanation: `${numeral} in ${label} is <b>${M.triad(key, mode, degree, 0).map(M.spelledName).join(" - ")}</b>`
+    explanation: `${numeral} in ${label} is <b>${M.triad(key, mode, degree, 0).map((n) => M.spelledName(n)).join(" - ")}</b>`
       + (inversion ? `; in ${INVERSION_WORDS[inversion]} its ${inversion === 1 ? "3rd" : "5th"}, <b>${M.spelledName(target[0])}</b>, is the lowest note.` : ", with the root at the bottom.")
       + (mode === "minor" && degree === 5 ? " In a minor key the dominant takes the raised 7th of the harmonic minor, which needs an accidental." : "")
       + staffBlock({ clef, keySignature: sig, notes: [target] }),

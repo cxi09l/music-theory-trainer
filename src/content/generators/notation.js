@@ -164,9 +164,11 @@ function clefRewriteQuestion(rng) {
 
 // A treble melody around the middle line and a bass-clef version of it: an exact
 // octave lower, at another octave, or an octave lower with one note changed.
-const OCTAVE_REWRITES = OCTAVE_SHIFTS.filter((s) => s.steps <= 0)
-  .map((s) => ({ steps: s.steps, label: `the same melody ${s.label}` }))
-  .concat([{ steps: -7, changed: true, label: "not the same melody: a note has changed" }]);
+const OCTAVE_REWRITES = [
+  ...OCTAVE_SHIFTS.filter((s) => s.steps <= 0)
+    .map((s) => ({ steps: s.steps, label: `the same melody ${s.label}`, changed: false })),
+  { steps: -7, changed: true, label: "not the same melody: a note has changed" },
+];
 function octaveRewriteQuestion(rng) {
   const positions = clefWalk(rng, "treble", 2, 2);
   const r = pick(rng, OCTAVE_REWRITES);

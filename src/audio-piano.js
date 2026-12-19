@@ -26,6 +26,7 @@ let _masterGain = null;
 let _player = null;
 let _instrument = null;
 let _vendorRequested = false;
+let _vendorFailed = false;
 
 function vendorLoaded() {
   return typeof globalThis.WebAudioFontPlayer === "function" &&
@@ -55,8 +56,13 @@ function loadVendor() {
     el.src = src;
     el.async = false;
     if (i === VENDOR_SCRIPTS.length - 1) el.onload = function () { if (vendorLoaded()) createEngine(); };
+    el.onerror = function () { _vendorFailed = true; };
     doc.body.appendChild(el);
   });
+}
+
+function hasFailed() {
+  return _vendorFailed;
 }
 
 function createEngine() {
@@ -199,6 +205,7 @@ const api = {
   cancel: cancel,
   unlock: unlock,
   isReady: isReady,
+  hasFailed: hasFailed,
   preload: loadVendor,
 };
 

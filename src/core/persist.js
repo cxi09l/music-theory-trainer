@@ -44,18 +44,37 @@ function makeIdbBackend() {
   const DB = "mtt";
   const STORE = "kv";
   const idb = () => globalThis.indexedDB;
+  let connection = null;
+  const forget = () => { connection = null; };
   function open() {
-    return new Promise((resolve, reject) => {
+    if (connection) return connection;
+    connection = new Promise((resolve, reject) => {
       if (!idb()) return reject(new Error("no indexedDB"));
       const req = idb().open(DB, 1);
       req.onupgradeneeded = () => req.result.createObjectStore(STORE);
-      req.onsuccess = () => resolve(req.result);
+      req.onsuccess = () => {
+        const db = req.result;
+        // Another tab upgrading the database waits until this connection closes.
+        db.onversionchange = () => { db.close(); forget(); };
+        db.onclose = forget;
+        resolve(db);
+      };
       req.onerror = () => reject(req.error);
     });
+    connection.catch(forget);
+    return connection;
   }
-  function tx(mode, fn) {
+  function tx(mode, fn, retried) {
     return open().then((db) => new Promise((resolve, reject) => {
-      const t = db.transaction(STORE, mode);
+      let t;
+      try {
+        t = db.transaction(STORE, mode);
+      } catch (error) {
+        // WebKit can drop a backgrounded page's connection without firing close.
+        forget();
+        if (retried) return reject(error);
+        return resolve(tx(mode, fn, true));
+      }
       const store = t.objectStore(STORE);
       const r = fn(store);
       t.oncomplete = () => resolve(r && r.result);

@@ -245,7 +245,7 @@ function create(options) {
     if (resizable) parts.push("Click a line or space to add a note; Delete removes the selected one");
     if (tools.has("duration")) {
       const keys = Object.keys(DURATION_KEYS).filter((k) => durations.includes(DURATION_KEYS[k]))
-        .sort((a, b) => b - a).map((k) => `${k} ${DURATION_GLYPH[DURATION_KEYS[k]]}`);
+        .sort((a, b) => Number(b) - Number(a)).map((k) => `${k} ${DURATION_GLYPH[DURATION_KEYS[k]]}`);
       parts.push("Keys " + keys.join(", ") + " set the value");
     }
     if (tools.has("dot")) parts.push(". adds a dot");
@@ -847,9 +847,10 @@ function create(options) {
     return marks && marks.signs && marks.signs[i] ? `${text} (${marks.signs[i]})` : text;
   }
 
+  /** @returns {HTMLElement | null} */
   function slotEl(s) {
-    if (isSign(s)) return surface.querySelector(`.note-slot[data-sign="${s.sign}"]`);
-    return surface.querySelector(`.note-slot[data-col="${s.col}"][data-note="${s.note}"]`);
+    if (isSign(s)) return /** @type {HTMLElement | null} */ (surface.querySelector(`.note-slot[data-sign="${s.sign}"]`));
+    return /** @type {HTMLElement | null} */ (surface.querySelector(`.note-slot[data-col="${s.col}"][data-note="${s.note}"]`));
   }
 
   function focusActive() {

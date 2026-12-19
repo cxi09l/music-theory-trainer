@@ -1,4 +1,4 @@
-import { describe, it, expect } from "vitest";
+import { describe, it, expect, vi, afterEach } from "vitest";
 
 const { persist } = globalThis.MTT;
 
@@ -171,5 +171,68 @@ describe("persist - linking a file that already holds progress", () => {
     file.setPerm("prompt");
     const p = make({ idb: fakeIdb(), file });
     expect(await p.mirror(saved(1))).toEqual({ file: "needsPermission" });
+  });
+});
+
+describe("persist - IndexedDB backend", () => {
+  function stubIndexedDB() {
+    const data = new Map();
+    const opened = [];
+    const indexedDB = {
+      open() {
+        const db = {
+          closed: false,
+          close() { this.closed = true; },
+          transaction() {
+            if (this.closed) throw new DOMException("The database connection is closing.", "InvalidStateError");
+            const t = {};
+            const run = (result) => { const r = { result }; queueMicrotask(() => t.oncomplete()); return r; };
+            t.objectStore = () => ({
+              get: (k) => run(data.get(k)),
+              put: (v, k) => run(data.set(k, v)),
+              delete: (k) => run(data.delete(k)),
+            });
+            return t;
+          },
+        };
+        opened.push(db);
+        const req = {};
+        queueMicrotask(() => { req.result = db; req.onsuccess(); });
+        return req;
+      },
+    };
+    return { indexedDB, opened };
+  }
+
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("reuses one connection across reads and writes", async () => {
+    const stub = stubIndexedDB();
+    vi.stubGlobal("indexedDB", stub.indexedDB);
+    const idb = persist.makeIdbBackend();
+    await Promise.all([idb.set("a", 1), idb.set("b", 2)]);
+    expect(await idb.get("a")).toBe(1);
+    expect(stub.opened).toHaveLength(1);
+  });
+
+  it("reopens a connection the browser closed without telling it", async () => {
+    const stub = stubIndexedDB();
+    vi.stubGlobal("indexedDB", stub.indexedDB);
+    const idb = persist.makeIdbBackend();
+    await idb.set("a", 1);
+    stub.opened[0].closed = true;
+    expect(await idb.get("a")).toBe(1);
+    expect(stub.opened).toHaveLength(2);
+  });
+
+  it("closes for another tab's upgrade and reopens on the next call", async () => {
+    const stub = stubIndexedDB();
+    vi.stubGlobal("indexedDB", stub.indexedDB);
+    const idb = persist.makeIdbBackend();
+    await idb.set("a", 1);
+    stub.opened[0].onversionchange();
+    expect(stub.opened[0].closed).toBe(true);
+    expect(await idb.get("a")).toBe(1);
+    expect(stub.opened).toHaveLength(2);
   });
 });

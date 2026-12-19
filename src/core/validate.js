@@ -1,4 +1,4 @@
-/* core/validate.js - schema contracts for content.
+/** core/validate.js - schema contracts for content.
  *
  * Two shapes are validated:
  *   - a Topic: the curriculum node authored in content/curriculum.js
@@ -17,7 +17,7 @@
  * @typedef {{ prompt: string, choices: string[], answer: string,
  *   explanation?: string, audio?: Function, a11yText?: string,
  *   meta: { objectiveId: string, taskKind: string, strand: string,
- *     difficulty: number }} Question
+ *     difficulty: number } }} Question
  */
 import topics from "./topics.js";
 import objectives from "./objectives.js";

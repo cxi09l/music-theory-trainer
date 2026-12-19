@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { describe, it, expect, beforeEach } from "vitest";
+import { describe, it, expect, beforeEach, vi } from "vitest";
 
 const { app, content, notation, music, rng } = globalThis.MTT;
 
@@ -251,6 +251,29 @@ describe("a11y - explainer modal focus trap", () => {
     document.dispatchEvent(new window.KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
     expect(document.querySelector(".explainer-modal-overlay")).toBeFalsy();
     expect(document.activeElement).toBe(dig);
+  });
+});
+
+describe("a11y - explainer modal lifetime", () => {
+  it("makes the page behind inert while open, but not the live region", () => {
+    instance.router.navigate("learn", "g1-notes");
+    document.querySelector(".dig-deeper").click();
+    expect(document.getElementById("main").hasAttribute("inert")).toBe(true);
+    expect(document.querySelector("header.appbar").hasAttribute("inert")).toBe(true);
+    expect(document.getElementById("a11y-live").hasAttribute("inert")).toBe(false);
+    document.querySelector(".explainer-modal-close").click();
+    expect(document.querySelectorAll("body > [inert]")).toHaveLength(0);
+  });
+
+  it("closes when the learner navigates away, along with its key handler", () => {
+    instance.router.navigate("learn", "g1-notes");
+    document.querySelector(".dig-deeper").click();
+    const removed = vi.spyOn(document, "removeEventListener");
+    instance.router.navigate("home");
+    expect(document.querySelector(".explainer-modal-overlay")).toBeNull();
+    expect(document.querySelectorAll("body > [inert]")).toHaveLength(0);
+    expect(removed).toHaveBeenCalledWith("keydown", expect.any(Function));
+    removed.mockRestore();
   });
 });
 

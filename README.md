@@ -37,10 +37,11 @@ does not work: the app is made of ES modules, which browsers refuse to load from
 ```bash
 npm install
 npm start            # serve the app at http://127.0.0.1:8000/
-npm run check        # lint + content validation + tests (exactly what CI runs)
+npm run check        # lint + type check + content validation + tests (exactly what CI runs)
 
 npm test             # vitest (watch: npm run test:watch)
 npm run lint         # eslint
+npm run typecheck    # tsc --checkJs over src/ (JSDoc types; nothing is emitted)
 npm run validate-content   # schema-check the curriculum + 60 questions/generator
 npm run coverage     # test coverage report
 ```

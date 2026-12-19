@@ -191,8 +191,8 @@ function render(labOrId, ctx) {
   }
 
   const note = (ctx.store.get().labNotes || {})[lab.id] || {};
-  const prediction = root.querySelector("[data-lab-prediction]");
-  const observation = root.querySelector("[data-lab-observation]");
+  const prediction = /** @type {HTMLInputElement} */ (root.querySelector("[data-lab-prediction]"));
+  const observation = /** @type {HTMLInputElement} */ (root.querySelector("[data-lab-observation]"));
   const noteDetails = root.querySelector(".lab-note");
   const noteSummary = noteDetails.querySelector("summary");
   const noteStatus = root.querySelector(".lab-note-status");

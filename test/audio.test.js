@@ -4,10 +4,12 @@ import { standIn } from "./stand-in.js";
 const { audio } = globalThis.MTT;
 
 let ready;
+let failed;
 let played;
 const fakePiano = {
   preload() {},
   isReady: () => ready,
+  hasFailed: () => failed,
   sequence: (notes) => played.push(notes),
   events: (list) => played.push(list.map((e) => e.notes)),
   cancel() {},
@@ -20,6 +22,7 @@ const unsubscribe = audio.onLoadingChange((on) => loading.push(on));
 beforeEach(() => {
   vi.useFakeTimers();
   ready = false;
+  failed = false;
   played = [];
   loading.length = 0;
   restorePiano = standIn(globalThis.MTT.audioPiano, fakePiano);
@@ -122,6 +125,20 @@ describe("audio waits for the sampled piano", () => {
     ready = true;
     await vi.advanceTimersByTimeAsync(150);
     expect(played).toEqual([]);
+  });
+
+  it("gives up as soon as the piano's script fails to load", async () => {
+    const fresh = (await import("../src/audio.js?piano-failure")).default;
+    const states = [];
+    fresh.onLoadingChange((on) => states.push(on));
+    fresh.setEnabled(true);
+    fresh.sequence([60]);
+    failed = true;
+    await vi.advanceTimersByTimeAsync(200);
+    expect(states[states.length - 1]).toBe(false);
+    fresh.sequence([62]);
+    expect(played).toEqual([]);
+    fresh.cancel();
   });
 
   it("gives up on a piano that never loads and stops waiting for it", async () => {

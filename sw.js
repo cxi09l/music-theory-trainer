@@ -2,8 +2,8 @@
  *
  * Precaches the whole app on install, then answers app requests network-first
  * so an online visit always gets the deployed build and an offline one gets
- * the last copy that loaded. Requests outside SHELL (GitHub sync, other sites)
- * are left to the browser.
+ * the last copy that loaded. Requests outside SHELL (GitHub sync, other
+ * sites) are left to the browser.
  */
 "use strict";
 
@@ -37,6 +37,7 @@ const SHELL = [
   "src/rhythm-grade.js",
   "src/sing-grade.js",
   "src/core/srs.js",
+  "src/core/legacy-topic-objectives.js",
   "src/core/curriculum-manifest.js",
   "src/core/analytics.js",
   "src/core/storage.js",
@@ -169,21 +170,36 @@ self.addEventListener("activate", (event) => {
   })());
 });
 
+// Long enough for a slow but working connection; short enough that a stalled
+// one does not hold up each step of the module import chain.
+const NETWORK_TIMEOUT_MS = 1500;
+
+async function respond(network, cache, key) {
+  let timer;
+  const stalled = new Promise((resolve) => { timer = setTimeout(resolve, NETWORK_TIMEOUT_MS, null); });
+  const first = await Promise.race([network, stalled]).catch((error) => error);
+  clearTimeout(timer);
+  if (first instanceof Response && first.ok) return first;
+  const cached = await cache.then((c) => c.match(key), () => undefined);
+  if (cached) return cached;
+  return first instanceof Response ? first : network;
+}
+
 self.addEventListener("fetch", (event) => {
   const request = event.request;
   if (request.method !== "GET") return;
   const key = cacheKey(request);
   if (!key) return;
-  event.respondWith((async () => {
-    const cache = await caches.open(CACHE);
-    try {
-      const response = await fetch(request);
-      if (response.ok) event.waitUntil(store(cache, key, response.clone()));
-      return response;
-    } catch (error) {
-      const cached = await cache.match(key);
-      if (cached) return cached;
-      throw error;
-    }
-  })());
+  const cache = caches.open(CACHE);
+  // Revalidate rather than trust the HTTP cache: a mix of files from two
+  // deploys breaks the module graph, and would then be stored for offline use.
+  const network = fetch(request, { cache: "no-cache" });
+  event.waitUntil(network
+    .then((response) => {
+      if (!response.ok) return undefined;
+      const copy = response.clone();
+      return cache.then((c) => store(c, key, copy));
+    })
+    .catch(() => {}));
+  event.respondWith(respond(network, cache, key));
 });

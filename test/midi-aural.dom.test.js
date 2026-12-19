@@ -170,6 +170,30 @@ describe("pulse tap buttons", () => {
     const steady = [...document.querySelectorAll(".mic-pulse-panel .seq-row")].find((r) => /Steadiness/.test(r.textContent));
     expect(steady.textContent).toMatch(/100%/);
   });
+  it("times a tap from the input event when the handler runs late", async () => {
+    const inst = bootWith(midiInput.create({ navigator: {} }));
+    const q = openQuestion(inst, "g1-aural-time",
+      (t) => t.questions.forObjective("aural-rhythm.pulse.perform.g1", globalThis.MTT.rng.create("pulse")));
+    const { beatMs, totalBeats } = q.micTask;
+
+    vi.useFakeTimers({ toFake: FAKED });
+    document.querySelector(".mic-pulse-panel .mic-start-btn").click();
+    await vi.advanceTimersByTimeAsync(0);
+    const tap = buttonByText(/Tap \(Space\)/);
+    for (let i = 0; i < totalBeats; i++) {
+      const pressedAt = performance.now();
+      const lag = i % 2 ? 120 : 0;
+      await vi.advanceTimersByTimeAsync(lag);
+      const down = new MouseEvent("pointerdown", { bubbles: true, button: 0 });
+      Object.defineProperty(down, "timeStamp", { value: pressedAt });
+      tap.dispatchEvent(down);
+      await vi.advanceTimersByTimeAsync(beatMs - lag);
+    }
+    await vi.advanceTimersByTimeAsync(700);
+
+    const steady = [...document.querySelectorAll(".mic-pulse-panel .seq-row")].find((r) => /Steadiness/.test(r.textContent));
+    expect(steady.textContent).toMatch(/100%/);
+  });
 });
 
 describe("accent detection from touch", () => {

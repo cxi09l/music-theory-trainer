@@ -13,7 +13,7 @@
 
 function performedMode(def) {
   return Object.assign({
-    mount: function (view, q, C, ctx, reveal, lockPlayback) {
+    mount: /** @this {{ render: Function }} */ function (view, q, C, ctx, reveal, lockPlayback) {
       const stop = this.render(view, q, C, ctx, function (detected, scoreDetail, quality) {
         reveal(detected === q.answer ? "correct" : "wrong", null, scoreDetail, quality);
       }, lockPlayback);

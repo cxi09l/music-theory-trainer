@@ -1,3 +1,4 @@
+import js from "@eslint/js";
 import esX from "eslint-plugin-es-x";
 import globals from "globals";
 
@@ -13,6 +14,7 @@ export default [
   {
     ignores: ["node_modules/**", "coverage/**", "**/*.min.js", "src/vendor/**"],
   },
+  js.configs.recommended,
   {
     files: ["src/**/*.js"],
     languageOptions: {
@@ -58,6 +60,7 @@ export default [
       globals: {
         ...globals.node,
         ...globals.vitest,
+        ...globals.browser,
       },
     },
     rules: {

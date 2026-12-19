@@ -1069,6 +1069,7 @@ function writtenScope(stages) {
   const scope = {};
   let previous = Object.fromEntries(WRITTEN_FACTS.map((fact) => [fact, []]));
   Object.keys(stages).map(Number).sort((a, b) => a - b).forEach((stage) => {
+    /** @type {Record<string, any[]>} */
     const facts = {};
     const added = {};
     WRITTEN_FACTS.forEach((fact) => {

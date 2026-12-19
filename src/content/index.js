@@ -23,7 +23,7 @@ const { grades, explainers } = writtenCurriculum;
 const { auralGrades } = auralCurriculum;
 const { reference } = referenceContent;
 
-grades.concat(auralGrades).forEach((grade) => O.attach(grade.topics));
+[...grades, ...auralGrades].forEach((grade) => O.attach(grade.topics));
 
 const api = {
   grades, explainers, reference,

@@ -540,6 +540,8 @@ const about = (table, name) => table.find((x) => x.name === name);
 // Each chord is { name, called, notes, nearMisses? }; `nearMisses` replace
 // most of the other chords as distractors when its spelling is asked.
 // `nameOnly` keeps a chord out of the spelling form.
+/** @param {*} rng
+ * @param {{ k: string, sig: any, chords: any[], c: any, ask: string, why: string, shown?: any[], play: () => void }} spec */
 function chordInKeyQuestion(rng, { k, sig, chords, c, ask, why, shown, play }) {
   const notes = placeFrom(c.notes, TREBLE_CHORD_FLOOR);
   const spec = { clef: "treble", keySignature: sig, notes: [notes] };

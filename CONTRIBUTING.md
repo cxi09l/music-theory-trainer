@@ -8,7 +8,7 @@ test".
 
 ```bash
 npm install
-npm run check     # lint + content validation + tests (what CI runs)
+npm run check     # lint + type check + content validation + tests (what CI runs)
 ```
 
 Run the app with no build at all: `npm start` serves the folder at
