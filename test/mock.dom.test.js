@@ -2,26 +2,68 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import { bootApp, buttonByText, fakeStore } from "./app-harness.js";
 
-const { app, midiInput } = globalThis.MTT;
+const { app, midiInput, mock } = globalThis.MTT;
 const RESUME_KEY = globalThis.MTT.quizResume.MOCK_KEY;
 const START = { stateVersion: 3, srs: {}, settings: { grade: 1, gradeChosen: true, sound: false } };
 
 const main = () => document.getElementById("main");
 const where = () => main().querySelector(".mock-where").textContent;
-const marked = () => main().querySelectorAll(".choice.correct, .choice.wrong, .feedback, .build-panel .error, .extract-feedback");
+const button = (re) => {
+  const b = buttonByText(re);
+  if (!b) throw new Error(`No button ${re}`);
+  return b;
+};
+const onOverview = () => !!main().querySelector(".mock-overview");
+const choices = () => [...main().querySelectorAll(".mock-choice")];
+const selected = () => choices().findIndex((b) => b.getAttribute("aria-pressed") === "true");
+const press = (key, extra) => document.dispatchEvent(new KeyboardEvent("keydown", Object.assign({ key, bubbles: true }, extra)));
 
-// Picks the first choice (or submits the staff as it stands) and hands it in.
-function answerOne() {
+// Every sign of marking the practice views and the staff editor can show.
+function expectNothingRevealed() {
+  const shown = main().querySelectorAll(".choice.correct, .choice.wrong, .feedback, .extract-feedback, .note-slot.error,"
+    + " .mock-part, .why-line, .mock-item, .finish-card, .breakdown-score");
+  expect(shown).toHaveLength(0);
+  const text = main().textContent;
+  ["✓", "✗", "Right.", "Wrong.", "Not quite", "Distinction", "Merit", "out of 75"].forEach((t) => expect(text).not.toContain(t));
+}
+
+// Picks the first choice (or submits the staff as it stands) and moves on.
+function answerScreen() {
   if (main().querySelector(".build-panel")) {
-    buttonByText(/^Submit answer$/).click();
+    button(/^Submit answer$/).click();
     return;
   }
-  main().querySelector(".mock-choice:not(:disabled)").click();
-  main().querySelector(".mock-actions .btn:not(.ghost):not(:disabled)").click();
+  if (main().querySelector(".mock-staff-saved")) {
+    button(/^Next →$|^Overview →$/).click();
+    return;
+  }
+  choices()[0].click();
+  main().querySelector(".mock-next").click();
+}
+
+function handIn() {
+  button(/^Hand in the paper$/).click();
+  button(/^Yes, hand it in$/).click();
 }
 
 function answerAll() {
-  for (let guard = 0; guard < 60 && !main().querySelector(".mock-review"); guard++) answerOne();
+  for (let guard = 0; guard < 80 && !onOverview(); guard++) answerScreen();
+  handIn();
+}
+
+// Moves forward to the first screen answered by choosing.
+function toChoiceScreen() {
+  while (main().querySelector(".build-panel")) button(/^Next →$/).click();
+}
+
+// Intervals the page has running, tracked through spies on the globals.
+function liveIntervals() {
+  const live = new Set();
+  const set = globalThis.setInterval;
+  const clear = globalThis.clearInterval;
+  vi.spyOn(globalThis, "setInterval").mockImplementation((fn, ms) => { const id = set(fn, ms); live.add(id); return id; });
+  vi.spyOn(globalThis, "clearInterval").mockImplementation((id) => { live.delete(id); clear(id); });
+  return live;
 }
 
 let clock;
@@ -30,74 +72,211 @@ function boot(state) {
   inst = bootApp({ seed: "mock-dom", state: state || START, now: () => clock });
   return inst;
 }
-function startPaper(limit) {
+function startPaper(timing) {
   inst.router.navigate("mock");
-  if (limit) buttonByText(new RegExp(`^${limit}$`)).click();
-  buttonByText(/^Start the paper$/).click();
+  if (timing) button(timing).click();
+  button(/^Start the paper$/).click();
 }
+const paper = () => {
+  const saved = JSON.parse(localStorage.getItem(RESUME_KEY));
+  return mock.paper(inst.ctx.content, saved.grade, saved.seed);
+};
 
 beforeEach(() => { clock = 1_000_000_000_000; });
-afterEach(() => { vi.useRealTimers(); localStorage.removeItem(RESUME_KEY); });
+afterEach(() => { vi.restoreAllMocks(); vi.useRealTimers(); localStorage.removeItem(RESUME_KEY); });
 
 describe("DOM - mock papers", () => {
-  it("is set apart from practice before it starts, from Home", () => {
+  it("is set apart from practice before it starts, and shows the paper's shape", () => {
     boot();
-    buttonByText(/Mock paper/).click();
+    button(/Mock paper/).click();
     expect(inst.router.getCurrent()).toBe("mock");
-    const text = main().textContent;
-    expect(text).toContain("Practice");
-    expect(text).toContain("Nothing is marked until you hand the paper in");
-    expect(text).toContain("never changes your practice");
-    expect(buttonByText(/^Start the paper$/)).toBeTruthy();
+    const text = () => main().textContent;
+    expect(text()).toContain("Practice");
+    expect(text()).toContain("Nothing is marked until you hand the paper in");
+    expect(text()).toContain("change any answer, and flag questions");
+    expect(text()).toContain("never changes your practice");
+    expect(button(/^Exam time/).textContent).toBe("Exam time, 1 hour 30 minutes");
+    expect(button(/^Exam time/).getAttribute("aria-pressed")).toBe("true");
+    expect(text()).toContain("Pitch and transposition15");
+    expect(text()).toContain("Tonic triads10");
+    button(/^4$/).click();
+    expect(button(/^Exam time/).textContent).toBe("Exam time, 2 hours");
+    expect(text()).toContain("Terms, signs and instruments10");
+    expect(button(/^Start the paper$/)).toBeTruthy();
   });
 
-  it("never marks an answer while the paper is being sat", () => {
+  it("reveals nothing about any answer until the paper is handed in", () => {
     boot();
     startPaper();
-    expect(where()).toContain("Question 1 of 13");
-    for (let i = 0; i < 12; i++) {
-      answerOne();
-      expect(marked()).toHaveLength(0);
+    const screens = mock.screens(paper());
+    expect(where()).toContain(`Question 1 of ${paper().items.length}`);
+    expect(where()).toMatch(/Rhythm · \d+(\.\d)? marks/);
+    for (let k = 0; k < screens.length; k++) {
+      expectNothingRevealed();
+      answerScreen();
     }
-    expect(main().querySelector(".extract-part")).toBeTruthy();
-    expect(main().textContent).toContain("Part 1 of");
-    for (let i = 0; i < 4; i++) {
-      answerOne();
-      expect(marked()).toHaveLength(0);
-    }
+    expect(onOverview()).toBe(true);
+    expectNothingRevealed();
+    button(/^Hand in the paper$/).click();
+    expectNothingRevealed();
+    button(/^Yes, hand it in$/).click();
+    expect(main().querySelector(".mock-review")).toBeTruthy();
   });
 
-  it("lets a choice change until it is handed in, by click or number key", () => {
+  it("moves back and forth and keeps a changed answer, by click or number key", () => {
     boot();
     startPaper();
-    while (main().querySelector(".build-panel")) answerOne();
-    const next = () => main().querySelector(".mock-actions .btn:not(.ghost)");
-    expect(next().disabled).toBe(true);
-    document.dispatchEvent(new KeyboardEvent("keydown", { key: "2", bubbles: true }));
-    const choices = [...main().querySelectorAll(".mock-choice")];
-    expect(choices[1].getAttribute("aria-pressed")).toBe("true");
-    document.dispatchEvent(new KeyboardEvent("keydown", { key: "3", ctrlKey: true, bubbles: true }));
-    expect(choices[2].getAttribute("aria-pressed")).toBe("false");
-    choices[0].click();
-    expect(choices[0].classList.contains("selected")).toBe(true);
-    expect(choices[1].classList.contains("selected")).toBe(false);
-    expect(next().disabled).toBe(false);
+    expect(button(/^← Previous$/).disabled).toBe(true);
+    toChoiceScreen();
+    const at = where();
+    expect(selected()).toBe(-1);
+    press("2");
+    expect(selected()).toBe(1);
+    press("3", { ctrlKey: true });
+    expect(selected()).toBe(1);
+    button(/^Next →$/).click();
+    expect(where()).not.toBe(at);
+    button(/^← Previous$/).click();
+    expect(where()).toBe(at);
+    expect(selected()).toBe(1);
+    choices()[0].click();
+    expect(selected()).toBe(0);
+    expect(choices()[1].classList.contains("selected")).toBe(false);
+    const changed = choices()[0]._choice;
+    button(/^Overview$/).click();
+    handIn();
+    const rec = inst.store.get().mocks[0];
+    expect(rec.items.find((it) => it.picks[0] != null).picks).toEqual([changed]);
   });
 
-  it("marks the whole paper at the end and keeps it out of practice", () => {
+  it("clears an answer back to blank", () => {
     boot();
     startPaper();
+    toChoiceScreen();
+    choices()[0].click();
+    button(/^Clear answer$/).click();
+    expect(selected()).toBe(-1);
+    button(/^Overview$/).click();
+    expect(main().textContent).toContain("0 answered");
+  });
+
+  it("lets each extract part be visited and changed on its own", () => {
+    boot();
+    startPaper();
+    button(/^Overview$/).click();
+    const jumps = [...main().querySelectorAll(".mock-jump")];
+    const parts = mock.screens(paper()).filter((s) => s.parts > 1);
+    jumps[jumps.length - parts.length].click();
+    expect(main().querySelector(".extract-count").textContent).toBe(`Part 1 of ${parts.length}`);
+    choices()[0].click();
+    button(/^Next →$/).click();
+    expect(main().querySelector(".extract-count").textContent).toBe(`Part 2 of ${parts.length}`);
+    expect(selected()).toBe(-1);
+    choices()[1].click();
+    button(/^← Previous$/).click();
+    expect(selected()).toBe(0);
+    choices()[2].click();
+    button(/^Next →$/).click();
+    expect(selected()).toBe(1);
+    button(/^Overview$/).click();
+    handIn();
+    const rec = inst.store.get().mocks[0];
+    const picks = rec.items[rec.items.length - 1].picks;
+    expect(picks.slice(0, 2).every((x) => x != null)).toBe(true);
+    expect(picks.slice(2).every((x) => x == null)).toBe(true);
+  });
+
+  it("flags questions and lists every one in the overview, with jump-to", () => {
+    boot();
+    startPaper();
+    const flag = () => main().querySelector(".mock-flag");
+    flag().click();
+    expect(flag().getAttribute("aria-pressed")).toBe("true");
+    answerScreen();
+    button(/^Overview$/).click();
+    const screens = mock.screens(paper());
+    const jumps = [...main().querySelectorAll(".mock-jump")];
+    expect(jumps).toHaveLength(screens.length);
+    expect(main().textContent).toContain(`1 answered, ${screens.length - 1} blank, 1 flagged`);
+    expect(jumps[0].getAttribute("aria-label")).toBe("Question 1: answered, flagged");
+    expect(jumps[0].classList.contains("flagged")).toBe(true);
+    expect(jumps[1].getAttribute("aria-label")).toBe("Question 2: blank");
+    expect(document.activeElement.tagName).toBe("H1");
+    jumps[2].click();
+    expect(where()).toContain("Question 3 of");
+    expect(flag().getAttribute("aria-pressed")).toBe("false");
+    button(/^Overview$/).click();
+    main().querySelectorAll(".mock-jump")[0].click();
+    flag().click();
+    expect(flag().getAttribute("aria-pressed")).toBe("false");
+    button(/^Overview$/).click();
+    expect(main().textContent).toContain("0 flagged");
+  });
+
+  it("goes to the overview after the last question and asks before handing in", () => {
+    boot();
+    startPaper();
+    for (let guard = 0; guard < 80 && !onOverview(); guard++) button(/^Next →$|^Overview →$/).click();
+    expect(onOverview()).toBe(true);
+    button(/^Hand in the paper$/).click();
+    const blank = mock.screens(paper()).length;
+    expect(main().querySelector(".mock-confirm").textContent).toContain(`${blank} blank answers score nothing`);
+    expect(inst.store.get().mocks).toHaveLength(0);
+    button(/^Back to the paper$/).click();
+    expect(main().querySelector(".mock-sitting")).toBeTruthy();
+    button(/^Overview$/).click();
+    handIn();
+    expect(inst.store.get().mocks).toHaveLength(1);
+    expect(inst.store.get().mocks[0].earned).toBe(0);
+  });
+
+  it("keeps a staff answer through navigation without reopening or marking it", () => {
+    boot();
+    startPaper();
+    while (!main().querySelector(".build-panel")) button(/^Next →$/).click();
+    const at = where();
+    button(/^Submit answer$/).click();
+    expect(where()).not.toBe(at);
+    button(/^← Previous$/).click();
+    expect(where()).toBe(at);
+    expect(main().querySelector(".build-panel")).toBeNull();
+    expect(main().querySelector(".mock-staff-saved").textContent).toContain("Your answer on the staff is saved");
+    expectNothingRevealed();
+    button(/^Start this answer again$/).click();
+    expect(main().querySelector(".build-panel")).toBeTruthy();
+    expect(main().textContent).toContain("Your saved answer stands until you submit a new one");
+    button(/^Overview$/).click();
+    expect(main().textContent).toContain("1 answered");
+    main().querySelectorAll(".mock-jump")[mock.screens(paper()).findIndex((s) => paper().items[s.item].q.buildTask)].click();
+    button(/^Clear answer$/).click();
+    expect(main().querySelector(".build-panel")).toBeTruthy();
+    button(/^Overview$/).click();
+    expect(main().textContent).toContain("0 answered");
+  });
+
+  it("marks the whole paper out of 75 at the end and keeps it out of practice", () => {
+    boot();
+    startPaper();
+    const items = paper().items.length;
     answerAll();
     const st = inst.store.get();
     expect(st.mocks).toHaveLength(1);
-    expect(st.mocks[0].items).toHaveLength(13);
+    expect(st.mocks[0].items).toHaveLength(items);
+    expect(st.mocks[0].marks).toBe(75);
     expect(st.totalAnswered).toBe(0);
     expect(st.srs).toEqual({});
     expect(st.misses).toEqual([]);
     expect(localStorage.getItem(RESUME_KEY)).toBeNull();
     const review = main().querySelector(".mock-review");
-    expect(review.querySelector(".finish-score").textContent).toContain(`${st.mocks[0].earned}`);
-    expect(review.querySelectorAll(".mock-item")).toHaveLength(13);
+    const rec = st.mocks[0];
+    const band = mock.bandOf(1, rec.earned).name;
+    expect(review.querySelector(".finish-score").textContent).toContain(`${rec.earned}`);
+    expect(review.querySelector("h1").textContent).toBe(`Grade 1 mock paper: ${band}`);
+    expect(review.querySelector(".mock-bands b").textContent).toContain(band);
+    const rows = [...review.querySelectorAll(".breakdown-row")];
+    expect(rows.map((r) => r.querySelector(".breakdown-title").textContent)).toEqual(mock.BLUEPRINT[1].sections.map((s) => s.title));
+    expect(rows.map((r) => r.querySelector(".breakdown-score").textContent.split("/")[1])).toEqual(["15", "15", "15", "10", "10", "5", "5"]);
+    expect(review.querySelectorAll(".mock-item")).toHaveLength(items);
     expect(review.querySelectorAll(".why-line").length).toBeGreaterThan(0);
   });
 
@@ -119,7 +298,7 @@ describe("DOM - mock papers", () => {
     expect(window.location.hash).toBe(`#learn/${rec.items[first].topicId}`);
   });
 
-  it("carries on after a reload without asking or counting an answer twice", () => {
+  it("carries on after a reload with the answers, flags and place it had", () => {
     const storage = fakeStore({ state: START });
     const bootWith = () => {
       inst = app.boot({ document, storage, seed: "mock-dom", now: () => clock, midi: midiInput.create({ navigator: {} }) });
@@ -127,67 +306,115 @@ describe("DOM - mock papers", () => {
     bootApp({ seed: "mock-dom" });
     bootWith();
     startPaper();
-    const asked = [];
-    for (let i = 0; i < 3; i++) {
-      asked.push(main().querySelector(".quiz-prompt").innerHTML);
-      answerOne();
-    }
-    const fourth = main().querySelector(".quiz-prompt").innerHTML;
+    toChoiceScreen();
+    const first = where();
+    choices()[1].click();
+    main().querySelector(".mock-flag").click();
+    button(/^Next →$/).click();
+    answerScreen();
+    const place = where();
+    const prompt = main().querySelector(".quiz-prompt").innerHTML;
 
     bootWith();
-    expect(main().querySelector(".mock-resume")).toBeTruthy();
-    buttonByText(/^Carry on$/).click();
-    expect(where()).toContain("Question 4 of 13");
-    expect(main().querySelector(".quiz-prompt").innerHTML).toBe(fourth);
-    expect(marked()).toHaveLength(0);
+    expect(main().querySelector(".mock-resume").textContent).toContain("questions answered");
+    button(/^Carry on$/).click();
+    expect(where()).toBe(place);
+    expect(main().querySelector(".quiz-prompt").innerHTML).toBe(prompt);
+    expectNothingRevealed();
+    for (let guard = 0; guard < 80 && where() !== first; guard++) button(/^← Previous$/).click();
+    expect(selected()).toBe(1);
+    expect(main().querySelector(".mock-flag").getAttribute("aria-pressed")).toBe("true");
+    button(/^Overview$/).click();
+    expect(main().textContent).toMatch(/[2-9] answered, \d+ blank, 1 flagged/);
 
-    answerAll();
-    const rec = inst.store.get().mocks;
-    expect(rec).toHaveLength(1);
-    expect(rec[0].items).toHaveLength(13);
-    expect(rec[0].items.slice(0, 3).every((it) => it.picks.every((p) => p !== null))).toBe(true);
+    bootWith();
+    button(/^Carry on$/).click();
+    expect(onOverview()).toBe(true);
+    button(/^Back to the paper$/).click();
+    expect(where()).toBe(first);
+    button(/^Overview$/).click();
+    handIn();
+    const recs = inst.store.get().mocks;
+    expect(recs).toHaveLength(1);
+    expect(recs[0].items.filter((it) => it.picks.some((x) => x != null)).length).toBeGreaterThanOrEqual(2);
   });
 
-  it("hands the paper in when the time runs out, leaving the rest blank", () => {
+  it("times the paper to the grade's limit by default and hands it in when time runs out", () => {
     vi.useFakeTimers();
+    const live = liveIntervals();
     boot();
-    startPaper("30 minutes");
-    expect(main().querySelector(".mock-timer").textContent).toBe("30:00 left");
-    answerOne();
-    clock += 30 * 60 * 1000;
+    startPaper();
+    expect(main().querySelector(".mock-timer").textContent).toBe("1:30:00 left");
+    answerScreen();
+    button(/^Overview$/).click();
+    expect(main().querySelector(".mock-timer").textContent).toBe("1:30:00 left");
+    clock += 61 * 1000;
+    vi.advanceTimersByTime(1000);
+    expect(main().querySelector(".mock-timer").textContent).toBe("1:28:59 left");
+    clock += 90 * 60 * 1000;
     vi.advanceTimersByTime(1000);
     const rec = inst.store.get().mocks[0];
     expect(rec.timedOut).toBe(true);
-    expect(rec.limitMin).toBe(30);
+    expect(rec.limitMin).toBe(90);
     expect(rec.items.slice(1).every((it) => it.picks.every((p) => p === null) && it.earned === 0)).toBe(true);
     expect(main().textContent).toContain("Time ran out");
+    expect(live.size).toBe(0);
   });
 
-  it("hands in early only on a second press", () => {
+  it("can be sat untimed", () => {
+    vi.useFakeTimers();
+    const live = liveIntervals();
+    boot();
+    startPaper(/^Untimed$/);
+    expect(main().querySelector(".mock-timer").textContent).toBe("No time limit");
+    expect(live.size).toBe(0);
+    clock += 5 * 60 * 60 * 1000;
+    button(/^Next →$/).click();
+    expect(main().querySelector(".mock-sitting")).toBeTruthy();
+  });
+
+  it("stops its timer when the learner leaves the paper", () => {
+    vi.useFakeTimers();
+    const live = liveIntervals();
     boot();
     startPaper();
-    answerOne();
-    const early = buttonByText(/^Hand in early$/);
-    early.click();
-    expect(main().querySelector(".mock-review")).toBeNull();
-    expect(early.textContent).toContain("Unanswered questions score nothing");
-    early.click();
-    expect(main().querySelector(".mock-review")).toBeTruthy();
-    expect(inst.store.get().mocks[0].items.filter((it) => it.picks.some((p) => p !== null)).length).toBeLessThanOrEqual(1);
+    expect(live.size).toBe(1);
+    inst.router.navigate("home");
+    expect(live.size).toBe(0);
   });
 
   it("reviews a past paper and sits the same paper again", () => {
     boot();
     startPaper();
     const firstPrompt = main().querySelector(".quiz-prompt").innerHTML;
+    const items = paper().items.length;
     answerAll();
     inst.router.navigate("home");
     inst.router.navigate("mock");
     expect(main().textContent).toContain("Past papers");
-    buttonByText(/^Review$/).click();
-    expect(main().querySelectorAll(".mock-item")).toHaveLength(13);
+    expect(main().querySelector(".mock-past .breakdown-score").textContent).toMatch(/^\d+\/75$/);
+    button(/^Review$/).click();
+    expect(main().querySelectorAll(".mock-item")).toHaveLength(items);
     expect(main().textContent).not.toContain("only the answers are shown");
-    buttonByText(/^Sit this paper again$/).click();
+    button(/^Sit this paper again$/).click();
     expect(main().querySelector(".quiz-prompt").innerHTML).toBe(firstPrompt);
+    expect(main().querySelector(".mock-timer").textContent).toBe("1:30:00 left");
+  });
+
+  it("shows a paper marked one mark per question without bands", () => {
+    const old = {
+      seed: 5, grade: 2, startedAt: 1, finishedAt: 600001, limitMin: 30, timedOut: false, earned: 9, marks: 17,
+      items: [{ objectiveId: "keys.relative.g2", topicId: "g2-keys", marks: 1, earned: 1, picks: ["A minor"], answers: ["A minor"] }],
+    };
+    boot(Object.assign({}, START, { mocks: [old] }));
+    inst.router.navigate("mock");
+    expect(main().querySelector(".mock-past .breakdown-score").textContent).toBe("9/17");
+    button(/^Review$/).click();
+    expect(main().querySelector("h1").textContent).toBe("Grade 2 mock paper: 53%");
+    expect(main().textContent).toContain("without result bands");
+    expect(main().textContent).not.toContain("By section");
+    expect(main().querySelectorAll(".mock-item")).toHaveLength(1);
+    button(/^Sit this paper again$/).click();
+    expect(main().querySelector(".mock-timer").textContent).toBe("1:30:00 left");
   });
 });

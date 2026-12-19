@@ -1,19 +1,33 @@
 /* core/mock.js - mock papers: one grade's written theory under exam conditions.
  *
- * A paper takes PER_SECTION objectives from each section of the grade, in a
- * fixed section order, and ends with a set of questions on one printed
- * extract. Within a section, objectives answered by writing on the staff
- * alternate with choice ones, so each section mixes the two task forms where
- * the grade has both. Enrichment families, which a grade's level does not
- * count, are left out.
+ * BLUEPRINT holds each grade's exam as the qualification specification sets
+ * it out: the sections in order with their titles and marks, the time
+ * allowed, and the result bands. Paper building, marking, timing and banding
+ * all read it.
+ *
+ * A section asks one question per MARKS_PER_QUESTION of its marks, each from
+ * a different objective of the grade, staff-writing and choice alternating
+ * where the section has both. Music in context is a set of questions on one
+ * printed extract. Enrichment families, which a grade's level does not count,
+ * are left out.
+ *
+ * Each topic is asked once on a paper (see TOPICS). The extract's parts claim
+ * their topics first, and a section draws only on objectives whose topic is
+ * free. A section left with fewer objectives than places hands the spare
+ * places to the sections whose questions carry the most marks each, so the
+ * paper keeps its length.
+ *
+ * A section is marked as its share of the section's real marks: the marks
+ * earned over those available, times the section's marks. The total is out
+ * of TOTAL_MARKS, rounded to a whole mark, and banded.
  *
  * A paper is a pure function of the content, the grade and a seed: the same
  * seed rebuilds the same paper, so a mock can be resumed after a reload,
  * reviewed later, or sat again. Nothing here touches the SRS: a mock's
  * answers are kept apart from practice (see core/state.js recordMock).
  *
- * A response is { earned, picks }: the marks earned, and what was given for
- * each part (one entry, or one per extract part), null where left blank.
+ * A response is { earned, picks }: the raw marks earned, and what was given
+ * for each part (one entry, or one per extract part), null where left blank.
  *
  * Default export: the module's API object.
  */
@@ -21,31 +35,121 @@ import session from "./session.js";
 import manifest from "./curriculum-manifest.js";
 import rngApi from "./rng.js";
 
-const SECTIONS = ["rhythm", "notation", "keys", "intervals", "harmony", "terminology"];
-const SECTION_TITLES = {
-  rhythm: "Rhythm",
-  notation: "Pitch and notation",
-  keys: "Keys and scales",
-  intervals: "Intervals",
-  harmony: "Chords",
-  terminology: "Terms and signs",
-  extract: "Music in context",
-};
-const PER_SECTION = 2;
-const TIME_LIMITS = [0, 30, 60];
+const EXTRACT = "extract";
+const TOTAL_MARKS = 75;
+// Every section's marks are a multiple of 5, so each question in a section
+// that fills its places is worth the same.
+const MARKS_PER_QUESTION = 5;
+
+const BANDS = Object.freeze([
+  Object.freeze({ name: "Distinction", min: 65, max: 75 }),
+  Object.freeze({ name: "Merit", min: 60, max: 64 }),
+  Object.freeze({ name: "Pass", min: 50, max: 59 }),
+  Object.freeze({ name: "Below Pass", min: 0, max: 49 }),
+]);
+
+const section = (id, title, marks) => Object.freeze({ id, title, marks });
+
+// Transcribed from the qualification specification: section titles (p. 26),
+// marks per section and result bands (p. 25), time allowed (p. 10).
+const LOWER = Object.freeze({
+  minutes: 90,
+  bands: BANDS,
+  sections: Object.freeze([
+    section("rhythm", "Rhythm", 15),
+    section("notation", "Pitch and transposition", 15),
+    section("keys", "Keys and scales", 15),
+    section("intervals", "Intervals", 10),
+    section("harmony", "Tonic triads", 10),
+    section("terminology", "Terms and signs", 5),
+    section(EXTRACT, "Music in context", 5),
+  ]),
+});
+const UPPER = Object.freeze({
+  minutes: 120,
+  bands: BANDS,
+  sections: Object.freeze([
+    section("rhythm", "Rhythm", 10),
+    section("notation", "Pitch and transposition", 10),
+    section("keys", "Keys and scales", 15),
+    section("intervals", "Intervals", 10),
+    section("harmony", "Triads and chords", 10),
+    section("terminology", "Terms, signs and instruments", 10),
+    section(EXTRACT, "Music in context", 10),
+  ]),
+});
+const BLUEPRINT = Object.freeze({ 1: LOWER, 2: LOWER, 3: LOWER, 4: UPPER, 5: UPPER });
+
+// Section question families and extract part kinds that put the same
+// question to the candidate, grouped by topic. A family not listed is a
+// topic of its own; a part kind not listed asks about the extract alone.
+const TOPICS = Object.freeze({
+  key: {
+    parts: ["key"],
+    families: ["keys.signature.g1", "keys.signature.major.g2", "keys.signature.minor.g2", "keys.signature.major.g3",
+      "keys.signature.minor.g3", "keys.signature.g4", "keys.identify.g5"],
+  },
+  "time-signature": {
+    parts: ["time"],
+    families: ["rhythm.time-signature.simple.g1", "rhythm.time-signature.simple.g2", "rhythm.metre.simple-compound",
+      "rhythm.metre.simple-compound.g4", "rhythm.metre.irregular"],
+  },
+  "note-name": {
+    parts: ["name"],
+    families: ["notation.note.read", "notation.accidentals.read", "notation.ledger-lines.read.g2",
+      "notation.ledger-lines.read.g3", "notation.clef.alto", "notation.clefs.four"],
+  },
+  degree: {
+    parts: ["degree"],
+    families: ["keys.degree-number.g1", "keys.degree-number.g2", "keys.degree-number.g3", "keys.scale-degree.names"],
+  },
+  interval: {
+    parts: ["interval"],
+    families: ["intervals.number.g1", "intervals.number.g2", "intervals.quality.identify.g3",
+      "intervals.quality.identify.g4", "intervals.quality.g5", "intervals.compound"],
+  },
+  term: {
+    parts: ["tempo", "dynamic"],
+    families: ["terminology.terms.g1", "terminology.terms.g2", "terminology.terms.g3", "terminology.terms.g4", "terminology.terms.g5"],
+  },
+  sign: {
+    parts: ["articulation", "hairpin"],
+    families: ["terminology.signs.g1", "terminology.signs.g2", "terminology.signs.g3"],
+  },
+  ornament: { parts: ["ornament"], families: ["terminology.ornaments.sound"] },
+  instrument: { parts: ["instrument"], families: ["terminology.instruments.passage", "terminology.instruments-voices"] },
+});
+const CONTEXT_PARTS = Object.freeze(["curve", "value", "highest", "rhythm"]);
+
+const topicByFamily = new Map();
+const topicByPart = new Map();
+Object.entries(TOPICS).forEach(([topic, t]) => {
+  t.families.forEach((id) => topicByFamily.set(id, topic));
+  t.parts.forEach((kind) => topicByPart.set(kind, topic));
+});
+
+/** The topic a section question family asks about. */
+const topicOf = (familyId) => topicByFamily.get(familyId) || familyId;
+/** The topic an extract part kind shares with a section, or null. */
+const partTopic = (kind) => topicByPart.get(kind) || null;
+
 const ENRICHMENT = new Set(manifest.ENRICHMENT_FAMILIES);
 const ON_STAFF = "(written on the staff)";
+// Extract draws tried before a section takes a topic back from the extract.
+const EXTRACT_DRAWS = 16;
 
 const isExtractUnit = (unit) => unit.scheduledObjectiveId.startsWith("analysis.extract.");
+const unitTopic = (unit) => topicOf(unit.scheduledObjectiveId);
 
 function gradeUnits(content, grade) {
   return session.scheduleUnits(session.quizableTopics(content).filter((t) => t.grade === grade))
     .filter((u) => u.scheduledObjectiveId && !ENRICHMENT.has(u.scheduledObjectiveId));
 }
 
-/** Grades with an extract set, which are the grades a mock paper covers. */
+/** Grades with a blueprint and an extract set, which are the grades a mock paper covers. */
 function grades(content) {
-  return content.grades.map((g) => g.grade).filter((g) => gradeUnits(content, g).some(isExtractUnit));
+  return content.grades.map((g) => g.grade)
+    .filter((g) => BLUEPRINT[g] && gradeUnits(content, g).some(isExtractUnit));
 }
 
 function marksOf(q) {
@@ -59,65 +163,173 @@ function answersOf(q) {
   return [q.answer];
 }
 
-// Short sections hand their spare places to later sections' other
-// objectives, so a paper keeps its length on a grade with few in one strand.
-function chooseUnits(units, rng) {
-  const bySection = SECTIONS.map((s) => session.alternateAnswerKinds(
-    rng.shuffle(units.filter((u) => !isExtractUnit(u) && u.scheduledObjective.strand === s))));
-  const chosen = bySection.map((list) => list.slice(0, PER_SECTION));
-  const short = SECTIONS.length * PER_SECTION - chosen.flat().length;
-  bySection.flatMap((list) => list.slice(PER_SECTION)).slice(0, short)
-    .forEach((u) => chosen[SECTIONS.indexOf(u.scheduledObjective.strand)].push(u));
-  return chosen.flat().concat(units.filter(isExtractUnit).slice(0, 1));
+function claimedBy(q) {
+  return new Set(q.extract.parts.map((p) => partTopic(p.kind)).filter(Boolean));
+}
+
+// The first of a section's units for each free topic, in the section's order.
+function freeUnits(units, used) {
+  const seen = new Set();
+  return units.filter((u) => {
+    const t = unitTopic(u);
+    if (used.has(t) || seen.has(t)) return false;
+    seen.add(t);
+    return true;
+  });
+}
+
+const starved = (pool, claimed) => pool.units.length > 0 && freeUnits(pool.units, claimed).length === 0;
+
+// An extract that leaves every section something to ask. Failing that, each
+// starved section takes back the topic of its first unit, and the extract
+// drops its parts on that topic.
+function drawExtract(unit, pools, rng, seen) {
+  let pick = null;
+  for (let n = 0; n < EXTRACT_DRAWS; n++) {
+    [pick] = session.assemble([unit], 1, rng, seen);
+    if (!pick) return null;
+    const claimed = claimedBy(pick.q);
+    if (!pools.some((pool) => starved(pool, claimed))) return pick;
+  }
+  const claimed = claimedBy(pick.q);
+  const released = new Set(pools.filter((pool) => starved(pool, claimed)).map((pool) => unitTopic(pool.units[0])));
+  const parts = pick.q.extract.parts.filter((p) => !released.has(partTopic(p.kind)));
+  return Object.assign({}, pick, { q: Object.assign({}, pick.q, { extract: Object.assign({}, pick.q.extract, { parts }) }) });
+}
+
+// Places per section: one per MARKS_PER_QUESTION, capped by the free topics.
+// Spare places go one at a time to the section whose questions are worth
+// most, among those with a free topic left.
+function placeCounts(pools, used) {
+  const free = pools.map((pool) => freeUnits(pool.units, used).length);
+  const counts = pools.map((pool, i) => Math.min(pool.marks / MARKS_PER_QUESTION, free[i]));
+  let spare = pools.reduce((n, pool) => n + pool.marks / MARKS_PER_QUESTION, 0) - counts.reduce((a, b) => a + b, 0);
+  while (spare > 0) {
+    let best = -1;
+    counts.forEach((c, i) => {
+      if (c < free[i] && (best < 0 || pools[i].marks / c > pools[best].marks / counts[best])) best = i;
+    });
+    if (best < 0) break;
+    counts[best]++;
+    spare--;
+  }
+  return counts;
 }
 
 /**
- * The paper for `grade` and `seed`, or null when the grade has no extract set.
+ * The paper for `grade` and `seed`, or null when the grade has no blueprint
+ * or no extract set. `value` is what an item is worth in real marks.
  * @returns {{ grade: number, seed: number, items: Array<{ topic, q, objectiveId: string,
- *   objectiveTitle: string, section: string, marks: number }> } | null}
+ *   objectiveTitle: string, section: string, marks: number, value: number }> } | null}
  */
 function paper(content, grade, seed) {
-  const units = gradeUnits(content, grade);
-  if (!units.some(isExtractUnit)) return null;
+  const plan = BLUEPRINT[grade];
+  const units = plan ? gradeUnits(content, grade) : [];
+  const extractUnit = units.find(isExtractUnit);
+  if (!extractUnit) return null;
   const rng = rngApi.create(seed);
   const seen = new Set();
+  const pools = plan.sections.filter((s) => s.id !== EXTRACT).map((s) => ({
+    id: s.id,
+    marks: s.marks,
+    units: rng.shuffle(units.filter((u) => !isExtractUnit(u) && u.scheduledObjective.strand === s.id)),
+  }));
+  const extract = drawExtract(extractUnit, pools, rng, seen);
+  if (!extract) return null;
+  const used = claimedBy(extract.q);
+  const counts = placeCounts(pools, used);
+
   const items = [];
-  chooseUnits(units, rng).forEach((unit) => {
-    const [pick] = session.assemble([unit], 1, rng, seen);
-    if (!pick) return;
-    items.push({
-      topic: pick.topic,
-      q: pick.q,
-      objectiveId: unit.scheduledObjectiveId,
-      objectiveTitle: unit.scheduledObjective.title,
-      section: isExtractUnit(unit) ? "extract" : unit.scheduledObjective.strand,
-      marks: marksOf(pick.q),
+  const add = (unit, pick, sectionId) => items.push({
+    topic: pick.topic,
+    q: pick.q,
+    objectiveId: unit.scheduledObjectiveId,
+    objectiveTitle: unit.scheduledObjective.title,
+    section: sectionId,
+    marks: marksOf(pick.q),
+    value: 0,
+  });
+  pools.forEach((pool, i) => {
+    session.alternateAnswerKinds(freeUnits(pool.units, used)).slice(0, counts[i]).forEach((unit) => {
+      const [pick] = session.assemble([unit], 1, rng, seen);
+      if (!pick) return;
+      used.add(unitTopic(unit));
+      add(unit, pick, pool.id);
     });
+  });
+  add(extractUnit, extract, EXTRACT);
+
+  plan.sections.forEach((s) => {
+    const inSection = items.filter((item) => item.section === s.id);
+    const raw = inSection.reduce((n, item) => n + item.marks, 0);
+    inSection.forEach((item) => { item.value = s.marks * item.marks / raw; });
   });
   return { grade, seed: rng.seed, items };
 }
 
-const earnedOf = (response) => (response ? response.earned : 0);
+/** A grade's blueprint; a grade without one is read as Grades 1-3. */
+const planOf = (grade) => BLUEPRINT[grade] || LOWER;
 
-/** Marks out of the total, overall and by section in paper order. */
-function score(p, responses) {
-  const sections = [];
-  p.items.forEach((item, i) => {
-    let s = sections.find((x) => x.section === item.section);
-    if (!s) sections.push(s = { section: item.section, title: SECTION_TITLES[item.section], earned: 0, marks: 0 });
-    s.earned += earnedOf(responses[i]);
-    s.marks += item.marks;
-  });
-  return {
-    earned: sections.reduce((n, s) => n + s.earned, 0),
-    marks: sections.reduce((n, s) => n + s.marks, 0),
-    sections,
-  };
+/** The specification title of a section of `grade`'s paper, or "". */
+function sectionTitle(grade, id) {
+  const s = planOf(grade).sections.find((x) => x.id === id);
+  return s ? s.title : "";
+}
+
+/** The band a whole-mark total out of TOTAL_MARKS falls in. */
+function bandOf(grade, total) {
+  const bands = planOf(grade).bands;
+  return bands.find((b) => total >= b.min) || bands[bands.length - 1];
+}
+
+/** Real marks earned by an item carrying { value, marks, earned }. */
+const worth = (it) => (it.marks ? it.value * it.earned / it.marks : 0);
+
+/**
+ * Real marks by section, in blueprint order, and the banded total, from
+ * items carrying { section, value, marks, earned }: a stored record's, or
+ * a paper's with the marks earned.
+ */
+function tally(grade, items) {
+  const sections = planOf(grade).sections.map((s) => ({
+    section: s.id,
+    title: s.title,
+    marks: s.marks,
+    earned: items.filter((it) => it.section === s.id).reduce((n, it) => n + worth(it), 0),
+  }));
+  const earned = Math.round(sections.reduce((n, s) => n + s.earned, 0));
+  return { earned, marks: TOTAL_MARKS, band: bandOf(grade, earned).name, sections };
+}
+
+/**
+ * The response to `item` given `picks`, one per part with null for a blank,
+ * or null when every part is blank. `staffCorrect` marks a staff answer,
+ * whose correctness the staff checker decides.
+ */
+function respond(item, picks, staffCorrect) {
+  if (picks.every((x) => x == null)) return null;
+  if (item.q.buildTask) return { picks, earned: staffCorrect ? 1 : 0 };
+  const answers = answersOf(item.q);
+  return { picks, earned: picks.filter((x, k) => x != null && x === answers[k]).length };
 }
 
 /** The stored record of a finished attempt (see core/storage.js normalizeMock). */
 function record(p, responses, attempt) {
-  const total = score(p, responses);
+  const items = p.items.map((item, i) => {
+    const answers = answersOf(item.q);
+    const r = responses[i];
+    return {
+      objectiveId: item.objectiveId,
+      topicId: item.topic.id,
+      section: item.section,
+      value: item.value,
+      marks: item.marks,
+      earned: r ? r.earned : 0,
+      picks: r ? r.picks : answers.map(() => null),
+      answers,
+    };
+  });
+  const total = tally(p.grade, items);
   return {
     seed: p.seed,
     grade: p.grade,
@@ -127,16 +339,17 @@ function record(p, responses, attempt) {
     timedOut: !!attempt.timedOut,
     earned: total.earned,
     marks: total.marks,
-    items: p.items.map((item, i) => ({
-      objectiveId: item.objectiveId,
-      topicId: item.topic.id,
-      marks: item.marks,
-      earned: earnedOf(responses[i]),
-      picks: responses[i] ? responses[i].picks : answersOf(item.q).map(() => null),
-      answers: answersOf(item.q),
-    })),
+    items,
   };
 }
+
+/** The paper's mark out of TOTAL_MARKS, its band, and the real marks by section. */
+function score(p, responses) {
+  return tally(p.grade, record(p, responses, {}).items);
+}
+
+/** True for a record marked section by section out of TOTAL_MARKS. */
+const isBanded = (rec) => rec.marks === TOTAL_MARKS && rec.items.some((it) => it.section);
 
 /** True when rebuilding a stored attempt from its seed gives the same questions. */
 function matches(p, rec) {
@@ -145,6 +358,24 @@ function matches(p, rec) {
     && answersOf(item.q).join("\n") === rec.items[i].answers.join("\n"));
 }
 
-const api = { SECTIONS, SECTION_TITLES, PER_SECTION, TIME_LIMITS, ON_STAFF, grades, paper, answersOf, marksOf, score, record, matches };
+/**
+ * The paper as screens, one per question and one per extract part, in
+ * order: { item, part, parts }, `parts` being 1 outside an extract.
+ */
+function screens(p) {
+  return p.items.flatMap((item, i) => Array.from({ length: item.marks }, (_, part) => ({ item: i, part, parts: item.marks })));
+}
+
+/** True when the screen's part has an answer in `responses`. */
+function answered(screen, responses) {
+  const r = responses[screen.item];
+  return !!r && r.picks[screen.part] != null;
+}
+
+const api = {
+  BLUEPRINT, BANDS, TOTAL_MARKS, MARKS_PER_QUESTION, TOPICS, CONTEXT_PARTS, EXTRACT, ON_STAFF,
+  grades, paper, planOf, sectionTitle, answersOf, marksOf, topicOf, partTopic, bandOf, worth, tally, respond, score, record,
+  isBanded, matches, screens, answered,
+};
 
 export default api;
