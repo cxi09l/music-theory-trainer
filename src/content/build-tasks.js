@@ -60,7 +60,7 @@ function buildQ(spec) {
       keySignature: null,
       answerText: task.target && task.target.map(M.spelledNoteName).join(" "),
       label: a11yText || prompt,
-    }, task, { clef, range: EDITOR_RANGE[clef] || EDITOR_RANGE.treble }),
+    }, task, { clef, range: task.range || EDITOR_RANGE[clef] || EDITOR_RANGE.treble }),
   };
 }
 
@@ -83,6 +83,7 @@ function buildNoteQuestion(rng, clef) {
     a11yText: `Build the note ${letter} on the ${c} clef using the arrow keys to move the notehead up or down.`,
     columns: [start],
     editableCols: [0],
+    resizable: false,
     target,
     spelling: "exact",
     ignoreOctave: true,
