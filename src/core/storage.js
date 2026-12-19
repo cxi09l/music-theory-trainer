@@ -240,10 +240,12 @@
     ["sound", "reducedMotion", "midi"].forEach((k) => {
       if (typeof out.settings[k] !== "boolean") out.settings[k] = defaultState().settings[k];
     });
+    const dismissed = out.settings.gradeSuggestionDismissed;
+    const isGrade = (g) => [1, 2, 3, 4, 5, 6, 7, 8].includes(g);
+    out.settings.gradeSuggestionDismissed = isPlainObject(dismissed) && isGrade(dismissed.from) && isGrade(dismissed.to)
+      ? { from: dismissed.from, to: dismissed.to } : null;
     // A returning learner with any history has effectively already chosen a grade,
     // so they never see the first-run picker even if the flag is absent (legacy).
-    if (typeof out.settings.gradeSuggestionDismissed !== "string"
-      || !/^[1-8]>[1-8]$/.test(out.settings.gradeSuggestionDismissed)) out.settings.gradeSuggestionDismissed = null;
     if (typeof out.settings.gradeChosen !== "boolean") out.settings.gradeChosen = hasHistory(out);
     return out;
   }

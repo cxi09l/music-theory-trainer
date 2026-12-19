@@ -1,28 +1,17 @@
 import { describe, it, expect } from "vitest";
+import { masteredCard, masterUpTo as masterTopicsUpTo } from "./srs-fixtures.js";
 
 const { analytics, session, content, srs } = globalThis.MTT;
 
 const topics = session.quizableTopics(content);
 
-function masteredCard() {
-  let c = srs.defaultCard();
-  for (let i = 0; i < 6; i++) c = srs.update(c, { correct: true, now: i * 30 * srs.DAY });
-  return c; // box 5, 100% accuracy
-}
 function shakyCard() {
   let c = srs.defaultCard();
   for (let i = 0; i < 6; i++) c = srs.update(c, { correct: i % 2 === 0, now: i * 30 * srs.DAY });
   return c;
 }
 
-// Build an SRS map that masters every objective up to and including `upto`.
-function masterUpTo(upto) {
-  const map = {};
-  analytics.uniqueObjectives(topics).forEach((objective) => {
-    if (objective.grade <= upto) map[objective.id] = masteredCard();
-  });
-  return map;
-}
+const masterUpTo = (upto) => masterTopicsUpTo(topics, upto);
 
 describe("analytics - estimated level", () => {
   it("reports 'New' with no data", () => {
@@ -254,7 +243,7 @@ describe("analytics - grade suggestion", () => {
 
   it("suggests the next grade once the working grade is demonstrated", () => {
     const s = analytics.gradeSuggestion(masterUpTo(4), topics, 4);
-    expect(s).toMatchObject({ direction: "up", from: 4, grade: 5, key: "4>5" });
+    expect(s).toMatchObject({ direction: "up", from: 4, grade: 5 });
     expect(s.reason).toMatch(/solid through Grade 4/);
   });
 
@@ -276,7 +265,7 @@ describe("analytics - grade suggestion", () => {
   it("suggests one grade down when the working grade is going badly and the one below is not secure", () => {
     const map = failingAt(5);
     const s = analytics.gradeSuggestion(map, topics, 5);
-    expect(s).toMatchObject({ direction: "down", from: 5, grade: 4, key: "5>4" });
+    expect(s).toMatchObject({ direction: "down", from: 5, grade: 4 });
     expect(s.reason).toMatch(/Grade 4 isn't secure/);
   });
 

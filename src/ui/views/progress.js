@@ -25,6 +25,7 @@
     const st = store.get();
 
     const view = C.el(`<div class="view"><h1 tabindex="-1">Your progress</h1></div>`);
+    const recheckButton = () => C.button("Re-check my level", () => ctx.router.navigate("placement"), { className: "ghost" });
     main.appendChild(view);
 
     const overall = A.overall(srsMap);
@@ -32,7 +33,7 @@
       view.appendChild(C.el(`<div class="card"><p class="muted" style="margin:0">No data yet. Once you've answered a few questions, this shows your estimated level, accuracy by grade, and the topics worth more practice.</p></div>`));
       const row = C.el(`<div style="display:flex;gap:10px;flex-wrap:wrap"></div>`);
       row.appendChild(C.button("Start practising", () => ctx.router.navigate("quiz")));
-      row.appendChild(C.button("Re-check my level", () => ctx.router.navigate("placement"), { className: "ghost" }));
+      row.appendChild(recheckButton());
       view.appendChild(row);
       return;
     }
@@ -52,8 +53,8 @@
 
     const suggestion = global.MTT.ui.gradeSuggestion.card(ctx, { onAccept: () => ctx.router.refresh() });
     if (suggestion) view.appendChild(suggestion);
-    const recheck = C.el(`<p class="muted" style="margin:0 0 18px">Working at Grade ${C.escapeHtml(st.settings.grade)}. </p>`);
-    recheck.appendChild(C.button("Re-check my level", () => ctx.router.navigate("placement"), { className: "ghost" }));
+    const recheck = C.el(`<p class="muted" style="margin:0 0 18px">Working at Grade ${st.settings.grade}. </p>`);
+    recheck.appendChild(recheckButton());
     view.appendChild(recheck);
 
     // Per-grade mastery bars, up to the current grade.

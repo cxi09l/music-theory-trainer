@@ -1,37 +1,20 @@
 // @vitest-environment jsdom
 import { describe, it, expect, beforeEach } from "vitest";
-import { scaffold, buttonByText } from "./app-harness.js";
+import { bootApp, buttonByText } from "./app-harness.js";
+import { masterUpTo } from "./srs-fixtures.js";
 
-const { app, analytics, session, content, srs } = globalThis.MTT;
+const { session, content } = globalThis.MTT;
 
-const topics = session.quizableTopics(content);
-
-function masteredCard() {
-  let c = srs.defaultCard();
-  for (let i = 0; i < 6; i++) c = srs.update(c, { correct: true, now: i * 30 * srs.DAY });
-  return c;
-}
-
-function masterUpTo(upto) {
-  const map = {};
-  analytics.uniqueObjectives(topics).forEach((objective) => {
-    if (objective.grade <= upto) map[objective.id] = masteredCard();
+function boot() {
+  return bootApp({
+    seed: "grade-suggest",
+    now: () => 1700000000000,
+    state: {
+      stateVersion: 3,
+      srs: masterUpTo(session.quizableTopics(content), 4),
+      settings: { grade: 2, gradeChosen: true, sound: false, sessionLength: 5 },
+    },
   });
-  return map;
-}
-
-function boot(settings) {
-  scaffold();
-  localStorage.removeItem(globalThis.MTT.quizResume.KEY);
-  window.location.hash = "";
-  const state = {
-    stateVersion: 3,
-    srs: masterUpTo(4),
-    settings: Object.assign({ grade: 2, gradeChosen: true, sound: false, sessionLength: 5 }, settings),
-  };
-  const m = new Map([["mtt.v1", JSON.stringify(state)]]);
-  const storage = { getItem: (k) => (m.has(k) ? m.get(k) : null), setItem: (k, v) => m.set(k, String(v)), removeItem: (k) => m.delete(k) };
-  return app.boot({ document, storage, seed: "grade-suggest", now: () => 1700000000000 });
 }
 
 function playSession(inst, arg) {
@@ -69,7 +52,7 @@ describe("grade suggestion", () => {
     playSession(inst);
     buttonByText(/Stay on Grade 2/).click();
     expect(document.querySelector(".grade-suggestion")).toBeNull();
-    expect(inst.store.settings().gradeSuggestionDismissed).toBe("2>5");
+    expect(inst.store.settings().gradeSuggestionDismissed).toEqual({ from: 2, to: 5 });
 
     playSession(inst);
     expect(document.querySelector(".grade-suggestion")).toBeNull();

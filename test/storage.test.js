@@ -132,8 +132,9 @@ describe("storage - backup / restore", () => {
   });
 
   it("normalize keeps a well-formed declined grade suggestion and drops anything else", () => {
-    expect(storage.normalize({ settings: { gradeSuggestionDismissed: "4>5" } }).settings.gradeSuggestionDismissed).toBe("4>5");
-    ["9>1", "<b>", 45, {}].forEach((bad) => {
+    expect(storage.normalize({ settings: { gradeSuggestionDismissed: { from: 4, to: 5, x: 1 } } }).settings.gradeSuggestionDismissed)
+      .toEqual({ from: 4, to: 5 });
+    [{ from: 9, to: 1 }, { from: "4", to: 5 }, "4>5", 45, {}].forEach((bad) => {
       expect(storage.normalize({ settings: { gradeSuggestionDismissed: bad } }).settings.gradeSuggestionDismissed).toBeNull();
     });
     expect(storage.normalize({}).settings.gradeSuggestionDismissed).toBeNull();

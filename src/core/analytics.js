@@ -302,13 +302,13 @@
    * the working grade is poor over enough answers AND the grade below is not
    * demonstrated, so suggest one grade lower. One step at a time, so a long run
    * of misses never drops a learner several grades on one reading.
-   * @returns {{ direction: "up"|"down", from: number, grade: number, key: string, reason: string }|null}
+   * @returns {{ direction: "up"|"down", from: number, grade: number, reason: string }|null}
    */
   function gradeSuggestion(srsMap, topics, currentGrade, manifest = global.MTT.curriculum.MANIFEST) {
     const est = estimatedLevel(srsMap, topics, manifest);
     if (est.level == null) return null;
     const top = Math.max(...manifest.map((entry) => entry.stage));
-    const make = (direction, grade, reason) => ({ direction, from: currentGrade, grade, key: currentGrade + ">" + grade, reason });
+    const make = (direction, grade, reason) => ({ direction, from: currentGrade, grade, reason });
 
     if (est.level >= currentGrade && currentGrade < top) {
       const grade = Math.min(est.level + 1, top);
