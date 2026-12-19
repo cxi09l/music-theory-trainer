@@ -35,6 +35,7 @@ import learnView from "./views/learn.js";
 import quizView from "./views/quiz.js";
 import placementView from "./views/placement.js";
 import mockView from "./views/mock.js";
+import auralTestView from "./views/aural-test.js";
 import explainerView from "./views/explainer.js";
 import playgroundView from "./views/playground.js";
 import progressView from "./views/progress.js";
@@ -156,6 +157,7 @@ function boot(opts) {
     quizResume: quizResume,
     excerpts,
     mockResume: quizResume.slot(quizResume.MOCK_KEY),
+    auralTestResume: quizResume.slot(quizResume.AURAL_TEST_KEY),
     resumeStore: opts.resumeStorage || null, // injectable for tests; null => quizResume uses the global localStorage
     persistStatus: { supported: false, fileSupported: false, fileLinked: false },
     syncHeader: header.syncHeader,
@@ -175,6 +177,7 @@ function boot(opts) {
   router.register("progress", progressView.render);
   router.register("placement", afterExcerpts(placementView.render));
   router.register("mock", afterExcerpts(mockView.render));
+  router.register("aural-test", afterExcerpts(auralTestView.render));
   router.register("reference", referenceView.render);
   function refreshPersistStatus() {
     return persist.init().then((status) => {

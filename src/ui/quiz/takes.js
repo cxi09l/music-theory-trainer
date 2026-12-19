@@ -117,6 +117,32 @@ function micTake(lockPlayback, onStop) {
   return take;
 }
 
-const api = { micErrorMessage, BLEED_TEXT, watchBleed, silence, soundReady, micTake };
+// Plays q.audio and returns how long its music is held back by a lead-in
+// (the exam simulation's q.audio returns { leadMs }), so a take waits for it.
+function playMusic(q) {
+  try {
+    const r = q.audio();
+    return r && Number.isFinite(r.leadMs) ? r.leadMs : 0;
+  } catch {
+    return 0;
+  }
+}
+
+// What a performed answer reports: the answer when it passed, otherwise the
+// other self-report choice.
+function verdict(q, pass) {
+  return pass ? q.answer : q.choices.find(function (c) { return c !== q.answer; });
+}
+
+// Under exam conditions a take is not shown or retried: it is recorded as it
+// stands.
+function recordQuietly(resultEl, startBtn, report) {
+  resultEl.innerHTML = `<p class="seq-score">Take recorded.</p>`;
+  resultEl.hidden = false;
+  if (startBtn) startBtn.disabled = true;
+  report();
+}
+
+const api = { micErrorMessage, BLEED_TEXT, watchBleed, silence, soundReady, micTake, playMusic, verdict, recordQuietly };
 
 export default api;

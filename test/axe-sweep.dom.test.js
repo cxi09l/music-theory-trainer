@@ -141,6 +141,27 @@ describe("axe rule sweep - returning learner", () => {
     expect(await violations()).toEqual([]);
   });
 
+  it("an aural test: landing, each kind of part, and the result", async () => {
+    const press = (re) => [...document.querySelectorAll("#main button")].find((b) => re.test(b.textContent)).click();
+    inst.router.navigate("aural-test");
+    expect(await violations()).toEqual([]);
+    press(/^Start the tests$/);
+    const seen = new Set();
+    while (!document.querySelector(".mock-review")) {
+      const item = document.querySelector(".aural-test-item");
+      const kind = item.querySelector(".mock-choice") ? "choice" : "performed";
+      const pick = item.querySelector(".mock-choice") || item.querySelector(".aural-test-self .choice");
+      if (!seen.has(kind)) {
+        seen.add(kind);
+        expect(await violations()).toEqual([]);
+      }
+      pick.click();
+      press(/^Next →$|^Finish the tests$/);
+    }
+    expect([...seen].sort()).toEqual(["choice", "performed"]);
+    expect(await violations()).toEqual([]);
+  });
+
   it("with an explainer open in a modal", async () => {
     inst.router.navigate("learn", writtenTopics[0].id);
     document.querySelector(".dig-deeper").click();
