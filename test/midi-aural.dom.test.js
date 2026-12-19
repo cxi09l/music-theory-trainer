@@ -133,6 +133,7 @@ describe("piano taps on rhythm tasks", () => {
 
     vi.useFakeTimers();
     document.querySelector(".mic-pulse-panel .mic-start-btn").click();
+    await vi.advanceTimersByTimeAsync(0);
     expect(document.querySelector(".mic-pulse-panel .mic-status").textContent).toMatch(/harder on the first beat/);
     const t0 = performance.now();
     for (let i = 0; i < totalBeats; i++) press(60, i % beatsPerBar === 0 ? 100 : 50, t0 + i * beatMs);
@@ -155,6 +156,7 @@ describe("accent detection from touch", () => {
 
     vi.useFakeTimers();
     document.querySelector(".mic-pulse-panel .mic-start-btn").click();
+    await vi.advanceTimersByTimeAsync(0);
     const t0 = performance.now();
     for (let i = 0; i < totalBeats; i++) press(60, 64 + (i % 3), t0 + i * beatMs);
     await vi.advanceTimersByTimeAsync(beatMs * totalBeats + 700);

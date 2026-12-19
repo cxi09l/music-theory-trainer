@@ -334,11 +334,12 @@
       const result = C.el(`<div class="mic-seq-result piano-practice-result"></div>`);
       result.hidden = true;
       const label = hasAutoPlay ? "🎹 Hear & find it on the piano" : "🎹 Play it on the piano";
-      const btn = C.button(label, function () {
+      const btn = C.button(label, async function () {
         if (cancelPiano) cancelPiano();
         btn.disabled = true;
         result.hidden = true;
         if (hasAutoPlay) {
+          if (!(await soundReady(ctx, status))) { btn.disabled = false; return; }
           status.textContent = "Listen carefully…";
           try { q.audio(); } catch { /* ignore */ }
         }
@@ -936,10 +937,11 @@
     // so a piano take is graded and scored like a clapped one.
     function pianoTapBtn() {
       const longestGap = Math.max.apply(null, task.targetIOIs.concat([0]));
-      const btn = C.button("🎹 Hear & tap it on the piano", function () {
+      const btn = C.button("🎹 Hear & tap it on the piano", async function () {
         if (cancelPiano) cancelPiano();
         btn.disabled = true;
         resultEl.hidden = true;
+        if (!(await soundReady(ctx, statusEl))) { btn.disabled = false; return; }
         statusEl.textContent = "Listen carefully…";
         if (ctx.audio && ctx.audio.cancel) { try { ctx.audio.cancel(); } catch { /* ok */ } }
         try { q.audio(); } catch { /* ignore */ }
