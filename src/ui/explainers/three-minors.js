@@ -17,7 +17,7 @@ function build(host, env) {
 
   // --- Comparison grid ---
   const gridCard = C.el(`<div class="card"></div>`);
-  gridCard.appendChild(C.el(`<h3 style="margin-top:0">All three forms at a glance (A minor)</h3>`));
+  gridCard.appendChild(C.el(`<h2 class="card-title">All three forms at a glance (A minor)</h2>`));
   // Rows: [label, deg1..deg7, note about alteration]
   const gridRows = [
     { label: "Natural",   notes: ["A", "B", "C", "D", "E", "F", "G"],  raised: [] },
@@ -26,7 +26,7 @@ function build(host, env) {
   ];
   const DEGREE_HEADS = ["1", "2", "♭3", "4", "5", "6", "7"];
   let tableHTML = `<div class="ref-table-wrap"><table class="scale-grid">
-        <thead><tr><th></th>${DEGREE_HEADS.map((d) => `<th>${d}</th>`).join("")}</tr></thead>
+        <thead><tr><td></td>${DEGREE_HEADS.map((d) => `<th>${d}</th>`).join("")}</tr></thead>
         <tbody>`;
   gridRows.forEach(({ label, notes, raised = [], aug2 = [] }) => {
     tableHTML += `<tr><td>${label}</td>`;
@@ -49,7 +49,7 @@ function build(host, env) {
   ];
   forms.forEach((form) => {
     const card = C.el(`<div class="card"></div>`);
-    card.appendChild(C.el(`<h3 style="margin-top:0">${form.title}</h3>`));
+    card.appendChild(C.el(`<h2 class="card-title">${form.title}</h2>`));
     card.appendChild(C.el(`<div class="staff-wrap">${N.staffHTML({ clef: "treble", notes: M.scale("A", form.type) })}</div>`));
     card.appendChild(C.el(`<p class="muted" style="font-size:.9rem">${form.note}</p>`));
     const row = controls();
@@ -60,7 +60,7 @@ function build(host, env) {
 
   // Do it yourself: raise the 7th of A natural minor to reach harmonic minor.
   const diyCard = C.el(`<div class="card"></div>`);
-  diyCard.appendChild(C.el(`<h3 style="margin-top:0">Raise the 7th yourself</h3>`));
+  diyCard.appendChild(C.el(`<h2 class="card-title">Raise the 7th yourself</h2>`));
   diyCard.appendChild(C.el(`<p class="muted" style="font-size:.9rem">This is <b>A natural minor</b>. Move to the 7th note (G) with ← →, then press <b>Shift+↑</b> to sharpen it. Watch it become the leading note of A harmonic minor.</p>`));
   const diyCaption = C.el(`<div class="iv-display muted" aria-live="polite"></div>`);
   const gSharp = M.scale("A", "harmonicMinor")[6];

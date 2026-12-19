@@ -27,7 +27,7 @@ function build(host, env) {
     { n: 8, note: "A", role: "octave above #4" },
   ];
   const card = C.el(`<div class="card"></div>`);
-  card.appendChild(C.el(`<h3 style="margin-top:0">The first eight partials of A (110 Hz)</h3>`));
+  card.appendChild(C.el(`<h2 class="card-title">The first eight partials of A (110 Hz)</h2>`));
   const list = C.el(`<div class="partial-list"></div>`);
   partials.forEach((p) => {
     const hz = Math.round(f * p.n);
@@ -48,7 +48,7 @@ function build(host, env) {
 
   // --- Pitch ruler: show shrinking gaps visually on a log-scale axis ---
   const rulerCard = C.el(`<div class="card"></div>`);
-  rulerCard.appendChild(C.el(`<h3 style="margin-top:0">The gaps shrink: pitch ruler (log scale)</h3>`));
+  rulerCard.appendChild(C.el(`<h2 class="card-title">The gaps shrink: pitch ruler (log scale)</h2>`));
   rulerCard.appendChild(C.el(`<p class="muted" style="font-size:.9rem">Each partial adds the same 110 Hz - but on a logarithmic pitch axis the <b>visual gaps shrink</b> because the ear hears ratios, not differences. Each marked gap is a smaller interval than the one below it.</p>`));
   rulerCard.appendChild(C.el(partialRuler()));
   host.appendChild(rulerCard);

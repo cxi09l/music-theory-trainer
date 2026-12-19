@@ -51,7 +51,7 @@ function build(host, env) {
     const desc = n === 0 ? "no sharps or flats"
       : `${n} ${sig.type}${n > 1 ? "s" : ""} (${sig.accidentals.map((l) => l + (sig.type === "sharp" ? "♯" : "♭")).join(" ")})`;
     const relMinor = M.spelledName(M.scale(key, "major")[5]);
-    infoEl.innerHTML = `<h3 style="margin:0 0 4px">${key} major</h3>`
+    infoEl.innerHTML = `<h2 class="card-title" style="margin-bottom:4px">${key} major</h2>`
       + `<p class="muted" style="margin:0 0 10px">${desc} · relative minor: <b>${relMinor} minor</b></p>`
       + N.staffHTML({ clef: "treble", keySignature: sig, notes: M.scale(key, "major") });
     const row = controls();

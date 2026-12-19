@@ -199,7 +199,7 @@ function render(main, ctx) {
   const topics = ctx.topics.list(ctx.content, { quizable: true });
   const weak = ctx.analytics.weakAreas(store.srsMap(), topics, 3);
   if (weak.length) {
-    const panel = C.el(`<div class="card focus-card"><h3 style="margin-top:0">Focus areas</h3>
+    const panel = C.el(`<div class="card focus-card"><h2 class="card-title">Focus areas</h2>
         <p class="muted" style="margin-top:0">Skills worth another look, based on your answers.</p></div>`);
     const row = C.el(`<div class="focus-chips"></div>`);
     weak.forEach((w) => {

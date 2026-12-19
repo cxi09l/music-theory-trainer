@@ -234,6 +234,9 @@ or hand-edited state is merged onto defaults so no key is ever missing.
 - **Text alternatives for notation** - every rendered staff carries an `aria-label`
   describing it, and notation-bearing prompts set a plain-text `a11yText`.
 - **Visible focus** via `:focus-visible`, plus a skip-to-content link.
+- **Automated rule sweep** - `test/axe-sweep.dom.test.js` runs axe-core over every
+  route, a question of each answer mode, the menus and the explainer modal, for a
+  new and a returning learner. A new view or answer mode is swept without a new test.
 - **Reduced motion** - animations/transitions are disabled under
   `prefers-reduced-motion` (and a stored setting).
 - **Light / dark theme** - a header toggle cycles light → dark → system; "system"
@@ -305,6 +308,8 @@ The suite (`test/`, Vitest + jsdom) covers:
 - deterministic lab calculations, shared lab DOM, lesson/feedback links and mastery separation
 - DOM quiz flow (boot, navigation, answering, feedback, streak)
 - accessibility (live region, staff labels, button choices, number-key select, focus)
+- an axe-core rule sweep of every view, answer mode and menu state (not colour
+  contrast, which needs a real browser)
 
 ## Roadmap
 

@@ -48,7 +48,7 @@ function build(host, env) {
 
   // --- Modes comparison grid (all from C for easy comparison) ---
   const gridCard = C.el(`<div class="card"></div>`);
-  gridCard.appendChild(C.el(`<h3 style="margin-top:0">All seven modes from C</h3>`));
+  gridCard.appendChild(C.el(`<h2 class="card-title">All seven modes from C</h2>`));
   gridCard.appendChild(C.el(`<p class="muted" style="font-size:.9rem">Ionian (C major) is the reference. <span class="sg-char" style="padding:1px 6px;border-radius:3px">characteristic</span> marks the one note that defines each mode's sound. <span class="sg-alt" style="padding:1px 6px;border-radius:3px">altered</span> shows other differences from C major.</p>`));
   // Each mode's notes from C, and which degree is the characteristic note
   const modeGrid = [
