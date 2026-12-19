@@ -7,6 +7,14 @@
   objectives the app cannot yet practise count as not demonstrated. It stops at
   Grade 5, the highest grade the app can currently assess, and reports Grades 6-8
   as building blocks ("Grade 6 building blocks: 3 of 4") instead of a grade.
+- Sing-back pitch detection reads notes accurately. The detector stopped on the
+  edge of each pitch dip instead of its bottom, so readings ran up to half a
+  semitone flat and E3 or E4 could register as E-flat.
+- A MIDI keyboard can be connected from Settings in browsers with Web MIDI
+  (desktop Chrome, Edge and Firefox; on iPad, a Web MIDI browser such as
+  MIDIWeb). The row names the connected inputs and the notes last played, and
+  reconnects at start-up. Pianos that send each key press over both USB and
+  Bluetooth are heard once.
 - Staff notation is drawn by VexFlow (vendored, loaded on the first staff).
   Chords containing a second put the two notes either side of the stem and
   stagger their accidentals, so inverted seventh chords read correctly. A staff
