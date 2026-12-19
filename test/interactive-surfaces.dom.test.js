@@ -75,6 +75,6 @@ describe("DOM - Playground build mode", () => {
     expect(editor).toBeTruthy();
     // Moving a note re-renders without error and keeps the keyboard in sync.
     up(editor.querySelector(".note-slot"));
-    expect(document.getElementById("main").querySelector("#pg-kb .pg-key.active")).toBeTruthy();
+    expect(document.getElementById("main").querySelector("#pg-kb .kb-key.active")).toBeTruthy();
   });
 });

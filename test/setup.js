@@ -63,6 +63,7 @@ if (typeof document !== "undefined") {
 
   src("ui/icons.js");
   src("ui/components.js");
+  src("ui/keyboard.js");
   src("ui/curriculum-dashboard.js");
   src("ui/lab-visuals.js");
   src("ui/lab.js");

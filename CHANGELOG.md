@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- Staff-building questions can be answered on a piano: play the notes on a
+  connected MIDI keyboard (a chord together), or open the on-screen piano and
+  tap them. A piano gives only the pitch, so notes arrive as naturals or
+  sharps and the new respell control (⇄, or R) changes F♯ to G♭ and so on.
+- Without a MIDI keyboard, the piano practice step on sing-back tasks and
+  piano tapping on clap-back use the on-screen piano instead.
+- The Playground and the interval explainer share one on-screen keyboard.
 - Recognition drills at Grades 4-8 are asked in notation and in a key instead
   of as definition matching. Chromatic chords (diminished 7th, Neapolitan 6th),
   augmented 6ths (Italian, French, German, and the dominant 7th that sounds like

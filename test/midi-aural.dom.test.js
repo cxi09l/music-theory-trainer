@@ -48,15 +48,38 @@ function openQuestion(inst, topicId, pick) {
   return q;
 }
 
+const FAKED = ["setTimeout", "clearTimeout", "setInterval", "clearInterval", "Date", "performance"];
+
+function tapKey(root, midi) {
+  const key = root.querySelector(`.kb-key[data-midi="${midi}"]`);
+  key.dispatchEvent(new MouseEvent("pointerdown", { bubbles: true, button: 0 }));
+  key.dispatchEvent(new MouseEvent("pointerup", { bubbles: true, button: 0 }));
+}
+
 const buttonByText = (re) => [...document.querySelectorAll("button")].find((b) => re.test(b.textContent));
 
 describe("piano practice on sing-back tasks", () => {
   afterEach(() => { vi.useRealTimers(); });
 
-  it("is not offered without a connected MIDI keyboard", () => {
+  it("pops up the on-screen piano when no MIDI keyboard is connected", async () => {
     const inst = bootWith(midiInput.create({ navigator: {} }));
-    openQuestion(inst, "g4-aural-sight-sing", (t) => t.questions(globalThis.MTT.rng.create("s")));
-    expect(document.querySelector(".piano-practice")).toBe(null);
+    const q = openQuestion(inst, "g4-aural-sight-sing", (t) => t.questions(globalThis.MTT.rng.create("s")));
+    const box = document.querySelector(".piano-practice");
+    expect(box.querySelector(".kb")).toBe(null);
+
+    vi.useFakeTimers({ toFake: FAKED });
+    buttonByText(/Play it on the piano/).click();
+    await vi.advanceTimersByTimeAsync(10);
+    expect(box.querySelector(".kb")).toBeTruthy();
+    for (const t of q.micTask.targets) {
+      tapKey(box, t.midi);
+      await vi.advanceTimersByTimeAsync(500);
+    }
+    await vi.advanceTimersByTimeAsync(2500);
+
+    const result = box.querySelector(".piano-practice-result");
+    expect(result.querySelectorAll(".seq-note.match")).toHaveLength(q.micTask.targets.length);
+    expect(Object.keys(inst.store.srsMap())).toHaveLength(0);
   });
 
   it("shows what was played but never scores the question", async () => {
@@ -117,6 +140,27 @@ describe("piano taps on rhythm tasks", () => {
     let t = 5000;
     press(60, 70, t);
     q.micTask.targetIOIs.forEach((gap) => { t += gap; press(60, 70, t); });
+    await vi.advanceTimersByTimeAsync(Math.max(...q.micTask.targetIOIs) * 1.5 + 1000);
+    vi.useRealTimers();
+
+    buttonByText(/Score it/).click();
+    expect(document.querySelector(".reveal").textContent).toMatch(/Correct/);
+  });
+
+  it("scores a clap-back tapped on the on-screen piano", async () => {
+    const inst = bootWith(midiInput.create({ navigator: {} }));
+    const q = openQuestion(inst, "g4-aural-time",
+      (t) => t.questions.forObjective("aural-rhythm.clap-metre.perform.g4", globalThis.MTT.rng.create("clap")));
+    const panel = document.querySelector(".mic-clap-panel");
+
+    vi.useFakeTimers({ toFake: FAKED });
+    buttonByText(/tap it on the piano/).click();
+    await vi.advanceTimersByTimeAsync((q.micTask.autoPlayAndRespondMs || 1500) + 10);
+    tapKey(panel, 60);
+    for (const gap of q.micTask.targetIOIs) {
+      await vi.advanceTimersByTimeAsync(gap);
+      tapKey(panel, 60);
+    }
     await vi.advanceTimersByTimeAsync(Math.max(...q.micTask.targetIOIs) * 1.5 + 1000);
     vi.useRealTimers();
 

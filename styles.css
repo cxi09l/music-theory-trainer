@@ -725,11 +725,11 @@ main { max-width: var(--maxw); margin: 0 auto; padding: clamp(18px, 3.5vw, 40px)
 .deg-chip { background: var(--accent-soft); color: var(--ink); border-radius: var(--radius-sm); padding: 4px 11px; font-size: .82rem; }
 .deg-chip b { color: var(--accent); }
 
-.pg-kb { display: flex; gap: 2px; overflow-x: auto; padding-top: 22px; }
-.pg-key { flex: 0 0 auto; width: 36px; height: 140px; background: var(--paper); color: var(--ink); border: 1px solid var(--line-strong); border-radius: 0 0 6px 6px; cursor: pointer; transition: background .1s; }
-.pg-key.black { width: 24px; height: 90px; background: var(--ink); }
-.pg-key.active, .pg-key.black.active { background: var(--accent); }
-.pg-key:active { filter: brightness(1.1); }
+.kb { display: flex; gap: 2px; overflow-x: auto; padding: 22px 0 8px; touch-action: manipulation; user-select: none; -webkit-user-select: none; }
+.kb-key { flex: 0 0 auto; width: 36px; height: 128px; padding: 0; background: var(--paper); color: var(--ink); border: 1px solid var(--line-strong); border-radius: 0 0 6px 6px; cursor: pointer; transition: background .1s, border-color .1s; }
+.kb-key.black { width: 24px; height: 82px; background: var(--ink); border-color: var(--ink); }
+.kb-key.active, .kb-key.black.active { background: var(--accent); }
+.kb-key:active { filter: brightness(1.15); }
 
 .muted { color: var(--ink-soft); }
 .center { text-align: center; }
@@ -776,6 +776,8 @@ footer.note { text-align: center; color: var(--ink-faint); font-size: .82rem; pa
 }
 .settings-menu .menu-link + .menu-link { border-bottom: 1px solid var(--line); border-radius: var(--radius-sm) var(--radius-sm) 0 0; margin-bottom: 4px; }
 
+.build-piano { margin: 10px 0; }
+.build-piano-hint { font-size: .85em; margin: 6px 0 0; }
 .piano-practice { margin-bottom: 12px; padding-bottom: 10px; border-bottom: 1px solid var(--line); }
 .piano-practice-note { font-size: .85em; margin: 0 0 6px; }
 .audio-loading {
@@ -1011,18 +1013,10 @@ footer.note { text-align: center; color: var(--ink-faint); font-size: .82rem; pa
 }
 
 /* --- Interval keyboard (keyboard explainer) ------------------------------ */
-.iv-kb-wrap { overflow-x: auto; padding: 4px 0 8px; }
-.iv-kb { display: flex; gap: 2px; padding-top: 22px; }
-.iv-key {
-  flex: 0 0 auto; width: 36px; height: 128px; background: var(--paper); color: var(--ink);
-  border: 1px solid var(--line-strong); border-radius: 0 0 6px 6px;
-  cursor: pointer; transition: background .1s, border-color .1s;
-}
-.iv-key.black { width: 24px; height: 82px; background: var(--ink); border-color: var(--ink); }
-.iv-key.iv-from { background: var(--accent) !important; border-color: var(--accent) !important; }
-.iv-key.iv-to { background: var(--good) !important; border-color: var(--good) !important; }
-.iv-key.iv-span { background: var(--accent-soft); border-color: color-mix(in srgb, var(--accent) 40%, var(--line-strong)); }
-.iv-key.black.iv-span { background: color-mix(in srgb, var(--accent) 50%, var(--ink)); }
+.kb-key.iv-from { background: var(--accent) !important; border-color: var(--accent) !important; }
+.kb-key.iv-to { background: var(--good) !important; border-color: var(--good) !important; }
+.kb-key.iv-span { background: var(--accent-soft); border-color: color-mix(in srgb, var(--accent) 40%, var(--line-strong)); }
+.kb-key.black.iv-span { background: color-mix(in srgb, var(--accent) 50%, var(--ink)); }
 .iv-display {
   margin: 14px 0 4px; padding: 12px 14px; background: var(--surface-2); border-radius: var(--radius-sm);
   border: 1px solid var(--line); font-size: .95rem; min-height: 48px;

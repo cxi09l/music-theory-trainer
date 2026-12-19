@@ -217,3 +217,58 @@ describe("staffEditor - adding and removing notes", () => {
     expect(names()).toEqual(["C4", "B4"]);
   });
 });
+
+describe("staffEditor - piano entry and respelling", () => {
+  const names = (ed) => ed.getNotes().map((n) => M.spelledName(n) + n.octave);
+
+  it("writes a played chord as naturals and sharps, replacing the column", () => {
+    const ed = SE.create({ clef: "treble", columns: [[C4, note("E", 0, 4), note("G", 0, 4)]], range: trebleRange });
+    ed.play([65, 69, 72]);
+    expect(names(ed)).toEqual(["F4", "A4", "C5"]);
+    ed.play([66, 70, 61]);
+    expect(names(ed)).toEqual(["C♯4", "F♯4", "A♯4"]);
+  });
+
+  it("respells a note and keeps that spelling when the same pitch is played again", () => {
+    const ed = SE.create({ clef: "treble", columns: [[C4, note("E", 0, 4), note("G", 0, 4)]], range: trebleRange });
+    ed.play([65, 70, 72]);
+    const slot = [...ed.el.querySelectorAll(".note-slot")].find((s) => s.getAttribute("aria-label") === "A#4");
+    key(slot, "r");
+    expect(names(ed)).toEqual(["F4", "B♭4", "C5"]);
+    ed.play([65, 70, 72]);
+    expect(names(ed)).toEqual(["F4", "B♭4", "C5"]);
+  });
+
+  it("spells two notes on one letter differently so both fit the column", () => {
+    const ed = SE.create({ clef: "treble", columns: [[C4]], range: trebleRange });
+    ed.play([65, 66]);
+    expect(names(ed)).toEqual(["F4", "G♭4"]);
+  });
+
+  it("fills the selected slot and moves on in a fixed-size answer", () => {
+    const ed = SE.create({ clef: "treble", columns: [[C4], [C4]], editableCols: [0, 1], range: trebleRange });
+    ed.play([64]);
+    ed.play([67]);
+    expect(names(ed)).toEqual(["E4", "G4"]);
+  });
+
+  it("moves a played pitch by octaves into range", () => {
+    const ed = SE.create({ clef: "treble", columns: [[C4]], editableCols: [0], resizable: false, range: trebleRange });
+    ed.play([40]);
+    expect(names(ed)).toEqual(["E4"]);
+  });
+
+  it("toggles single pitches in and out of a chord", () => {
+    const ed = SE.create({ clef: "treble", columns: [[C4, note("E", 0, 4)]], range: trebleRange });
+    ed.toggle(67);
+    expect(names(ed)).toEqual(["C4", "E4", "G4"]);
+    ed.toggle(60);
+    expect(names(ed)).toEqual(["E4", "G4"]);
+  });
+
+  it("ignores black keys when accidentals are off", () => {
+    const ed = SE.create({ clef: "treble", columns: [[C4]], range: trebleRange, allowAccidentals: false, resizable: false });
+    ed.play([61]);
+    expect(names(ed)).toEqual(["C4"]);
+  });
+});

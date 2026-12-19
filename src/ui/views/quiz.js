@@ -326,7 +326,7 @@
 
     // Playing the phrase on the piano is a practice step only: aural exams ask
     // for it to be sung, so a piano take is shown but never scored.
-    const piano = connectedPiano(ctx);
+    const piano = pianoInput(ctx, C, keyboardRange(targets.map(function (t) { return t.midi; })));
     let cancelPiano = null;
     function pianoPracticeEl() {
       const box = C.el(`<div class="piano-practice"></div>`);
@@ -344,7 +344,7 @@
           status.textContent = "Listen carefully…";
           try { q.audio(); } catch { /* ignore */ }
         }
-        cancelPiano = capturePiano(piano, {
+        cancelPiano = capturePiano(piano.source(), {
           delayMs: hasAutoPlay ? task.autoPlayAndRespondMs : 0,
           quietMs: PIANO_QUIET_MS,
           maxMs: MAX_LISTEN_MS,
@@ -369,11 +369,12 @@
         });
       }, { className: "ghost" });
       box.appendChild(btn);
+      box.appendChild(piano.host);
       box.appendChild(status);
       box.appendChild(result);
       return box;
     }
-    if (piano) panel.appendChild(pianoPracticeEl());
+    panel.appendChild(pianoPracticeEl());
 
     function teardown() {
       stopMic();
@@ -585,10 +586,6 @@
     }
 
     if (!ai || !ai.isAvailable()) {
-      if (!connectedPiano(ctx)) {
-        panel.appendChild(C.el(`<p class="muted" style="font-size:.9em">Microphone not available — use self-report below.</p>`));
-        return function () {};
-      }
       // Without a mic the phrases can still be practised on the piano in turn;
       // self-report below scores the question.
       let stopPractice = null;
@@ -687,6 +684,35 @@
   function connectedPiano(ctx) {
     const midi = ctx && ctx.midi;
     return midi && midi.isConnected() ? midi : null;
+  }
+
+  // The piano a task listens to: the connected MIDI keyboard, or else an
+  // on-screen keyboard that pops up in `host` the first time source() is
+  // called. Place `host` where the keyboard should appear.
+  function pianoInput(ctx, C, range) {
+    const midi = connectedPiano(ctx);
+    const host = C.el(`<div class="piano-kb-host"></div>`);
+    if (midi) return { host, onScreen: false, source: () => midi };
+    let keyboard = null;
+    return {
+      host,
+      onScreen: true,
+      source() {
+        if (!keyboard) {
+          keyboard = global.MTT.ui.keyboard.create({ from: range.from, to: range.to, sound: true, label: "On-screen piano" });
+          host.appendChild(keyboard.el);
+        }
+        return keyboard.source();
+      },
+    };
+  }
+
+  // At least two octaves, from the C at or below the lowest note to a C at
+  // or above the highest, so the keyboard begins and ends on white keys.
+  function keyboardRange(midis) {
+    const from = 12 * Math.floor(Math.min.apply(null, midis) / 12);
+    const to = Math.max(from + 24, 12 * Math.ceil(Math.max.apply(null, midis) / 12));
+    return { from, to };
   }
 
   // Record a take from the piano. Recording starts after `delayMs` (the prompt
@@ -919,7 +945,7 @@
     const resultEl = C.el(`<div class="mic-seq-result"></div>`);
     resultEl.hidden = true;
 
-    const piano = connectedPiano(ctx);
+    const piano = pianoInput(ctx, C, { from: 60, to: 72 });
     let cancelPiano = null;
     let startBtn = null;
 
@@ -946,7 +972,7 @@
         statusEl.textContent = "Listen carefully…";
         if (ctx.audio && ctx.audio.cancel) { try { ctx.audio.cancel(); } catch { /* ok */ } }
         try { q.audio(); } catch { /* ignore */ }
-        cancelPiano = capturePiano(piano, {
+        cancelPiano = capturePiano(piano.source(), {
           delayMs: task.autoPlayAndRespondMs || 1500,
           quietMs: Math.max(SILENCE_MS, longestGap * 1.5),
           maxMs: MAX_LISTEN_MS,
@@ -960,16 +986,17 @@
           },
         });
       }, { className: "ghost" });
-      return btn;
+      const wrap = C.el(`<div class="piano-tap"></div>`);
+      wrap.appendChild(btn);
+      wrap.appendChild(piano.host);
+      return wrap;
     }
 
     if (!ai || !ai.isAvailable()) {
-      panel.appendChild(C.el(`<p class="muted" style="font-size:.9em">Microphone not available, so ${piano ? "tap it on the piano or " : ""}pick the matching rhythm below instead.</p>`));
-      if (piano) {
-        panel.appendChild(pianoTapBtn());
-        panel.appendChild(statusEl);
-        panel.appendChild(resultEl);
-      }
+      panel.appendChild(C.el(`<p class="muted" style="font-size:.9em">Microphone not available, so tap it on the piano or pick the matching rhythm below instead.</p>`));
+      panel.appendChild(pianoTapBtn());
+      panel.appendChild(statusEl);
+      panel.appendChild(resultEl);
       view.appendChild(panel);
       return teardown;
     }
@@ -1063,7 +1090,7 @@
     }
 
     panel.appendChild(startBtn);
-    if (piano) panel.appendChild(pianoTapBtn());
+    panel.appendChild(pianoTapBtn());
     panel.appendChild(pulseDot);
     panel.appendChild(statusEl);
     panel.appendChild(resultEl);
@@ -1097,6 +1124,7 @@
         : null,
     });
     panel.appendChild(editor.el);
+    const stopPiano = buildFromPiano(panel, editor, task, C, ctx);
 
     const actionRow = C.el(`<div class="build-actions"></div>`);
     actionRow.appendChild(C.button("Check answer", function () {
@@ -1106,7 +1134,70 @@
     view.appendChild(panel);
     editor.focusFirst();
 
-    return function () { try { editor.destroy(); } catch { /* ok */ } };
+    return function () {
+      stopPiano();
+      try { editor.destroy(); } catch { /* ok */ }
+    };
+  }
+
+  // Notes struck within this window are one chord.
+  const CHORD_WINDOW_MS = 60;
+
+  // Lets a build task be answered by playing: on a connected MIDI keyboard,
+  // or on an on-screen keyboard behind a "Show piano" toggle. The piano gives
+  // only pitch; the learner still checks the spelling.
+  function buildFromPiano(panel, editor, task, C, ctx) {
+    const range = task.clef === "bass" ? { from: 36, to: 60 } : { from: 60, to: 84 };
+    const piano = pianoInput(ctx, C, range);
+    const box = C.el(`<div class="build-piano"></div>`);
+    const hint = C.el(`<p class="muted build-piano-hint"></p>`);
+    const respell = task.allowAccidentals === false ? "" : " The piano can't tell F♯ from G♭, so check each spelling (R or ⇄ respells).";
+    let unsubscribe = null;
+
+    if (piano.onScreen) {
+      hint.textContent = (editor.takesChord ? "Tap a key to add or remove that note." : "Tap a key to place the selected note.") + respell;
+      hint.hidden = true;
+      const toggleBtn = C.button("🎹 Show piano", function () {
+        const showing = !!unsubscribe;
+        if (!showing) {
+          unsubscribe = piano.source().subscribe(function (e) {
+            if (e.type !== "noteon") return;
+            if (editor.takesChord) editor.toggle(e.midi); else editor.play([e.midi]);
+          });
+        } else {
+          unsubscribe();
+          unsubscribe = null;
+        }
+        piano.host.hidden = showing;
+        hint.hidden = showing;
+        toggleBtn.textContent = showing ? "🎹 Show piano" : "🎹 Hide piano";
+        toggleBtn.setAttribute("aria-expanded", String(!showing));
+      }, { className: "ghost" });
+      toggleBtn.setAttribute("aria-expanded", "false");
+      box.appendChild(toggleBtn);
+    } else {
+      hint.textContent = (editor.takesChord ? "🎹 Play the chord on your piano, all notes together, to place it." : "🎹 Play a note on your piano to place it.") + respell;
+      const source = piano.source();
+      let struck = [];
+      let timer = null;
+      unsubscribe = source.subscribe(function (e) {
+        if (e.type !== "noteon") return;
+        struck.push(e.midi);
+        if (timer) return;
+        timer = global.setTimeout(function () {
+          timer = null;
+          const notes = editor.takesChord ? struck.concat(source.held()) : struck;
+          struck = [];
+          editor.play(notes);
+        }, CHORD_WINDOW_MS);
+      });
+      const stopSubscription = unsubscribe;
+      unsubscribe = function () { if (timer) global.clearTimeout(timer); stopSubscription(); };
+    }
+    box.appendChild(hint);
+    box.appendChild(piano.host);
+    panel.appendChild(box);
+    return function () { if (unsubscribe) unsubscribe(); };
   }
 
   // Dispatches to the appropriate mic handler based on task type.

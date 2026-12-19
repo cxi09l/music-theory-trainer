@@ -207,7 +207,7 @@ describe("a11y - quiz interactivity", () => {
 describe("a11y - playground keyboard", () => {
   it("keys are labelled with note names, not raw MIDI numbers", () => {
     instance.router.navigate("play");
-    const keys = [...document.querySelectorAll(".pg-key")];
+    const keys = [...document.querySelectorAll("#pg-kb .kb-key")];
     expect(keys.length).toBeGreaterThan(0);
     expect(keys.every((k) => !/MIDI note/.test(k.getAttribute("aria-label")))).toBe(true);
     expect(keys.some((k) => /^C4$/.test(k.getAttribute("aria-label")))).toBe(true);
@@ -215,8 +215,8 @@ describe("a11y - playground keyboard", () => {
 
   it("keys that are part of the built structure expose aria-pressed, not just a colour class", () => {
     instance.router.navigate("play");
-    const active = document.querySelectorAll(".pg-key.active");
-    const inactive = document.querySelectorAll(".pg-key:not(.active)");
+    const active = document.querySelectorAll("#pg-kb .kb-key.active");
+    const inactive = document.querySelectorAll("#pg-kb .kb-key:not(.active)");
     expect(active.length).toBeGreaterThan(0);
     expect(inactive.length).toBeGreaterThan(0);
     expect([...active].every((k) => k.getAttribute("aria-pressed") === "true")).toBe(true);

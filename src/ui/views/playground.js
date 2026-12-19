@@ -86,7 +86,9 @@
 
     const stage = C.el(`<div class="card" id="pg-stage"></div>`);
     view.appendChild(stage);
-    const kb = C.el(`<div class="card pg-kb" id="pg-kb" role="group" aria-label="Keyboard"></div>`);
+    const kb = C.el(`<div class="card pg-kb" id="pg-kb"></div>`);
+    const keyboard = global.MTT.ui.keyboard.create({ label: "Keyboard", sound: true });
+    kb.appendChild(keyboard.el);
     view.appendChild(kb);
 
     rebuild();
@@ -130,7 +132,7 @@
       if (pg.kind === "interval") row.appendChild(playBtn("Together", () => A.chord(built.flat)));
       stage.appendChild(row);
 
-      drawKeyboard(new Set(built.flat.map((n) => M.spelledToMidi(n))));
+      keyboard.highlight((built.flat.map((n) => M.spelledToMidi(n))));
     }
 
     function rebuildBuild() {
@@ -157,7 +159,7 @@
         // Persist so the pad survives a clef change / navigation, and describe it.
         pg.buildNotes = notes.map((n) => [{ letter: n.letter, accidental: n.accidental, octave: n.octave }]);
         describeBuild(notes, caption);
-        drawKeyboard(new Set(notes.map((n) => M.spelledToMidi(n))));
+        keyboard.highlight((notes.map((n) => M.spelledToMidi(n))));
       }
       onBuildChange(editor.getNotes());
     }
@@ -180,22 +182,6 @@
         detail = q === "unknown" ? "not a triad (stack the notes in 3rds)" : q + " triad";
       }
       caption.innerHTML = `<span class="deg-chip"><b>${names}</b>${detail ? " · " + detail : ""}</span>`;
-    }
-
-    function drawKeyboard(activeMidis) {
-      C.clear(kb);
-      const midiToName = global.MTT.audioInput ? global.MTT.audioInput.midiToName : (m) => "MIDI note " + m;
-      for (let midi = 60; midi <= 84; midi++) {
-        const isBlack = [1, 3, 6, 8, 10].includes(midi % 12);
-        const active = activeMidis.has(midi);
-        const key = document.createElement("button");
-        key.type = "button";
-        key.className = "pg-key" + (isBlack ? " black" : "") + (active ? " active" : "");
-        key.setAttribute("aria-label", midiToName(midi));
-        key.setAttribute("aria-pressed", active ? "true" : "false");
-        key.addEventListener("click", () => A.note(midi));
-        kb.appendChild(key);
-      }
     }
 
     function selectField(label, options, value, onChange) {

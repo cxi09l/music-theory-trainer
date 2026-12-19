@@ -9,6 +9,11 @@
  *   - click               select a note; in a resizable editor, click an empty
  *                         line or space to add one
  *   - Delete / Backspace  remove the selected note (resizable editors)
+ *   - R                   respell the selected note (F♯ -> G♭ -> E𝄪 ...)
+ * play(midis) writes notes played on a piano: a chord replaces a resizable
+ * column, otherwise each note fills the selected slot and moves to the next.
+ * toggle(midi) adds or removes one pitch in a resizable column, for a piano
+ * that cannot hold a chord down.
  * A compact on-screen control row mirrors those keys for touch/pointer users.
  *
  * Notes are plain `music.js` spelled-note objects ({letter, accidental,
@@ -17,7 +22,7 @@
  * interval red) for a real-time feedback loop.
  *
  * Public surface: global `MTT.staffEditor`.
- *   MTT.staffEditor.create(options) -> { el, getNotes, setValidity, focusFirst, destroy }
+ *   MTT.staffEditor.create(options) -> { el, getNotes, setValidity, focusFirst, play, toggle, takesChord, destroy }
  *   MTT.staffEditor.grade(notes, target, opts) -> boolean
  *   MTT.staffEditor.slotValidity(notes, target, opts) -> ("ok"|"error")[]
  *
@@ -47,6 +52,28 @@
     if (!range) return true;
     const midi = M.spelledToMidi(n);
     return midi >= range.minMidi && midi <= range.maxMidi;
+  }
+
+  // Every spelling of a sounding pitch (double flat to double sharp), lowest
+  // letter first: 66 -> E𝄪, F♯, G♭.
+  function spellingsOf(midi, allowAccidentals) {
+    const out = [];
+    M.LETTERS.forEach((letter) => {
+      for (let acc = -2; acc <= 2; acc++) {
+        if (!allowAccidentals && acc !== 0) continue;
+        const rest = midi - acc - M.LETTER_SEMITONES[letter];
+        if (rest % 12 === 0) out.push({ letter, accidental: acc, octave: rest / 12 - 1 });
+      }
+    });
+    return out.sort((a, b) => M.diatonic(a) - M.diatonic(b));
+  }
+
+  // A played pitch arrives without a spelling. It is written as a natural or
+  // a sharp, and the learner respells it where the answer needs a flat or a
+  // double accidental, so spelling stays part of the task.
+  function plainSpelling(midi, allowAccidentals) {
+    const all = spellingsOf(midi, allowAccidentals);
+    return all.find((n) => n.accidental === 0) || all.find((n) => n.accidental === 1) || null;
   }
 
   function copyNote(n) { return { letter: n.letter, accidental: n.accidental, octave: n.octave }; }
@@ -123,7 +150,8 @@
 
     const help = document.createElement("p");
     help.className = "staff-editor-help muted";
-    help.textContent = "Use ↑ ↓ to change pitch, ← → to move between notes, Shift+↑ ↓ for sharps & flats."
+    help.textContent = "Use ↑ ↓ to change pitch, ← → to move between notes, Shift+↑ ↓ for sharps & flats"
+      + (allowAccidentals ? ", R to respell (F♯ as G♭)." : ".")
       + (resizable ? " Click a line or space to add a note; Delete removes the selected one." : "");
     el.appendChild(help);
 
@@ -157,6 +185,7 @@
       controls.appendChild(ctlBtn("♯", "Sharpen", () => accidentalActive(1)));
       controls.appendChild(ctlBtn("♮", "Natural", () => naturalActive()));
       controls.appendChild(ctlBtn("♭", "Flatten", () => accidentalActive(-1)));
+      controls.appendChild(ctlBtn("⇄", "Respell: same pitch, another letter name", () => respellActive()));
     }
     if (resizable) {
       controls.appendChild(ctlBtn("+", "Add a note", () => addToActiveColumn()));
@@ -197,6 +226,8 @@
         e.preventDefault(); moveActive(-1);
       } else if (k === "ArrowRight") {
         e.preventDefault(); moveActive(1);
+      } else if ((k === "r" || k === "R") && allowAccidentals && !e.metaKey && !e.ctrlKey) {
+        e.preventDefault(); respellActive();
       } else if ((k === "Delete" || k === "Backspace") && resizable) {
         e.preventDefault(); removeActive();
       }
@@ -272,6 +303,87 @@
     function naturalActive() {
       if (!allowAccidentals || !active) return;
       setActiveNote(withAccidental(columns[active.col][active.note], 0));
+    }
+
+    function respellActive() {
+      if (!allowAccidentals || !active) return;
+      const n = columns[active.col][active.note];
+      const options = spellingsOf(M.spelledToMidi(n), true)
+        .filter((s) => sameNote(s, n) || !occupied(active.col, M.diatonic(s), active.note));
+      const next = options[(options.findIndex((s) => sameNote(s, n)) + 1) % options.length];
+      setActiveNote(next);
+    }
+
+    // Moves a played pitch by octaves into the editor's range.
+    function fitRange(midi) {
+      if (!range) return midi;
+      let m = midi;
+      while (m > range.maxMidi) m -= 12;
+      while (m < range.minMidi) m += 12;
+      return m <= range.maxMidi ? m : null;
+    }
+
+    // Keeps the spelling of a note already in the column at that pitch, so a
+    // respelt note survives being played again.
+    function spellPlayed(midi, existing, taken) {
+      const same = existing.find((n) => M.spelledToMidi(n) === midi && !taken.has(M.diatonic(n)));
+      if (same) return copyNote(same);
+      const plain = plainSpelling(midi, allowAccidentals);
+      if (plain && !taken.has(M.diatonic(plain))) return plain;
+      return spellingsOf(midi, allowAccidentals)
+        .sort((a, b) => Math.abs(a.accidental) - Math.abs(b.accidental))
+        .find((s) => !taken.has(M.diatonic(s))) || null;
+    }
+
+    function play(midis) {
+      const pitches = [...new Set(midis.map(fitRange).filter((m) => m !== null))].sort((a, b) => a - b);
+      if (!pitches.length) return;
+      if (resizable) {
+        const col = active ? active.col : [...editableCols][0];
+        const taken = new Set();
+        const notes = [];
+        pitches.slice(0, MAX_PER_COLUMN).forEach((m) => {
+          const n = spellPlayed(m, columns[col], taken);
+          if (!n) return;
+          taken.add(M.diatonic(n));
+          notes.push(n);
+        });
+        if (!notes.length) return;
+        columns[col] = notes;
+        active = { col, note: notes.length - 1 };
+        changed();
+        return;
+      }
+      pitches.forEach((m) => {
+        if (!active) moveActive(0);
+        if (!active) return;
+        const others = new Set(columns[active.col].filter((_, i) => i !== active.note).map(M.diatonic));
+        const n = spellPlayed(m, [columns[active.col][active.note]], others);
+        if (!n) return;
+        columns[active.col][active.note] = n;
+        const slots = editableSlots();
+        const i = activeIndex();
+        if (i < slots.length - 1) active = slots[i + 1];
+      });
+      changed();
+    }
+
+    // Adds a played pitch to a chord column, or removes it if already there.
+    function toggle(midi) {
+      if (!resizable) { play([midi]); return; }
+      const m = fitRange(midi);
+      if (m === null) return;
+      const col = active ? active.col : [...editableCols][0];
+      const at = columns[col].findIndex((n) => M.spelledToMidi(n) === m);
+      if (at !== -1) {
+        if (columns[col].length <= 1) return;
+        columns[col].splice(at, 1);
+        active = { col, note: Math.min(at, columns[col].length - 1) };
+        changed();
+        return;
+      }
+      const n = spellPlayed(m, [], new Set(columns[col].map(M.diatonic)));
+      if (n) addNote(col, n);
     }
 
     function addNote(col, n) {
@@ -358,6 +470,9 @@
     return {
       el,
       getNotes,
+      play,
+      toggle,
+      takesChord: resizable,
       // Accepts a flat "ok"/"error"/"" array aligned to getNotes() order.
       setValidity(arr) { validity = arr ? arr.slice() : null; applyValidity(validity || []); },
       focusFirst() {

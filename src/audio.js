@@ -154,20 +154,22 @@
   function playNow(sound) {
     const p = pianoEngine();
     if (p && p.isReady()) {
-      lastPlay = () => sound.piano(p);
-      try { lastPlay(); } catch { /* never throw out of a play call */ }
+      const thunk = () => sound.piano(p);
+      if (sound.remember !== false) lastPlay = thunk;
+      try { thunk(); } catch { /* never throw out of a play call */ }
     } else {
-      play(sound.synth);
+      play(sound.synth, sound.remember);
     }
   }
 
   // Play on the piano when its samples are ready. While they decode, hold the
   // latest request (an earlier one would be stale) and play it once they are.
-  function dispatch(piano, synth) {
+  function dispatch(piano, synth, remember) {
     if (!enabled) return;
+    const sound = { piano, synth, remember };
     const p = pianoEngine();
-    if (!p || p.isReady()) return playNow({ piano, synth });
-    pendingSound = { piano, synth };
+    if (!p || p.isReady()) return playNow(sound);
+    pendingSound = sound;
     startWaiting();
   }
 
@@ -197,11 +199,11 @@
 
   // Wrap a play action: respect the enabled flag, ensure the context, remember it
   // for replay, and swallow any error.
-  function play(fn) {
+  function play(fn, remember) {
     if (!enabled) return;
     const c = ensure();
     if (!c) return;
-    lastPlay = fn;
+    if (remember !== false) lastPlay = fn;
     try {
       fn(c);
     } catch {
@@ -235,6 +237,12 @@
         t += noteDur;
       });
     });
+  }
+
+  // A key pressed on the on-screen piano: sounds like note() but leaves
+  // replay() repeating the question's prompt.
+  function key(n, dur = 0.6) {
+    dispatch((p) => p.note(n, dur), (c) => tone(freqList([n])[0], c.currentTime, dur), false);
   }
 
   function chord(notes, dur = 1.1) {
@@ -333,7 +341,7 @@
   }
 
   const api = {
-    note, sequence, sequenceRhythm, sequencePair, sequenceAt, chord, events, freqSequence, freqChord, replay,
+    note, key, sequence, sequenceRhythm, sequencePair, sequenceAt, chord, events, freqSequence, freqChord, replay,
     after, cancel, setEnabled, isEnabled, ensure, unlock, isAvailable, ready, onLoadingChange,
   };
 
