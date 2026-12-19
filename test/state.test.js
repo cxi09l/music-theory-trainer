@@ -204,3 +204,64 @@ describe("state - lab notes", () => {
     expect(store.get().labNotes.beating).toBeUndefined();
   });
 });
+
+describe("state - reconciling copies", () => {
+  const S = globalThis.MTT.storage;
+  const withHistory = (savedAt, n) => ({ savedAt, totalAnswered: n, srs: {}, settings: { grade: 5 } });
+
+  it("migrates a v2 copy and rejects one that isn't progress", () => {
+    const store = state.create({ storage: fakeStore(), now: () => 1 });
+    expect(store.hydrate({ savedAt: 2 })).toBe(false);
+    expect(store.hydrate({ stateVersion: 2, savedAt: 5, totalAnswered: 4, srs: {}, settings: {} })).toBe(true);
+    expect(store.get().stateVersion).toBe(S.CURRENT_VERSION);
+    expect(store.get().totalAnswered).toBe(4);
+    expect(store.get().savedAt).toBe(5);
+  });
+
+  it("a fresh browser's newer save never beats a copy with history", () => {
+    const store = state.create({ storage: fakeStore(), now: () => 1000 });
+    store.setSetting("grade", 3); // picked on the first-run screen before reconcile
+    expect(store.hydrate(withHistory(10, 50))).toBe(true);
+    expect(store.get().totalAnswered).toBe(50);
+  });
+
+  it("an older copy with history never replaces a deliberate reset", () => {
+    const store = state.create({ storage: fakeStore(), now: () => 1000 });
+    store.restore(withHistory(0, 9));
+    store.reset();
+    expect(store.hydrate(withHistory(500, 9))).toBe(false);
+    expect(store.get().totalAnswered).toBe(0);
+  });
+
+  it("rejects a copy written by a newer version", () => {
+    const store = state.create({ storage: fakeStore(), now: () => 1 });
+    expect(store.hydrate(Object.assign(withHistory(5, 3), { stateVersion: 99 }))).toBe(false);
+  });
+
+  it("only restamps savedAt when something changed", () => {
+    let t = 10;
+    const store = state.create({ storage: fakeStore(), now: () => t });
+    store.setSetting("sound", false);
+    t = 20;
+    store.setSetting("sound", false);
+    expect(store.get().savedAt).toBe(10);
+  });
+
+  it("opens data from a newer version read-only and never writes it back", () => {
+    const shared = fakeStore();
+    shared.setItem(S.KEY, JSON.stringify({ stateVersion: 99, totalAnswered: 7, srs: {} }));
+    const store = state.create({ storage: shared, now: () => 1 });
+    store.recordAnswer("g1-notes", { correct: true, now: 0 });
+    expect(store.readOnly).toBe(true);
+    expect(JSON.parse(shared.getItem(S.KEY)).stateVersion).toBe(99);
+  });
+
+  it("reports a save that fails after startup", () => {
+    const shared = fakeStore();
+    const store = state.create({ storage: shared, now: () => 1 });
+    expect(store.saveOK).toBe(true);
+    shared.setItem = () => { throw new Error("QuotaExceededError"); };
+    store.recordAnswer("g1-notes", { correct: true, now: 0 });
+    expect(store.saveOK).toBe(false);
+  });
+});

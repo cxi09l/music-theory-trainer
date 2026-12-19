@@ -1231,7 +1231,7 @@
 
   function render(main, ctx, arg) {
     const C = ctx.C;
-    const saved = (arg && arg.resume) ? ctx.quizResume.load(ctx.sessionStore) : null;
+    const saved = (arg && arg.resume) ? ctx.quizResume.load(ctx.resumeStore, ctx.now()) : null;
     const resuming = isValidSnapshot(saved);
 
     let single = null;
@@ -1240,7 +1240,7 @@
       if (!single) {
         // The saved topic no longer exists (e.g. content changed) - the
         // snapshot can't be honoured, so drop it and start a fresh session.
-        ctx.quizResume.clear(ctx.sessionStore);
+        ctx.quizResume.clear(ctx.resumeStore);
         return render(main, ctx, {});
       }
     } else if (!resuming) {
@@ -1323,7 +1323,7 @@
     }
 
     if (!session.length) {
-      if (resuming) ctx.quizResume.clear(ctx.sessionStore);
+      if (resuming) ctx.quizResume.clear(ctx.resumeStore);
       main.appendChild(C.el(`
         <div class="view center card">
           <div style="font-size:2rem" aria-hidden="true">🎼</div>
@@ -1359,7 +1359,7 @@
       const toast = doc.createElement("div");
       toast.className = "session-saved-toast";
       toast.setAttribute("role", "status");
-      toast.textContent = "✓ Progress saved — resume anytime from Home.";
+      toast.textContent = "✓ Progress saved — resume from Home within a day.";
       doc.body.appendChild(toast);
       global.setTimeout(function () {
         if (toast.parentNode) toast.parentNode.removeChild(toast);
@@ -1370,22 +1370,27 @@
       if (activeKeyHandler) { document.removeEventListener("keydown", activeKeyHandler); activeKeyHandler = null; }
     }
 
-    // Persisted at the start of every question - never mid-reveal - so a
-    // refresh can never replay an already-scored question and double-count it.
-    function persistProgress() {
+    // Saved at the start of each question and again as soon as an answer is
+    // recorded, pointing past it, so a reload during the reveal can't ask and
+    // record the same question twice.
+    let savedIdx = -1;
+    function persistProgress(atIdx) {
+      if (atIdx === savedIdx) return;
+      savedIdx = atIdx;
       ctx.quizResume.save({
         v: 1,
+        savedAt: ctx.now(),
         seed: rng.seed,
         singleId: single ? single.id : null,
         settings: { grade: settings.grade, mode: settings.mode, sessionLength },
         srsMap: single ? null : srsSnapshot,
         now,
-        idx,
+        idx: atIdx,
         score,
         tally,
         label: sessionLabel,
         total: session.length,
-      }, ctx.sessionStore);
+      }, ctx.resumeStore);
     }
 
     nextQuestion();
@@ -1401,7 +1406,7 @@
 
     function nextQuestion() {
       if (idx >= session.length) return finish();
-      persistProgress();
+      persistProgress(idx);
       detachKeyHandler();
       C.clear(main);
       const { topic, q } = session[idx];
@@ -1620,6 +1625,7 @@
         const t = tally[topic.id] || (tally[topic.id] = { title: topic.title, grade: topic.grade, correct: 0, total: 0 });
         t.total++;
         if (correct) t.correct++;
+        persistProgress(idx + 1);
 
         choiceButtons.forEach((c) => {
           c.disabled = true;
@@ -1681,14 +1687,14 @@
 
     function finish() {
       sessionLive = false; // nothing left to protect - the leaving cue would be noise here
-      ctx.quizResume.clear(ctx.sessionStore);
+      ctx.quizResume.clear(ctx.resumeStore);
       // Any completed session of a few questions counts toward the daily streak,
       // aural and single-topic ones included — recordSessionDay is idempotent per
       // day, so it can't be farmed by replaying.
       const first = session.length >= 5 && ctx.store.recordSessionDay(ctx.now());
       C.clear(main);
       const st = ctx.store.get();
-      const streakLine = `🔥 ${st.streak}-day streak` + (first ? " (counted today)" : "");
+      const streakLine = `🔥 ${C.escapeHtml(st.streak)}-day streak` + (first ? " (counted today)" : "");
 
       const view = C.el(`<div class="view"></div>`);
       view.appendChild(C.el(`

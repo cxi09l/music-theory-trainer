@@ -22,14 +22,22 @@
     // Durable persistence: mirrors every save to IndexedDB + an optional linked
     // file, and reconciles the newest copy on load. Injectable for tests.
     const persist = opts.persist || global.MTT.persist.create({
-      now: opts.now,
       serialize: (s) => global.MTT.storage.exportJSON(s),
     });
+    const win = opts.window || global;
+    const FILE_WRITE = global.MTT.persist.FILE_WRITE;
 
     const store = global.MTT.state.create({
       storage: opts.storage || null,
       now: opts.now,
-      onPersist: (s) => persist.mirror(s),
+      onPersist: (s) => {
+        Promise.resolve(persist.mirror(s)).then((r) => {
+          const fileResult = r && r.file;
+          const failed = fileResult === FILE_WRITE.NEEDS_PERMISSION || fileResult === FILE_WRITE.ERROR;
+          if (failed && fileWarning !== fileResult) refreshPersistStatus();
+          setFileWarning(failed ? fileResult : null);
+        }, () => {});
+      },
     });
     global.MTT.audio.setEnabled(store.settings().sound);
 
@@ -45,14 +53,14 @@
     const router = global.MTT.ui.router.create({
       mainEl: main,
       navButtons,
-      window: opts.window || global,
+      window: win,
       onNavigate: (name) => {
         setLibraryOpen(false);
         setLibraryCurrent(name);
       },
     });
 
-    const gist = global.MTT.gist || null;
+    const gist = opts.gist !== undefined ? opts.gist : (global.MTT.gist || null);
     const midi = opts.midi || global.MTT.midiInput;
 
     const ctx = {
@@ -74,10 +82,12 @@
       now: opts.now || (() => Date.now()),
       seed: opts.seed, // fixed seed in tests; undefined => time-seeded in production
       quizResume: global.MTT.quizResume,
-      sessionStore: opts.sessionStorage || null, // injectable for tests; null => quizResume uses the global sessionStorage
+      resumeStore: opts.resumeStorage || null, // injectable for tests; null => quizResume uses the global localStorage
       persistStatus: { supported: false, fileSupported: false, fileLinked: false },
       syncHeader,
       refreshPersistStatus,
+      syncGist,
+      subscribeSync,
     };
     router.setContext(ctx);
 
@@ -157,7 +167,7 @@
             gradeSelect.value = String(store.settings().grade);
             return;
           }
-          global.MTT.quizResume.clear(ctx.sessionStore);
+          global.MTT.quizResume.clear(ctx.resumeStore);
         }
         store.setSetting("grade", newGrade);
         store.setSetting("gradeChosen", true); // changing grade is a deliberate choice
@@ -326,6 +336,10 @@
     const gradeStaff = doc.getElementById("grade-staff");
     const allTopics = global.MTT.session.quizableTopics(global.MTT.content);
     store.subscribe(syncHeader);
+    store.subscribe(() => {
+      global.MTT.audio.setEnabled(store.settings().sound);
+      applyTheme();
+    });
 
     // The brand navigates home.
     const brand = doc.querySelector(".brand");
@@ -369,26 +383,118 @@
       }
     }
 
-    // Debounced Gist push: write to GitHub at most once per 5 s of inactivity,
-    // and flush immediately when the page is hidden (tab switch / close).
+    // Gist sync always pulls before it pushes, so a stale tab can't overwrite
+    // newer progress from another device, and it pushes only a change the Gist
+    // doesn't already hold. It waits for the boot reconcile, so a fresh or
+    // evicted browser never pushes its empty state over a real backup.
+    let reconciled = false;
+    let syncing = null;
+    let syncAgain = false;
+    const syncListeners = [];
+    function subscribeSync(fn) {
+      syncListeners.push(fn);
+      return () => {
+        const i = syncListeners.indexOf(fn);
+        if (i >= 0) syncListeners.splice(i, 1);
+      };
+    }
+    function notifySync() {
+      syncListeners.slice().forEach((fn) => { try { fn(); } catch { /* listener errors stay local */ } });
+    }
+
+    function syncGist() {
+      if (!gist || !gist.isConnected() || !reconciled || store.readOnly) return Promise.resolve(false);
+      if (syncing) { syncAgain = true; return syncing; }
+      syncing = (async () => {
+        try {
+          const remote = await gist.pull();
+          if (remote && global.MTT.storage.isFromNewerVersion(remote)) {
+            throw new Error(global.MTT.storage.NEWER_VERSION_MESSAGE);
+          }
+          if (remote && store.hydrate(remote)) afterAdopt();
+          if (gist.needsPush(store.get())) await gist.push(store.get());
+          return true;
+        } finally {
+          syncing = null;
+          notifySync();
+          if (syncAgain) { syncAgain = false; syncGist().catch(() => {}); }
+        }
+      })();
+      return syncing;
+    }
+    const syncQuietly = () => { syncGist().catch(() => {}); };
+
     if (gist) {
       let pushTimer = null;
-      function scheduleGistPush() {
-        if (!gist.isConnected()) return;
+      store.subscribe(() => {
+        if (!gist.isConnected() || !gist.needsPush(store.get())) return;
         clearTimeout(pushTimer);
-        pushTimer = setTimeout(() => {
-          gist.push(Object.assign({}, store.get(), { savedAt: ctx.now() })).catch(() => {});
-        }, 5000);
-      }
-      store.subscribe(scheduleGistPush);
+        pushTimer = setTimeout(syncQuietly, 5000);
+      });
+      // Leaving: flush a pending change now, as the page may be frozen next.
+      // Returning: pick up whatever other devices synced meanwhile.
       doc.addEventListener("visibilitychange", () => {
-        if (doc.visibilityState === "hidden" && gist.isConnected()) {
-          clearTimeout(pushTimer);
-          pushTimer = null;
-          gist.push(Object.assign({}, store.get(), { savedAt: ctx.now() })).catch(() => {});
-        }
+        clearTimeout(pushTimer);
+        if (doc.visibilityState === "hidden" && !(gist.isConnected() && gist.needsPush(store.get()))) return;
+        syncQuietly();
+      });
+      if (win.addEventListener) win.addEventListener("online", syncQuietly);
+    }
+
+    // Another tab of this app (e.g. the home-screen app and a Safari tab)
+    // wrote progress: adopt it so this tab's next save doesn't overwrite it.
+    if (win.addEventListener) {
+      win.addEventListener("storage", (e) => {
+        if (e.key !== global.MTT.storage.KEY || !e.newValue) return;
+        let incoming = null;
+        try { incoming = JSON.parse(e.newValue); } catch { return; }
+        if (store.hydrate(incoming, { alreadyStored: true })) afterAdopt();
       });
     }
+
+    // Progress adopted from elsewhere updates what's on screen without
+    // rebuilding a live quiz, which would lose the learner's place.
+    function afterAdopt() {
+      const current = router.getCurrent();
+      if (current === "home" || current === "progress") router.refresh();
+    }
+
+    // A single banner for problems that mean progress may not be kept.
+    let fileWarning = null;
+    function setFileWarning(kind) {
+      if (fileWarning === kind) return;
+      fileWarning = kind;
+      notifySync();
+    }
+    const saveWarningEl = doc.body ? doc.createElement("div") : null;
+    if (saveWarningEl) {
+      saveWarningEl.className = "save-warning";
+      saveWarningEl.setAttribute("role", "alert");
+      saveWarningEl.hidden = true;
+      doc.body.appendChild(saveWarningEl);
+    }
+    function saveWarningText() {
+      if (store.readOnly) return global.MTT.storage.NEWER_VERSION_MESSAGE + " Changes made here won't be saved.";
+      if (store.storageOK && !store.saveOK) return "Your latest progress couldn't be saved in this browser (storage may be full or blocked). Make a backup before you close the app.";
+      if (fileWarning === FILE_WRITE.NEEDS_PERMISSION) return "Your linked save file needs permission again before it can be updated.";
+      if (fileWarning === FILE_WRITE.ERROR) return "Your linked save file couldn't be updated.";
+      if (gist && gist.isConnected() && gist.getStatus().authError) return "GitHub sync has stopped: the token was rejected. Connect again with a new token.";
+      return "";
+    }
+    function renderSaveWarning() {
+      if (!saveWarningEl) return;
+      const text = saveWarningText();
+      saveWarningEl.hidden = !text;
+      if (!text || saveWarningEl.dataset.text === text) return;
+      saveWarningEl.dataset.text = text;
+      components.clear(saveWarningEl);
+      const p = doc.createElement("span");
+      p.textContent = text + " ";
+      saveWarningEl.appendChild(p);
+      if (!store.readOnly) saveWarningEl.appendChild(components.button("Your data", () => router.navigate("data"), { className: "ghost" }));
+    }
+    store.subscribe(renderSaveWarning);
+    subscribeSync(renderSaveWarning);
 
     // Every gesture resumes audio: iOS only lets a context start inside one, and
     // the piano's context may be created (to decode its samples) after the first.
@@ -426,23 +532,19 @@
     syncHeader();
     router.fromHash(); // open the page named in the URL hash (or home)
 
-    // After first paint: request durable storage, reconcile local copies, and
-    // pull from GitHub Gist if the user is connected (adopts whichever is newest).
+    renderSaveWarning();
+
+    // After first paint: request durable storage, reconcile local copies, then
+    // sync with the GitHub Gist if the user is connected.
     Promise.resolve().then(async () => {
       try {
         ctx.persistStatus = await persist.init();
         const best = await persist.readBest(store.get());
-        const changed = best ? store.hydrate(best) : false;
-        if (changed) { syncHeader(); router.refresh(); }
+        if (best && store.hydrate(best)) afterAdopt();
         else if (router.getCurrent() === "home") router.refresh(); // reflect persist status in UI
       } catch { /* persistence is best-effort */ }
-
-      if (gist && gist.isConnected()) {
-        try {
-          const remote = await gist.pull();
-          if (remote && store.hydrate(remote)) { syncHeader(); router.refresh(); }
-        } catch { /* gist pull is best-effort */ }
-      }
+      reconciled = true;
+      syncQuietly();
     });
 
     return { router, store, ctx };

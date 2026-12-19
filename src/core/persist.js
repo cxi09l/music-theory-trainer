@@ -12,9 +12,10 @@
  *      backups. The file handle is itself persisted in IndexedDB so the link
  *      survives reloads.
  *
- * On load, the newest copy across localStorage / IndexedDB / the linked file wins
- * (each save stamps `savedAt`), so a wiped localStorage recovers from IndexedDB or
- * the file. Everything degrades gracefully where an API is missing (e.g. Node,
+ * On load, the best copy across localStorage / IndexedDB / the linked file wins
+ * (see storage.outranks: a blank copy never beats one with history, otherwise
+ * the newest `savedAt` wins), so a wiped localStorage recovers from IndexedDB
+ * or the file. Everything degrades gracefully where an API is missing (e.g. Node,
  * Safari for the file API), falling back to the existing local store + manual
  * backup/restore.
  *
@@ -26,14 +27,16 @@
 (function (global) {
   "use strict";
 
-  // Pure: choose the state with the newest savedAt (missing => oldest).
-  function pickNewest(states) {
+  const storage = () => global.MTT.storage;
+
+  // Results of writing the linked file.
+  const FILE_WRITE = { OK: "ok", UNLINKED: "unlinked", NEEDS_PERMISSION: "needsPermission", ERROR: "error" };
+
+  // Pure: choose the copy that outranks the rest (see storage.outranks).
+  function pickBest(states) {
     let best = null;
-    let bestAt = -1;
     for (const s of states) {
-      if (!s) continue;
-      const at = typeof s.savedAt === "number" ? s.savedAt : 0;
-      if (at > bestAt) { bestAt = at; best = s; }
+      if (s && storage().outranks(s, best)) best = s;
     }
     return best;
   }
@@ -73,6 +76,7 @@
 
   function makeFileBackend(idbBackend) {
     const supported = () => typeof global.showSaveFilePicker === "function";
+    const openSupported = () => typeof global.showOpenFilePicker === "function";
     const HANDLE_KEY = "fileHandle";
 
     async function perm(handle, request) {
@@ -95,19 +99,29 @@
       await w.close();
     }
 
+    const TYPES = [{ description: "Progress", accept: { "application/json": [".json"] } }];
+
     return {
       supported,
+      openSupported,
       async getHandle() {
         return idbBackend.available() ? idbBackend.get(HANDLE_KEY) : null;
       },
-      async link(text) {
-        const handle = await global.showSaveFilePicker({
-          suggestedName: "music-theory-progress.json",
-          types: [{ description: "Progress", accept: { "application/json": [".json"] } }],
-        });
-        await writeHandle(handle, text);
+      // Pick a file (an existing one with `existing`, else a new one) and
+      // remember it. Nothing is written here: the caller decides what to do
+      // with any progress the file already holds.
+      async link(existing) {
+        let handle;
+        if (existing) {
+          [handle] = await global.showOpenFilePicker({ types: TYPES });
+          if ((await perm(handle, true)) !== "granted") throw new Error("Permission to save to that file was refused.");
+        } else {
+          handle = await global.showSaveFilePicker({ suggestedName: "music-theory-progress.json", types: TYPES });
+        }
+        let content = null;
+        try { content = await readHandle(handle); } catch { /* empty or not JSON */ }
         await idbBackend.set(HANDLE_KEY, handle);
-        return { name: handle.name };
+        return { name: handle.name, content };
       },
       async unlink() {
         await idbBackend.del(HANDLE_KEY);
@@ -126,21 +140,20 @@
       },
       async write(text) {
         const handle = await this.getHandle();
-        if (!handle) return false;
+        if (!handle) return FILE_WRITE.UNLINKED;
         const state = await perm(handle, false);
-        if (state !== "granted") return false;
-        try { await writeHandle(handle, text); return true; } catch { return false; }
+        if (state !== "granted") return FILE_WRITE.NEEDS_PERMISSION;
+        try { await writeHandle(handle, text); return FILE_WRITE.OK; } catch { return FILE_WRITE.ERROR; }
       },
     };
   }
 
   /**
    * Create a persistence manager.
-   * @param {{ now?: Function, serialize?: Function, idb?, file?, persistFn? }} opts
+   * @param {{ serialize?: Function, idb?, file?, persistFn? }} opts
    */
   function create(opts) {
     opts = opts || {};
-    const clock = opts.now || (() => Date.now());
     const serialize = opts.serialize || ((s) => JSON.stringify(s));
     const idb = opts.idb || makeIdbBackend();
     const file = opts.file || makeFileBackend(idb);
@@ -165,32 +178,49 @@
           needsPermission = !!r.needsPermission;
         }
       } catch { /* ignore */ }
-      return { persisted, idb: idb.available(), fileSupported: file.supported(), fileLinked, fileName, needsPermission };
+      return {
+        persisted, idb: idb.available(), fileSupported: file.supported(),
+        fileOpenSupported: !!(file.openSupported && file.openSupported()),
+        fileLinked, fileName, needsPermission,
+      };
     }
 
-    // Read the newest stored copy across IndexedDB + linked file. Returns the
-    // candidate state if it is newer than `localState`, else null.
+    // Read the best stored copy across IndexedDB + linked file. Returns the
+    // candidate state if it outranks `localState`, else null.
     async function readBest(localState) {
       const candidates = [localState];
       try { if (idb.available()) candidates.push(await idb.get("state")); } catch { /* ignore */ }
       try { if (file.supported()) { const r = await file.read(false); if (r && r.state) candidates.push(r.state); } } catch { /* ignore */ }
-      const best = pickNewest(candidates);
+      const best = pickBest(candidates.filter((c) => c === localState || !storage().validateImport(c)));
       if (best && best !== localState) return best;
       return null;
     }
 
-    // Write-through to the sturdy sinks (called on every save). Swallows errors.
+    // Write-through to the sturdy sinks (called on every save). Never throws;
+    // resolves to the linked file's FILE_WRITE result.
     async function mirror(state) {
       const text = serialize(state);
       try { if (idb.available()) await idb.set("state", state); } catch { /* ignore */ }
-      try { if (file.supported()) await file.write(text); } catch { /* ignore */ }
+      let fileResult = FILE_WRITE.UNLINKED;
+      try { if (file.supported()) fileResult = await file.write(text); } catch { fileResult = FILE_WRITE.ERROR; }
+      return { file: fileResult };
     }
 
-    async function linkFile(state) {
-      const text = serialize(Object.assign({}, state, { savedAt: clock() }));
-      const r = await file.link(text);
-      try { await idb.set("state", state); } catch { /* ignore */ }
-      return r;
+    // Link a save file. When the chosen file already holds progress with
+    // history, it is returned as `existing` and left untouched so the caller
+    // can ask which copy to keep; otherwise `state` is written to it at once.
+    async function linkFile(state, opts) {
+      const r = await file.link(!!(opts && opts.existing));
+      const content = r.content;
+      if (storage().isFromNewerVersion(content)) {
+        await file.unlink();
+        throw new Error(storage().NEWER_VERSION_MESSAGE);
+      }
+      if (content && storage().holdsProgress(content)) {
+        return { name: r.name, existing: content };
+      }
+      await mirror(state);
+      return { name: r.name };
     }
 
     async function unlinkFile() { await file.unlink(); }
@@ -204,10 +234,10 @@
       return { supported: file.supported() };
     }
 
-    return { init, readBest, mirror, linkFile, unlinkFile, reconnectFile, fileStatus, pickNewest };
+    return { init, readBest, mirror, linkFile, unlinkFile, reconnectFile, fileStatus, pickBest };
   }
 
-  const api = { create, pickNewest, makeIdbBackend, makeFileBackend };
+  const api = { create, pickBest, makeIdbBackend, makeFileBackend, FILE_WRITE };
 
   global.MTT = global.MTT || {};
   global.MTT.persist = api;

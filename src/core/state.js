@@ -35,41 +35,45 @@
     const clock = opts.now || (() => Date.now());
     const listeners = [];
 
-    // storage.js's default state has no misses field, so every path that can
-    // hand this store a fresh state object needs it filled in here; callers
-    // can then always treat state.misses as an array.
-    function ensureMisses(s) {
-      if (!Array.isArray(s.misses)) s.misses = [];
-      return s;
-    }
-
-    let state = ensureMisses(storage().load(store));
+    const raw = storage().readRaw(store);
+    let state = raw ? storage().migrate(raw) : storage().defaultState();
     const storageOK = storage().probe(store);
+    // Data written by a newer build can't be safely relabelled as this
+    // version's shape, so this tab works in memory and never writes it back.
+    const readOnly = storage().isFromNewerVersion(raw);
+    let saveOK = true;
 
-    // Stamp each save so the persistence layer can reconcile newest-wins across
-    // localStorage / IndexedDB / a linked file. `onPersist` mirrors to the sturdy
-    // sinks (set up by the app); hydrate() deliberately skips it.
+    // Stamp each change so the persistence layer can reconcile copies across
+    // localStorage / IndexedDB / a linked file / the Gist. `onPersist` mirrors
+    // to the sturdy sinks (set up by the app).
     function persist() {
       state.savedAt = clock();
-      storage().save(state, store);
+      writeThrough();
+    }
+
+    function writeThrough() {
+      if (readOnly) return;
+      saveOK = storage().save(state, store);
       if (opts.onPersist) {
         try { opts.onPersist(state); } catch { /* mirroring must never break a save */ }
       }
     }
 
-    // Adopt a stored copy found by the persistence layer if it is newer than what
-    // we have (e.g. localStorage was cleared but IndexedDB or the linked file
-    // survived). Writes through to localStorage only - never back to the sinks.
-    function hydrate(candidate) {
-      if (!candidate) return false;
-      const at = typeof candidate.savedAt === "number" ? candidate.savedAt : 0;
-      const cur = typeof state.savedAt === "number" ? state.savedAt : 0;
-      if (at <= cur) return false;
-      state = ensureMisses(storage().normalize(candidate));
-      storage().save(state, store);
+    // Adopt a copy from another sink, tab or device when it outranks ours (see
+    // storage.outranks). It goes through the same validation and migration as a
+    // restored backup, and keeps its own savedAt. `alreadyStored` is for a copy
+    // another tab has just written everywhere itself.
+    function hydrate(candidate, opts) {
+      if (storage().validateImport(candidate)) return false;
+      if (candidate.savedAt === state.savedAt && candidate.resetAt === state.resetAt) return false;
+      const next = storage().migrate(candidate);
+      if (!storage().outranks(next, state)) return false;
+      state = next;
+      if (!(opts && opts.alreadyStored)) writeThrough();
       notify();
       return true;
     }
+
     function notify() {
       listeners.forEach((fn) => {
         try { fn(state); } catch { /* a listener error must not break the store */ }
@@ -90,6 +94,7 @@
     function cardFor(objectiveId) { return state.srs[objectiveId] || srs().defaultCard(); }
 
     function setSetting(key, value) {
+      if (state.settings[key] === value) return;
       state.settings[key] = value;
       persist();
       notify();
@@ -146,18 +151,19 @@
 
     // Replace the entire state (restore from backup). Already migrated/validated.
     function restore(newState) {
-      state = ensureMisses(storage().normalize(newState));
+      state = storage().normalize(newState);
       persist();
       notify();
     }
 
     // Wipe progress back to defaults while keeping preferences (grade, theme,
-    // sound). persist() then overwrites every sink, so the linked file /
-    // IndexedDB can't resurrect the old progress via reconciliation.
+    // sound). resetAt marks the empty state as deliberate, so it outranks older
+    // copies with history instead of losing to them as a fresh browser would.
     function reset() {
       const keptSettings = Object.assign({}, state.settings);
-      state = ensureMisses(storage().defaultState());
+      state = storage().defaultState();
       state.settings = Object.assign(state.settings, keptSettings);
+      state.resetAt = clock();
       persist();
       notify();
     }
@@ -205,6 +211,8 @@
       setSetting, recordAnswer, recordSessionDay, doneToday, recordMiss, saveLabNote,
       restore, reset, hydrate, exportJSON,
       get storageOK() { return storageOK; },
+      get saveOK() { return saveOK; },
+      get readOnly() { return readOnly; },
     };
   }
 
