@@ -83,6 +83,24 @@ describe("piano practice on sing-back tasks", () => {
   });
 });
 
+describe("piano practice on multi-phrase echo without a microphone", () => {
+  it("steps through each phrase with its own piano practice", async () => {
+    const { midi } = await connectedPiano();
+    const inst = bootWith(midi);
+    const q = openQuestion(inst, "g1-aural-sing",
+      (t) => t.questions.forObjective("aural-pitch.echo.perform.g1", globalThis.MTT.rng.create("echo")));
+    expect(q.micTask.type).toBe("multiEcho");
+    const panel = document.querySelector(".mic-multi-echo-panel");
+    expect(panel.textContent).toMatch(`Phrase 1 of ${q.micTask.phrases.length}`);
+    expect(panel.querySelector(".piano-practice")).toBeTruthy();
+
+    buttonByText(/Phrase 2 of/).click();
+    expect(panel.textContent).toMatch(`Phrase 2 of ${q.micTask.phrases.length}`);
+    expect(panel.querySelector(".piano-practice")).toBeTruthy();
+    expect(document.querySelectorAll(".mic-self-report button").length).toBeGreaterThan(0);
+  });
+});
+
 describe("piano taps on rhythm tasks", () => {
   afterEach(() => { vi.useRealTimers(); });
 
