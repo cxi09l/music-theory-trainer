@@ -3,7 +3,8 @@
  * Turns the curriculum + the learner's SRS state into a concrete list of
  * questions for one practice run. Responsibilities:
  *   - Filter topics to the chosen grade (plus lower grades as foundation review).
- *   - Order the candidate pool by SRS urgency (weak / overdue first).
+ *   - Order the candidate pool by SRS urgency (weak / overdue first), and
+ *     alternate writing-on-the-staff and choice objectives where urgency ties.
  *   - Support two modes: "daily" (mixed review across unlocked grades) and
  *     "path" (a learning path that leads with the current grade).
  *   - Generate distinct questions (no repeat within a session).
@@ -85,6 +86,39 @@ function scheduleUnits(topics) {
   });
 }
 
+// Objectives answered by writing on the staff rather than picking a choice.
+const STAFF_ANSWER_KINDS = new Set(["construct", "transcribe"]);
+
+function answersOnStaff(unit) {
+  return !!(unit.scheduledObjective && STAFF_ANSWER_KINDS.has(unit.scheduledObjective.taskKind));
+}
+
+// Staff answers first, then alternating with choices, each kind in its own
+// order. Applied only to units of equal urgency: there the syllabus listing
+// would decide, and it puts reading drills before writing ones, so a session
+// could fill up before any writing came.
+function alternateAnswerKinds(units) {
+  const staff = [], other = [];
+  for (const unit of units) (answersOnStaff(unit) ? staff : other).push(unit);
+  const out = [];
+  for (let k = 0; k < Math.max(staff.length, other.length); k++) {
+    if (k < staff.length) out.push(staff[k]);
+    if (k < other.length) out.push(other[k]);
+  }
+  return out;
+}
+
+// Consecutive items for which sameRun holds, as arrays.
+function runs(items, sameRun) {
+  const out = [];
+  for (const item of items) {
+    const last = out[out.length - 1];
+    if (last && sameRun(last[0], item)) last.push(item);
+    else out.push([item]);
+  }
+  return out;
+}
+
 function cardKey(topic) {
   return topic.scheduledObjectiveId || topic.id;
 }
@@ -110,7 +144,8 @@ function orderPool(topics, srsMap, now, grade, mode) {
     return { t, p };
   });
   scored.sort((a, b) => b.p - a.p || (b.t.grade || 0) - (a.t.grade || 0));
-  return scored.map((x) => x.t);
+  const tied = (a, b) => a.p === b.p && (a.t.grade || 0) === (b.t.grade || 0);
+  return runs(scored, tied).flatMap((run) => alternateAnswerKinds(run.map((x) => x.t)));
 }
 
 // Current-grade ordering for "path" (learning-path) mode: a curriculum walk.
@@ -129,7 +164,9 @@ function progressionOrder(topics, srsMap, now) {
     if (S.evidence(card) <= 0) return 0;
     return S.isDue(card, now) ? 1 : 2;
   };
-  return [0, 1, 2].flatMap((k) => units.filter((t) => tier(t) === k));
+  const tiers = [[], [], []];
+  for (const unit of units) tiers[tier(unit)].push(unit);
+  return tiers.flatMap(alternateAnswerKinds);
 }
 
 // A stable signature so a session never shows the same question twice.
@@ -356,7 +393,7 @@ function buildSingle(topic, rng, length) {
 const api = {
   SESSION_LEN, DOMAINS, DEFAULT_RECIPE, HIGH_EFFORT_MS,
   allTopics, quizableTopics, auralTopics, gradeTopics, domainTopics,
-  scheduleUnits, cardKey, unitCard,
+  scheduleUnits, cardKey, unitCard, answersOnStaff,
   orderPool, progressionOrder, assemble, build, buildByDomain,
   buildSingle, qSig, setWarn, isHighEffort, loadBalance,
 };

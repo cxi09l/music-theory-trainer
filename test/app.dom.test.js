@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
-import { buttonByText } from "./app-harness.js";
+import { answerCurrent, buttonByText, finishSession } from "./app-harness.js";
 
 const { app } = globalThis.MTT;
 
@@ -125,7 +125,8 @@ describe("DOM - boot & navigation", () => {
 
 describe("DOM - quiz flow & feedback", () => {
   it("renders a question with choices and reveals feedback on an answer", () => {
-    instance.router.navigate("quiz");
+    const terms = instance.ctx.content.grades[3].topics.find((t) => t.id === "g4-terms");
+    instance.router.navigate("quiz", { single: terms });
     expect(document.querySelector(".quiz-prompt")).toBeTruthy();
     const choices = [...document.querySelectorAll(".choice")];
     expect(choices.length).toBeGreaterThanOrEqual(2);
@@ -172,7 +173,7 @@ describe("DOM - quiz flow & feedback", () => {
   it("falls back to the Learn page when no explainer is available", () => {
     const lessonTopic = instance.ctx.content.grades[0].topics.find((t) => t.id === "g1-triad");
     instance.router.navigate("quiz", { single: lessonTopic });
-    document.querySelector(".choice").click();
+    answerCurrent();
     const dig = document.querySelector(".dig-deeper");
     expect(dig).toBeTruthy();
     dig.click();
@@ -182,17 +183,7 @@ describe("DOM - quiz flow & feedback", () => {
 
   it("plays through a whole session and records the day's streak", () => {
     instance.router.navigate("quiz");
-    let guard = 0;
-    while (guard++ < 40) {
-      if (/Nice work/.test(document.querySelector("#main").textContent)) break;
-      const choice = document.querySelector(".choice:not(:disabled)");
-      const idk = document.querySelector(".idk-btn:not(:disabled)");
-      if (choice) choice.click();
-      else if (idk) idk.click(); // build-task question: reveal it and move on
-      else break;
-      const next = [...document.querySelectorAll("#main .btn")].pop();
-      if (next) next.click();
-    }
+    finishSession();
     const finishText = document.querySelector("#main").textContent;
     expect(finishText).toMatch(/Nice work/);
     expect(finishText).toMatch(/By topic/); // per-topic breakdown closes the loop
@@ -207,7 +198,7 @@ describe("DOM - quiz session resume", () => {
     instance.router.navigate("quiz");
     expect(document.querySelector(".progress-count").textContent).toBe("1 / 10");
 
-    document.querySelector(".choice").click();
+    answerCurrent();
     [...document.querySelectorAll("#main .btn")].pop().click();
     expect(document.querySelector(".progress-count").textContent).toBe("2 / 10");
     const q2PromptBeforeRefresh = document.querySelector(".quiz-prompt").innerHTML;
@@ -233,7 +224,7 @@ describe("DOM - quiz session resume", () => {
   it("resumes a single-topic session for the same topic, seed included", () => {
     const topic = instance.ctx.content.grades[0].topics[0];
     instance.router.navigate("quiz", { single: topic });
-    document.querySelector(".choice").click();
+    answerCurrent();
     [...document.querySelectorAll("#main .btn")].pop().click();
 
     scaffold();
@@ -250,7 +241,7 @@ describe("DOM - quiz session resume", () => {
     expect(document.querySelector("#main").textContent).not.toMatch(/Resume your session/);
 
     instance.router.navigate("quiz");
-    document.querySelector(".choice").click();
+    answerCurrent();
     [...document.querySelectorAll("#main .btn")].pop().click();
     instance.router.navigate("home"); // e.g. browser Back, mid-session
     expect(document.querySelector("#main").textContent).toMatch(/Resume your session/);
@@ -258,7 +249,7 @@ describe("DOM - quiz session resume", () => {
 
   it("discarding the banner clears the snapshot for good", () => {
     instance.router.navigate("quiz");
-    document.querySelector(".choice").click();
+    answerCurrent();
     [...document.querySelectorAll("#main .btn")].pop().click();
     instance.router.navigate("home");
 
@@ -273,17 +264,7 @@ describe("DOM - quiz session resume", () => {
 
   it("clears the resume snapshot once a session finishes normally", () => {
     instance.router.navigate("quiz");
-    let guard = 0;
-    while (guard++ < 40) {
-      if (/Nice work/.test(document.querySelector("#main").textContent)) break;
-      const choice = document.querySelector(".choice:not(:disabled)");
-      const idk = document.querySelector(".idk-btn:not(:disabled)");
-      if (choice) choice.click();
-      else if (idk) idk.click();
-      else break;
-      const next = [...document.querySelectorAll("#main .btn")].pop();
-      if (next) next.click();
-    }
+    finishSession();
     instance.router.navigate("home");
     expect(document.querySelector("#main").textContent).not.toMatch(/Resume your session/);
   });
@@ -292,7 +273,7 @@ describe("DOM - quiz session resume", () => {
 describe("DOM - grade change mid-quiz (issue #46)", () => {
   it("declining the confirmation leaves the running quiz and its resume snapshot untouched", () => {
     instance.router.navigate("quiz");
-    document.querySelector(".choice").click();
+    answerCurrent();
     [...document.querySelectorAll("#main .btn")].pop().click();
     expect(document.querySelector(".progress-count").textContent).toBe("2 / 10");
 
@@ -318,7 +299,7 @@ describe("DOM - grade change mid-quiz (issue #46)", () => {
 
   it("confirming ends the session and starts a fresh one for the new grade", () => {
     instance.router.navigate("quiz");
-    document.querySelector(".choice").click();
+    answerCurrent();
     [...document.querySelectorAll("#main .btn")].pop().click();
     expect(document.querySelector(".progress-count").textContent).toBe("2 / 10");
 
@@ -377,7 +358,7 @@ describe("DOM - new topic banner (issue #49)", () => {
     expect(document.querySelector(".new-topic-banner")).toBeFalsy();
 
     // Dismissing must not affect answering the question itself.
-    document.querySelector(".choice").click();
+    answerCurrent();
     expect(document.querySelector(".reveal")).toBeTruthy();
   });
 
@@ -394,7 +375,7 @@ describe("DOM - new topic banner (issue #49)", () => {
     instance.router.navigate("quiz", { single: topic });
     expect(document.querySelector(".new-topic-banner")).toBeTruthy();
 
-    document.querySelector(".choice").click();
+    answerCurrent();
     [...document.querySelectorAll("#main .btn")].pop().click(); // -> question 2, same topic
 
     expect(document.querySelector(".topic-label").textContent).toMatch(topic.title);
@@ -444,7 +425,7 @@ describe("DOM - settings", () => {
     const level = document.getElementById("level");
     expect(level.textContent).toBe("New");
     instance.router.navigate("quiz");
-    document.querySelector(".choice").click();
+    answerCurrent();
     expect(level.textContent).not.toBe("New"); // reflects that some practice happened
   });
 
@@ -663,7 +644,7 @@ describe("DOM - reset", () => {
   it("clears progress back to defaults (keeping preferences)", () => {
     // Do some practice first.
     instance.router.navigate("quiz");
-    document.querySelector(".choice").click();
+    answerCurrent();
     expect(instance.store.get().totalAnswered).toBe(1);
 
     const origConfirm = window.confirm;
@@ -1445,7 +1426,7 @@ describe("DOM - clap-back on the microphone", () => {
 describe("DOM - 'session saved' cue on leaving a live quiz (issue #54)", () => {
   it("shows a saved cue when navigating away mid-session", () => {
     instance.router.navigate("quiz");
-    document.querySelector(".choice").click();
+    answerCurrent();
     [...document.querySelectorAll("#main .btn")].pop().click(); // Next
     instance.router.navigate("home");
     expect(document.querySelector(".session-saved-toast")).toBeTruthy();
@@ -1454,17 +1435,7 @@ describe("DOM - 'session saved' cue on leaving a live quiz (issue #54)", () => {
 
   it("does not show the cue once the session has finished", () => {
     instance.router.navigate("quiz");
-    let guard = 0;
-    while (guard++ < 40) {
-      if (/Nice work/.test(document.querySelector("#main").textContent)) break;
-      const choice = document.querySelector(".choice:not(:disabled)");
-      const idk = document.querySelector(".idk-btn:not(:disabled)");
-      if (choice) choice.click();
-      else if (idk) idk.click();
-      else break;
-      const next = [...document.querySelectorAll("#main .btn")].pop();
-      if (next) next.click();
-    }
+    finishSession();
     instance.router.navigate("home");
     expect(document.querySelector(".session-saved-toast")).toBeNull();
   });

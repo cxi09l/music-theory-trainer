@@ -47,3 +47,19 @@ export function openQuestion(inst, topicId, pick) {
 }
 
 export const buttonByText = (re) => [...document.querySelectorAll("button")].find((b) => re.test(b.textContent));
+
+// Answers whatever question the quiz is showing: the first choice, or "I don't
+// know" on a question answered on the staff or by performing.
+export function answerCurrent() {
+  const answer = document.querySelector(".choice:not(:disabled), .idk-btn:not(:disabled), .mic-self-report button:not(:disabled)");
+  if (!answer) throw new Error("No way to answer the current question");
+  answer.click();
+}
+
+// Answers and moves on until the session summary shows.
+export function finishSession() {
+  for (let guard = 0; guard < 40 && !/Nice work/.test(document.getElementById("main").textContent); guard++) {
+    answerCurrent();
+    [...document.querySelectorAll("#main .btn")].pop().click();
+  }
+}

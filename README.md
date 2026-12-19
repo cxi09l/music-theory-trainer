@@ -261,6 +261,10 @@ or hand-edited state is merged onto defaults so no key is ever missing.
 - **Lower-grade interleaving** - a higher-grade session always mixes in a diagnostic slice
   of lower-grade questions, so the app can see what you *do* know even when the
   grade-level questions are hard. "Learning path" mode still leads with the current grade.
+- **Writing, not just choosing** - where two objectives are equally due, a session
+  alternates one you answer by writing on the staff with one you answer by choosing,
+  so a new learner's daily or path session at any of Grades 1-5 is at least half
+  written answers.
 - **Two modes**: *Daily mix* (spaced review across the current grade and below) and a
   *Learning path* that leads with the current grade's new material.
 - **Music labs**, tied into practice: five shared predict, manipulate/listen,

@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
+import { answerCurrent } from "./app-harness.js";
 
 const { app, storage, quizResume } = globalThis.MTT;
 
@@ -113,7 +114,7 @@ describe("data safety - Gist sync", () => {
     const persist = fakePersist({ savedAt: NOW + 1000, totalAnswered: 60, streak: 4, srs: {}, settings: { grade: 4, gradeChosen: true } });
     const inst = boot({ storage: fakeStore(RETURNING), persist });
     inst.router.navigate("quiz");
-    document.querySelector(".choice").click();
+    answerCurrent();
     [...document.querySelectorAll("#main .btn")].pop().click();
     expect(document.querySelector(".progress-count").textContent).toMatch(/^2 \//);
 
@@ -189,7 +190,7 @@ describe("data safety - quiz resume", () => {
     const shared = fakeStore(RETURNING);
     const inst = boot({ storage: shared });
     inst.router.navigate("quiz");
-    document.querySelector(".choice").click();
+    answerCurrent();
     const answered = inst.store.get().totalAnswered;
 
     const reloaded = boot({ storage: shared });
