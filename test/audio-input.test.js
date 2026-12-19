@@ -1,6 +1,7 @@
 import { describe, it, expect } from "vitest";
 
 const { detectPitch } = globalThis.MTT.audioInput;
+const { midiToFreq } = globalThis.MTT.music;
 
 const SR = 44100;
 
@@ -15,15 +16,13 @@ function tone(hz, size = 2048) {
   return buf;
 }
 
-const centsOff = (hz, ref) => 1200 * Math.log2(hz / ref);
-
 describe("detectPitch", () => {
   it("reads every quarter-tone from C2 to C6 within 5 cents", () => {
     const worst = { cents: 0, midi: null };
     for (let midi = 36; midi <= 84; midi += 0.5) {
-      const ref = 440 * Math.pow(2, (midi - 69) / 12);
+      const ref = midiToFreq(midi);
       const { hz } = detectPitch(tone(ref), SR);
-      const c = Math.abs(centsOff(hz, ref));
+      const c = Math.abs(1200 * Math.log2(hz / ref));
       if (c > worst.cents) Object.assign(worst, { cents: c, midi });
     }
     expect(worst.cents, `worst at MIDI ${worst.midi}`).toBeLessThan(5);
@@ -31,12 +30,12 @@ describe("detectPitch", () => {
 
   it("reports near-full clarity for a clean periodic tone", () => {
     for (const midi of [40, 52, 64, 76]) {
-      const { clarity } = detectPitch(tone(440 * Math.pow(2, (midi - 69) / 12)), SR);
+      const { clarity } = detectPitch(tone(midiToFreq(midi)), SR);
       expect(clarity).toBeGreaterThan(0.95);
     }
   });
 
-  it("returns zero clarity for silence", () => {
+  it("reports low clarity for silence", () => {
     expect(detectPitch(new Float32Array(2048), SR).clarity).toBeLessThan(0.5);
   });
 });

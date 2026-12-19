@@ -83,7 +83,7 @@
     const THRESHOLD = 0.15;
     for (let tau = minLag; tau <= maxLag; tau++) {
       if (d[tau] < THRESHOLD) {
-        while (tau + 1 <= maxLag && d[tau + 1] < d[tau]) tau++;
+        while (tau < maxLag && d[tau + 1] < d[tau]) tau++;
         // Refine with parabolic interpolation.
         let betterLag = tau;
         if (tau > 0 && tau < maxLag) {
