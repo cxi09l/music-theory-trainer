@@ -1490,7 +1490,7 @@
     }
   }
 
-  const api = { render };
+  const api = { render, renderBuildTask };
 
   global.MTT = global.MTT || {};
   global.MTT.ui = global.MTT.ui || {};

@@ -1514,3 +1514,9 @@ nav.tabs > button, .library-toggle {
   .streak-chip { display: none; }
   .home-link-copy > span { font-size: .75rem; }
 }
+.placement-strands { display: flex; flex-wrap: wrap; gap: 4px 10px; margin-top: 3px; font-size: .8rem; color: var(--ink-soft); }
+.placement-summary { font-weight: 600; }
+@media (max-width: 560px) {
+  .placement-result .breakdown-row { grid-template-columns: 20px 1fr; }
+  .placement-result .breakdown-score { grid-column: 2; }
+}

@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+- The onboarding placement check is adaptive. It screens two named objectives
+  per grade from different strands, stops at a clear ceiling, then spends up to
+  three boundary questions (including a staff-built answer) on any grade left
+  ambiguous. A grade needs at least two correct answers to count, and the learner
+  is never placed above a grade they have not secured. The result states its
+  confidence and the strands worth reviewing, shows the evidence by grade and
+  strand, and separates "not learnt yet" from wrong answers. Skips leave cards
+  new, and correct answers only seed spaced repetition from secure grades.
+  Placement is its own page, so the Home tab or the browser's back button leaves
+  it cleanly mid-check.
 - A developer-only curriculum manifest audits written theory by objective, stage,
   task form, prerequisite, implementation status and source review. CI rejects
   missing or misplaced question families and reports intentional gaps by tracking
