@@ -19,30 +19,42 @@
  *                             { svg, width, height, heads, columnX, diatonicAt }
  *                             for the first stave, in viewBox units
  *   noteName(note)         -> "F#4"
+ *   isDynamicLetters(text) -> true for p, mf, sfz...; false for words
  *   keyboardHTML(midiSet)  -> read-only one-octave keyboard SVG
  *
  * @typedef {{ letter: string, accidental: number, octave: number,
  *   duration?: "w"|"h"|"q"|"8"|"16"|"32"|"breve", dots?: number, rest?: boolean,
  *   gap?: boolean, tieToNext?: boolean, mark?: boolean,
  *   ornament?: "trill"|"upperMordent"|"lowerMordent"|"turn",
- *   grace?: { note: StaffNote, slash?: boolean } }} StaffNote
+ *   grace?: { note: StaffNote, slash?: boolean },
+ *   articulation?: "staccato"|"staccatissimo"|"tenuto"|"accent"|"marcato"|"fermata",
+ *   dynamic?: string, text?: string }} StaffNote
  * A column is one StaffNote or an array of them (a chord); rhythm, mark,
  * ornament and grace fields are read from the column's first note. `gap` takes
  * the time without drawing a note and marks the space with "?". `mark` puts an
  * asterisk above the column; `grace` draws a small note before it, slashed for
- * an acciaccatura. Without `duration` a column is a crotchet.
+ * an acciaccatura. `dynamic` is printed below the column (p, sfz), `text`
+ * above it in italics (rit., pizz.). Without `duration` a column is a crotchet.
  *
  * @typedef {{ clef?: "treble"|"bass"|"alto"|"tenor", keySignature?: object|null,
  *   notes?: Array, voices?: Array<Array>, accidentals?: "auto"|"all"|"bar"|"none",
  *   timeSignature?: string, beams?: number[][], tuplets?: number[][],
  *   barlines?: number[], figures?: string[][], staves?: StaffSpec[],
- *   brace?: boolean, scale?: number, label?: string }} StaffSpec
+ *   brace?: boolean, scale?: number, label?: string,
+ *   slurs?: number[][], hairpins?: Array<[number, number, "cresc"|"dim"]>,
+ *   ottava?: number[][], pedal?: number[][],
+ *   voltas?: Array<[number, number, string, boolean?]>,
+ *   barStyles?: Object<number, string>, startBar?: string, endBar?: string }} StaffSpec
  * `voices` puts two voices on one stave (first stems up). `beams` ([first,
  * last] column indices, inclusive), `tuplets` ([first, last, notesOccupied?])
  * and `barlines` (a bar line after each listed column) index the first voice.
  * `figures` sit under the lowest voice. Accidentals "bar" reads the bar lines
  * too, so it suits a single-voice stave. `staves` stacks specs into a system,
  * braced when `brace` is set; voices across staves must have equal durations.
+ * Slurs, hairpins, ottava lines, pedal brackets and voltas ([first, last,
+ * label, open?]) span first-voice columns. `barStyles` styles the bar line
+ * after a column, `startBar`/`endBar` the stave's own ends: "repeat-begin",
+ * "repeat-end", "double" or "final".
  */
 (function (global) {
   "use strict";
@@ -70,6 +82,24 @@
     upperMordent: { code: "mordent", looks: "a short zigzag" },
     lowerMordent: { code: "mordentInverted", looks: "a short zigzag with a vertical stroke" },
     turn: { code: "turn", looks: "a sideways S" },
+  };
+
+  // Articulation marks, also described by their look rather than their name.
+  // A fermata sits above the note; the rest go on the notehead side.
+  const ARTICULATION = {
+    staccato: { code: "a.", looks: "a dot" },
+    staccatissimo: { code: "av", looks: "a small wedge" },
+    tenuto: { code: "a-", looks: "a short line" },
+    accent: { code: "a>", looks: "a sideways wedge (>)" },
+    marcato: { code: "a^", looks: "an upright wedge (^)" },
+    fermata: { code: "a@a", looks: "an arc over a dot", above: true },
+  };
+
+  const BAR_STYLE = {
+    "repeat-begin": { type: "REPEAT_BEGIN", looks: "a thick then thin bar line with two dots after it" },
+    "repeat-end": { type: "REPEAT_END", looks: "a thin then thick bar line with two dots before it" },
+    double: { type: "DOUBLE", looks: "a double bar line" },
+    final: { type: "END", looks: "a thin then thick bar line" },
   };
 
   const TUPLET_NAME = { 2: "duplet", 3: "triplet", 4: "quadruplet", 5: "quintuplet", 6: "sextuplet", 7: "septuplet" };
@@ -100,7 +130,10 @@
       if (head.duration) text += " " + durationWord(head);
       if (head.grace) text = "small grace note " + noteName(head.grace.note) + (head.grace.slash ? " with a stroke through its stem" : "") + ", then " + text;
       if (head.ornament) text += " with " + ORNAMENT[head.ornament].looks + " above";
+      if (head.articulation) text += " with " + ARTICULATION[head.articulation].looks;
     }
+    if (head.text) text += " with the word " + head.text + " above";
+    if (head.dynamic) text += " marked " + head.dynamic;
     if (head.mark) text += " (marked)";
     if (head.tieToNext) text += " tied to the next";
     if (figures && figures.length) text += " (figures " + figures.join(" ") + ")";
@@ -116,14 +149,22 @@
       for (let i = a; i <= b; i++) tupletCols.set(i, word);
     });
     const items = [];
+    const styles = first ? spec.barStyles || {} : {};
+    if (first && spec.startBar) items.push(BAR_STYLE[spec.startBar].looks);
     columns.forEach((col, i) => {
       let t = columnText(col, lowest && spec.figures ? spec.figures[i] : null);
       if (tupletCols.has(i)) t += " (" + tupletCols.get(i) + ")";
       items.push(t);
-      if (bars.has(i) && i < columns.length - 1) items.push("bar line");
+      if (i === columns.length - 1) return;
+      if (styles[i]) items.push(BAR_STYLE[styles[i]].looks);
+      else if (bars.has(i)) items.push("bar line");
     });
+    if (first && spec.endBar) items.push(BAR_STYLE[spec.endBar].looks);
     return items.join(", ");
   }
+
+  const span = (a, b) => "notes " + (a + 1) + "-" + (b + 1);
+  const isDynamicLetters = (text) => /^[pmfrsz]+$/.test(text);
 
   // "Treble clef, key signature 2 sharps. Notes: D4, F#4, A4."
   function describeStave(spec) {
@@ -148,9 +189,22 @@
       parts.push("Notes: " + voiceText(voices[0], spec, true, true));
     }
     if (spec.beams && spec.beams.length) {
-      parts.push("Beamed groups: " + spec.beams.map(([a, b]) => "notes " + (a + 1) + "-" + (b + 1)).join(", "));
+      parts.push("Beamed groups: " + spec.beams.map(([a, b]) => span(a, b)).join(", "));
     }
+    spans(spec).forEach((s) => parts.push(s));
     return parts.join(". ") + ".";
+  }
+
+  function spans(spec) {
+    const out = [];
+    (spec.slurs || []).forEach(([a, b]) => out.push("A curved line joins " + span(a, b)));
+    (spec.hairpins || []).forEach(([a, b, kind]) =>
+      out.push((kind === "dim" ? "A closing wedge (>)" : "An opening wedge (<)") + " under " + span(a, b)));
+    (spec.ottava || []).forEach(([a, b]) => out.push("8va and a dashed line over " + span(a, b)));
+    (spec.pedal || []).forEach(([a, b]) => out.push("Ped. and a bracket under " + span(a, b)));
+    (spec.voltas || []).forEach(([a, b, label, open]) =>
+      out.push("A " + (open ? "bracket open at its end" : "closed bracket") + " labelled " + label + " over " + span(a, b)));
+    return out;
   }
 
   function describe(spec) {
@@ -273,6 +327,20 @@
       if (acc) note.addModifier(new VF.Accidental(acc), i);
     });
     if (head.ornament) note.addModifier(new VF.Ornament(ORNAMENT[head.ornament].code), 0);
+    if (head.articulation) {
+      const art = ARTICULATION[head.articulation];
+      const below = !art.above && note.getStemDirection() === 1;
+      note.addModifier(new VF.Articulation(art.code).setPosition(below ? VF.Modifier.Position.BELOW : VF.Modifier.Position.ABOVE), 0);
+    }
+    if (head.text) {
+      note.addModifier(new VF.Annotation(head.text).setFont("Academico", 14, "normal", "italic")
+        .setVerticalJustification(VF.Annotation.VerticalJustify.TOP), 0);
+    }
+    if (head.dynamic) {
+      const letters = isDynamicLetters(head.dynamic);
+      note.addModifier(new VF.Annotation(head.dynamic).setFont("Academico", letters ? 16 : 14, letters ? "bold" : "normal", "italic")
+        .setVerticalJustification(VF.Annotation.VerticalJustify.BOTTOM), 0);
+    }
     if (head.mark) {
       note.addModifier(new VF.Annotation("*").setFont("Academico", 16, "bold")
         .setVerticalJustification(VF.Annotation.VerticalJustify.TOP), 0);
@@ -313,6 +381,25 @@
       const idx = Array.from({ length: count }, (_, i) => i);
       extras.push(new VF.StaveTie({ firstNote: notes[v][c], lastNote: notes[v][c + 1], firstIndexes: idx, lastIndexes: idx }));
     }));
+    const first = notes[0];
+    (spec.slurs || []).forEach(([a, b]) => {
+      const down = first[a].getStemDirection() === -1;
+      extras.push(new VF.Curve(first[a], first[b], down ? { invert: true } : {}));
+    });
+    (spec.hairpins || []).forEach(([a, b, kind]) => {
+      const pin = new VF.StaveHairpin({ firstNote: first[a], lastNote: first[b] },
+        kind === "dim" ? VF.StaveHairpin.type.DECRESC : VF.StaveHairpin.type.CRESC);
+      const inset = (c) => (columns[0][c][0].dynamic ? 16 : 0);
+      pin.setPosition(VF.Modifier.Position.BELOW)
+        .setRenderOptions({ height: 10, yShift: 0, leftShiftPx: inset(a), rightShiftPx: -inset(b) });
+      extras.push(pin);
+    });
+    (spec.ottava || []).forEach(([a, b]) => {
+      extras.push(new VF.TextBracket({ start: first[a], stop: first[b], text: "8", superscript: "va", position: VF.TextBracketPosition.TOP }));
+    });
+    (spec.pedal || []).forEach(([a, b]) => {
+      extras.push(new VF.PedalMarking([first[a], first[b]]).setType(VF.PedalMarking.type.MIXED));
+    });
     const lowest = notes[notes.length - 1];
     (spec.figures || []).forEach((figs, c) => {
       if (!lowest[c] || !figs) return;
@@ -325,7 +412,10 @@
       const tickables = [];
       list.forEach((n, c) => {
         tickables.push(n);
-        if (v === 0 && bars.has(c) && c < list.length - 1) tickables.push(new VF.BarNote());
+        if (v !== 0 || c >= list.length - 1) return;
+        const style = (spec.barStyles || {})[c];
+        if (style) tickables.push(new VF.BarNote(VF.BarlineType[BAR_STYLE[style].type]));
+        else if (bars.has(c)) tickables.push(new VF.BarNote());
       });
       return new VF.Voice(ts).setMode(VF.Voice.Mode.SOFT).addTickables(tickables);
     });
@@ -339,10 +429,15 @@
       lo = Math.max(lo, steps);
     })));
     const figureRows = Math.max(0, ...(spec.figures || []).map((f) => (f ? f.length : 0)));
-    const signAbove = columns.some((cols) => cols.some((col) => col[0].ornament || col[0].mark)) ? 2.5 : 0;
+    const heads = columns.flatMap((cols) => cols.map((col) => col[0]));
+    const hasAbove = heads.some((h) => h.ornament || h.mark || h.text || h.articulation === "fermata")
+      || !!(spec.ottava || []).length || !!(spec.voltas || []).length;
+    const hasBelow = heads.some((h) => h.dynamic) || !!(spec.hairpins || []).length || !!(spec.pedal || []).length;
+    const signAbove = hasAbove ? 2.5 : 0;
+    const signBelow = hasBelow ? 3 : 0;
     return {
       spec, clef, sig, columns, notes, voices, extras,
-      above: Math.max(3.5, -hi + 3.5) + signAbove, below: Math.max(3.5, lo - 4 + 3.5) + figureRows * 1.6,
+      above: Math.max(3.5, -hi + 3.5) + signAbove, below: Math.max(3.5, lo - 4 + 3.5) + figureRows * 1.6 + signBelow,
     };
   }
 
@@ -358,6 +453,8 @@
     const staves = built.map((b) => {
       const top = y + (b.above - 4) * SPACE; // VexFlow puts the top line 4 spaces below the stave's y
       const stave = new VF.Stave(left, top, 200);
+      if (b.spec.startBar) stave.setBegBarType(VF.BarlineType[BAR_STYLE[b.spec.startBar].type]);
+      if (b.spec.endBar) stave.setEndBarType(VF.BarlineType[BAR_STYLE[b.spec.endBar].type]);
       stave.addClef(b.clef);
       const key = vexKeySignature(b.sig);
       if (key) stave.addKeySignature(key);
@@ -403,6 +500,7 @@
         ctx.fillText("?", n.getAbsoluteX() + 2, staves[i].getYForLine(2) + 7);
         ctx.restore();
       }));
+      drawVoltas(ctx, b, staves[i]);
     });
 
     const svg = host.querySelector("svg");
@@ -419,6 +517,27 @@
       columnX: first.notes[0].map((n) => n.getAbsoluteX()),
       diatonicAt: (y) => topLine(first.clef) - Math.round((y - stave.getYForLine(0)) / half),
     };
+  }
+
+  // VexFlow's own Volta spans a whole stave; these span columns of one stave.
+  function drawVoltas(ctx, b, stave) {
+    const first = b.notes[0];
+    (b.spec.voltas || []).forEach(([a, z, label, open]) => {
+      const x0 = first[a].getAbsoluteX() - 10;
+      const x1 = z + 1 < first.length ? first[z + 1].getAbsoluteX() - 12 : stave.getX() + stave.getWidth();
+      const y = stave.getYForLine(0) - 2.2 * SPACE;
+      const hook = 1.4 * SPACE;
+      ctx.save();
+      ctx.beginPath();
+      ctx.moveTo(x0, y + hook);
+      ctx.lineTo(x0, y);
+      ctx.lineTo(x1, y);
+      if (!open) ctx.lineTo(x1, y + hook);
+      ctx.stroke();
+      ctx.setFont("Academico", 12, "bold");
+      ctx.fillText(label, x0 + 4, y + 11);
+      ctx.restore();
+    });
   }
 
   // VexFlow hard-codes black on the root and stems and grey on ledger lines;
@@ -530,7 +649,7 @@
 
   const api = {
     staff, staffHTML, describe, hydrate, autoHydrate, load, isReady, render,
-    noteName, keyboardHTML,
+    noteName, keyboardHTML, isDynamicLetters,
   };
 
   global.MTT = global.MTT || {};

@@ -45,10 +45,21 @@
   // note/pitch, so a distractor that is the same pitch class as the answer
   // (e.g. F# when the answer is Gb) is never offered as a "wrong" choice.
   function choices(rng, correct, distractors, n = 4, { excludeEnharmonic = false } = {}) {
-    let candidates = [...new Set(distractors)].filter((d) => d !== correct);
-    if (excludeEnharmonic) candidates = candidates.filter((d) => !M.sameSound(d, correct));
-    const pool = rng.shuffle(candidates);
-    return rng.shuffle([correct, ...pool.slice(0, n - 1)]);
+    const candidates = excludeEnharmonic ? distractors.filter((d) => !M.sameSound(d, correct)) : distractors;
+    return tieredChoices(rng, correct, [candidates], n);
+  }
+
+  // Up to n - 1 distractors taken tier by tier, so the first tiers (the closest
+  // relatives of the answer) are used up before the later ones are touched.
+  function tieredChoices(rng, correct, tiers, n = 4) {
+    const out = [];
+    for (const tier of tiers) {
+      for (const d of rng.shuffle([...new Set(tier)].filter((x) => x !== correct))) {
+        if (out.length >= n - 1) break;
+        if (out.indexOf(d) === -1) out.push(d);
+      }
+    }
+    return rng.shuffle([correct, ...out]);
   }
 
   function staffBlock(spec) {
@@ -61,7 +72,7 @@
 
   // Plain-text alternative for a staff-bearing prompt.
   function a11y(text, spec) {
-    return text + " " + N.describe(spec);
+    return text + " " + (spec.label || N.describe(spec));
   }
 
   function keyName(key) { return M.spelledName(M.parseSpelled(key)); }
@@ -1433,124 +1444,504 @@
     };
   }
 
-  // Foreign technical terms, grouped by function (cat) and language (lang).
+  // Performance terms. `cat` is the job a term does, `lang` its language.
+  // Terms sharing a `same` group (one name or several) mean (nearly) the same thing, so one is never
+  // offered as a wrong answer for another. `pace` and `loud` rank tempo words
+  // and dynamic marks for "which is the slowest/quietest" questions; terms of
+  // equal rank are never set against each other. `note` is the word itself:
+  // what it literally means and how it differs from its neighbours.
   const TERMS = [
     // Tempo (Italian), broadly slow -> fast.
-    { term: "Grave", lang: "It.", meaning: "very slow and solemn", cat: "tempo" },
-    { term: "Largo", lang: "It.", meaning: "broad and very slow", cat: "tempo" },
-    { term: "Lento", lang: "It.", meaning: "slow", cat: "tempo" },
-    { term: "Adagio", lang: "It.", meaning: "slow and stately", cat: "tempo" },
-    { term: "Andante", lang: "It.", meaning: "at a walking pace", cat: "tempo" },
-    { term: "Moderato", lang: "It.", meaning: "at a moderate speed", cat: "tempo" },
-    { term: "Allegretto", lang: "It.", meaning: "fairly quick", cat: "tempo" },
-    { term: "Allegro", lang: "It.", meaning: "fast and lively", cat: "tempo" },
-    { term: "Vivace", lang: "It.", meaning: "lively and brisk", cat: "tempo" },
-    { term: "Presto", lang: "It.", meaning: "very fast", cat: "tempo" },
-    { term: "Prestissimo", lang: "It.", meaning: "as fast as possible", cat: "tempo" },
+    { term: "Grave", lang: "It.", meaning: "very slow and solemn", cat: "tempo", same: "slow", pace: 1,
+      note: "Literally 'heavy' or 'serious' (Latin <i>gravis</i>, as in 'gravity'): the weight matters as much as the speed." },
+    { term: "Largo", lang: "It.", meaning: "broad and very slow", cat: "tempo", same: "broad", pace: 1,
+      note: "Literally 'broad' or 'wide': slow with breadth and dignity. <i>Larghetto</i>, 'a little broad', is not quite as slow." },
+    { term: "Larghetto", lang: "It.", meaning: "rather slow, not as slow as largo", cat: "tempo", pace: 1,
+      note: "<i>Largo</i> plus the diminutive '-etto' ('little'): a little broad, so a little less slow than Largo." },
+    { term: "Lento", lang: "It.", meaning: "slow", cat: "tempo", same: "slow", pace: 1,
+      note: "From Latin <i>lentus</i>, 'sluggish': a plain statement of speed with no mood attached, unlike Grave or Largo." },
+    { term: "Adagio", lang: "It.", meaning: "slow, at ease", cat: "tempo", same: "slow", pace: 1,
+      note: "From <i>ad agio</i>, 'at ease': slow but unhurried and comfortable rather than heavy." },
+    { term: "Andante", lang: "It.", meaning: "at a walking pace", cat: "tempo", pace: 2,
+      note: "Literally 'going', from <i>andare</i>, to go or walk: a steady walking speed, neither slow nor fast." },
+    { term: "Andantino", lang: "It.", meaning: "slightly faster than andante", cat: "tempo",
+      note: "<i>Andante</i> plus the diminutive '-ino': 'a little andante'. Composers once disagreed whether that meant faster or slower; it is now read as slightly faster." },
+    { term: "Moderato", lang: "It.", meaning: "at a moderate speed", cat: "tempo", same: "moderate", pace: 3,
+      note: "'Moderate', 'restrained': the middle of the tempo range. It also qualifies other words, as in <i>Allegro moderato</i>, a restrained Allegro." },
+    { term: "Allegretto", lang: "It.", meaning: "fairly quick, slower than allegro", cat: "tempo", pace: 4,
+      note: "<i>Allegro</i> plus the diminutive '-etto': 'a little allegro', so quick but lighter and slower than Allegro." },
+    { term: "Allegro", lang: "It.", meaning: "quick and cheerful", cat: "tempo", same: ["fast", "cheerful"], pace: 5,
+      note: "Literally 'cheerful' or 'merry'. The speed meaning grew out of the mood: lively music goes quickly." },
+    { term: "Vivace", lang: "It.", meaning: "lively and brisk", cat: "tempo", same: "lively", pace: 5,
+      note: "'Lively', from the root of 'vivid' and 'vital': as much about spirit as speed, and at least as quick as Allegro." },
+    { term: "Presto", lang: "It.", meaning: "very fast", cat: "tempo", pace: 6,
+      note: "'Quickly' or 'at once' (the conjuror's 'hey presto'): faster than Allegro." },
+    { term: "Prestissimo", lang: "It.", meaning: "as fast as possible", cat: "tempo", pace: 7,
+      note: "<i>Presto</i> with the superlative '-issimo' ('most'), the same ending as <i>pianissimo</i> and <i>fortissimo</i>." },
     // Changing the tempo.
-    { term: "Accelerando (accel.)", lang: "It.", meaning: "gradually getting faster", cat: "tempochange" },
-    { term: "Ritardando (rit.)", lang: "It.", meaning: "gradually getting slower", cat: "tempochange" },
-    { term: "Rallentando (rall.)", lang: "It.", meaning: "gradually slowing down", cat: "tempochange" },
-    { term: "Ritenuto (riten.)", lang: "It.", meaning: "held back, immediately slower", cat: "tempochange" },
-    { term: "Allargando", lang: "It.", meaning: "broadening - slower and often louder", cat: "tempochange" },
-    { term: "Stringendo", lang: "It.", meaning: "pressing on, getting faster", cat: "tempochange" },
-    { term: "Rubato", lang: "It.", meaning: "with flexible, expressive timing", cat: "tempochange" },
-    { term: "A tempo", lang: "It.", meaning: "return to the original speed", cat: "tempochange" },
-    { term: "Meno mosso", lang: "It.", meaning: "less movement - slower", cat: "tempochange" },
-    { term: "Più mosso", lang: "It.", meaning: "more movement - faster", cat: "tempochange" },
+    { term: "Accelerando (accel.)", lang: "It.", meaning: "gradually getting faster", cat: "tempochange", same: "faster",
+      note: "From Latin <i>celer</i>, 'swift', the root of 'accelerate'. It is gradual; <i>più mosso</i> is faster at once." },
+    { term: "Ritardando (rit.)", lang: "It.", meaning: "gradually getting slower", cat: "tempochange", same: "slower",
+      note: "'Delaying', the root of 'retard'. It is gradual: <i>ritenuto</i>, which also shortens to <i>rit.</i>, slows at once." },
+    { term: "Rallentando (rall.)", lang: "It.", meaning: "gradually slowing down", cat: "tempochange", same: "slower",
+      note: "'Slackening', as a rope goes slack. In practice the same instruction as <i>ritardando</i>." },
+    { term: "Ritenuto (riten.)", lang: "It.", meaning: "held back, immediately slower", cat: "tempochange", same: "slower-now",
+      note: "'Held back', from <i>ritenere</i>, to hold back. The slowing is immediate, not gradual: that is the difference from <i>ritardando</i>." },
+    { term: "Allargando", lang: "It.", meaning: "broadening, slower and often louder", cat: "tempochange", same: "broad",
+      note: "From <i>largo</i>, 'broad': the music widens as well as slows, usually at a climax. <i>Rallentando</i> only slows." },
+    { term: "Stringendo", lang: "It.", meaning: "pressing on, getting faster", cat: "tempochange", same: "faster",
+      note: "'Tightening' or 'squeezing' (<i>stringere</i>): like <i>accelerando</i> but with a sense of rising tension." },
+    { term: "Rubato", lang: "It.", meaning: "with flexible, expressive timing", cat: "tempochange",
+      note: "Short for <i>tempo rubato</i>, 'stolen time' (<i>rubare</i>, to rob): time taken from some notes is given to others, so the pulse bends without losing its place." },
+    { term: "A tempo", lang: "It.", meaning: "return to the original speed", cat: "tempochange", same: "return",
+      note: "'In time': it cancels a <i>rit.</i>, <i>rall.</i> or <i>accel.</i> and restores the speed that came before it." },
+    { term: "Meno mosso", lang: "It.", meaning: "less movement, slower", cat: "tempochange", same: "slower-now",
+      note: "<i>Meno</i> 'less' plus <i>mosso</i> 'moved': a new, slower speed at once, not a gradual slowing." },
+    { term: "Più mosso", lang: "It.", meaning: "more movement, faster", cat: "tempochange",
+      note: "<i>Più</i> 'more' plus <i>mosso</i> 'moved': a new, faster speed at once, unlike the gradual <i>accelerando</i>." },
     // Dynamics.
-    { term: "pp (pianissimo)", lang: "It.", meaning: "very quiet", cat: "dynamics" },
-    { term: "p (piano)", lang: "It.", meaning: "quiet", cat: "dynamics" },
-    { term: "mp (mezzo-piano)", lang: "It.", meaning: "moderately quiet", cat: "dynamics" },
-    { term: "mf (mezzo-forte)", lang: "It.", meaning: "moderately loud", cat: "dynamics" },
-    { term: "f (forte)", lang: "It.", meaning: "loud", cat: "dynamics" },
-    { term: "ff (fortissimo)", lang: "It.", meaning: "very loud", cat: "dynamics" },
-    { term: "Crescendo (cresc.)", lang: "It.", meaning: "gradually getting louder", cat: "dynamics" },
-    { term: "Diminuendo (dim.)", lang: "It.", meaning: "gradually getting quieter", cat: "dynamics" },
-    { term: "sfz (sforzando)", lang: "It.", meaning: "a sudden strong accent", cat: "dynamics" },
-    { term: "fp (fortepiano)", lang: "It.", meaning: "loud, then immediately quiet", cat: "dynamics" },
-    { term: "Calando", lang: "It.", meaning: "getting quieter (and often slower)", cat: "dynamics" },
-    { term: "Morendo", lang: "It.", meaning: "dying away", cat: "dynamics" },
-    { term: "Smorzando (smorz.)", lang: "It.", meaning: "dying away in tone and speed", cat: "dynamics" },
-    { term: "Perdendosi", lang: "It.", meaning: "fading away to nothing", cat: "dynamics" },
+    { term: "pp (pianissimo)", lang: "It.", meaning: "very quiet", cat: "dynamics", loud: 1,
+      note: "<i>Piano</i> with the superlative '-issimo': 'most quiet'." },
+    { term: "p (piano)", lang: "It.", meaning: "quiet", cat: "dynamics", loud: 2,
+      note: "'Soft' or 'level'. The instrument's full name, <i>pianoforte</i> ('soft-loud'), boasted that unlike the harpsichord it could play both." },
+    { term: "mp (mezzo-piano)", lang: "It.", meaning: "moderately quiet", cat: "dynamics", loud: 3,
+      note: "<i>Mezzo</i> means 'half': half-quiet, a shade louder than <i>p</i>." },
+    { term: "mf (mezzo-forte)", lang: "It.", meaning: "moderately loud", cat: "dynamics", loud: 4,
+      note: "'Half-loud': a shade quieter than <i>f</i>, and the everyday middle dynamic." },
+    { term: "f (forte)", lang: "It.", meaning: "loud", cat: "dynamics", loud: 5,
+      note: "Literally 'strong', as in 'fortress' and 'fortify'." },
+    { term: "ff (fortissimo)", lang: "It.", meaning: "very loud", cat: "dynamics", loud: 6,
+      note: "<i>Forte</i> with the superlative '-issimo': 'most loud'." },
+    { term: "Crescendo (cresc.)", lang: "It.", meaning: "gradually getting louder", cat: "dynamics",
+      note: "'Growing', the root of 'crescent', the growing moon. In music it is the growing, not the climax it leads to. An opening hairpin (&lt;) says the same." },
+    { term: "Diminuendo (dim.)", lang: "It.", meaning: "gradually getting quieter", cat: "dynamics", same: "quieter",
+      note: "'Diminishing'. <i>Decrescendo</i> means the same, and a closing hairpin (&gt;) shows it as a sign." },
+    { term: "sfz (sforzando)", lang: "It.", meaning: "a sudden strong accent", cat: "dynamics",
+      note: "'Forcing': one note or chord is forced out, then the music returns to its surrounding level." },
+    { term: "fp (fortepiano)", lang: "It.", meaning: "loud, then immediately quiet", cat: "dynamics",
+      note: "<i>Forte</i> then <i>piano</i> in one breath: strike loud and drop at once, unlike a gradual <i>diminuendo</i>." },
+    { term: "Calando", lang: "It.", meaning: "getting quieter and slower", cat: "dynamics", same: "quieter",
+      note: "'Lowering' or 'sinking': quieter and slower together, where <i>diminuendo</i> changes only the volume." },
+    { term: "Morendo", lang: "It.", meaning: "dying away", cat: "dynamics", same: "quieter",
+      note: "Literally 'dying' (<i>morire</i>, to die): fading, usually slowing too, as if the music runs out of breath." },
+    { term: "Smorzando (smorz.)", lang: "It.", meaning: "dying away in tone and speed", cat: "dynamics", same: "quieter",
+      note: "'Extinguishing' or 'damping', as a flame is put out: tone and speed both fade." },
+    { term: "Perdendosi", lang: "It.", meaning: "fading away to nothing", cat: "dynamics", same: "quieter",
+      note: "'Losing itself': the sound fades until it is lost." },
     // Articulation & touch.
-    { term: "Legato", lang: "It.", meaning: "smoothly, notes connected", cat: "articulation" },
-    { term: "Staccato", lang: "It.", meaning: "short and detached", cat: "articulation" },
-    { term: "Staccatissimo", lang: "It.", meaning: "very short and detached", cat: "articulation" },
-    { term: "Tenuto (ten.)", lang: "It.", meaning: "held for its full value", cat: "articulation" },
-    { term: "Marcato", lang: "It.", meaning: "marked and accented", cat: "articulation" },
-    { term: "Pizzicato (pizz.)", lang: "It.", meaning: "plucked (strings)", cat: "articulation" },
-    { term: "Arco", lang: "It.", meaning: "with the bow (strings)", cat: "articulation" },
-    { term: "Slur", lang: "Eng.", meaning: "a curved line over notes: connect them smoothly in one gesture", cat: "articulation" },
+    { term: "Legato", lang: "It.", meaning: "smoothly, notes connected", cat: "articulation",
+      note: "'Bound' or 'tied together' (<i>legare</i>, to bind, as in 'ligament'): each note joins the next with no gap." },
+    { term: "Staccato", lang: "It.", meaning: "short and detached", cat: "articulation",
+      note: "'Detached' (<i>staccare</i>, to detach): the opposite of legato. Written as a dot above or below the note." },
+    { term: "Staccatissimo", lang: "It.", meaning: "very short and detached", cat: "articulation",
+      note: "<i>Staccato</i> with the superlative '-issimo': shorter still, written as a small wedge." },
+    { term: "Tenuto (ten.)", lang: "It.", meaning: "held for its full value", cat: "articulation", same: "held",
+      note: "'Held' (<i>tenere</i>, to hold): give the note its whole length, often with slight weight. Written as a short line." },
+    { term: "Marcato", lang: "It.", meaning: "marked and accented", cat: "articulation",
+      note: "'Marked': every note stands out. As a sign (^) it is a stronger accent than &gt;." },
+    { term: "Pizzicato (pizz.)", lang: "It.", meaning: "plucked (strings)", cat: "articulation",
+      note: "'Pinched' (<i>pizzicare</i>, to pinch): string players pluck with a finger instead of bowing. <i>Arco</i> cancels it." },
+    { term: "Arco", lang: "It.", meaning: "with the bow (strings)", cat: "articulation",
+      note: "Literally 'bow', the same word as an archer's bow and an architectural arch: it cancels <i>pizzicato</i>." },
     // Expression & mood.
-    { term: "Dolce", lang: "It.", meaning: "sweetly", cat: "expression" },
-    { term: "Cantabile", lang: "It.", meaning: "in a singing style", cat: "expression" },
-    { term: "Espressivo (espress.)", lang: "It.", meaning: "expressively", cat: "expression" },
-    { term: "Grazioso", lang: "It.", meaning: "gracefully", cat: "expression" },
-    { term: "Maestoso", lang: "It.", meaning: "majestically", cat: "expression" },
-    { term: "Con brio", lang: "It.", meaning: "with vigour and spirit", cat: "expression" },
-    { term: "Con moto", lang: "It.", meaning: "with movement", cat: "expression" },
-    { term: "Tranquillo", lang: "It.", meaning: "calmly", cat: "expression" },
-    { term: "Agitato", lang: "It.", meaning: "agitated and restless", cat: "expression" },
-    { term: "Giocoso", lang: "It.", meaning: "playfully", cat: "expression" },
-    { term: "Sotto voce", lang: "It.", meaning: "in an undertone, hushed", cat: "expression" },
-    { term: "Sostenuto", lang: "It.", meaning: "sustained", cat: "expression" },
-    { term: "Simile (sim.)", lang: "It.", meaning: "continue in the same manner", cat: "expression" },
+    { term: "Dolce", lang: "It.", meaning: "sweetly", cat: "expression", same: "sweet",
+      note: "'Sweet', the root of 'dulcet': a soft, gentle tone rather than a speed or a volume." },
+    { term: "Cantabile", lang: "It.", meaning: "in a singing style", cat: "expression",
+      note: "From <i>cantare</i>, to sing: shape the line as a singer would, smoothly and with the melody to the fore." },
+    { term: "Espressivo (espress.)", lang: "It.", meaning: "expressively", cat: "expression", same: "expressive",
+      note: "'Expressive': play with feeling, letting the line speak more than it would plainly." },
+    { term: "Grazioso", lang: "It.", meaning: "gracefully", cat: "expression",
+      note: "'Graceful', from <i>grazia</i>, grace: light and elegant." },
+    { term: "Maestoso", lang: "It.", meaning: "majestically", cat: "expression",
+      note: "From <i>maestà</i>, majesty: stately and dignified, so rarely fast." },
+    { term: "Con brio", lang: "It.", meaning: "with vigour and spirit", cat: "expression", same: "vigour",
+      note: "<i>Brio</i> is fire or spirit; Beethoven's favourite marking, as in <i>Allegro con brio</i>." },
+    { term: "Con moto", lang: "It.", meaning: "with movement", cat: "expression", same: "moving",
+      note: "<i>Moto</i> is motion: keep the music moving, usually a little faster than the word before it suggests." },
+    { term: "Tranquillo", lang: "It.", meaning: "calmly", cat: "expression", same: "calm",
+      note: "'Tranquil': calm and unhurried." },
+    { term: "Agitato", lang: "It.", meaning: "agitated and restless", cat: "expression",
+      note: "'Agitated' or 'stirred up': restless and urgent." },
+    { term: "Giocoso", lang: "It.", meaning: "playfully", cat: "expression",
+      note: "From <i>gioco</i>, game, the same root as 'jocular' and 'joke'." },
+    { term: "Sotto voce", lang: "It.", meaning: "in an undertone, hushed", cat: "expression",
+      note: "Literally 'under the voice': hushed, as if spoken aside." },
+    { term: "Sostenuto", lang: "It.", meaning: "sustained", cat: "expression", same: "held",
+      note: "'Sustained' (<i>sostenere</i>, to sustain): hold the tone, often with a slight holding back of speed." },
+    { term: "Simile (sim.)", lang: "It.", meaning: "continue in the same manner", cat: "expression",
+      note: "'Similar': carry on the articulation or pedalling just marked, so it need not be written on every note." },
     // Navigation / structure.
-    { term: "Da capo (D.C.)", lang: "It.", meaning: "from the beginning", cat: "navigation" },
-    { term: "Dal segno (D.S.)", lang: "It.", meaning: "from the sign", cat: "navigation" },
-    { term: "Fine", lang: "It.", meaning: "the end", cat: "navigation" },
-    { term: "Coda", lang: "It.", meaning: "a closing section", cat: "navigation" },
-    { term: "Fermata (pause)", lang: "It.", meaning: "hold the note or rest longer than written", cat: "navigation" },
-    { term: "Tacet", lang: "Lat.", meaning: "silent - do not play", cat: "navigation" },
+    { term: "Da capo (D.C.)", lang: "It.", meaning: "from the beginning", cat: "navigation",
+      note: "Literally 'from the head': go back to the top of the piece, often <i>al Fine</i>, as far as <i>Fine</i>." },
+    { term: "Dal segno (D.S.)", lang: "It.", meaning: "from the sign", cat: "navigation",
+      note: "'From the sign': go back to the 𝄋 sign, not to the beginning." },
+    { term: "Fine", lang: "It.", meaning: "the end", cat: "navigation",
+      note: "'End', as in 'finish': after a D.C. or D.S., stop here." },
+    { term: "Coda", lang: "It.", meaning: "a closing section", cat: "navigation",
+      note: "Literally 'tail': a section added after the main structure to round the piece off." },
+    { term: "Fermata (pause)", lang: "It.", meaning: "hold the note or rest longer than written", cat: "navigation",
+      note: "'Stop' (<i>fermare</i>, to stop): the performer decides how long. In concertos it once marked where the soloist improvised a cadenza." },
+    { term: "Tacet", lang: "Lat.", meaning: "silent, do not play", cat: "navigation",
+      note: "Latin for 'it is silent': the part rests for a whole movement or section." },
+    // Qualifying words, which modify the terms around them.
+    { term: "Molto", lang: "It.", meaning: "very, much", cat: "qualifier", same: "very", lvl: 1,
+      note: "As in <i>molto rit.</i>, 'much slower'. Related to Latin <i>multus</i>, 'many', as in 'multiply'." },
+    { term: "Poco", lang: "It.", meaning: "a little", cat: "qualifier", same: "little", lvl: 1,
+      note: "As in <i>poco rit.</i>, 'slightly slower'. <i>Poco a poco</i> means 'little by little'." },
+    { term: "Con", lang: "It.", meaning: "with", cat: "qualifier", same: "with", lvl: 2,
+      note: "As in <i>con moto</i>, 'with movement'. It often combines with the article: <i>col</i>, <i>colla</i>." },
+    { term: "Senza", lang: "It.", meaning: "without", cat: "qualifier", same: "without", lvl: 2,
+      note: "As in <i>senza rit.</i>, 'without slowing'. The opposite of <i>con</i>." },
+    { term: "Più", lang: "It.", meaning: "more", cat: "qualifier", same: "more", lvl: 2,
+      note: "As in <i>più forte</i>, 'louder'. Latin <i>plus</i>, the same root as French <i>plus</i>." },
+    { term: "Meno", lang: "It.", meaning: "less", cat: "qualifier", same: "less", lvl: 2,
+      note: "As in <i>meno mosso</i>, 'less movement', slower. Latin <i>minus</i>." },
+    { term: "Sempre", lang: "It.", meaning: "always", cat: "qualifier", same: "always", lvl: 2,
+      note: "As in <i>sempre legato</i>, 'smooth throughout': the instruction lasts until something cancels it." },
+    { term: "Ma non troppo", lang: "It.", meaning: "but not too much", cat: "qualifier", lvl: 2,
+      note: "<i>Ma</i> 'but', <i>non</i> 'not', <i>troppo</i> 'too much': <i>Allegro ma non troppo</i> is quick, but not too quick." },
+    { term: "Subito", lang: "It.", meaning: "suddenly, at once", cat: "qualifier", lvl: 3,
+      note: "As in <i>subito p</i>, quiet at once with no diminuendo. Related to English 'sudden'." },
+    { term: "Assai", lang: "It.", meaning: "very", cat: "qualifier", same: "very", lvl: 3,
+      note: "As in <i>Allegro assai</i>, very quick. Related to French <i>assez</i>, which instead means 'rather' or 'enough'." },
+    { term: "Quasi", lang: "It.", meaning: "as if, almost", cat: "qualifier", lvl: 3,
+      note: "As in <i>quasi recitativo</i>, 'like a recitative'. The same Latin word English borrowed in 'quasi-'." },
     // French.
-    { term: "Lent", lang: "Fr.", meaning: "slow", cat: "french" },
-    { term: "Modéré", lang: "Fr.", meaning: "at a moderate speed", cat: "french" },
-    { term: "Vite", lang: "Fr.", meaning: "quick", cat: "french" },
-    { term: "Vif", lang: "Fr.", meaning: "lively", cat: "french" },
-    { term: "Animé", lang: "Fr.", meaning: "animated, lively", cat: "french" },
-    { term: "Doux", lang: "Fr.", meaning: "soft, sweet", cat: "french" },
-    { term: "Retenu", lang: "Fr.", meaning: "held back, slower", cat: "french" },
-    { term: "Cédez", lang: "Fr.", meaning: "yield - slow down", cat: "french" },
-    { term: "Mouvement (mouvt)", lang: "Fr.", meaning: "tempo, or 'movement'", cat: "french" },
+    { term: "Lent", lang: "Fr.", meaning: "slow", cat: "tempo", same: "slow",
+      note: "From Latin <i>lentus</i>, the same root as Italian <i>lento</i>." },
+    { term: "Modéré", lang: "Fr.", meaning: "at a moderate speed", cat: "tempo", same: "moderate",
+      note: "French for <i>moderato</i>." },
+    { term: "Vite", lang: "Fr.", meaning: "quick", cat: "tempo", same: "fast",
+      note: "The everyday French word for 'quickly'." },
+    { term: "Vif", lang: "Fr.", meaning: "lively", cat: "tempo", same: "lively",
+      note: "'Lively' or 'alive', from the same Latin root as Italian <i>vivace</i>." },
+    { term: "Animé", lang: "Fr.", meaning: "animated", cat: "tempochange", same: "lively",
+      note: "From Latin <i>anima</i>, 'breath' or 'soul': with more life, often a little faster." },
+    { term: "Cédez", lang: "Fr.", meaning: "yield, relax the speed", cat: "tempochange", same: "slower",
+      note: "'Give way': let the tempo ease off, a French counterpart of <i>rallentando</i>." },
+    { term: "Retenu", lang: "Fr.", meaning: "held back", cat: "tempochange", same: "slower-now",
+      note: "French for <i>ritenuto</i>, from the same Latin root." },
+    { term: "En pressant", lang: "Fr.", meaning: "hurrying on", cat: "tempochange", same: "faster",
+      note: "'Pressing': the French counterpart of <i>stringendo</i>." },
+    { term: "En retenant", lang: "Fr.", meaning: "holding back, slowing a little", cat: "tempochange", same: "slower",
+      note: "'Holding back' as an ongoing action, so a gradual slowing, where <i>retenu</i> is already held back." },
+    { term: "Mouvement (mouvt)", lang: "Fr.", meaning: "the speed of the music", cat: "tempochange", same: "return",
+      note: "'Movement', meaning tempo; <i>au mouvement</i> means 'back to speed', like <i>a tempo</i>." },
+    { term: "Doux", lang: "Fr.", meaning: "sweet", cat: "expression", same: "sweet",
+      note: "French for <i>dolce</i>; <i>douce</i> before a feminine noun." },
+    { term: "En dehors", lang: "Fr.", meaning: "prominent, brought out", cat: "expression",
+      note: "Literally 'outside': this line stands out from the texture around it." },
+    { term: "Très", lang: "Fr.", meaning: "very", cat: "qualifier", same: "very",
+      note: "As in <i>très lent</i>, very slow. The Italian is <i>molto</i>." },
+    { term: "Un peu", lang: "Fr.", meaning: "a little", cat: "qualifier", same: "little",
+      note: "As in <i>un peu animé</i>, a little more lively. The Italian is <i>poco</i>." },
+    { term: "Assez", lang: "Fr.", meaning: "rather, fairly", cat: "qualifier", same: "rather",
+      note: "As in <i>assez vif</i>, fairly lively. A false friend: Italian <i>assai</i> means 'very'." },
+    { term: "Avec", lang: "Fr.", meaning: "with", cat: "qualifier", same: "with",
+      note: "The French <i>con</i>." },
+    { term: "Sans", lang: "Fr.", meaning: "without", cat: "qualifier", same: "without",
+      note: "The French <i>senza</i>, borrowed into English in 'sans serif', type without serifs." },
+    { term: "Et", lang: "Fr.", meaning: "and", cat: "qualifier", same: "and",
+      note: "The same word as Latin <i>et</i>, as in 'et cetera'." },
+    { term: "Mais", lang: "Fr.", meaning: "but", cat: "qualifier", same: "but",
+      note: "The French <i>ma</i>, as in <i>vif mais pas trop</i>." },
+    { term: "Moins", lang: "Fr.", meaning: "less", cat: "qualifier", same: "less",
+      note: "The French <i>meno</i>." },
+    { term: "Plus", lang: "Fr.", meaning: "more", cat: "qualifier", same: "more",
+      note: "The French <i>più</i>, as in <i>plus lent</i>, slower." },
     // German.
-    { term: "Langsam", lang: "Ger.", meaning: "slow", cat: "german" },
-    { term: "Mässig", lang: "Ger.", meaning: "at a moderate speed", cat: "german" },
-    { term: "Schnell", lang: "Ger.", meaning: "fast", cat: "german" },
-    { term: "Lebhaft", lang: "Ger.", meaning: "lively", cat: "german" },
-    { term: "Bewegt", lang: "Ger.", meaning: "with movement, agitated", cat: "german" },
-    { term: "Ruhig", lang: "Ger.", meaning: "calm, peaceful", cat: "german" },
-    { term: "Zart", lang: "Ger.", meaning: "tender, delicate", cat: "german" },
-    { term: "Kräftig", lang: "Ger.", meaning: "strong, vigorous", cat: "german" },
-    { term: "Mit Ausdruck", lang: "Ger.", meaning: "with expression", cat: "german" },
+    { term: "Langsam", lang: "Ger.", meaning: "slow", cat: "tempo", same: "slow",
+      note: "Related to English 'long': the notes are long." },
+    { term: "Mässig", lang: "Ger.", meaning: "at a moderate speed", cat: "tempo", same: "moderate",
+      note: "From <i>Mass</i>, 'measure': in measure, moderately." },
+    { term: "Schnell", lang: "Ger.", meaning: "fast", cat: "tempo", same: "fast",
+      note: "The everyday German word for 'fast'." },
+    { term: "Lebhaft", lang: "Ger.", meaning: "lively", cat: "tempo", same: "lively",
+      note: "From <i>Leben</i>, 'life': full of life." },
+    { term: "Bewegt", lang: "Ger.", meaning: "with movement", cat: "tempo", same: "moving",
+      note: "'Moved': with motion, a German counterpart of <i>con moto</i>; in a stormy passage it can also mean agitated." },
+    { term: "Breit", lang: "Ger.", meaning: "broad", cat: "tempo", same: "broad",
+      note: "Related to English 'broad': the German counterpart of <i>largo</i>." },
+    { term: "Ruhig", lang: "Ger.", meaning: "calm, peaceful", cat: "expression", same: "calm",
+      note: "From <i>Ruhe</i>, 'rest' or 'peace': the German <i>tranquillo</i>." },
+    { term: "Zart", lang: "Ger.", meaning: "tender, delicate", cat: "expression", same: "sweet",
+      note: "'Tender': a delicate touch, gentler than plain <i>p</i>." },
+    { term: "Süss", lang: "Ger.", meaning: "sweet", cat: "expression", same: "sweet",
+      note: "Related to English 'sweet': the German <i>dolce</i>." },
+    { term: "Kräftig", lang: "Ger.", meaning: "strong, vigorous", cat: "expression", same: "vigour",
+      note: "From <i>Kraft</i>, 'strength' (as in English 'craft', once meaning power)." },
+    { term: "Fröhlich", lang: "Ger.", meaning: "cheerful, joyful", cat: "expression", same: "cheerful",
+      note: "'Happy', from <i>froh</i>, glad: the mood that Italian <i>allegro</i> originally named." },
+    { term: "Traurig", lang: "Ger.", meaning: "sad", cat: "expression",
+      note: "From <i>Trauer</i>, 'grief' or 'mourning'." },
+    { term: "Mit Ausdruck", lang: "Ger.", meaning: "with expression", cat: "expression", same: "expressive",
+      note: "<i>Ausdruck</i> is literally 'pressing out', the same image as English 'ex-press'." },
+    { term: "Sehr", lang: "Ger.", meaning: "very", cat: "qualifier", same: "very",
+      note: "As in <i>sehr langsam</i>, very slow." },
+    { term: "Etwas", lang: "Ger.", meaning: "somewhat, rather", cat: "qualifier", same: ["little", "rather"],
+      note: "As in <i>etwas bewegt</i>, with some movement." },
+    { term: "Wenig", lang: "Ger.", meaning: "little", cat: "qualifier", same: "little",
+      note: "As in <i>ein wenig</i>, a little." },
+    { term: "Mit", lang: "Ger.", meaning: "with", cat: "qualifier", same: "with",
+      note: "The German <i>con</i>, as in <i>mit Ausdruck</i>." },
+    { term: "Ohne", lang: "Ger.", meaning: "without", cat: "qualifier", same: "without",
+      note: "The German <i>senza</i>." },
+    { term: "Und", lang: "Ger.", meaning: "and", cat: "qualifier", same: "and",
+      note: "The same word as English 'and', once spelt 'und' in Old English." },
+    { term: "Aber", lang: "Ger.", meaning: "but", cat: "qualifier", same: "but",
+      note: "As in <i>lebhaft, aber nicht zu schnell</i>, lively but not too fast." },
+    { term: "Nicht", lang: "Ger.", meaning: "not", cat: "qualifier",
+      note: "Related to English 'naught' and 'not'." },
+    { term: "Immer", lang: "Ger.", meaning: "always", cat: "qualifier", same: "always",
+      note: "The German <i>sempre</i>." },
   ];
   // Roughly which grade first expects each term, so lower grades drill a smaller,
-  // gentler vocabulary and each grade widens it. Untagged terms (the rest of the
-  // Italian set plus all French/German) stay at the Grade 5 level.
+  // gentler vocabulary and each grade widens it. Italian terms not listed here
+  // are Grade 5, French terms Grade 4 and German terms Grade 5, unless the entry
+  // sets its own `lvl`.
   const TERM_LEVEL = {
     1: ["Adagio", "Andante", "Moderato", "Allegro", "Lento", "Largo", "Ritardando (rit.)", "Rallentando (rall.)", "Accelerando (accel.)", "A tempo", "p (piano)", "f (forte)", "mf (mezzo-forte)", "mp (mezzo-piano)", "Crescendo (cresc.)", "Diminuendo (dim.)", "Legato", "Staccato", "Dolce"],
     2: ["Grave", "Vivace", "Presto", "Allegretto", "pp (pianissimo)", "ff (fortissimo)", "Cantabile", "Tenuto (ten.)", "Da capo (D.C.)", "Dal segno (D.S.)", "Fine", "Coda", "Fermata (pause)", "Marcato", "Espressivo (espress.)", "Con moto", "Maestoso", "Più mosso", "Meno mosso", "Sostenuto", "Ritenuto (riten.)", "Simile (sim.)"],
-    3: ["Prestissimo", "sfz (sforzando)", "fp (fortepiano)", "Allargando", "Stringendo", "Rubato", "Grazioso", "Con brio", "Tranquillo", "Agitato", "Pizzicato (pizz.)", "Arco", "Staccatissimo", "Giocoso", "Calando", "Morendo", "Sotto voce", "Slur"],
-    4: ["Smorzando (smorz.)", "Perdendosi", "Tacet", "Mouvement (mouvt)"],
+    3: ["Prestissimo", "Larghetto", "Andantino", "sfz (sforzando)", "fp (fortepiano)", "Allargando", "Stringendo", "Rubato", "Grazioso", "Con brio", "Tranquillo", "Agitato", "Pizzicato (pizz.)", "Arco", "Staccatissimo", "Giocoso", "Calando", "Morendo", "Sotto voce"],
+    4: ["Smorzando (smorz.)", "Perdendosi", "Tacet"],
   };
+  const LANG_LEVEL = { "Fr.": 4, "Ger.": 5 };
   TERMS.forEach((t) => {
-    for (const lvl of [1, 2, 3, 4]) {
-      if (TERM_LEVEL[lvl].indexOf(t.term) !== -1) { t.lvl = lvl; break; }
-    }
+    if (t.lvl) return;
+    const lvl = [1, 2, 3, 4].find((l) => TERM_LEVEL[l].indexOf(t.term) !== -1);
+    t.lvl = lvl || LANG_LEVEL[t.lang] || 5;
   });
-  function termQuestion(rng, maxLvl) {
-    const pool = maxLvl ? TERMS.filter((x) => (x.lvl || 5) <= maxLvl) : TERMS;
-    const t = pick(rng, pool);
-    const langNote = t.lang === "It." ? ` Italian dominated music notation from c.1600-1750 because opera, the sonata, and the concerto all originated in Italy; the convention stuck even as German and French composers later took the lead.`
-      : t.lang === "Ger." ? ` German terms appear from the early 19th century onward: Beethoven and Schumann deliberately used their own language as a point of national pride rather than defaulting to Italian.`
-      : t.lang === "Fr." ? ` French terms became prominent with French Romantic and Impressionist composers (Debussy, Fauré) who preferred their own language for expression markings.`
-      : ``;
+
+  const LANG_NAME = { "It.": "Italian", "Fr.": "French", "Ger.": "German", "Lat.": "Latin" };
+  const termsUpTo = (maxLvl) => TERMS.filter((x) => x.lvl <= maxLvl);
+  const groupsOf = (t) => [].concat(t.same || []);
+  const synonyms = (a, b) => a === b || a.meaning === b.meaning || groupsOf(a).some((g) => groupsOf(b).indexOf(g) !== -1);
+
+  // Closest relatives first: French tempo words beside French tempo words.
+  function relatedTerms(t, pool) {
+    const others = pool.filter((x) => !synonyms(x, t));
+    return [
+      others.filter((x) => x.cat === t.cat && x.lang === t.lang),
+      others.filter((x) => x.cat === t.cat),
+      others.filter((x) => x.lang === t.lang),
+      others,
+    ];
+  }
+
+  // How a term appears on a score: the abbreviation or dynamic letters where
+  // there are some, and expression words in lower case.
+  function writtenForm(t) {
+    const m = /^(.*?) \((.+)\)$/.exec(t.term);
+    let word = t.term;
+    if (m) {
+      if (N.isDynamicLetters(m[1])) return m[1];
+      word = /\.$|^mouvt$/.test(m[2]) ? m[2] : m[1];
+    }
+    return t.cat === "tempo" ? word : word[0].toLowerCase() + word.slice(1);
+  }
+
+  const termLabel = (t) => `<b>${t.term}</b> (${LANG_NAME[t.lang]})`;
+  const termExplain = (t) => `${termLabel(t)} means <b>${t.meaning}</b>. ${t.note}`;
+
+  function termMeaningQuestion(rng, t, pool) {
     return {
       prompt: `What does <b>${t.term}</b> (${t.lang}) mean?`,
-      choices: choices(rng, t.meaning, TERMS.map((x) => x.meaning)),
+      choices: tieredChoices(rng, t.meaning, relatedTerms(t, pool).map((tier) => tier.map((x) => x.meaning))),
       answer: t.meaning,
-      explanation: `<b>${t.term}</b> (${t.lang}) means <b>${t.meaning}</b>.${langNote}`,
+      explanation: termExplain(t),
     };
+  }
+
+  function meaningTermQuestion(rng, t, pool) {
+    return {
+      prompt: `Which term means <b>${t.meaning}</b>?`,
+      choices: tieredChoices(rng, t.term, relatedTerms(t, pool).map((tier) => tier.map((x) => x.term))),
+      answer: t.term,
+      explanation: termExplain(t),
+    };
+  }
+
+  // A short phrase with the term written where a player would meet it:
+  // dynamics below the stave, words above.
+  const CONTEXT_CATS = ["tempo", "tempochange", "dynamics", "articulation", "expression"];
+  function termInContextQuestion(rng, t, pool) {
+    const notes = phrase(rng, 4);
+    const mark = writtenForm(t);
+    notes[0] = Object.assign({}, notes[0], t.cat === "dynamics" ? { dynamic: mark } : { text: mark });
+    const spec = { clef: "treble", timeSignature: "4/4", notes };
+    const q = termMeaningQuestion(rng, t, pool);
+    return Object.assign(q, {
+      prompt: `How should this passage be played?` + staffBlock(spec),
+      a11yText: a11y("How should this passage be played?", spec),
+      explanation: termExplain(t) + (mark.toLowerCase() === t.term.toLowerCase() ? "" : ` On a score it appears as <i>${mark}</i>.`),
+    });
+  }
+
+  const RANKS = {
+    pace: { low: "slowest", high: "fastest", order: "From slow to fast" },
+    loud: { low: "quietest", high: "loudest", order: "From quiet to loud" },
+  };
+
+  // "Which is the slowest?": four terms of four different ranks.
+  function extremeQuestion(rng, pool, key) {
+    const ranked = pool.filter((x) => x[key]);
+    const byRank = new Map();
+    rng.shuffle(ranked).forEach((x) => { if (!byRank.has(x[key])) byRank.set(x[key], x); });
+    if (byRank.size < 4) return null;
+    const options = rng.shuffle([...byRank.values()]).slice(0, 4).sort((a, b) => a[key] - b[key]);
+    const low = rng.bool();
+    const answer = low ? options[0] : options[options.length - 1];
+    const word = low ? RANKS[key].low : RANKS[key].high;
+    const order = RANKS[key].order + ": " + options.map((x) => `<b>${x.term}</b> (${x.meaning})`).join(", ") + ".";
+    return {
+      prompt: `Which of these is the <b>${word}</b>?`,
+      choices: rng.shuffle(options.map((x) => x.term)),
+      answer: answer.term,
+      explanation: `${order} ${answer.note}`,
+    };
+  }
+
+  function termQuestion(rng, maxLvl) {
+    const pool = termsUpTo(maxLvl);
+    const roll = rng.next();
+    if (roll < 0.15) {
+      const q = extremeQuestion(rng, pool, rng.bool() ? "pace" : "loud");
+      if (q) return q;
+    }
+    const t = pick(rng, pool);
+    if (roll < 0.35 && CONTEXT_CATS.indexOf(t.cat) !== -1) return termInContextQuestion(rng, t, pool);
+    if (roll < 0.65) return meaningTermQuestion(rng, t, pool);
+    return termMeaningQuestion(rng, t, pool);
+  }
+
+  function phrase(rng, n, extra) {
+    const start = diatonicShift(M.spelled("E", 0, 4), rng.int(0, 5));
+    const dir = rng.bool() ? 1 : -1;
+    return Array.from({ length: n }, (_, i) => Object.assign(diatonicShift(start, dir * [0, 1, 2, 1, 0, 1][i]), extra ? extra(i) : {}));
+  }
+  const articulated = (articulation, every = 1) => (rng) =>
+    ({ clef: "treble", notes: phrase(rng, 4, (i) => (i % every === 0 ? { articulation } : {})) });
+  const SIGNS = [
+    { id: "staccato", name: "staccato", lvl: 1, meaning: "play the notes short and detached",
+      note: "Italian for 'detached'. The dot shortens the sound, not the beat: the next note still starts on time.",
+      spec: articulated("staccato") },
+    { id: "accent", name: "accent", lvl: 1, meaning: "play the note with extra emphasis",
+      note: "From Latin <i>accentus</i>, 'added to the song': the wedge opens like a small hairpin, a burst of extra weight that dies away.",
+      spec: articulated("accent", 2) },
+    { id: "slur", name: "slur", lvl: 1, meaning: "play the notes smoothly, joined in one gesture",
+      note: "A slur joins <b>different</b> notes into one smooth gesture: one bow stroke for strings, one breath for wind, legato for keyboard. A tie looks the same but joins two notes of the <b>same</b> pitch.",
+      spec: (rng) => ({ clef: "treble", notes: phrase(rng, 4), slurs: [[0, 3]] }) },
+    { id: "tie", name: "tie", lvl: 1, meaning: "hold the note for both values without playing it again",
+      note: "A tie joins two notes of the <b>same</b> pitch into one sound, usually because the length crosses a bar line or cannot be written as a single note value.",
+      spec: (rng) => tieSpec(rng) },
+    { id: "cresc", name: "crescendo hairpin", lvl: 1, meaning: "gradually get louder",
+      note: "The opening wedge widens as the sound grows, and shows exactly where the change starts and ends, which the word <i>cresc.</i> cannot.",
+      spec: (rng) => ({ clef: "treble", notes: phrase(rng, 4), hairpins: [[0, 3, "cresc"]] }) },
+    { id: "dim", name: "diminuendo hairpin", lvl: 1, meaning: "gradually get quieter",
+      note: "The closing wedge narrows as the sound fades: the sign for <i>diminuendo</i> or <i>decrescendo</i>.",
+      spec: (rng) => ({ clef: "treble", notes: phrase(rng, 4), hairpins: [[0, 3, "dim"]] }) },
+    { id: "repeat", name: "repeat marks", lvl: 1, meaning: "play the music between the marks twice",
+      note: "The dots face the music to be repeated. With no start mark, go back to the beginning. Dance forms played each half twice, and the marks save writing the music out again.",
+      spec: (rng) => ({ clef: "treble", timeSignature: "2/4", barlines: [1], startBar: "repeat-begin", endBar: "repeat-end", notes: phrase(rng, 4) }) },
+    { id: "tenuto", name: "tenuto", lvl: 2, meaning: "hold each note for its full value, with slight weight",
+      note: "Italian for 'held'. The line asks for the whole length of the note, the opposite of staccato's dot.",
+      spec: articulated("tenuto") },
+    { id: "fermata", name: "pause (fermata)", lvl: 2, meaning: "hold the note longer than its written value",
+      note: "Italian <i>fermata</i>, 'stop'. How long is the performer's choice; in concertos it once marked where the soloist improvised a cadenza.",
+      spec: (rng) => {
+        const notes = phrase(rng, 4);
+        notes[3] = Object.assign({}, notes[3], { duration: "h", articulation: "fermata" });
+        return { clef: "treble", timeSignature: "4/4", notes };
+      } },
+    { id: "voltas", name: "first- and second-time bars", lvl: 2, meaning: "on the repeat, skip the 1st-time bar and play the 2nd-time bar",
+      note: "From Italian <i>prima volta</i> and <i>seconda volta</i>, 'first time' and 'second time': two endings for one repeated passage.",
+      spec: (rng) => {
+        const n = phrase(rng, 4);
+        const end = Object.assign({}, n[0], { duration: "h" });
+        return { clef: "treble", timeSignature: "2/4", barlines: [1, 3], barStyles: { 3: "repeat-end" }, endBar: "final",
+          voltas: [[2, 3, "1."], [4, 4, "2.", true]], notes: [...n, end] };
+      } },
+    { id: "pedal", name: "pedal marking", lvl: 2, meaning: "press the sustaining pedal, releasing where the bracket ends",
+      note: "The right pedal lifts every damper, so strings keep sounding after the keys are released. <i>Ped.</i> marks where it goes down; the end of the bracket (or an asterisk) where it comes up.",
+      spec: (rng) => {
+        const root = pick(rng, [["C", 4], ["D", 4], ["F", 4], ["G", 4]]);
+        const r = M.spelled(root[0], 0, root[1]);
+        const a = [r, diatonicShift(r, 2), diatonicShift(r, 4)];
+        return { clef: "treble", notes: [a, a.map((x) => diatonicShift(x, 1)), a.map((x) => diatonicShift(x, -1)), a], pedal: [[0, 3]] };
+      } },
+    { id: "staccatissimo", name: "staccatissimo", lvl: 3, meaning: "play the notes very short and detached",
+      note: "<i>Staccato</i> with the superlative '-issimo': the wedge asks for even shorter notes than the dot.",
+      spec: articulated("staccatissimo") },
+    { id: "marcato", name: "marcato", lvl: 3, meaning: "play the note with a strong accent, stronger than >",
+      note: "Italian for 'marked'. The upright wedge is a heavier accent than the sideways one.",
+      spec: articulated("marcato", 2) },
+    { id: "ottava", name: "8va (ottava)", lvl: 3, meaning: "play an octave higher than written",
+      note: "Short for <i>all'ottava</i>, 'at the octave'. It spares the reader a ladder of ledger lines; the line shows how far it lasts. Below the notes (<i>8vb</i>) it means an octave lower.",
+      spec: (rng) => ({ clef: "treble", notes: phrase(rng, 4).map((n) => diatonicShift(n, 3)), ottava: [[0, 3]] }) },
+  ];
+
+  // Two crotchet-minim bars with a curve between bars: a tie (same pitch) or a
+  // slur (a step apart).
+  function tieSpec(rng, slur) {
+    const n = phrase(rng, 3);
+    const held = Object.assign({}, n[1], { duration: "h" });
+    const next = slur ? diatonicShift(n[1], 1) : n[1];
+    return {
+      clef: "treble", timeSignature: "3/4", barlines: [1],
+      notes: [n[0], slur ? held : Object.assign(held, { tieToNext: true }), next, Object.assign({}, n[2], { duration: "h" })],
+      slurs: slur ? [[1, 2]] : [],
+      label: `Treble clef, time signature 3/4. A curved line joins ${N.noteName(held)} in the first bar to ${N.noteName(next)} in the second.`,
+    };
+  }
+
+  const signLabel = (s) => `<b>${cap(s.name)}</b>: ${s.meaning}. ${s.note}`;
+  const signsUpTo = (maxLvl) => SIGNS.filter((s) => s.lvl <= maxLvl);
+
+  function slurOrTieQuestion(rng) {
+    const slur = rng.bool();
+    const spec = tieSpec(rng, slur);
+    const s = SIGNS.find((x) => x.id === (slur ? "slur" : "tie"));
+    const ask = "Is the curved line between the bars a tie or a slur?";
+    return {
+      prompt: ask + staffBlock(spec),
+      a11yText: a11y(ask, spec),
+      choices: ["a tie", "a slur"],
+      answer: slur ? "a slur" : "a tie",
+      explanation: `The two notes are ${slur ? "a step apart, so this is a <b>slur</b>" : "the same pitch, so this is a <b>tie</b>"}. ${s.note}`,
+    };
+  }
+
+  function signQuestion(rng, maxLvl) {
+    const pool = signsUpTo(maxLvl);
+    const roll = rng.next();
+    if (roll < 0.2) return slurOrTieQuestion(rng);
+    const s = pick(rng, pool);
+    if (roll < 0.45) {
+      return {
+        prompt: `Which sign tells the player to <b>${s.meaning}</b>?`,
+        choices: choices(rng, s.name, pool.map((x) => x.name)),
+        answer: s.name,
+        explanation: signLabel(s),
+      };
+    }
+    const spec = s.spec(rng);
+    const named = roll < 0.7;
+    const field = named ? "name" : "meaning";
+    const ask = named ? "What is the sign marked on this music called?" : "What does the sign marked on this music tell the player?";
+    return {
+      prompt: ask + staffBlock(spec),
+      a11yText: a11y(ask, spec),
+      choices: choices(rng, s[field], pool.map((x) => x[field])),
+      answer: s[field],
+      explanation: signLabel(s),
+    };
+  }
+
+  function termsAndSigns(grade) {
+    return QM([
+      Q(`terminology.terms.g${grade}`, `Recognise Grade ${grade} terms`, "terminology", "recognise", grade, (rng) => termQuestion(rng, grade)),
+      Q(`terminology.signs.g${grade}`, `Read Grade ${grade} signs`, "terminology", "recognise", grade, (rng) => signQuestion(rng, grade)),
+    ], (rng) => (rng.bool(0.6) ? 0 : 1));
   }
 
   // Instruments & voices: families and SATB ranges.
@@ -2178,8 +2569,8 @@
         {
           id: "g1-terms", title: "Everyday terms & signs",
           why: "The words on the page are mostly Italian because Italy led European music when notation was standardising (c.1600-1750) - so 'play loudly' became <i>forte</i> everywhere, and the convention stuck.",
-          what: "<p>The common speed words (<i>Adagio, Andante, Allegro</i>), the loud/soft marks (<i>p, f, mf</i>), the gradual changes (<i>crescendo, diminuendo, ritardando</i>) and the touch marks (<i>legato, staccato</i>).</p>",
-          questions: Q("terminology.terms.g1", "Recognise Grade 1 terms and signs", "terminology", "recognise", 1, (rng) => termQuestion(rng, 1)),
+          what: "<p>The common speed words (<i>Adagio, Andante, Allegro</i>), the loud/soft marks (<i>p, f, mf</i>), the gradual changes (<i>crescendo, diminuendo, ritardando</i>), the touch marks (<i>legato, staccato</i>) and the little words <i>molto</i> and <i>poco</i>.</p><p>The signs: staccato dots, accents, slurs and ties, crescendo and diminuendo hairpins, and repeat marks.</p>",
+          questions: termsAndSigns(1),
         },
       ],
     },
@@ -2228,8 +2619,8 @@
         {
           id: "g2-terms", title: "More terms & signs",
           why: "Each grade widens the vocabulary outward from the everyday words - here the extremes of speed and volume, the structural signs that tell you where to jump, and a few more shades of character.",
-          what: "<p>Faster and slower extremes (<i>Presto, Grave, Vivace</i>), the loud/soft extremes (<i>pp, ff</i>), the navigation signs (<i>Da capo, Dal segno, Fine, Coda</i>) and expressive words like <i>cantabile</i> and <i>espressivo</i>.</p>",
-          questions: Q("terminology.terms.g2", "Recognise Grade 2 terms and signs", "terminology", "recognise", 2, (rng) => termQuestion(rng, 2)),
+          what: "<p>Faster and slower extremes (<i>Presto, Grave, Vivace</i>), the loud/soft extremes (<i>pp, ff</i>), the navigation signs (<i>Da capo, Dal segno, Fine, Coda</i>) expressive words like <i>cantabile</i> and <i>espressivo</i>, and qualifiers like <i>sempre</i>, <i>senza</i> and <i>ma non troppo</i>.</p><p>The signs: tenuto lines, the pause, first- and second-time bars and pedal marks.</p>",
+          questions: termsAndSigns(2),
         },
       ],
     },
@@ -2282,8 +2673,8 @@
         {
           id: "g3-terms", title: "Terms & signs",
           why: "By Grade 3 the words start naming character and touch, not just speed and volume - <i>grazioso</i>, <i>agitato</i>, <i>pizzicato</i> - and the sudden accents (<i>sf, fp</i>) that punctuate a line.",
-          what: "<p>Character and mood (<i>grazioso, con brio, tranquillo, agitato</i>), string touch (<i>pizzicato, arco</i>), sudden accents (<i>sforzando, fortepiano</i>) and the flexible-time word <i>rubato</i>.</p>",
-          questions: Q("terminology.terms.g3", "Recognise Grade 3 terms and signs", "terminology", "recognise", 3, (rng) => termQuestion(rng, 3)),
+          what: "<p>Character and mood (<i>grazioso, con brio, tranquillo, agitato</i>), string touch (<i>pizzicato, arco</i>), sudden accents (<i>sforzando, fortepiano</i>), the flexible-time word <i>rubato</i>, and <i>subito</i>, <i>assai</i> and <i>quasi</i>.</p><p>The signs: staccatissimo and marcato, and the <i>8va</i> line.</p>",
+          questions: termsAndSigns(3),
         },
       ],
     },
@@ -2354,9 +2745,9 @@
         },
         {
           id: "g4-terms", title: "Terms & signs",
-          why: "The last of the common Italian vocabulary before Grade 5 brings in French and German - the fading-away words (<i>smorzando, perdendosi</i>) and the score direction <i>tacet</i>.",
-          what: "<p>The remaining everyday Italian terms - the dying-away dynamics (<i>smorzando, perdendosi</i>), <i>tacet</i> ('silent - do not play') and the rest - consolidated before the French and German vocabulary of Grade 5.</p>",
-          questions: Q("terminology.terms.g4", "Recognise Grade 4 terms and signs", "terminology", "recognise", 4, (rng) => termQuestion(rng, 4)),
+          why: "Not every composer marked a score in Italian. From the late 19th century Debussy, Fauré and Ravel wrote their directions in French, so Grade 4 adds the common French words alongside the last of the everyday Italian ones.",
+          what: "<p>The remaining everyday Italian terms - the dying-away dynamics (<i>smorzando, perdendosi</i>), <i>tacet</i> ('silent - do not play') and the rest - and the common <b>French</b> terms (<i>lent, vif, cédez, en dehors, très, un peu</i>), with German to follow at Grade 5.</p>",
+          questions: termsAndSigns(4),
         },
       ],
     },
@@ -2419,7 +2810,7 @@
           id: "g5-terms", title: "Foreign terms & signs",
           why: "Italian terms dominate because Italy dominated European music from roughly 1600-1750: opera, the sonata, and the concerto all originated there, and Italian publishers first circulated standardised notation internationally. By the time German and French composers became pre-eminent, Italian was already the convention. Some Romantic composers (Schumann, Beethoven in his later works) deliberately switched to German as a point of national pride - hence the French and German sections.",
           what: "<p>A working vocabulary of tempo, dynamic and expression terms - mostly <b>Italian</b>, with common <b>French</b> and <b>German</b> equivalents.</p>",
-          questions: Q("terminology.terms.g5", "Recognise Grade 5 foreign terms", "terminology", "recognise", 5, termQuestion),
+          questions: termsAndSigns(5),
         },
         {
           id: "g5-instruments", title: "Instruments & voices",
@@ -2669,7 +3060,9 @@
     { term: "Order of flats", def: "B♭ E♭ A♭ D♭ G♭ C♭ F♭ - the order of sharps reversed" },
   ];
 
-  const termsBy = (cat) => TERMS.filter((t) => t.cat === cat).map((t) => ({ term: t.term, def: t.meaning }));
+  const glossary = (list, key = "term") => list.map((t) => ({ term: t[key], def: cap(t.meaning) + ". " + t.note }));
+  const termsBy = (cat) => glossary(TERMS.filter((t) => t.cat === cat && (t.lang === "It." || t.lang === "Lat.")));
+  const termsIn = (lang) => glossary(TERMS.filter((t) => t.lang === lang));
 
   // Just (5-limit) ratios vs equal temperament, in cents. Sign of the difference
   // is how far the equal-tempered interval is sharp (+) or flat (-) of pure.
@@ -2770,16 +3163,21 @@
     { id: "articulation", group: "Tempo & expression", title: "Articulation & touch", type: "glossary", items: termsBy("articulation") },
     { id: "expression", group: "Tempo & expression", title: "Expression & mood", type: "glossary", items: termsBy("expression") },
     { id: "navigation", group: "Tempo & expression", title: "Navigation & signs", type: "glossary", items: termsBy("navigation") },
+    { id: "qualifiers", group: "Tempo & expression", title: "Qualifying words", type: "glossary",
+      note: "Small words that modify the terms around them: <i>poco rit.</i>, <i>molto cresc.</i>, <i>Allegro ma non troppo</i>.",
+      items: termsBy("qualifier") },
+    { id: "signs", group: "Tempo & expression", title: "Signs", type: "glossary",
+      items: glossary(SIGNS, "name") },
     { id: "ornaments", group: "Tempo & expression", title: "Ornaments", type: "glossary",
       note: "Ornaments are relics of the harpsichord, whose plucked strings decay at once and cannot swell. Players alternated notes rapidly to keep a long note alive and to mark important beats - decoration the performer once improvised. The piano sustains by itself, so ornaments survive today as purely expressive gestures.",
       items: ORNAMENTS.map((o) => ({ term: o.name, def: o.desc + (o.ety ? ` (${o.ety})` : ` (also called ${o.alias})`) })) },
     // French & German
     { id: "french", group: "French & German", title: "French terms", type: "glossary",
       note: "French and German terms appear because not every composer wrote in Italian. Some Romantic composers - Debussy, Fauré, Ravel - deliberately marked their scores in French as a point of national pride.",
-      items: termsBy("french") },
+      items: termsIn("Fr.") },
     { id: "german", group: "French & German", title: "German terms", type: "glossary",
       note: "German markings (in Schumann, Brahms, Mahler, late Beethoven) reflect the same 19th-century turn away from Italian as music's automatic lingua franca.",
-      items: termsBy("german") },
+      items: termsIn("Ger.") },
     // Instruments & voices
     { id: "instruments", group: "Instruments & voices", title: "Instruments & families", type: "table",
       note: "A family is defined by <b>how</b> the sound is made, not what the instrument is made of. Strings are bowed or plucked; woodwind use a reed or an edge-blown hole (which is why the metal saxophone counts as woodwind); brass use the player's buzzing lips against a cup mouthpiece; percussion are struck or shaken.",
@@ -2800,6 +3198,7 @@
       choices, pick, staffBlock, noteValueGlyph,
       buildNoteQuestion, buildTonicTriadQuestion, buildIntervalAboveQuestion,
       buildHarmonicSeventhQuestion, buildDominantSeventhQuestion,
+      terms: Object.freeze(TERMS), signs: Object.freeze(SIGNS), synonyms,
     },
   };
 
