@@ -1153,7 +1153,8 @@ function halvesFact(rng, ext) {
 // --- Notated choices ------------------------------------------------------------
 
 // A bar copied as a choice, played as written: no tuplet, ornament or grace
-// note, nothing tied over a bar line, and at least two notes.
+// note, nothing tied over a bar line, at least two notes, and few enough that
+// four choice staves sit side by side.
 const MOST_COPIED = 6;
 function copyableBars(ext) {
   return barNumbers(ext).filter((b) => {
@@ -1167,23 +1168,25 @@ function copyableBars(ext) {
 
 const barEvents = (ext, b) => ext.events.filter((e, i) => ext.barOf[i] === b)
   .map((e) => ({ note: e.note, duration: e.duration, dots: e.dots, rest: !!e.rest, tieToNext: !!e.tieToNext }));
+const barBeams = (ext, b) => sliceBars(ext, b, b).beams;
 
-// Steps a choice's notes may stray from the middle line: one ledger line.
+// A choice may reach one step past the extract's own REACH: the first ledger
+// line, where a bar moved to another clef or octave often lands.
 const CHOICE_REACH = REACH + 1;
 const spread = (evs, clef) => Math.max(...evs.filter((e) => !e.rest).map((e) => Math.abs(M.diatonic(e.note) - N.middleLine(clef))));
 
-// The grade's clef that keeps `evs` closest to the stave, or null if none
-// keeps them within CHOICE_REACH.
+// The grade's clef that keeps `evs` closest to the stave, `prefer` winning a
+// near tie; null if none keeps them within CHOICE_REACH.
 function bestClef(ext, evs, prefer) {
-  const ranked = SCOPE[ext.grade].clefs.map((clef) => [clef, spread(evs, clef) - (clef === prefer ? 1 : 0)]).sort((a, b) => a[1] - b[1]);
-  const [clef] = ranked[0];
+  const score = (clef) => spread(evs, clef) - (clef === prefer ? 1 : 0);
+  const clef = SCOPE[ext.grade].clefs.reduce((a, c) => (score(c) < score(a) ? c : a));
   return spread(evs, clef) <= CHOICE_REACH ? clef : null;
 }
 
 // A note `steps` lines and spaces higher, keeping its departure from the key
 // signature; a departure that would need a double sharp or flat is dropped.
 function moveSteps(n, steps, sig) {
-  const to = M.fromDiatonic(M.diatonic(n) + steps);
+  const to = helpers.diatonicShift(n, steps);
   const acc = M.keyAccidental(sig, to.letter) + n.accidental - M.keyAccidental(sig, n.letter);
   return M.spelled(to.letter, Math.abs(acc) > 1 ? M.keyAccidental(sig, to.letter) : acc, to.octave);
 }
@@ -1192,8 +1195,8 @@ const mapNotes = (evs, f) => evs.map((e, k) => (e.rest ? e : Object.assign({}, e
 const octaveShift = (evs, by) => mapNotes(evs, (n) => M.spelled(n.letter, n.accidental, n.octave + by));
 const soundKey = (evs) => evs.map((e) => `${e.duration}.${e.dots}.${e.rest ? "r" : M.spelledToMidi(e.note)}`).join(" ");
 const namesOf = (evs) => evs.filter((e) => !e.rest).map((e) => N.noteName(e.note)).join(", ");
+const otherSpelling = (n) => M.spellingsOf(M.spelledToMidi(n)).find((s) => s.letter !== n.letter && Math.abs(s.accidental) <= 1);
 
-// One note of `evs` a step higher or lower.
 function oneStepOff(rng, ext, evs) {
   const k = pick(rng, indicesWhere(evs, (e) => !e.rest));
   const dir = pick(rng, [-1, 1]);
@@ -1211,44 +1214,44 @@ function beamsIn(evs, timeSignature) {
   evs.forEach((e, k) => {
     const end = at + RM.valueTicks(e.duration, e.dots);
     const b = Math.floor(at / beat);
-    if (!RM.beamable(e) || b !== Math.floor((end - 1) / beat)) close();
-    else {
-      if (b !== runBeat) close();
-      runBeat = b;
-      run.push(k);
-    }
     at = end;
+    if (!RM.beamable(e) || b !== Math.floor((end - 1) / beat)) return close();
+    if (b !== runBeat) close();
+    runBeat = b;
+    run.push(k);
   });
   close();
   return beams;
 }
 
-function barStaff(ext, evs, clef, timeSignature) {
+function barStaff(ext, { evs, clef, beams }) {
   const middle = M.fromDiatonic(N.middleLine(clef));
   return N.staffHTML({
     clef,
     keySignature: ext.sig,
     accidentals: "bar",
-    beams: beamsIn(evs, timeSignature),
+    beams,
     notes: evs.map((e) => Object.assign({}, e.rest ? middle : e.note, { duration: e.duration, dots: e.dots },
       e.rest ? { rest: true } : {}, e.tieToNext ? { tieToNext: true } : {})),
   });
 }
 
-// A part whose choices are bars on a stave, `options` being
-// [events, clef, timeSignature] with the answer first. Null when fewer than
-// three options sound different.
-function notatedFact(rng, ext, topic, options, fields) {
+// A part whose choices are bars on a stave, each option { evs, clef, beams }
+// with the answer first. An option with no clef that suits it is dropped, as
+// is one that sounds like an option before it, so the answer is the only
+// choice that sounds as asked. Null when fewer than three choices remain.
+function notatedFact(rng, ext, { topic, group, options, ask, why }) {
+  if (!options[0].clef) return null;
   const seen = new Set();
-  const kept = options.filter(([evs, clef]) => {
+  const kept = options.filter(({ evs, clef }) => {
     const k = soundKey(evs);
     if (!clef || seen.has(k)) return false;
     seen.add(k);
     return true;
   });
-  if (kept.length < 3 || kept[0] !== options[0]) return null;
-  const html = kept.map(([evs, clef, sig]) => barStaff(ext, evs, clef, sig || ext.timeSignature));
-  return Object.assign({ topic, group: "rewrite-bar", answer: html[0], choices: rng.shuffle(html.slice()) }, fields);
+  if (kept.length < 3) return null;
+  const html = kept.map((o) => barStaff(ext, o));
+  return { topic, group, ask, why, answer: html[0], choices: rng.shuffle(html.slice()) };
 }
 
 // The same sounds in another clef, perhaps with one note spelled another
@@ -1256,33 +1259,34 @@ function notatedFact(rng, ext, topic, options, fields) {
 // the octave.
 function sameSoundFact(rng, ext) {
   if (ext.grade < 4) return null;
-  const options = copyableBars(ext).flatMap((b) => SCOPE[ext.grade].clefs
-    .filter((clef) => clef !== ext.clef && spread(barEvents(ext, b), clef) <= CHOICE_REACH).map((clef) => ({ b, clef })));
-  if (!options.length) return null;
-  const { b, clef } = pick(rng, options);
+  const candidates = copyableBars(ext).flatMap((b) => {
+    const evs = barEvents(ext, b);
+    return SCOPE[ext.grade].clefs.filter((clef) => clef !== ext.clef && spread(evs, clef) <= CHOICE_REACH).map((clef) => ({ b, clef }));
+  });
+  if (!candidates.length) return null;
+  const { b, clef } = pick(rng, candidates);
   const evs = barEvents(ext, b);
+  const beams = barBeams(ext, b);
   let answer = evs;
-  let respelt = "";
-  const respellable = indicesWhere(evs, (e) => !e.rest && M.spellingsOf(M.spelledToMidi(e.note))
-    .some((s) => s.letter !== e.note.letter && Math.abs(s.accidental) <= 1));
+  let respelling = "";
+  const respellable = indicesWhere(evs, (e) => !e.rest && otherSpelling(e.note));
   if (respellable.length && rng.bool()) {
     const k = pick(rng, respellable);
     const from = evs[k].note;
-    const to = M.spellingsOf(M.spelledToMidi(from)).find((s) => s.letter !== from.letter && Math.abs(s.accidental) <= 1);
+    const to = otherSpelling(from);
     answer = mapNotes(evs, (n, j) => (j === k ? to : n));
-    respelt = ` ${N.noteName(from)} is written as ${N.noteName(to)}, another name for the same sound.`;
+    respelling = ` ${N.noteName(from)} is written as ${N.noteName(to)}, another name for the same sound.`;
   }
-  const lines = N.middleLine(clef) - N.middleLine(ext.clef);
+  const shift = N.middleLine(clef) - N.middleLine(ext.clef);
   const octave = [1, -1].map((by) => octaveShift(evs, by)).find((o) => spread(o, clef) <= CHOICE_REACH);
-  return notatedFact(rng, ext, "same-sound", [
-    [answer, clef],
-    [mapNotes(evs, (n) => moveSteps(n, lines, ext.sig)), clef],
-    [oneStepOff(rng, ext, evs), clef],
-    octave ? [octave, clef] : [oneStepOff(rng, ext, evs), clef],
-  ], {
+  const inClef = (notes) => ({ evs: notes, clef, beams });
+  return notatedFact(rng, ext, {
+    topic: "same-sound",
+    group: "rewrite-bar",
+    options: [answer, mapNotes(evs, (n) => moveSteps(n, shift, ext.sig)), oneStepOff(rng, ext, evs), octave || oneStepOff(rng, ext, evs)].map(inClef),
     ask: `Which of these sounds exactly the same as bar ${b} of the ${ext.line}?`,
-    why: `Bar ${b} is ${namesOf(evs)}. <b>The ${clef}-clef bar</b> has the same pitches in the same rhythm.${respelt}`
-      + ` Notes on the same lines and spaces as in the ${ext.clef} clef would sound different.`,
+    why: `Bar ${b} is ${namesOf(evs)}. <b>The ${clef}-clef bar</b> has the same pitches in the same rhythm.${respelling}`
+      + ` Each other bar sounds different: a note moved, the octave changed, or the ${ext.clef}-clef lines and spaces kept in the ${clef} clef.`,
   });
 }
 
@@ -1295,31 +1299,42 @@ function octaveFact(rng, ext) {
   if (!bars.length) return null;
   const b = pick(rng, bars);
   const evs = barEvents(ext, b);
+  const beams = barBeams(ext, b);
   const answer = octaveShift(evs, dir);
   const clef = bestClef(ext, answer, pick(rng, SCOPE[ext.grade].clefs));
   const other = octaveShift(evs, -dir);
   const way = dir < 0 ? "lower" : "higher";
-  return notatedFact(rng, ext, "octave", [
-    [answer, clef],
-    [evs, bestClef(ext, evs, clef)],
-    [other, bestClef(ext, other, clef)],
-    [oneStepOff(rng, ext, answer), clef],
-  ], {
+  return notatedFact(rng, ext, {
+    topic: "octave",
+    group: "rewrite-bar",
+    options: [
+      { evs: answer, clef, beams },
+      { evs, clef: bestClef(ext, evs, clef), beams },
+      { evs: other, clef: bestClef(ext, other, clef), beams },
+      { evs: oneStepOff(rng, ext, answer), clef, beams },
+    ],
     ask: `Which of these is bar ${b} of the ${ext.line} written an octave ${way}?`,
-    why: `Bar ${b} is ${namesOf(evs)}. An octave ${way} every note keeps its letter name and moves to the next octave ${way}:`
+    why: `Bar ${b} is ${namesOf(evs)}. Every note keeps its letter name and moves ${dir < 0 ? "down" : "up"} an octave:`
       + ` ${namesOf(answer)}, which <b>the ${clef}-clef bar</b> shows.`,
   });
 }
 
 const DOUBLED = { 32: "16", 16: "8", 8: "q", q: "h", h: "w", w: "breve" };
 const HALVED = Object.fromEntries(Object.entries(DOUBLED).map(([a, b]) => [b, a]));
+// `beatDen` gives the denominator of the metre the scaled bar would be
+// written in, which decides how its notes are beamed.
 const SCALINGS = [
-  { name: "twice", table: DOUBLED, den: (d) => d / 2 },
-  { name: "half", table: HALVED, den: (d) => d * 2 },
+  { word: "doubled", table: DOUBLED, beatDen: (d) => d / 2 },
+  { word: "halved", table: HALVED, beatDen: (d) => d * 2 },
 ];
 
+const withValue = (e, v) => Object.assign({}, e, { duration: v.duration, dots: v.dots });
+const valueChange = (from, to) => `${aOrAn(RM.valueName(from))} ${RM.valueName(from)} becomes ${aOrAn(RM.valueName(to))} ${RM.valueName(to)}`;
+
 // The rhythm at twice or half its note values, beside the other scaling, the
-// bar as written and the scaled bar with two values swapped.
+// bar as written and the scaled bar with two values swapped. Irregular
+// metres are left out: their bars group in twos and threes that beat-by-beat
+// beaming would not show.
 function scaledRhythmFact(rng, ext) {
   if (ext.grade < 4) return null;
   const m = RM.metre(ext.timeSignature);
@@ -1337,26 +1352,25 @@ function scaledRhythmFact(rng, ext) {
   const b = pick(rng, bars);
   const evs = barEvents(ext, b);
   const answer = scale(evs, scaling);
-  const sigOf = (s) => `${m.num}/${s.den(m.den)}`;
-  const sameValue = (x, y) => x.duration === y.duration && x.dots === y.dots;
-  const swaps = range(0, evs.length - 2).filter((k) => !sameValue(answer[k], answer[k + 1]));
-  let swapped = null;
+  const scaledOption = (notes, s) => ({ evs: notes, clef: ext.clef, beams: beamsIn(notes, `${m.num}/${s.beatDen(m.den)}`) });
+  const options = [scaledOption(answer, scaling), { evs, clef: ext.clef, beams: barBeams(ext, b) }];
+  const scaledOther = scale(evs, other);
+  if (scaledOther) options.push(scaledOption(scaledOther, other));
+  const swaps = range(0, evs.length - 2).filter((k) => RM.valueName(answer[k]) !== RM.valueName(answer[k + 1]));
   if (swaps.length) {
     const k = pick(rng, swaps);
-    swapped = answer.slice();
-    [swapped[k], swapped[k + 1]] = [answer[k + 1], answer[k]].map((v, j) => Object.assign({}, answer[k + j], { duration: v.duration, dots: v.dots }));
+    const swapped = answer.slice();
+    swapped[k] = withValue(answer[k], answer[k + 1]);
+    swapped[k + 1] = withValue(answer[k + 1], answer[k]);
+    options.push(scaledOption(swapped, scaling));
   }
-  const scaledOther = scale(evs, other);
-  const changes = [...new Map(evs.map((e, k) => [RM.valueName(e), `${aOrAn(RM.valueName(e))} ${RM.valueName(e)} becomes ${aOrAn(RM.valueName(answer[k]))} ${RM.valueName(answer[k])}`])).values()];
-  return notatedFact(rng, ext, "scaled-rhythm", [
-    [answer, ext.clef, sigOf(scaling)],
-    [evs, ext.clef],
-    ...(scaledOther ? [[scaledOther, ext.clef, sigOf(other)]] : []),
-    ...(swapped ? [[swapped, ext.clef, sigOf(scaling)]] : []),
-  ], {
+  const changes = [...new Map(evs.map((e, k) => [RM.valueName(e), valueChange(e, answer[k])])).values()];
+  return notatedFact(rng, ext, {
+    topic: "scaled-rhythm",
     group: "scaled-rhythm",
-    ask: `Which of these is the rhythm of bar ${b} of the ${ext.line} at ${scaling.name} its note values?`,
-    why: `At ${scaling.name} the note values, ${M.andList(changes)}, and the notes keep their order and pitches.`,
+    options,
+    ask: `Which of these is bar ${b} of the ${ext.line} with every note value ${scaling.word}, the pitches staying the same?`,
+    why: `With every value ${scaling.word}, ${M.andList(changes)}, and the notes keep their order and pitches.`,
   });
 }
 

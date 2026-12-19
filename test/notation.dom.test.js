@@ -36,8 +36,10 @@ describe("notation - placeholder", () => {
   });
 
   it("reads as its label in plain text, beside the text around it", () => {
-    const html = `<b>Pick</b> ${N.staffHTML(Object.assign({ label: 'a "quoted" bar' }, spec))}or this`;
-    expect(N.plainText(html)).toBe('Pick a "quoted" bar or this');
+    const html = `<b>Pick</b> ${N.staffHTML(Object.assign({ label: 'a "quoted" <b>bar</b>' }, spec))}or this`;
+    expect(N.plainText(html)).toBe('Pick a "quoted" <b>bar</b> or this');
+    expect(N.isStaffHTML(html)).toBe(true);
+    expect(N.isStaffHTML("<b>Pick</b>")).toBe(false);
   });
 
   it("hydrate draws each placeholder once", async () => {

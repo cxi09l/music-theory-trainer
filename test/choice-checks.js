@@ -1,6 +1,5 @@
 const { music, notation } = globalThis.MTT;
 
-// A notated choice reads as its staff's text alternative.
 export const plain = (s) => notation.plainText(s).toLowerCase();
 
 // Objectives where a same-sounding distractor is a spelling the learner must

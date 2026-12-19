@@ -59,9 +59,7 @@ function byId(id) {
   return modes.find(function (mode) { return mode.id === id; }) || null;
 }
 
-function stripTags(html) {
-  return N.plainText(html);
-}
+const stripTags = N.plainText;
 
 const IDK_TEXT = "(said I don't know)";
 
@@ -116,7 +114,7 @@ function choiceControls(view, C, choices, onPick) {
 // A notated answer is named by its number, since its button is marked.
 function answerName(answer, choices) {
   const at = choices ? choices.indexOf(answer) : -1;
-  return at >= 0 && /class="staff"/.test(answer) ? `choice ${at + 1}` : answer;
+  return at >= 0 && N.isStaffHTML(answer) ? `choice ${at + 1}` : answer;
 }
 
 // Reveal wording for a picked answer that was wrong, or for "I don't know".
@@ -127,6 +125,6 @@ function missVerdict(kind, answer, choices) {
     : `<span class="idk-label">The answer is <b>${named}</b>.</span>`;
 }
 
-const api = { register, forQuestion, byId, stripTags, choiceButtons, numberKeys, choiceControls, missVerdict, answerName, IDK_TEXT };
+const api = { register, forQuestion, byId, stripTags, choiceButtons, numberKeys, choiceControls, missVerdict, IDK_TEXT };
 
 export default api;

@@ -28,7 +28,13 @@ function joinStave(parts) {
   return out;
 }
 
+const built = new Map();
 function sets(grade) {
+  if (!built.has(grade)) built.set(grade, buildSets(grade));
+  return built.get(grade);
+}
+
+function buildSets(grade) {
   const id = `analysis.extract.g${grade}`;
   const topic = families(content.grades).find((f) => f.id === id).topic;
   const r = rng.create(`extract-${grade}`);
@@ -388,7 +394,7 @@ describe("notated choices", () => {
       asked.forEach(({ p, spec }) => {
         const b = Number(/bar (\d+) of the/.exec(p.prompt)[1]);
         const score = bars(spec)[b - 1].map((i) => spec.notes[i]);
-        const scaled = /at (twice|half) its note values/.exec(p.prompt);
+        const scaled = /every note value (doubled|halved)/.exec(p.prompt);
         const octave = /an octave (higher|lower)/.exec(p.prompt);
         let right;
         if (p.kind === "same-sound") right = (notes) => sound(notes) === sound(score) && ticks(notes) === ticks(score);
@@ -396,7 +402,7 @@ describe("notated choices", () => {
           const shift = octave[1] === "higher" ? 12 : -12;
           right = (notes) => sound(notes) === sound(score, shift) && ticks(notes) === ticks(score);
         } else {
-          right = (notes) => sound(notes) === sound(score) && ticks(notes) === ticks(score, scaled[1] === "twice" ? 2 : 0.5);
+          right = (notes) => sound(notes) === sound(score) && ticks(notes) === ticks(score, scaled[1] === "doubled" ? 2 : 0.5);
         }
         expect(p.choices.length).toBeGreaterThanOrEqual(3);
         expect(p.choices.filter((c) => right(onlyStaff(c))), p.prompt).toEqual([p.answer]);
