@@ -171,16 +171,14 @@ describe("session - answering on the staff", () => {
 
   it("alternates writing and choice objectives only among equally urgent ones", () => {
     const now = 1700000000000;
-    const units = session.scheduleUnits(session.gradeTopics(content, 1));
-    const choice = units.filter((u) => u.scheduledObjective.taskKind === "recognise");
-    const due = choice.slice(0, 2);
-    const srsMap = Object.fromEntries(due.map((u, i) => [u.scheduledObjectiveId,
-      Object.assign(srs.defaultCard(), { box: 1, seen: 3, correct: 1 + i, evidence: 3, earned: 1 + i, lastSeen: now - 3 * 864e5, dueAt: now - 864e5 })]));
+    const pool = session.gradeTopics(content, 1);
+    const due = session.scheduleUnits(pool).filter((u) => !session.answersOnStaff(u)).slice(0, 2);
+    const srsMap = Object.fromEntries(due.map((u) => [u.scheduledObjectiveId, Object.assign(srs.defaultCard(), { seen: 2, dueAt: now - 864e5 })]));
 
-    const ordered = session.orderPool(session.gradeTopics(content, 1), srsMap, now, 1, "daily");
+    const ordered = session.orderPool(pool, srsMap, now, 1, "daily");
     const unseen = ordered.filter((u) => !srsMap[u.scheduledObjectiveId]);
-    const writes = (u) => ["construct", "transcribe"].includes(u.scheduledObjective.taskKind);
-    expect(unseen.slice(0, 4).map(writes)).toEqual([true, false, true, false]);
+    const pairs = Math.min(unseen.filter(session.answersOnStaff).length, unseen.filter((u) => !session.answersOnStaff(u)).length);
+    expect(unseen.slice(0, 2 * pairs).map(session.answersOnStaff)).toEqual(Array.from({ length: 2 * pairs }, (_, i) => i % 2 === 0));
     expect(ordered.slice(-2).map((u) => u.scheduledObjectiveId).sort()).toEqual(due.map((u) => u.scheduledObjectiveId).sort());
   });
 });

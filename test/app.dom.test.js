@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
-import { answerCurrent, buttonByText } from "./app-harness.js";
+import { answerCurrent, buttonByText, finishSession } from "./app-harness.js";
 
 const { app } = globalThis.MTT;
 
@@ -183,17 +183,7 @@ describe("DOM - quiz flow & feedback", () => {
 
   it("plays through a whole session and records the day's streak", () => {
     instance.router.navigate("quiz");
-    let guard = 0;
-    while (guard++ < 40) {
-      if (/Nice work/.test(document.querySelector("#main").textContent)) break;
-      const choice = document.querySelector(".choice:not(:disabled)");
-      const idk = document.querySelector(".idk-btn:not(:disabled)");
-      if (choice) choice.click();
-      else if (idk) idk.click(); // build-task question: reveal it and move on
-      else break;
-      const next = [...document.querySelectorAll("#main .btn")].pop();
-      if (next) next.click();
-    }
+    finishSession();
     const finishText = document.querySelector("#main").textContent;
     expect(finishText).toMatch(/Nice work/);
     expect(finishText).toMatch(/By topic/); // per-topic breakdown closes the loop
@@ -274,17 +264,7 @@ describe("DOM - quiz session resume", () => {
 
   it("clears the resume snapshot once a session finishes normally", () => {
     instance.router.navigate("quiz");
-    let guard = 0;
-    while (guard++ < 40) {
-      if (/Nice work/.test(document.querySelector("#main").textContent)) break;
-      const choice = document.querySelector(".choice:not(:disabled)");
-      const idk = document.querySelector(".idk-btn:not(:disabled)");
-      if (choice) choice.click();
-      else if (idk) idk.click();
-      else break;
-      const next = [...document.querySelectorAll("#main .btn")].pop();
-      if (next) next.click();
-    }
+    finishSession();
     instance.router.navigate("home");
     expect(document.querySelector("#main").textContent).not.toMatch(/Resume your session/);
   });
@@ -1455,17 +1435,7 @@ describe("DOM - 'session saved' cue on leaving a live quiz (issue #54)", () => {
 
   it("does not show the cue once the session has finished", () => {
     instance.router.navigate("quiz");
-    let guard = 0;
-    while (guard++ < 40) {
-      if (/Nice work/.test(document.querySelector("#main").textContent)) break;
-      const choice = document.querySelector(".choice:not(:disabled)");
-      const idk = document.querySelector(".idk-btn:not(:disabled)");
-      if (choice) choice.click();
-      else if (idk) idk.click();
-      else break;
-      const next = [...document.querySelectorAll("#main .btn")].pop();
-      if (next) next.click();
-    }
+    finishSession();
     instance.router.navigate("home");
     expect(document.querySelector(".session-saved-toast")).toBeNull();
   });

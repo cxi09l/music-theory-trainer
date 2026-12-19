@@ -55,3 +55,11 @@ export function answerCurrent() {
   if (!answer) throw new Error("No way to answer the current question");
   answer.click();
 }
+
+// Answers and moves on until the session summary shows.
+export function finishSession() {
+  for (let guard = 0; guard < 40 && !/Nice work/.test(document.getElementById("main").textContent); guard++) {
+    answerCurrent();
+    [...document.querySelectorAll("#main .btn")].pop().click();
+  }
+}

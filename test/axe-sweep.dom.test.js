@@ -4,7 +4,7 @@ import fs from "node:fs";
 import path from "node:path";
 import axe from "axe-core";
 import answerModes from "../src/ui/quiz/answer-modes.js";
-import { fakeStore } from "./app-harness.js";
+import { fakeStore, finishSession } from "./app-harness.js";
 
 const { app, midiInput, quizResume, content, rng, diagnose } = globalThis.MTT;
 
@@ -104,12 +104,7 @@ describe("axe rule sweep - returning learner", () => {
 
   it("the end-of-session summary", async () => {
     inst.router.navigate("quiz");
-    for (let guard = 0; guard < 40 && !/Nice work/.test(document.getElementById("main").textContent); guard++) {
-      const answer = document.querySelector(".choice:not(:disabled), .idk-btn:not(:disabled), .mic-self-report button:not(:disabled)");
-      if (!answer) break;
-      answer.click();
-      [...document.querySelectorAll("#main .btn")].pop().click();
-    }
+    finishSession();
     expect(document.getElementById("main").textContent).toMatch(/Nice work/);
     expect(await violations()).toEqual([]);
   });
