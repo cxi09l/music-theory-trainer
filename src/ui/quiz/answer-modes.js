@@ -21,7 +21,8 @@
  *   render(view, q, C, ctx, onResult, lockPlayback, opts)
  *              every mode but "choice": the answer panel alone, reporting
  *              through the mode's own onResult signature. Returns a teardown.
- *              opts.quiet (build mode) withholds every sign of correctness.
+ *              opts.quiet withholds every sign of correctness; opts.saved
+ *              (describe mode) restores answers given earlier.
  *   slowReplay          offer "Replay slower" next to "Hear it"
  *   numberKeys          keys 1-9 pick a choice button
  *   countsChoices       record the number of choices with the answer

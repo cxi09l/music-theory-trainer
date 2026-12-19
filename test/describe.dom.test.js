@@ -92,6 +92,14 @@ describe("DOM - describing the music", () => {
     expect(inst.ctx.store.cardFor(OBJECTIVE).earned).toBeCloseTo(2 / 3);
   });
 
+  it("shows nothing as described after giving up, and the model description", () => {
+    chip("Tonality", "Minor").click();
+    buttonByText(/^I don't know - show me$/).click();
+    expect(chip("Tonality", "Minor").getAttribute("aria-pressed")).toBe("false");
+    expect(field("Tonality").textContent).toContain("Not described.");
+    expect(main().querySelector(".describe-model")).not.toBeNull();
+  });
+
   it("counts a fully right description as correct", () => {
     ["Dynamics", "Tonality", "Articulation"].forEach((label) => {
       const id = Object.keys(LABELS).find((k) => LABELS[k] === label);

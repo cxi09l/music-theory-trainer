@@ -788,7 +788,8 @@ const VALUES = {
 // an excerpt's key only where a perfect cadence confirms it, and its
 // dynamics only where clearly loud, quiet or changing.
 const KNOWN = {
-  dynamics: (p) => !!p.facts.dynamics && (!!p.facts.dynamics.change || ["p", "f"].includes(p.facts.dynamics.level)),
+  dynamics: (p) => !!p.facts.dynamics && (["cresc", "dim"].includes(p.facts.dynamics.change)
+    || (["p", "f"].includes(p.facts.dynamics.level) && !p.facts.dynamics.change)),
   articulation: (p) => p.facts.articulation === "legato" || p.facts.articulation === "staccato",
   tempo: (p) => !!p.facts.tempoChange,
   tonality: (p) => !!p.facts.mode && (p.stim.source.kind !== "excerpt" || (!!p.facts.cadence && p.facts.cadence.type === "perfect")),

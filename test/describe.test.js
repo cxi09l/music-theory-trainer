@@ -39,18 +39,21 @@ group("describing the music - reading words", () => {
     ["20th-century", "style", "Twentieth century"], ["modern", "style", "Twentieth century"],
     ["homophonic: a tune with chords", "texture", "A melody with chordal accompaniment"],
     ["counterpoint", "texture", "Two independent moving lines"],
-    ["A B A", "structure", "ABA (ternary)"], ["a-a-b-a", "structure", "AABA (song form)"], ["binary form", "structure", "AB (binary)"],
+    ["A B A", "structure", "ABA (ternary)"], ["AB A", "structure", "ABA (ternary)"], ["a p", "dynamics", QUIET],
+    ["a march", "character", "march-like"], ["a-a-b-a", "structure", "AABA (song form)"], ["binary form", "structure", "AB (binary)"],
   ])("reads %j as the %s answer %s", (text, feature, value) => {
     expect(read(text, feature)).toMatchObject({ status: "ok", value });
   });
 
   it("asks which, when two answers are named and neither is the more specific", () => {
-    expect(read("loud and quiet", "dynamics")).toMatchObject({ status: "unclear", value: null, heard: [LOUD, QUIET] });
+    expect(read("loud and quiet", "dynamics")).toMatchObject({ status: "unclear", reason: "ambiguous", value: null, heard: [LOUD, QUIET] });
+    expect(read("f p", "dynamics").reason).toBe("ambiguous");
     expect(read("major or minor", "tonality").status).toBe("unclear");
   });
 
   it("asks what the music did, rather than what it did not", () => {
-    expect(read("not loud", "dynamics")).toMatchObject({ status: "unclear", value: null });
+    expect(read("not loud", "dynamics")).toMatchObject({ status: "unclear", reason: "negated", value: null });
+    expect(read("not loud but quiet", "dynamics").reason).toBe("negated");
     expect(read("it isn't fast", "tempo").status).toBe("unclear");
   });
 

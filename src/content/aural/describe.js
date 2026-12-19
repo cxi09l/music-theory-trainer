@@ -17,7 +17,8 @@
  * mark() gives each category right or wrong and the credit: the share of
  * categories right when every category is asked for, or, when the learner
  * picks which to describe, the right ones over the larger of the number
- * required and the number described.
+ * required and the number described, so a wrong extra feature costs as much
+ * as a missing one and guessing at every category does not pay.
  *
  * Default export: the module's API object.
  */
@@ -25,7 +26,7 @@
 // Words and phrases, in the learner's likely vocabulary, for each value
 // label. A label's own words count too (see wordsOf).
 const VOCABULARY = {
-  "Loud (forte)": ["loud", "forte", "f", "ff", "fortissimo", "strong", "powerful", "full", "bold"],
+  "Loud (forte)": ["loud", "forte", "f", "ff", "fortissimo", "strong", "powerful", "bold"],
   "Quiet (piano)": ["quiet", "soft", "piano", "p", "pp", "pianissimo", "gentle", "hushed", "delicate"],
   "Getting louder (crescendo)": ["louder", "crescendo", "cresc", "growing", "builds", "building", "swelling", "swells"],
   "Getting quieter (diminuendo)": ["quieter", "softer", "diminuendo", "dim", "decrescendo", "fading", "fades", "dying away"],
@@ -33,13 +34,13 @@ const VOCABULARY = {
   "Detached (staccato)": ["detached", "staccato", "short", "spiky", "separated", "bouncy", "crisp", "clipped"],
   "Getting faster": ["faster", "quicker", "accelerando", "accel", "speeds up", "speeding up", "pushes on", "hurries"],
   "Getting slower": ["slower", "ritardando", "rit", "rallentando", "rall", "slows down", "slowing down", "broadens", "holds back"],
-  "Staying the same": ["steady", "same", "constant", "unchanged", "even", "no change", "didnt change", "doesnt change", "kept the same"],
+  "Staying the same": ["steady", "same", "constant", "unchanged", "no change", "didnt change", "doesnt change", "kept the same"],
   "Major": ["major"],
   "Minor": ["minor"],
   "march-like": ["march", "marching", "march like", "military", "stately", "striding"],
   "playful": ["playful", "light hearted", "jolly", "cheeky", "skipping", "frisky", "humorous", "teasing"],
   "songful": ["songful", "song like", "singing", "lyrical", "cantabile", "tender", "expressive"],
-  "solemn": ["solemn", "grave", "serious", "mournful", "sombre", "somber", "funeral", "dignified", "heavy"],
+  "solemn": ["solemn", "grave", "serious", "mournful", "sombre", "somber", "funeral", "dignified"],
   "Baroque": ["baroque"],
   "Classical": ["classical"],
   "Romantic": ["romantic"],
@@ -66,18 +67,20 @@ const NEGATIONS = ["not", "never", "isnt", "wasnt", "didnt", "doesnt", "neither"
 // "smoothly", "solemnly".
 const stem = (word) => (word.length > 4 && word.endsWith("ly") ? word.slice(0, -2) : word);
 
-// Lower case words and numbers, apostrophes dropped, with a run of single
-// letters ("A B A", "a-b-a") joined into one word.
+// Section letters, which a learner may space or hyphenate ("A B A", "a-b-a").
+const SECTIONS = /^[ab]+$/;
+
+// Lower case words and numbers, apostrophes dropped, with neighbouring
+// section letters joined into one word.
 function normalize(text) {
-  const words = String(text == null ? "" : text).toLowerCase().replace(/['’]/g, "").replace(/<[^>]*>/g, " ")
+  const words = String(text == null ? "" : text).toLowerCase().replace(/['’]/g, "")
     .split(/[^a-z0-9]+/).filter(Boolean);
   const out = [];
-  words.forEach((w) => {
-    const last = out[out.length - 1];
-    if (w.length === 1 && /[a-z]/.test(w) && last && /^[a-z]+$/.test(last.run || "")) last.run += w;
-    else out.push(w.length === 1 && /[a-z]/.test(w) ? { run: w } : { word: stem(w) });
+  words.forEach((w, i) => {
+    if (i > 0 && SECTIONS.test(w) && SECTIONS.test(words[i - 1])) out[out.length - 1] += w;
+    else out.push(SECTIONS.test(w) ? w : stem(w));
   });
-  return out.map((t) => (t.run != null ? t.run : t.word));
+  return out;
 }
 
 // The words that name a value: its vocabulary, and its label with any
@@ -91,8 +94,9 @@ const contains = (tokens, phrase) => ` ${tokens.join(" ")} `.includes(` ${phrase
 
 /**
  * What `text` says, read against `values` (labels): { status, value, heard }.
- * status is "empty", "unknown", "unclear" (two values, or a negation) or "ok"
- * with `value` the label; `heard` lists every value it named.
+ * status is "empty", "unknown", "unclear" or "ok" with `value` the label;
+ * an unclear reading has `reason` "negated" or "ambiguous". `heard` lists
+ * every value it named.
  */
 function interpret(text, values) {
   const tokens = normalize(text);
@@ -100,10 +104,10 @@ function interpret(text, values) {
   const hits = values.map((v) => ({ v, phrases: wordsOf(v).filter((p) => contains(tokens, p)) })).filter((h) => h.phrases.length);
   const heard = hits.map((h) => h.v);
   const negated = tokens.some((t) => NEGATIONS.includes(t) && !hits.some((h) => h.phrases.some((p) => p.split(" ").includes(t))));
-  if (!heard.length) return { status: negated ? "unclear" : "unknown", value: null, heard };
-  if (negated) return { status: "unclear", value: null, heard };
+  if (negated) return { status: "unclear", reason: "negated", value: null, heard };
+  if (!heard.length) return { status: "unknown", value: null, heard };
   const top = heard.filter((v) => !heard.some((w) => (OUTRANKS[w] || []).includes(v)));
-  return top.length === 1 ? { status: "ok", value: top[0], heard } : { status: "unclear", value: null, heard };
+  return top.length === 1 ? { status: "ok", value: top[0], heard } : { status: "unclear", reason: "ambiguous", value: null, heard };
 }
 
 /**

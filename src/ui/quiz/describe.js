@@ -10,9 +10,9 @@
  * only if every category asked for was right, and passes the credit as its
  * quality.
  *
- * render() is the builder alone for the aural test simulation: with
- * opts.quiet it reports what each category reads as on every change and
- * never marks.
+ * render() is the builder alone, for the aural test simulation: it reports
+ * what each category reads as on every change and never marks. opts.saved
+ * (category id -> value) restores earlier answers.
  *
  * Registers answer mode "describe" in ui/quiz/answer-modes.js; ui/views/quiz.js
  * imports this file so the registration runs.
@@ -27,8 +27,8 @@ const { IDK_TEXT } = answerModes;
 function readText(r) {
   if (r.status === "ok") return `Read as: ${r.value}.`;
   if (r.status === "unknown") return "Not a word this knows: try another, or pick one above.";
-  if (r.status === "unclear" && r.heard.length > 1) return `Could mean ${r.heard.join(" or ")}: say which.`;
-  if (r.status === "unclear") return "Say what the music did rather than what it did not.";
+  if (r.reason === "negated") return "Say what the music did rather than what it did not.";
+  if (r.reason === "ambiguous") return `Could mean ${r.heard.join(" or ")}: say which.`;
   return "";
 }
 
@@ -47,24 +47,26 @@ function builder(view, q, C, onChange, saved) {
   const fields = spec.categories.map((c, i) => {
     picks[c.id] = (saved && c.values.includes(saved[c.id])) ? saved[c.id] : null;
     const field = C.el(`<fieldset class="describe-cat"><legend>${c.label}</legend></fieldset>`);
-    const chips = C.el(`<div class="describe-values" role="group" aria-label="${c.label}"></div>`);
+    const chips = C.el(`<div class="describe-values"></div>`);
     const buttons = c.values.map((v) => {
       const b = C.button(v, () => {
         text.value = "";
-        read.textContent = "";
+        say("");
         set(picks[c.id] === v ? null : v);
       }, { className: "ghost describe-value" });
       chips.appendChild(b);
       return b;
     });
     const inputId = `describe-${i}`;
-    const words = C.el(`<label class="describe-words" for="${inputId}">Or in your own words</label>`);
-    const text = /** @type {HTMLInputElement} */ (C.el(`<input type="text" id="${inputId}" class="describe-text" autocomplete="off">`));
-    const read = C.el(`<p class="describe-read muted" aria-live="polite"></p>`);
+    const words = C.el(`<label class="describe-words" for="${inputId}">Or describe the ${c.label.toLowerCase()} in your own words</label>`);
+    const text = /** @type {HTMLInputElement} */ (C.el(`<input type="text" id="${inputId}" class="describe-text" autocomplete="off" aria-describedby="${inputId}-read">`));
+    const read = C.el(`<p class="describe-read muted" id="${inputId}-read" aria-live="polite"></p>`);
+    // Announced only when the reading changes, not on every keystroke.
+    const say = (line) => { if (read.textContent !== line) read.textContent = line; };
     text.addEventListener("input", () => {
       const r = describe.interpret(text.value, c.values);
-      read.textContent = readText(r);
-      set(r.value);
+      say(readText(r));
+      if (r.value !== picks[c.id]) set(r.value);
     });
     field.appendChild(chips);
     field.appendChild(words);
@@ -92,7 +94,11 @@ function builder(view, q, C, onChange, saved) {
   view.appendChild(box);
   return {
     picks: () => Object.assign({}, picks),
-    lock: () => fields.forEach((f) => {
+    lock: (clear) => fields.forEach((f) => {
+      if (clear) {
+        f.buttons.forEach((b) => { b.classList.remove("on"); b.setAttribute("aria-pressed", "false"); });
+        f.text.value = "";
+      }
       f.buttons.forEach((b) => { b.disabled = true; });
       f.text.disabled = true;
     }),
@@ -106,7 +112,7 @@ function mount(view, q, C, ctx, reveal) {
   const row = C.el(`<div class="button-row describe-actions"></div>`);
   const short = C.el(`<p class="describe-short muted" role="alert"></p>`);
   const submit = C.button("Submit description", () => finish(false));
-  const idkBtn = C.button(IDK_TEXT, () => finish(true), { className: "ghost idk-btn" });
+  const idkBtn = C.button("I don't know - show me", () => finish(true), { className: "ghost idk-btn" });
   row.appendChild(submit);
   row.appendChild(idkBtn);
   view.appendChild(row);
@@ -119,7 +125,7 @@ function mount(view, q, C, ctx, reveal) {
       return;
     }
     short.textContent = "";
-    panel.lock();
+    panel.lock(idk);
     submit.disabled = true;
     idkBtn.disabled = true;
     const marked = describe.mark(spec, picks);

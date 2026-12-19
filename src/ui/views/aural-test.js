@@ -28,6 +28,7 @@ import "../quiz/multi-echo.js";
 import "../quiz/clap.js";
 import "../quiz/pulse-tap.js";
 import "../quiz/describe.js";
+import describe from "../../content/aural/describe.js";
 
 const { AGAIN } = auralTest;
 const gradeName = (g) => (g === 0 ? "Initial Grade" : `Grade ${g}`);
@@ -183,8 +184,8 @@ function render(main, ctx, arg) {
     const responses = tests.map((t, ti) => t.parts.map((p, pi) => p.items.map((q, ii) => {
       const r = sitting.responses[ti] && sitting.responses[ti][pi] && sitting.responses[ti][pi][ii];
       if (!r || !Number.isFinite(r.credit)) return null;
-      if (q.describe) return auralTest.described(q, r.picks && typeof r.picks === "object" ? r.picks : {});
-      return { given: String(r.given == null ? "" : r.given), credit: r.credit, self: !!r.self };
+      const kept = { given: String(r.given == null ? "" : r.given), credit: r.credit, self: !!r.self };
+      return r.picks && typeof r.picks === "object" ? Object.assign(kept, { picks: r.picks }) : kept;
     })));
     const chances = tests.map((t, ti) => t.parts.map((p, pi) => {
       const c = sitting.chances[ti] && sitting.chances[ti][pi];
@@ -239,7 +240,7 @@ function render(main, ctx, arg) {
         + `<h1 tabindex="-1">${part.task}</h1></header>`));
       if (part.features) {
         view.appendChild(C.el(`<p class="why-box aural-test-features" role="note">The questions will be about `
-          + `<b>${part.features.map((f) => exam.FEATURE_NAMES[f]).join("</b> and then <b>")}</b>.</p>`));
+          + `<b>${part.features.map((f) => exam.FEATURE_NAMES[f].toLowerCase()).join("</b> and then <b>")}</b>.</p>`));
       }
       if (part.prepare) {
         view.appendChild(C.el(`<p class="why-box" role="note">Take a moment to look the music over, and try it aloud if you like, before you sing it for the examiner.</p>`));
@@ -329,7 +330,10 @@ function render(main, ctx, arg) {
         prompt.innerHTML = q.prompt;
         box.appendChild(prompt);
         const current = responses[ti][pi][ii];
-        const stopMode = modes.forQuestion(q).render(box, q, C, ctx, (picks) => respond(ii, auralTest.described(q, picks)), null,
+        const stopMode = modes.forQuestion(q).render(box, q, C, ctx, (picks) => {
+          const marked = describe.mark(q.describe, picks);
+          respond(ii, auralTest.described(marked, describe.summary(marked), picks));
+        }, null,
           { quiet: true, saved: current && current.picks });
         stops.push(stopMode);
         return box;

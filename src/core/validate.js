@@ -75,8 +75,11 @@ function checkDescribe(d, errors) {
     errors.push("describe.categories must be a non-empty array");
     return;
   }
+  if (typeof d.open !== "boolean") errors.push("describe.open must be true or false");
   if (!Number.isInteger(d.require) || d.require < 1 || d.require > cats.length) {
     errors.push("describe.require must be a whole number from 1 to the number of categories");
+  } else if (!d.open && d.require !== cats.length) {
+    errors.push("describe.require must be every category unless the learner chooses which to describe");
   }
   if (new Set(cats.map((c) => c && c.id)).size !== cats.length) errors.push("describe categories must have different ids");
   cats.forEach((c, i) => {
