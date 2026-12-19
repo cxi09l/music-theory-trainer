@@ -93,6 +93,9 @@
   }
   const TREBLE_CHORD_FLOOR = M.spelled("B", 0, 3);
 
+  // A chord and the chord it moves to, as one sound for audio().events().
+  const resolving = (chord, next) => [{ at: 0, beats: 2.4, notes: chord }, { at: 2.6, beats: 2.4, notes: next }];
+
   // --- Build-task (constructed-answer) authoring -------------------------
   //
   // A build task swaps the multiple-choice buttons for an interactive staff
@@ -1232,7 +1235,7 @@
       choices: choices(rng, c.name, pool.map((x) => x.name)),
       answer: c.name,
       explanation: `${r1} - ${r2} is a <b>${c.name} cadence</b>: ${c.why}. ${c.nameNote}`,
-      audio: () => { audio().chord(chord1); audio().after(() => audio().chord(chord2), 950); },
+      audio: () => audio().events(resolving(chord1, chord2)),
     };
   }
   function g5CadenceQuestion(rng) {
@@ -1349,7 +1352,7 @@
       choices: choices(rng, shift.label, OCTAVE_SHIFTS.map((s) => s.label)),
       answer: shift.label,
       explanation: `The first note is <b>${N.noteName(original[0])}</b> in the ${from} clef and <b>${N.noteName(rewritten[0])}</b> in the ${to} clef, so the rewrite sits <b>${shift.label}</b>. Anchor each clef on middle C (C4) to compare: a note can look higher on one stave and still sound lower.`,
-      audio: () => { audio().sequence(original); audio().after(() => audio().sequence(rewritten), 2200); },
+      audio: () => audio().sequencePair(original, rewritten),
     };
   }
 
@@ -1878,12 +1881,13 @@
     const roman = ROMAN[d.chords[barOf]];
     const k = `${keyName(key)} major`;
     const pair = d.name === "changing note" ? " (with the note after it)" : "";
-    const sounding = [];
-    const lengths = [];
+    const sound = chords.map((notes, i) => ({ at: 2 * i, beats: 2, notes }));
+    let at = 0;
     melody.forEach((n, i) => {
       const beats = BEATS[n.duration] * (n.dots ? 1.5 : 1);
-      if (i > 0 && melody[i - 1].tieToNext) lengths[lengths.length - 1] += beats;
-      else { sounding.push(n); lengths.push(beats); }
+      if (i > 0 && melody[i - 1].tieToNext) sound[sound.length - 1].beats += beats;
+      else sound.push({ at, beats, notes: [n] });
+      at += beats;
     });
     return {
       prompt: `In <b>${k}</b>, the note marked <b>*</b> is not part of the chord beneath it. What kind of melodic decoration is it?` + staffBlock(spec),
@@ -1891,12 +1895,7 @@
       choices: choices(rng, d.name, NON_CHORD.map((x) => x.name)),
       answer: d.name,
       explanation: `The marked ${M.spelledName(marked)}${pair} sits over chord <b>${roman}</b> (${noteList(M.triad(key, "major", d.chords[barOf]))}), so it is ${aOrAn(d.name)} <b>${d.name}</b>: ${info.desc}. ${cap(info.why)}.`,
-      audio: () => {
-        const a = audio();
-        a.chord(chords[0], 0.95);
-        a.sequenceRhythm(sounding, lengths, 0.5);
-        a.after(() => a.chord(chords[1], 0.95), 1000);
-      },
+      audio: () => audio().events(sound),
     };
   }
 
@@ -2088,7 +2087,7 @@
     } else {
       const dominant = stack(M.transpose(notes[0], 2, "minor", -1), [[3, "major"], [5, "perfect"], [8, "perfect"]]);
       why = `${noteList(notes)} is the <b>${c.name}</b>. Above the flattened submediant, ${bass}, it has ${c.desc}: ${c.why}. ${AUG6_RESOLVE}`;
-      play = () => { audio().chord(notes); audio().after(() => audio().chord(dominant), 1300); };
+      play = () => audio().events(resolving(notes, dominant));
     }
     return chordInKeyQuestion(rng, {
       k: `${keyName(key)} ${mode}`, sig: M.keySignature(key, mode), chords, c, ask: "which chord is this?", why, play,
@@ -2121,7 +2120,7 @@
       k, sig, chords, c, ask: "this is a secondary dominant 7th. Label it.",
       why: `${noteList(c.notes)} is the dominant 7th of ${target}, so it is <b>${c.name}</b>: its root, ${M.spelledName(c.notes[0])}, is a perfect 5th above ${target}, and it resolves to chord ${c.targetLabel}.${chromatic}`,
       shown: [notes, resolution],
-      play: () => { audio().chord(notes); audio().after(() => audio().chord(resolution), 1300); },
+      play: () => audio().events(resolving(notes, resolution)),
     });
   }
 

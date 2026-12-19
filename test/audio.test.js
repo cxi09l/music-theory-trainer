@@ -8,6 +8,7 @@ const fakePiano = {
   preload() {},
   isReady: () => ready,
   sequence: (notes) => played.push(notes),
+  events: (list) => played.push(list.map((e) => e.notes)),
   cancel() {},
 };
 
@@ -51,6 +52,13 @@ describe("audio waits for the sampled piano", () => {
     ready = true;
     await vi.advanceTimersByTimeAsync(150);
     expect(played).toEqual([[62]]);
+  });
+
+  it("keeps every part of a layered sound requested while loading", async () => {
+    audio.events([{ at: 0, beats: 2, notes: [48, 55] }, { at: 0, beats: 1, notes: [64] }, { at: 2, beats: 2, notes: [43, 50] }]);
+    ready = true;
+    await vi.advanceTimersByTimeAsync(150);
+    expect(played).toEqual([[[48, 55], [64], [43, 50]]]);
   });
 
   it("plays straight away once the piano is ready", () => {

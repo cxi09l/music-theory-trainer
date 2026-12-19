@@ -112,6 +112,44 @@ describe("Grade 6 melodic decoration in a two-chord fragment", () => {
   });
 });
 
+describe("two-part sounds play as one layered sound", () => {
+  it.each(["g5-chords", "g6-non-chord", "g8-aug-sixth", "g8-secondary-dominant"])("%s", (id) => {
+    const a = globalThis.MTT.audio;
+    const calls = [];
+    const spied = ["events", "chord", "sequenceRhythm", "after"];
+    const saved = spied.map((name) => a[name]);
+    spied.forEach((name) => { a[name] = (...args) => calls.push([name, args]); });
+    try {
+      for (const q of sample(id, 40)) {
+        if (!q.audio) continue;
+        calls.length = 0;
+        q.audio();
+        expect(calls).toHaveLength(1);
+      }
+    } finally {
+      spied.forEach((name, i) => { a[name] = saved[i]; });
+    }
+  });
+
+  it("g6: the melody fills both bars and each chord lasts its bar", () => {
+    const a = globalThis.MTT.audio;
+    const saved = a.events;
+    let sound;
+    a.events = (list) => { sound = list; };
+    try {
+      for (const q of sample("g6-non-chord", 30)) {
+        q.audio();
+        const [first, second, ...melody] = sound;
+        expect([first.at, second.at, first.beats, second.beats]).toEqual([0, 2, 2, 2]);
+        expect(melody.reduce((t, e) => t + e.beats, 0)).toBe(4);
+        melody.forEach((e, i) => { if (i > 0) expect(e.at).toBe(melody[i - 1].at + melody[i - 1].beats); });
+      }
+    } finally {
+      a.events = saved;
+    }
+  });
+});
+
 describe("Grade 7-8 chromatic chords in a key", () => {
   const keyOf = (q) => {
     const [, t, mode] = q.prompt.match(/In <b>([A-G][♯♭]?) (major|minor)<\/b>/);
