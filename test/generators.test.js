@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 
-const { content, session, validate, rng } = globalThis.MTT;
+const { content, session, validate, rng, diagnose } = globalThis.MTT;
 const music = globalThis.MTT.music;
 
 const topics = session.quizableTopics(content);
@@ -10,6 +10,7 @@ const auralTopics = (content.auralGrades || []).flatMap(function (ag) {
   return ag.topics.filter(function (t) { return typeof t.questions === "function"; })
     .map(function (t) { return Object.assign({}, t, { grade: ag.grade }); });
 });
+const allTopicCases = topics.concat(auralTopics).map((t) => [t.id, t]);
 
 describe("content generators - property/smoke tests", () => {
   it("there are generators across all eight grades", () => {
@@ -409,13 +410,27 @@ describe("content generators - property/smoke tests", () => {
 
   // A lone glyph-spelled option beside ASCII ones gives the answer away, so no
   // learner-facing text may spell an accidental in ASCII.
-  it.each(topics.concat(auralTopics).map((t) => [t.id, t]))("%s: accidentals are always spelled as glyphs", (id, topic) => {
+  it.each(allTopicCases)("%s: accidentals are always spelled as glyphs", (id, topic) => {
     const r = rng.create("glyph-" + id);
     for (let i = 0; i < 200; i++) {
       const q = topic.questions(r);
       const texts = [q.prompt, q.answer, q.explanation, ...q.choices];
       if (q.buildTask) texts.push(q.buildTask.answerText);
       for (const s of texts.filter(Boolean)) expect(music.prettyAccidentals(s)).toBe(s);
+    }
+  });
+
+  // "octave" beside "perfect octave" is a second correct answer marked wrong.
+  it.each(allTopicCases)("%s: no distractor names the same interval as the answer", (id, topic) => {
+    const r = rng.create("synonym-" + id);
+    for (let i = 0; i < 200; i++) {
+      const q = topic.questions(r);
+      const answer = diagnose.parseIntervalName(q.answer);
+      if (!answer) continue;
+      for (const c of q.choices) {
+        if (c === q.answer) continue;
+        expect(diagnose.parseIntervalName(c), `${id}: "${c}" beside "${q.answer}"`).not.toEqual(answer);
+      }
     }
   });
 });

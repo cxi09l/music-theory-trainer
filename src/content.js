@@ -268,7 +268,7 @@
 
   const INTERVAL_NAME_POOL = [
     "minor 2nd", "major 2nd", "minor 3rd", "major 3rd", "perfect 4th", "augmented 4th",
-    "diminished 5th", "perfect 5th", "minor 6th", "major 6th", "minor 7th", "major 7th", "octave",
+    "diminished 5th", "perfect 5th", "minor 6th", "major 6th", "minor 7th", "major 7th", "perfect octave",
   ];
 
   // === Grade 1-4 generators ==============================================
