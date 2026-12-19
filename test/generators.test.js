@@ -308,7 +308,7 @@ describe("content generators - property/smoke tests", () => {
     let sawPivot = false;
     for (let i = 0; i < 400; i++) {
       const q = topic.questions(r);
-      const home = q.prompt.match(/in <b>([A-G][#b]?) major<\/b>|from <b>([A-G][#b]?) major<\/b>/);
+      const home = q.prompt.match(/in <b>([A-G][♯♭]?) major<\/b>|from <b>([A-G][♯♭]?) major<\/b>/);
       if (/introduces the note <b>/.test(q.prompt)) {
         sawAccidental = true;
         const key = home[1];
@@ -404,6 +404,18 @@ describe("content generators - property/smoke tests", () => {
         const q = t.questions(r);
         expect(q.meta && q.meta.type).toBe("interval");
       }
+    }
+  });
+
+  // A lone glyph-spelled option beside ASCII ones gives the answer away, so no
+  // learner-facing text may spell an accidental in ASCII.
+  it.each(topics.concat(auralTopics).map((t) => [t.id, t]))("%s: accidentals are always spelled as glyphs", (id, topic) => {
+    const r = rng.create("glyph-" + id);
+    for (let i = 0; i < 200; i++) {
+      const q = topic.questions(r);
+      const texts = [q.prompt, q.answer, q.explanation, ...q.choices];
+      if (q.buildTask) texts.push(q.buildTask.answerText);
+      for (const s of texts.filter(Boolean)) expect(music.prettyAccidentals(s)).toBe(s);
     }
   });
 });

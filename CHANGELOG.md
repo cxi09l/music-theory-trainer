@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Accidentals are always shown as ♯/♭ (and 𝄪/𝄫) in prompts, choices, answers
+  and explanations. Some generators mixed glyphs with ASCII ("Bb", "C#"), so an
+  answer with an accidental could be the only option formatted that way and be
+  picked without working it out.
 - Echo and memory singing grade rhythm as well as pitch. A take is split into
   notes with onset times, and pitch, intervals, rhythm and the final note are
   scored separately. Rhythm is judged relative to the singer's own tempo, so a
