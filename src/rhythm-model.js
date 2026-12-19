@@ -142,6 +142,15 @@ function checkBarTotals(model) {
 
 function cap(s) { return s.charAt(0).toUpperCase() + s.slice(1); }
 
+// One bar whose only open question is the value of the event at `col`: the
+// bar's total is graded, and any shortfall or excess is marked on that event.
+function checkGap(model, col) {
+  const over = totalTicks(model) - metre(model.timeSignature).bar;
+  const marks = { columns: {}, boundaries: {} };
+  if (over) marks.columns[col] = `the bar is ${describeTicks(Math.abs(over))} ${over > 0 ? "too long" : "short"}`;
+  return result(marks, over ? cap(marks.columns[col]) + "." : "");
+}
+
 // --- Beaming ---------------------------------------------------------------
 
 // The ways each bar may be divided into beam units, each a list of unit
@@ -254,6 +263,7 @@ function checkTuplets(model, target) {
 function check(spec, model) {
   if (spec.check === "barlines") return checkBarlines(model);
   if (spec.check === "bar-total") return checkBarTotals(model);
+  if (spec.check === "gap") return checkGap(model, spec.col);
   if (spec.check === "beams") return checkBeams(model);
   if (spec.check === "tuplets") return checkTuplets(model, spec.tuplets);
   throw new Error("Unknown rhythm check: " + spec.check);
@@ -261,7 +271,7 @@ function check(spec, model) {
 
 const api = {
   TICKS_PER_CROTCHET, VALUE_NAME, valueTicks, valueName, beamable, spans, metre, totalTicks,
-  expectedBarlines, checkBarlines, checkBarTotals, checkBeams, checkTuplets, check, unitLayouts,
+  expectedBarlines, checkBarlines, checkBarTotals, checkGap, checkBeams, checkTuplets, check, unitLayouts,
 };
 
 export default api;

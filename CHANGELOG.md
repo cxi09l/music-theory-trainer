@@ -7,8 +7,8 @@
   instrument in the same family, or which instrument in the family sounds
   highest or lowest.
 - New rhythm drills give one note in a bar the wrong value and ask for the
-  value that makes the bar exactly full: a demisemiquaver or dotted
-  semiquaver at Grade 3, a double-dotted note or a breve at Grade 4. The
+  value that makes the bar exactly full: a demisemiquaver, demisemiquaver
+  rest or dotted semiquaver at Grade 3, a double-dotted note or a breve at Grade 4. The
   explanation counts the crotchets the other notes leave. The staff editor
   writes breves (key 8) and, where a task allows, double dots.
 - Grade 1 now covers sharps, flats and naturals: name a note whose accidental
