@@ -89,5 +89,11 @@ if (typeof document !== "undefined") {
   src("ui/views/progress.js");
   src("ui/views/reference.js");
   src("ui/views/aural.js");
+  src("ui/app/header.js");
+  src("ui/app/midi.js");
+  src("ui/app/theme.js");
+  src("ui/app/sync.js");
+  src("ui/app/save-warning.js");
+  src("ui/app/environment.js");
   src("ui/app.js");
 }
