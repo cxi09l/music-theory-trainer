@@ -496,7 +496,6 @@
       prerequisiteIds: ["terminology.performance.g3"],
       implementations: [
         family("terminology.terms.g4", "recognise"),
-        family("terminology.signs.g4", "recognise"),
       ],
       status: "implemented",
     }),
@@ -608,7 +607,6 @@
       prerequisiteIds: ["terminology.performance.g4"],
       implementations: [
         family("terminology.terms.g5", "recognise"),
-        family("terminology.signs.g5", "recognise"),
       ],
       status: "implemented",
     }),
