@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Every topic's "Why" now gives the reason the thing exists or works as it
+  does, not what the exam asks. Historical and etymological reasons are shown
+  separately, labelled "History", and what the exam asks appears as an "In the
+  exam" note under the lesson. Aural topics gain a Lesson page, so their lesson
+  text, history and exam note can be read before practising.
 - A singing or clapping take is not scored if the app played a sound while the
   mic was listening, and a singing take is not scored if the MIDI piano played
   a note, because the mic would have graded that sound as the learner. "Hear

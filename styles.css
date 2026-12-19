@@ -254,6 +254,9 @@ main { max-width: var(--maxw); margin: 0 auto; padding: clamp(18px, 3.5vw, 40px)
 
 .why-box { background: var(--accent-soft); border: 1px solid color-mix(in srgb, var(--accent) 20%, var(--line)); border-radius: var(--radius-sm); padding: 13px 15px; margin: 14px 0; }
 .why-box strong { color: var(--accent); }
+.why-box p { margin: 0; }
+.why-box p + p { margin-top: 8px; }
+.exam-note { font-size: .9em; }
 
 .disclaimer-box {
   background: var(--bad-soft); border: 1px solid color-mix(in srgb, var(--bad) 40%, var(--line));

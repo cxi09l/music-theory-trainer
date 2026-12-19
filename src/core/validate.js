@@ -118,6 +118,11 @@
     if (!isNonEmptyString(t.title)) errors.push("topic.title must be a non-empty string");
     if (!isNonEmptyString(t.why)) warnings.push("topic '" + t.id + "' has no 'why' hook");
     if (!isNonEmptyString(t.what)) warnings.push("topic '" + t.id + "' has no 'what' lesson");
+    ["history", "exam"].forEach((field) => {
+      if (t[field] !== undefined && !isNonEmptyString(t[field])) {
+        errors.push("topic." + field + " must be a non-empty string when present");
+      }
+    });
     if (t.questions !== null && typeof t.questions !== "function") {
       errors.push("topic.questions must be a function or null");
     }

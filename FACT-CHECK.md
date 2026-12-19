@@ -68,6 +68,44 @@ appear in the accessible text alternative.
 
 ---
 
+## Issue 135 - why texts
+
+Every topic's `why` gives the logical, acoustic or perceptual reason. A topic
+with a historical or etymological reason carries it separately in `history`,
+labelled "History" on the lesson page, and what the exam asks lives in `exam`.
+`test/why-texts.test.js` fails if a `why` mentions the exam.
+
+| Claim | Source |
+|---|---|
+| ♭ comes from the round b (soft hexachord, B♭); ♮ and ♯ from the square b (hard hexachord, B♮). | [Accidental (music)](https://en.wikipedia.org/wiki/Accidental_(music)); [Natural (music)](https://en.wikipedia.org/wiki/Natural_(music)) |
+| Lippius is credited with *trias harmonica* in *Synopsis musicae novae* (1612). | [Johannes Lippius](https://en.wikipedia.org/wiki/Johannes_Lippius); Mutch, "The Triad in Dispute", *Music Theory Spectrum* (2020) |
+| Interval numbers are an inclusive count, the unison being 1; the Greek 5th was *diapente*, "through five". | [Interval (music)](https://en.wikipedia.org/wiki/Interval_(music)) |
+| The C sign for 4/4 is the mensural broken circle (*tempus imperfectum*), not a C for "common". | [Alla breve](https://en.wikipedia.org/wiki/Alla_breve); [LilyPond glossary: mensuration sign](https://lilypond.org/doc/v2.26/Documentation/music-glossary/mensuration-sign) |
+| Debussy marked *La fille aux cheveux de lin* "Très calme et doucement expressif". | [La fille aux cheveux de lin](https://en.wikipedia.org/wiki/La_fille_aux_cheveux_de_lin) |
+| Mediant: "in the middle", halfway between tonic and dominant; submediant halfway between tonic and the subdominant below. | [Mediant](https://en.wikipedia.org/wiki/Mediant); [Submediant](https://en.wikipedia.org/wiki/Submediant) |
+| *Soudominant* in Dandrieu (1719); Rameau adopted *sous-dominante* in 1726 as the 5th below the tonic. | [Lester, *Compositional Theory in the Eighteenth Century*, ch. 4](https://music.arts.uci.edu/abauer/5.2/readings/Lester_Compositional_Theory_Eighteenth-Century_Ch_4.pdf); [Christensen, *Rameau and Musical Thought*](https://music.arts.uci.edu/abauer/5.2/readings/Christensen_Rameau_and_Musical_Thought_in_the_Enlightenment_Ch%202_3.pdf) |
+| Vogler used Roman numerals in 1778; Weber popularised them (1817-21) with upper and lower case for chord quality. | [Roman numeral analysis](https://en.wikipedia.org/wiki/Roman_numeral_analysis); [Gottfried Weber](https://en.wikipedia.org/wiki/Gottfried_Weber) |
+| "Secondary dominant" in Piston's *Harmony* (1941); Riemann's *Zwischendominante*. | [Secondary chord](https://en.wikipedia.org/wiki/Secondary_chord) |
+| *Tenor* from *tenere*, holding the main melody; *alto* from *altus*, higher than the tenor. | [Etymonline: tenor](https://www.etymonline.com/word/tenor) |
+| *Mordent* from Italian *mordente*, "biting"; *cadence* from Latin *cadere*, "to fall". | [Merriam-Webster: mordent](https://www.merriam-webster.com/dictionary/mordent); [Wiktionary: cadenza](https://en.wiktionary.org/wiki/cadenza) |
+| Beethoven's Op. 101 markings are in German, read at the time as German-minded. | [BU Beethoven Center, critical reception Opp. 101-111](https://www.bu.edu/beethovencenter/files/2020/07/crit_recep_beethoven_op101_to_111_jul27c.pdf) |
+| Listeners, infants and trained musicians included, encode the higher of two simultaneous voices more strongly. | Marie & Trainor (2013); [Trainor et al., *Hearing Research* (2014)](https://trainorlab.mcmaster.ca/publications/pdfs/High%20voice%20superiority%20effect%20Hearing%20Research%202014.pdf) |
+
+Claims removed because no source supported them:
+
+- Harpsichordists ornamented notes *to prolong them* because the instrument
+  cannot sustain. Ornamentation was a general Baroque vocal and instrumental
+  practice; the lesson now says only that.
+- Fauré marked his scores in French, and French markings were "national pride".
+  The text now names Debussy and Ravel and gives no motive. A claim that
+  Schumann marked his piano works in German was also left out, unverified.
+- "Dominant" named for its pull to the tonic. The lesson now explains the
+  degree names by position, and makes no claim about where the word
+  "dominant" itself comes from, which the sources checked do not settle.
+- The tritone in V7 has a "built-in directional pull" no other interval has.
+
+---
+
 ## Layer 1 - what the automated test guards
 
 `test/facts.test.js` reads the live data off `MTT.content.reference` / `MTT.music`
