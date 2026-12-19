@@ -116,7 +116,7 @@ const TOPICS = Object.freeze({
   },
   sign: {
     parts: ["articulation", "hairpin"],
-    families: ["terminology.signs.g1", "terminology.signs.g2", "terminology.signs.g5"],
+    families: ["terminology.signs.g1", "terminology.signs.g2", "terminology.signs.g4", "terminology.signs.g5"],
   },
   "note-value": {
     parts: ["worth"],
@@ -124,7 +124,10 @@ const TOPICS = Object.freeze({
       "rhythm.note-values.breve", "rhythm.note-values.double-dotted"],
   },
   ornament: { parts: ["ornament"], families: ["terminology.ornaments.sound"] },
-  instrument: { parts: ["instrument"], families: ["terminology.instruments.passage", "terminology.instruments-voices"] },
+  instrument: {
+    parts: ["instrument"],
+    families: ["terminology.instruments.passage", "terminology.instruments.percussion", "terminology.instruments-voices"],
+  },
 });
 const CONTEXT_PARTS = Object.freeze(["curve", "value", "values", "highest", "lowest", "rhythm", "hand",
   "count-pitch", "interval-count"]);

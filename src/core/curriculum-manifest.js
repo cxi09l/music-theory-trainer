@@ -709,7 +709,10 @@ const MANIFEST = Object.freeze([
     strand: "terminology",
     objective: "Answer introductory orchestral-instrument questions",
     requiredTaskForms: ["recognise"],
-    implementations: [family("terminology.instruments.passage", "recognise")],
+    implementations: [
+      family("terminology.instruments.passage", "recognise"),
+      family("terminology.instruments.percussion", "recognise"),
+    ],
     status: "implemented",
   }),
   objective({
@@ -722,6 +725,7 @@ const MANIFEST = Object.freeze([
     prerequisiteIds: ["terminology.performance.g3"],
     implementations: [
       family("terminology.terms.g4", "recognise"),
+      family("terminology.signs.g4", "recognise"),
     ],
     status: "implemented",
   }),

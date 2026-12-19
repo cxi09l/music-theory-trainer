@@ -62,7 +62,7 @@ const { toneSemitoneQuestion, intervalNumberQuestion, intervalQuestion, g4Interv
   buildG4IntervalQuestion, buildG5IntervalQuestion, intervalQualityQuestion,
   compoundIntervalQuestion, intervalInversionQuestion } = intervalsGenerators;
 const { ornamentQuestion, ornamentSignQuestion, termQuestion, signQuestion,
-  instrumentQuestion, instrumentPassageQuestion } = terminologyGenerators;
+  instrumentQuestion, instrumentPassageQuestion, percussionPitchQuestion } = terminologyGenerators;
 const { triadFunctionQuestion, tonicTriadQuestion, chordIdQuestion, g5CadenceQuestion,
   beyondGrade5, interruptedCadenceQuestion, cadenceHarmonyQuestion, figuredBassQuestion,
   dominant7thQuestion, supertonic7thQuestion, dominant7thNotationQuestion,
@@ -83,7 +83,7 @@ function termsAndSigns(grade) {
 }
 
 const TERM_GROUPS = { tempo: "Speed", tempochange: "Changing speed", dynamics: "Dynamics", articulation: "Touch",
-  expression: "Character", navigation: "Finding your way", qualifier: "Small words" };
+  technique: "Playing directions", expression: "Character", navigation: "Finding your way", qualifier: "Small words" };
 const FOREIGN = ["Fr.", "Ger."];
 
 // The lesson lists exactly what the grade's questions draw on.
@@ -166,7 +166,7 @@ const grades = [
         id: "g1-terms", title: "Everyday terms & signs",
         why: "Notes alone don't say how fast, how loud, or how smoothly to play. A shared set of short words lets a composer say that on the page, and any player who knows the words can follow them, whatever language they speak.",
         history: "The words are mostly Italian because opera, the sonata and the concerto took shape in Italy in the 17th and early 18th centuries, and Italian musicians worked all over Europe. Their working vocabulary became everyone's.",
-        what: "<p>The everyday speed words, the loud and soft marks from <i>pp</i> to <i>ff</i>, gradual changes of speed and volume, smooth and detached playing, and the words that send you back to the start and tell you where to stop.</p>" + gradeVocabulary(1),
+        what: "<p>The everyday speed words, the loud and soft marks from <i>pp</i> to <i>ff</i>, gradual changes of speed and volume, smooth and detached playing, the words that send you back to the start and tell you where to stop, and the metronome mark and common-time sign that set the beat.</p>" + gradeVocabulary(1),
         questions: termsAndSigns(1),
       },
       {
@@ -240,7 +240,7 @@ const grades = [
         id: "g2-terms", title: "More terms & signs",
         why: "<i>Dal segno</i> sends the player back to a sign instead of the start, so a repeat can begin partway through. The other new words fill in the slowest and fastest speeds, changes of speed that happen at once rather than gradually, and small words like <i>molto</i> and <i>poco</i> that sharpen the others.",
         history: "The navigation words are plain Italian: <i>da capo</i> means 'from the head' (the beginning), <i>dal segno</i> 'from the sign' and <i>fine</i> 'end'.",
-        what: "<p>The slowest and fastest everyday speeds, sudden changes of speed, more shades of character, and the small words (<i>molto, poco, più, meno, con, senza</i>) that combine with the others.</p>" + gradeVocabulary(2),
+        what: "<p>The slowest and fastest everyday speeds, sudden changes of speed, more shades of character, the small words (<i>molto, poco, più, meno, con, senza</i>) that combine with the others, and signs for gently detached notes, two minim beats in a bar and bars of rest counted in one.</p>" + gradeVocabulary(2),
         questions: termsAndSigns(2),
       },
       {
@@ -423,14 +423,17 @@ const grades = [
         id: "g4-terms", title: "Terms & signs",
         why: "Composers write directions in whatever language they choose, and from the late 19th century many French composers used French, so reading their scores means knowing the French words too.",
         history: "Debussy and Ravel are well-known examples: Debussy's piano preludes are marked in French, such as <i>Très calme et doucement expressif</i>, rather than in Italian.",
-        what: "<p>More Italian terms of speed and character, the string players' <i>pizzicato</i> and <i>arco</i>, and the first <b>French</b> terms, with German to follow at Grade 5.</p>" + gradeVocabulary(4),
+        what: "<p>More Italian terms of speed and character, the first <b>French</b> terms, with German to follow at Grade 5, and the string players' directions: plucked or bowed, muted or not, which string to stay on, and which way each bow stroke travels.</p>" + gradeVocabulary(4),
         questions: termsAndSigns(4),
       },
       {
         id: "g4-instruments", title: "Orchestral instruments",
         why: "A passage is usually written for a particular instrument, and knowing the instrument tells you a lot about the part: what family it belongs to, how high or low it sits, and which instruments could share or answer its line.",
-        what: "<p>The orchestra's standard instruments fall into four <b>families</b>: <b>strings</b> (violin, viola, cello, double bass), <b>woodwind</b> (flute, oboe, clarinet, bassoon), <b>brass</b> (trumpet, horn, trombone, tuba) and <b>percussion</b>. Within a family the larger instruments sound lower: the violin, flute and trumpet are the highest of their families, and the double bass, bassoon and tuba the lowest.</p>",
-        questions: Q("terminology.instruments.passage", "Answer questions on a passage's instrument", "terminology", "recognise", 4, instrumentPassageQuestion),
+        what: "<p>The orchestra's standard instruments fall into four <b>families</b>: <b>strings</b> (violin, viola, cello, double bass), <b>woodwind</b> (flute, oboe, clarinet, bassoon), <b>brass</b> (trumpet, horn, trombone, tuba) and <b>percussion</b> (timpani, side drum, bass drum, cymbals). Within a family the larger instruments sound lower: the violin, flute and trumpet are the highest of their families, and the double bass, bassoon and tuba the lowest.</p><p>Percussion is of <b>definite pitch</b> when it sounds notes you can name, like the tuned timpani, and of <b>indefinite pitch</b> when it does not, like the side drum, bass drum and cymbals.</p>",
+        questions: QM([
+          Q("terminology.instruments.passage", "Answer questions on a passage's instrument", "terminology", "recognise", 4, instrumentPassageQuestion),
+          Q("terminology.instruments.percussion", "Tell definite from indefinite pitch", "terminology", "recognise", 4, (rng) => percussionPitchQuestion(rng, 4)),
+        ], [75, 25]),
       },
       {
         id: "g4-passage", title: "Questions on a melody or passage",
@@ -510,14 +513,14 @@ const grades = [
         id: "g5-terms", title: "Foreign terms & signs",
         why: "Directions are written in whatever language the composer chooses, so a working vocabulary needs Italian plus the French and German that many 19th- and 20th-century composers used.",
         history: "Italian is the default because opera, the sonata and the concerto took shape in Italy in the 17th and early 18th centuries, and Italian musicians worked all over Europe. Later composers sometimes chose their own language: Beethoven gave German tempo markings in his Piano Sonata Op. 101 (1816), which a reviewer at the time took as a sign of a German-minded style.",
-        what: "<p>The dying-away dynamics, more Italian terms of character, the pedal marking, and the first <b>German</b> terms.</p>" + gradeVocabulary(5),
+        what: "<p>The dying-away dynamics, more Italian terms of character, the first <b>German</b> terms, and the pianist's directions: the two pedals, which hand takes a note, and the spread chord.</p>" + gradeVocabulary(5),
         questions: termsAndSigns(5),
       },
       {
         id: "g5-instruments", title: "Instruments & voices",
         why: "The families group instruments by how they make sound: a vibrating string, a reed or an air edge, the player's lips, or something struck or shaken. That shapes each instrument's tone and range, and scores list the families in a fixed order so a reader always knows where to look.",
         history: "The voice names are older than the modern voice types. <i>Tenor</i> is from Latin <i>tenere</i>, 'to hold': in medieval music the tenor part held the main melody. <i>Alto</i> is Latin <i>altus</i>, 'high', meaning higher than the tenor. <i>Soprano</i> is from Italian <i>sopra</i>, 'above'.",
-        what: "<p>The four families - <b>strings, woodwind, brass, percussion</b> - how each produces its sound, the clef each instrument reads, and the four standard voices from highest to lowest: <b>soprano, alto, tenor, bass</b>.</p><p class=\"muted\" style=\"font-size:.9em\"><b>What defines the families?</b> Strings are bowed or plucked (the vibrating string is the source). Woodwind produce sound by a reed (oboe, clarinet, bassoon, saxophone) or an edge-tone across a hole (flute, piccolo) - the material doesn't matter, which is why the saxophone is woodwind despite being metal. Brass use the player's vibrating lips against a cup mouthpiece (trumpet, horn, trombone, tuba). Percussion are struck or shaken.</p>",
+        what: "<p>The four families - <b>strings, woodwind, brass, percussion</b> - how each produces its sound, and the clef each instrument reads. Grade 5 adds the <b>harp</b>, <b>piccolo</b>, <b>cor anglais</b> and <b>piano</b>, and more percussion: the <b>triangle, tambourine, castanets</b> and <b>tam-tam</b> (indefinite pitch) and the <b>xylophone, marimba, glockenspiel, vibraphone, celesta</b> and <b>tubular bells</b> (definite pitch). The harp, piano, marimba and celesta read from two staves.</p><p>Reed instruments use a <b>single reed</b> (clarinet) or a <b>double reed</b> (oboe, cor anglais, bassoon). A <b>transposing</b> instrument sounds a different note from the one written: the clarinet and trumpet are usually in B♭, the horn and cor anglais in F.</p><p>The six standard voices from highest to lowest: <b>soprano, mezzo-soprano, alto, tenor, baritone, bass</b>.</p><p class=\"muted\" style=\"font-size:.9em\"><b>What defines the families?</b> Strings are bowed or plucked (the vibrating string is the source). Woodwind produce sound by a reed (oboe, clarinet, bassoon, saxophone) or an edge-tone across a hole (flute, piccolo) - the material doesn't matter, which is why the saxophone is woodwind despite being metal. Brass use the player's vibrating lips against a cup mouthpiece (trumpet, horn, trombone, tuba). Percussion are struck or shaken.</p>",
         questions: Q("terminology.instruments-voices", "Classify instruments and voices", "terminology", "recognise", 5, instrumentQuestion),
       },
       {

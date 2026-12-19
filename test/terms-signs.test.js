@@ -40,8 +40,8 @@ describe("terms - vocabulary", () => {
 });
 
 // Each grade's Terms list from the specification, plus the words that name
-// its Signs (the pause, tenuto, staccatissimo) and its instrumental
-// directions (pizzicato, arco).
+// its Signs (the pause, tenuto, staccatissimo) and the words of its
+// instrumental directions.
 const SPEC_TERMS = {
   1: ["A tempo", "Accelerando (accel.)", "Adagio", "Allegretto", "Allegro", "Andante", "Cantabile",
     "Crescendo (cresc.)", "Da capo (D.C.)", "Diminuendo (dim.)", "Dolce", "f (forte)", "Fermata (pause)",
@@ -55,19 +55,21 @@ const SPEC_TERMS = {
     "Simile (sim.)", "Sostenuto", "Subito", "Tranquillo", "Triste (tristamente)"],
   4: ["Affettuoso", "Alla breve", "Amabile", "Animé", "Appassionato", "Arco", "Assai", "Come prima",
     "Comodo (tempo comodo)", "Con brio", "Deciso", "Douce", "Larghetto", "Lent", "Mesto", "Misterioso", "Modéré",
-    "Pizzicato (pizz.)", "Retenu", "Ritmico", "Rubato", "Stringendo", "Vite"],
+    "Pizzicato (pizz.)", "Retenu", "Ritmico", "Rubato", "Stringendo", "Vite", "Con sordino (con sord.)",
+    "Senza sordino (senza sord.)", "Avec sourdines", "Sans sourdines", "Sul G"],
   5: ["A niente", "Ad libitum (ad lib.)", "Attacca", "Cantando", "Con dolore", "Con spirito", "Doloroso", "Langsam",
     "Largamente", "Lebhaft", "Mässig", "Morendo", "Perdendosi", "Quasi", "rfz (rinforzando)", "Ruhig", "Schnell",
-    "Smorzando (smorz.)", "Sonoro", "Sotto voce", "Traurig"],
+    "Smorzando (smorz.)", "Sonoro", "Sotto voce", "Traurig", "Una corda", "Tre corde", "Con pedale", "Senza pedale",
+    "Mano sinistra (m.s.)", "Mano destra (m.d.)"],
 };
-// The Signs lists, and the pedal marking from the Grade 5 instrumental
-// directions.
+// The Signs lists, and the signs among the instrumental directions: the bow
+// marks at Grade 4, the pedal marking and arpeggiation at Grade 5.
 const SPEC_SIGNS = {
-  1: ["accent", "cresc", "dim", "fermata", "repeat", "slur", "staccato", "tie"],
-  2: ["marcato", "ottava", "staccatissimo", "tenuto", "voltas"],
+  1: ["accent", "common", "cresc", "dim", "fermata", "metronome", "repeat", "slur", "staccato", "tie"],
+  2: ["allabreve", "marcato", "multirest", "ottava", "semistaccato", "staccatissimo", "tenuto", "voltas"],
   3: [],
-  4: [],
-  5: ["pedal"],
+  4: ["downBow", "upBow"],
+  5: ["arpeggio", "pedal"],
 };
 const GRADES = [1, 2, 3, 4, 5];
 const sorted = (list) => [...list].sort((a, b) => a.localeCompare(b));
@@ -108,9 +110,17 @@ TERMS.forEach((t) => { [t.term, t.meaning, terminology.writtenForm(t)].forEach((
 SIGNS.forEach((s) => { [s.name, s.meaning].forEach((k) => index(signsBy, k, s)); });
 const signById = (id) => SIGNS.find((s) => s.id === id);
 
+const TIME_SIGNS = { C: "common", "C|": "allabreve" };
+const heads = (spec) => (spec.notes || []).map((c) => [].concat(c)[0]);
+
 function signsDrawn(spec) {
-  const ids = (spec.notes || []).map((n) => n.articulation).filter(Boolean);
+  const ids = heads(spec).map((n) => n.articulation).filter(Boolean);
   (spec.hairpins || []).forEach((h) => ids.push(h[2]));
+  if ((spec.slurs || []).some(([a, b]) => heads(spec).slice(a, b + 1).some((n) => n.articulation === "staccato"))) ids.push("semistaccato");
+  if (heads(spec).some((n) => n.arpeggio)) ids.push("arpeggio");
+  if (TIME_SIGNS[spec.timeSignature]) ids.push(TIME_SIGNS[spec.timeSignature]);
+  if (spec.tempo) ids.push("metronome");
+  if (spec.multiRest) ids.push("multirest");
   if (spec.pedal) ids.push("pedal");
   if (spec.ottava) ids.push("ottava");
   if (spec.voltas) ids.push("voltas");
@@ -133,7 +143,7 @@ describe("nothing a question asks comes from a later grade", () => {
       for (let i = 0; i < 300; i++) {
         const q = f.topic.questions.forObjective(f.id, r);
         for (const spec of staves(q.prompt).flatMap((sp) => sp.staves || [sp])) {
-          spec.notes.forEach((n) => [n.text, n.dynamic].filter(Boolean).forEach((mark) => fits(termsBy.get(mark), mark)));
+          heads(spec).forEach((n) => [n.text, n.dynamic].filter(Boolean).forEach((mark) => fits(termsBy.get(mark), mark)));
           signsDrawn(spec).forEach((s) => expect(s.lvl, `Grade ${grade}: ${s.id}`).toBeLessThanOrEqual(grade));
         }
         for (const part of answerable(q)) {

@@ -257,7 +257,7 @@ describe("notation - performance signs", () => {
         + "A closed bracket labelled 1. over notes 2-2. A bracket open at its end labelled 2. over notes 3-4.");
   });
 
-  it.each(["staccato", "staccatissimo", "tenuto", "accent", "marcato", "fermata"])("draws a %s glyph", (articulation) => {
+  it.each(["staccato", "staccatissimo", "tenuto", "accent", "marcato", "fermata", "upBow", "downBow"])("draws a %s glyph", (articulation) => {
     const notes = four().map((n) => Object.assign({}, n, { articulation }));
     expect(ink({ clef: "treble", notes }).texts.length).toBe(base.texts.length + 4);
   });
@@ -279,6 +279,31 @@ describe("notation - performance signs", () => {
     expect(ink(Object.assign({}, plain, { ottava: [[0, 3]] })).texts).toEqual(expect.arrayContaining(["8", "va"]));
     expect(ink(Object.assign({}, plain, { barlines: [1], voltas: [[0, 1, "1."], [2, 3, "2.", true]] })).texts)
       .toEqual(expect.arrayContaining(["1.", "2."]));
+  });
+
+  it("describes the metronome mark, time-signature signs, bow marks, spread chords and a multiple-bar rest by how they look", () => {
+    const bowed = four();
+    bowed[0] = Object.assign({}, bowed[0], { articulation: "downBow" });
+    bowed[1] = Object.assign({}, bowed[1], { articulation: "upBow" });
+    expect(N.describe({ clef: "treble", timeSignature: "C", tempo: { duration: "q", bpm: 72 }, notes: bowed }))
+      .toBe("Treble clef, time signature a C, marked crotchet = 72 above. Notes: E4 with a square bracket open at the bottom above, "
+        + "F4 with a narrow V above, G4, A4.");
+    const chord = [Object.assign(sp("C", 0, 4), { arpeggio: true }), sp("E", 0, 4), sp("G", 0, 4)];
+    expect(N.describe({ clef: "treble", timeSignature: "C|", notes: [chord] }))
+      .toBe("Treble clef, time signature a C with a vertical line through it. Notes: C4 and E4 and G4 with a wavy vertical line before it.");
+    expect(N.describe({ clef: "treble", timeSignature: "3/4", multiRest: 5 }))
+      .toBe("Treble clef, time signature 3/4. A thick bar along the middle line with the number 5 above it.");
+  });
+
+  it("draws the metronome mark, the time-signature signs, a spread chord and a multiple-bar rest", () => {
+    const glyphs = (spec) => [...draw(spec).host.querySelectorAll("text")].map((t) => t.textContent);
+    expect(glyphs(Object.assign({}, plain, { tempo: { duration: "q", bpm: 72 } })).join(" ")).toMatch(/72/);
+    expect(glyphs(Object.assign({}, plain, { timeSignature: "C" }))).toContain("\uE08A");
+    expect(glyphs(Object.assign({}, plain, { timeSignature: "C|" }))).toContain("\uE08B");
+    const chord = (arpeggio) => [Object.assign(sp("C", 0, 4), { arpeggio }), sp("E", 0, 4), sp("G", 0, 4)];
+    const marks = (spec) => { const d = ink(spec); return d.paths + d.texts.length; };
+    expect(marks({ clef: "treble", notes: [chord(true)] })).toBeGreaterThan(marks({ clef: "treble", notes: [chord(false)] }));
+    expect(glyphs({ clef: "treble", timeSignature: "4/4", multiRest: 6 }).join("")).toContain("\uE086");
   });
 
   it("draws repeat bar lines", () => {

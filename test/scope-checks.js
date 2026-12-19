@@ -19,6 +19,10 @@ export function keyOf(q) {
 
 export const stavesOf = (q) => staffSpecsIn(q.prompt).flatMap((spec) => spec.staves || [spec]);
 
+// The common-time and alla breve signs written in place of their metres.
+export const METRE_OF_SIGN = { C: "4/4", "C|": "2/2" };
+const staffMetre = (ts) => METRE_OF_SIGN[ts] || ts;
+
 export function metreOf(q) {
   if (q.buildTask && q.buildTask.timeSignature) return q.buildTask.timeSignature;
   return q.meta && (q.meta.type === "timesig" || q.meta.type === "metre") ? q.meta.sig : null;
@@ -58,7 +62,7 @@ export const FACTS = {
   timeSignatures: {
     allowed: (scope) => scope.timeSignatures,
     text: (t) => all(t, /\b\d{1,2}\/\d{1,2}\b/g),
-    question: (q) => [metreOf(q), ...stavesOf(q).map((staff) => staff.timeSignature)].filter(Boolean),
+    question: (q) => [metreOf(q), ...stavesOf(q).map((staff) => staff.timeSignature && staffMetre(staff.timeSignature))].filter(Boolean),
   },
   clefs: {
     allowed: (scope) => scope.clefs,

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { families, plain } from "./choice-checks.js";
-import { clefsOf, keyOf, metreOf, stavesOf } from "./scope-checks.js";
+import { clefsOf, keyOf, metreOf, stavesOf, METRE_OF_SIGN } from "./scope-checks.js";
 
 const { content, rng, music } = globalThis.MTT;
 
@@ -182,7 +182,7 @@ describe("written generators keep to their grade's scope", () => {
       if (metre) expect(scope.timeSignatures).toContain(metre);
       clefsOf(q).forEach((clef) => expect(scope.clefs).toContain(clef));
       stavesOf(q).forEach((staff) => {
-        if (staff.timeSignature) expect(scope.timeSignatures).toContain(staff.timeSignature);
+        if (staff.timeSignature) expect(scope.timeSignatures).toContain(METRE_OF_SIGN[staff.timeSignature] || staff.timeSignature);
         if (staff.keySignature) expect(signatures.has(staff.keySignature.count), `signature ${staff.keySignature.count}`).toBe(true);
       });
     });

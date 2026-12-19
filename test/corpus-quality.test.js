@@ -20,6 +20,7 @@ const SMALL_POOLS = {
   "keys.minor-scale.construct-leading-note": "one per Grade 3 minor key",
   "rhythm.note-values.breve": "the four values a breve holds at most 16 of, asked both ways",
   "harmony.figured-bass.suspensions": "the three standard suspensions, asked both ways",
+  "terminology.instruments.percussion": "the four Grade 4 percussion instruments, asked both ways",
 };
 
 const written = families(content.grades);
