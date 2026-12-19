@@ -131,3 +131,43 @@ describe("storage - backup / restore", () => {
     expect(s.settings.mode).toBe("daily");
   });
 });
+
+describe("storage - untrusted progress files", () => {
+  const S = globalThis.MTT.storage;
+  const payload = "<img src=x onerror=alert(1)>";
+
+  it("coerces counters and miss fields that the views interpolate", () => {
+    const s = S.normalize({
+      streak: payload, bestStreak: -3, daysPracticed: 2.7, totalAnswered: "12",
+      lastDay: payload, misses: [{ grade: payload, prompt: 5 }, "junk"], srs: { x: { box: payload, seen: "9" } },
+    });
+    expect(s.streak).toBe(0);
+    expect(s.bestStreak).toBe(0);
+    expect(s.daysPracticed).toBe(2);
+    expect(s.totalAnswered).toBe(0);
+    expect(s.lastDay).toBeNull();
+    expect(s.misses).toHaveLength(1);
+    expect(s.misses[0].grade).toBeNull();
+    expect(s.misses[0].prompt).toBe("5");
+    expect(s.srs.x.box).toBe(0);
+    expect(s.srs.x.seen).toBe(0);
+  });
+
+  it("drops __proto__ keys instead of replacing the state's prototype", () => {
+    const r = S.importJSON('{"srs":{},"__proto__":{"polluted":true},"settings":{"__proto__":{"polluted":true}}}');
+    expect(r.ok).toBe(true);
+    expect(Object.getPrototypeOf(r.state)).toBe(Object.prototype);
+    expect(r.state.polluted).toBeUndefined();
+    expect(r.state.settings.polluted).toBeUndefined();
+  });
+
+  it("refuses a backup written by a newer version", () => {
+    const r = S.importJSON(JSON.stringify({ stateVersion: S.CURRENT_VERSION + 1, srs: {} }));
+    expect(r.ok).toBe(false);
+    expect(r.error).toMatch(/newer version/);
+  });
+
+  it("keeps a copy's savedAt through migration", () => {
+    expect(S.migrate({ boxes: { a: 2 }, savedAt: 77 }).savedAt).toBe(77);
+  });
+});

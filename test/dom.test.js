@@ -201,7 +201,7 @@ describe("DOM - quiz flow & feedback", () => {
 });
 
 describe("DOM - quiz session resume", () => {
-  beforeEach(() => { sessionStorage.clear(); });
+  beforeEach(() => { localStorage.removeItem(globalThis.MTT.quizResume.KEY); });
 
   it("persists progress across a simulated refresh and resumes into the exact same session", () => {
     instance.router.navigate("quiz");
@@ -213,7 +213,7 @@ describe("DOM - quiz session resume", () => {
     const q2PromptBeforeRefresh = document.querySelector(".quiz-prompt").innerHTML;
 
     // Simulate a refresh: a fresh boot reusing the persisted localStorage state
-    // (as a real reload would) and the same sessionStorage, but a DIFFERENT app
+    // (as a real reload would) and the same stored snapshot, but a DIFFERENT app
     // seed - proving resume replays the session's own saved seed, not this one.
     scaffold();
     const reloaded = app.boot({ document, storage: fakeStore(instance.store.get()), now: () => NOW, seed: "different-seed" });
@@ -290,7 +290,7 @@ describe("DOM - quiz session resume", () => {
 });
 
 describe("DOM - grade change mid-quiz (issue #46)", () => {
-  beforeEach(() => { sessionStorage.clear(); });
+  beforeEach(() => { localStorage.removeItem(globalThis.MTT.quizResume.KEY); });
 
   it("declining the confirmation leaves the running quiz and its resume snapshot untouched", () => {
     instance.router.navigate("quiz");
@@ -313,7 +313,7 @@ describe("DOM - grade change mid-quiz (issue #46)", () => {
     expect(instance.router.getCurrent()).toBe("quiz"); // never re-rendered
     expect(document.querySelector(".progress-count").textContent).toBe("2 / 10");
 
-    const saved = instance.ctx.quizResume.load(instance.ctx.sessionStore);
+    const saved = instance.ctx.quizResume.load(instance.ctx.resumeStore);
     expect(saved).toBeTruthy();
     expect(saved.idx).toBe(1); // the original session's snapshot survives
   });
@@ -338,7 +338,7 @@ describe("DOM - grade change mid-quiz (issue #46)", () => {
     expect(instance.router.getCurrent()).toBe("quiz");
     expect(document.querySelector(".progress-count").textContent).toBe("1 / 10"); // a fresh session
 
-    const saved = instance.ctx.quizResume.load(instance.ctx.sessionStore);
+    const saved = instance.ctx.quizResume.load(instance.ctx.resumeStore);
     expect(saved.settings.grade).toBe(2); // the new session's own snapshot
   });
 
@@ -502,6 +502,7 @@ describe("DOM - data settings", () => {
       isConnected: () => connected,
       disconnect: () => { connected = false; disconnect(); },
       push: vi.fn(),
+      getStatus: () => ({ connected, lastSuccess: null, error: null, authError: false }),
     };
     instance.router.navigate("data");
 
@@ -1026,7 +1027,7 @@ describe("DOM - clap-back falls back to match-the-notation without a mic", () =>
 // SRS card. Widely-spaced targets keep note segmentation deterministic.
 async function singTake(readingMidis, { topicId = "g4-aural-sight-sing", task } = {}) {
   scaffold();
-  sessionStorage.clear();
+  localStorage.removeItem(globalThis.MTT.quizResume.KEY);
   const inst = app.boot({ document, storage: fakeStore(RETURNING), now: () => NOW, seed: "sing-grade" });
   const topic = inst.ctx.content.auralGrades.flatMap((ag) => ag.topics)
     .find((t) => t.id === topicId);

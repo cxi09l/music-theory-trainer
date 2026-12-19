@@ -9,6 +9,14 @@
 (function (global) {
   "use strict";
 
+  // For any value interpolated into el(): progress is restored from files and
+  // synced copies, so even fields expected to be numbers are untrusted.
+  function escapeHtml(value) {
+    return String(value == null ? "" : value)
+      .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;").replace(/'/g, "&#39;");
+  }
+
   function el(html) {
     const d = document.createElement("div");
     d.innerHTML = String(html).trim();
@@ -193,7 +201,7 @@
     return wrap;
   }
 
-  const api = { el, clear, announce, ensureLiveRegion, focus, cardButton, button, playButton, openExplainerModal, pitchMeter };
+  const api = { el, escapeHtml, clear, announce, ensureLiveRegion, focus, cardButton, button, playButton, openExplainerModal, pitchMeter };
 
   global.MTT = global.MTT || {};
   global.MTT.ui = global.MTT.ui || {};
