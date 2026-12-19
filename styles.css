@@ -454,21 +454,24 @@ main { max-width: var(--maxw); margin: 0 auto; padding: clamp(18px, 3.5vw, 40px)
   border-left: 3px solid var(--accent); padding-left: 10px; margin-top: 8px;
 }
 
-/* Embedded staff notation. */
+/* Embedded staff notation (src/notation.js). A placeholder holds its height
+   until VexFlow has loaded and drawn into it. */
 .staff-wrap { margin: 14px 0 4px; overflow-x: auto; }
-.staff-wrap .staff { color: var(--ink); height: 132px; max-width: 100%; }
+.staff { color: var(--ink); max-width: 100%; }
+.staff svg { display: block; max-width: 100%; height: auto; }
+.staff[data-staff]:not([data-rendered]) { min-height: 132px; }
+.staff-failed { font-size: .9rem; color: var(--ink-soft); padding: 8px 0; }
 
 /* Interactive staff editor (src/staff-editor.js). */
 .staff-editor { margin: 8px 0; }
 .staff-editor-help { font-size: .84rem; margin: 0 0 4px; }
-.staff-editor-stage { margin: 6px 0; }
-/* Each editable notehead is a focusable group. Fill via currentColor on the
-   group so the ellipse/accidental inside inherit the state colour. */
+.staff-editor-stage { margin: 6px 0; cursor: crosshair; }
+/* Each editable notehead (with its accidental) is a focusable group; its glyphs
+   fill with currentColor, so colouring the group colours the note. */
 .staff .note-slot { cursor: pointer; color: var(--ink); outline: none; }
-.staff .note-slot:hover { color: var(--accent); }
-.staff .note-slot:focus-visible, .staff .note-slot:focus { color: var(--accent); }
-.staff .note-slot:focus-visible ellipse, .staff .note-slot:focus ellipse {
-  stroke: var(--accent); stroke-width: 2; paint-order: stroke;
+.staff .note-slot:hover, .staff .note-slot.active { color: var(--accent); }
+.staff .note-slot:focus-visible, .staff .note-slot:focus {
+  color: var(--accent); filter: drop-shadow(0 0 2px var(--accent));
 }
 .staff .note-slot.error { color: var(--bad); }
 .staff .note-slot.ok { color: var(--good); }
@@ -1042,7 +1045,7 @@ footer.note { text-align: center; color: var(--ink-faint); font-size: .82rem; pa
 }
 .clef-origin-arrow { font-size: 1.3rem; color: var(--ink-soft); text-align: center; }
 .clef-origin-staff { margin: 0; }
-.clef-origin-staff .staff { height: 96px; }
+.clef-origin-staff .staff svg { height: 96px; width: auto; }
 .clef-origin-cap { font-size: .86rem; line-height: 1.45; color: var(--ink-soft); }
 .clef-origin-cap b { color: var(--ink); }
 @media (max-width: 500px) {

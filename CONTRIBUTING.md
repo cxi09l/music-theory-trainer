@@ -32,6 +32,9 @@ files in `src/` directly as classic scripts.
   `a11yText` (a plain-text alternative). New interactive controls must be real
   `<button>`/`<select>` elements (or carry proper roles + keyboard handlers).
 - **No backend, no heavy dependencies.** Everything runs locally and offline.
+  The exceptions are vendored, unmodified, in `src/vendor/`: the piano sound
+  engine, and VexFlow for staff notation, which loads only when a staff is first
+  drawn. Each is listed with its licence in `THIRD_PARTY_NOTICES.md`.
 
 ## Adding a practice topic
 

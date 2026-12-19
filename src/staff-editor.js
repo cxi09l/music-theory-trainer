@@ -1,11 +1,14 @@
 /* staff-editor.js - an interactive, keyboard-first music staff.
  *
- * Wraps MTT.notation's SVG staff (rendered with `interactive: true`, so every
- * notehead is a focusable `.note-slot`) and lets a learner CONSTRUCT an answer
- * directly on the staff rather than pick from a list:
- *   - Up / Down          shift the focused note by one staff step (pitch)
+ * Draws through MTT.notation.render (VexFlow) and turns every editable
+ * notehead into a focusable `.note-slot` so a learner can CONSTRUCT an answer
+ * on the staff rather than pick from a list:
+ *   - Up / Down           shift the focused note by one staff step (pitch)
  *   - Shift + Up / Down   raise / lower its accidental (sharps & flats)
  *   - Left / Right        move between editable notes
+ *   - click               select a note; in a resizable editor, click an empty
+ *                         line or space to add one
+ *   - Delete / Backspace  remove the selected note (resizable editors)
  * A compact on-screen control row mirrors those keys for touch/pointer users.
  *
  * Notes are plain `music.js` spelled-note objects ({letter, accidental,
@@ -21,26 +24,20 @@
  * @typedef {{ clef?: string, keySignature?: object|null,
  *   columns: Array<Array<object>>, editableCols?: number[],
  *   range?: { minMidi: number, maxMidi: number }, allowAccidentals?: boolean,
- *   onChange?: Function, label?: string }} EditorOptions
+ *   resizable?: boolean, onChange?: Function, label?: string }} EditorOptions
+ * `resizable` lets editable columns gain and lose notes (one to MAX_PER_COLUMN);
+ * it defaults to true when exactly one column is editable, i.e. a chord.
  */
 (function (global) {
   "use strict";
 
   const M = global.MTT.music;
   const N = global.MTT.notation;
-  const LETTERS = M.LETTERS;
+  const MAX_PER_COLUMN = 6;
 
-  // Move a spelled note one staff step (diatonic) up (+1) or down (-1). The new
-  // notehead sits on the adjacent line/space with a natural accidental; sharps
-  // and flats are added separately (Shift+Up/Down), matching how you actually
-  // write on a staff.
-  function stepNote(n, dir) {
-    let idx = LETTERS.indexOf(n.letter) + dir;
-    let oct = n.octave;
-    if (idx > 6) { idx -= 7; oct += 1; }
-    if (idx < 0) { idx += 7; oct -= 1; }
-    return { letter: LETTERS[idx], accidental: 0, octave: oct };
-  }
+  // A staff step lands on the adjacent line/space with a natural accidental;
+  // sharps and flats are added separately, as when writing by hand.
+  function stepNote(n, dir) { return M.fromDiatonic(M.diatonic(n) + dir); }
 
   function withAccidental(n, acc) {
     return { letter: n.letter, accidental: Math.max(-2, Math.min(2, acc)), octave: n.octave };
@@ -51,6 +48,9 @@
     const midi = M.spelledToMidi(n);
     return midi >= range.minMidi && midi <= range.maxMidi;
   }
+
+  function copyNote(n) { return { letter: n.letter, accidental: n.accidental, octave: n.octave }; }
+  function sameNote(a, b) { return a.letter === b.letter && a.accidental === b.accidental && a.octave === b.octave; }
 
   // --- Grading (pure; shared by quiz + content authoring) -------------------
 
@@ -65,16 +65,19 @@
     return "s" + n.letter + n.accidental + (ignoreOctave ? "" : "@" + n.octave);
   }
 
+  function keyFor(opts) {
+    const spelling = (opts && opts.spelling) || "exact";
+    const ignoreOctave = !!(opts && opts.ignoreOctave);
+    return (n) => noteKey(n, spelling, ignoreOctave);
+  }
+
   // True when the built notes match the target. Order-insensitive by default (a
   // triad is a set of pitches); pass opts.ordered for melodic answers where the
   // sequence matters.
   function grade(notes, target, opts) {
-    opts = opts || {};
-    const spelling = opts.spelling || "exact";
-    const ignoreOctave = !!opts.ignoreOctave;
     if (!Array.isArray(notes) || notes.length !== target.length) return false;
-    const key = (n) => noteKey(n, spelling, ignoreOctave);
-    if (opts.ordered) return notes.every((n, i) => key(n) === key(target[i]));
+    const key = keyFor(opts);
+    if (opts && opts.ordered) return notes.every((n, i) => key(n) === key(target[i]));
     const a = notes.map(key).sort();
     const b = target.map(key).sort();
     return a.every((k, i) => k === b[i]);
@@ -84,12 +87,10 @@
   // when its key appears in the (multiset of) target keys, consuming each target
   // slot once so duplicates aren't over-credited.
   function slotValidity(notes, target, opts) {
-    opts = opts || {};
-    const spelling = opts.spelling || "exact";
-    const ignoreOctave = !!opts.ignoreOctave;
-    const remaining = target.map((n) => noteKey(n, spelling, ignoreOctave));
+    const key = keyFor(opts);
+    const remaining = target.map(key);
     return notes.map((n) => {
-      const k = noteKey(n, spelling, ignoreOctave);
+      const k = key(n);
       const at = remaining.indexOf(k);
       if (at === -1) return "error";
       remaining.splice(at, 1);
@@ -106,31 +107,33 @@
     const range = opts.range || null;
     const allowAccidentals = opts.allowAccidentals !== false;
     const onChange = typeof opts.onChange === "function" ? opts.onChange : null;
-    // Deep-copy the seed so the caller's objects are never mutated in place.
-    const columns = (opts.columns || []).map((col) => col.map((n) => ({ letter: n.letter, accidental: n.accidental, octave: n.octave })));
+    const columns = (opts.columns || []).map((col) => col.map(copyNote));
     const editableCols = opts.editableCols
       ? new Set(opts.editableCols)
-      : new Set(columns.map((_, i) => i)); // all editable unless told otherwise
+      : new Set(columns.map((_, i) => i));
+    const resizable = opts.resizable !== undefined ? !!opts.resizable : editableCols.size === 1;
 
-    // Flat, deterministic slot order (column-major) shared by getNotes /
-    // setValidity so a flat validity array lines up with the notes it read back.
-    const flatSlots = [];
-    columns.forEach((col, ci) => col.forEach((_, ni) => flatSlots.push({ col: ci, note: ni })));
-    const editableFlat = flatSlots.filter((s) => editableCols.has(s.col));
-
-    let active = editableFlat.length ? Object.assign({}, editableFlat[0]) : null;
+    let active = null;
     let validity = null; // last flat "ok"/"error" array, re-applied after re-render
+    let layout = null;
+    let focusWhenDrawn = false;
 
     const el = document.createElement("div");
     el.className = "staff-editor";
 
     const help = document.createElement("p");
     help.className = "staff-editor-help muted";
-    help.textContent = "Use ↑ ↓ to change pitch, ← → to move between notes, Shift+↑ ↓ for sharps & flats.";
+    help.textContent = "Use ↑ ↓ to change pitch, ← → to move between notes, Shift+↑ ↓ for sharps & flats."
+      + (resizable ? " Click a line or space to add a note; Delete removes the selected one." : "");
     el.appendChild(help);
 
     const stage = document.createElement("div");
     stage.className = "staff-editor-stage staff-wrap";
+    const surface = document.createElement("div");
+    surface.className = "staff";
+    surface.setAttribute("role", "group");
+    surface.setAttribute("aria-label", opts.label || "Staff editor");
+    stage.appendChild(surface);
     el.appendChild(stage);
 
     const controls = document.createElement("div");
@@ -155,58 +158,104 @@
       controls.appendChild(ctlBtn("♮", "Natural", () => naturalActive()));
       controls.appendChild(ctlBtn("♭", "Flatten", () => accidentalActive(-1)));
     }
+    if (resizable) {
+      controls.appendChild(ctlBtn("+", "Add a note", () => addToActiveColumn()));
+      controls.appendChild(ctlBtn("✕", "Remove note", () => removeActive()));
+    }
 
-    // Delegated on the persistent stage, so it survives every re-render.
     stage.addEventListener("keydown", onKeydown);
     stage.addEventListener("click", onClick);
 
-    render();
+    // Column-major order shared by getNotes / setValidity, so a flat validity
+    // array lines up with the notes read back.
+    function flatSlots() {
+      const out = [];
+      columns.forEach((col, ci) => col.forEach((_, ni) => out.push({ col: ci, note: ni })));
+      return out;
+    }
+    function editableSlots() { return flatSlots().filter((s) => editableCols.has(s.col)); }
+
+    active = editableSlots()[0] || null;
+    if (N.isReady()) render();
+    else N.load().then(render, () => { surface.textContent = opts.label || ""; });
 
     function activeIndex() {
       if (!active) return -1;
-      return editableFlat.findIndex((s) => s.col === active.col && s.note === active.note);
+      return editableSlots().findIndex((s) => s.col === active.col && s.note === active.note);
     }
 
     function onKeydown(e) {
       const slot = e.target.closest && e.target.closest(".note-slot");
       if (!slot || slot.classList.contains("fixed")) return;
       active = { col: +slot.dataset.col, note: +slot.dataset.note };
-      if (e.key === "ArrowUp") {
+      const k = e.key;
+      if (k === "ArrowUp" || k === "ArrowDown") {
         e.preventDefault();
-        if (e.shiftKey && allowAccidentals) accidentalActive(1); else nudgeActive(1);
-      } else if (e.key === "ArrowDown") {
-        e.preventDefault();
-        if (e.shiftKey && allowAccidentals) accidentalActive(-1); else nudgeActive(-1);
-      } else if (e.key === "ArrowLeft") {
+        const dir = k === "ArrowUp" ? 1 : -1;
+        if (e.shiftKey && allowAccidentals) accidentalActive(dir); else nudgeActive(dir);
+      } else if (k === "ArrowLeft") {
         e.preventDefault(); moveActive(-1);
-      } else if (e.key === "ArrowRight") {
+      } else if (k === "ArrowRight") {
         e.preventDefault(); moveActive(1);
+      } else if ((k === "Delete" || k === "Backspace") && resizable) {
+        e.preventDefault(); removeActive();
       }
     }
 
+    // Maps a click to a staff position: the nearest editable column, and the
+    // diatonic step under the pointer.
     function onClick(e) {
-      const slot = e.target.closest && e.target.closest(".note-slot");
-      if (!slot || slot.classList.contains("fixed")) return;
-      active = { col: +slot.dataset.col, note: +slot.dataset.note };
+      const svg = surface.querySelector("svg");
+      if (!layout || !svg) return;
+      const box = svg.getBoundingClientRect();
+      if (!box.width || !box.height) return;
+      const x = (e.clientX - box.left) * (layout.width / box.width);
+      const y = (e.clientY - box.top) * (layout.height / box.height);
+      let col = -1, best = Infinity;
+      layout.columnX.forEach((cx, ci) => {
+        if (editableCols.has(ci) && Math.abs(cx - x) < best) { best = Math.abs(cx - x); col = ci; }
+      });
+      if (col === -1) return;
+      const d = layout.diatonicAt(y);
+      const hit = columns[col].findIndex((n) => M.diatonic(n) === d);
+      if (hit !== -1) {
+        active = { col, note: hit };
+        focusActive();
+      } else if (resizable) {
+        addNote(col, M.fromDiatonic(d));
+      } else {
+        const nearest = columns[col].reduce((b, n, i) =>
+          (Math.abs(M.diatonic(n) - d) < Math.abs(M.diatonic(columns[col][b]) - d) ? i : b), 0);
+        active = { col, note: nearest };
+        focusActive();
+      }
+    }
+
+    function changed() {
+      render();
       focusActive();
+      if (onChange) onChange(getNotes());
     }
 
     function moveActive(dir) {
-      if (!editableFlat.length) return;
+      const slots = editableSlots();
+      if (!slots.length) return;
       let i = activeIndex();
-      if (i === -1) i = 0;
-      else i = Math.max(0, Math.min(editableFlat.length - 1, i + dir));
-      active = Object.assign({}, editableFlat[i]);
+      i = i === -1 ? 0 : Math.max(0, Math.min(slots.length - 1, i + dir));
+      active = slots[i];
       focusActive();
+    }
+
+    function occupied(col, d, exceptIndex) {
+      return columns[col].some((n, i) => i !== exceptIndex && M.diatonic(n) === d);
     }
 
     function setActiveNote(next) {
       if (!active || next == null) return;
-      if (!inRange(next, range)) return; // refuse a move outside the allowed compass
+      if (sameNote(next, columns[active.col][active.note]) || !inRange(next, range)) return;
+      if (occupied(active.col, M.diatonic(next), active.note)) return;
       columns[active.col][active.note] = next;
-      render();
-      focusActive();
-      if (onChange) onChange(getNotes());
+      changed();
     }
 
     function nudgeActive(dir) {
@@ -222,53 +271,88 @@
 
     function naturalActive() {
       if (!allowAccidentals || !active) return;
-      const n = columns[active.col][active.note];
-      setActiveNote(withAccidental(n, 0));
+      setActiveNote(withAccidental(columns[active.col][active.note], 0));
+    }
+
+    function addNote(col, n) {
+      if (!resizable || !editableCols.has(col) || columns[col].length >= MAX_PER_COLUMN) return;
+      if (!inRange(n, range) || occupied(col, M.diatonic(n), -1)) return;
+      columns[col].push(n);
+      active = { col, note: columns[col].length - 1 };
+      changed();
+    }
+
+    // Adds a 3rd above the column's highest note, or below its lowest when
+    // that would leave the range.
+    function addToActiveColumn() {
+      const col = active ? active.col : [...editableCols][0];
+      if (col === undefined || !columns[col]) return;
+      const steps = columns[col].map(M.diatonic);
+      const up = M.fromDiatonic(Math.max(...steps) + 2);
+      const down = M.fromDiatonic(Math.min(...steps) - 2);
+      addNote(col, inRange(up, range) ? up : down);
+    }
+
+    function removeActive() {
+      if (!resizable || !active || columns[active.col].length <= 1) return;
+      columns[active.col].splice(active.note, 1);
+      active = { col: active.col, note: Math.min(active.note, columns[active.col].length - 1) };
+      changed();
     }
 
     function render() {
-      stage.innerHTML = N.staffHTML({
-        clef,
-        keySignature,
-        notes: columns,
-        accidentals: "all",
-        interactive: true,
-        label: opts.label,
-      });
-      // Mark non-editable slots so they neither take focus nor look actionable.
-      stage.querySelectorAll(".note-slot").forEach((slot) => {
-        if (!editableCols.has(+slot.dataset.col)) {
-          slot.classList.add("fixed");
-          slot.setAttribute("tabindex", "-1");
-          slot.removeAttribute("role");
+      if (!N.isReady()) return;
+      layout = N.render(surface, { clef, keySignature, notes: columns, accidentals: "all" });
+      columns.forEach((col, ci) => col.forEach((n, ni) => {
+        const head = layout.heads[ci][ni];
+        if (!head) return;
+        const name = N.noteName(n);
+        head.classList.add("note-slot");
+        head.dataset.col = String(ci);
+        head.dataset.note = String(ni);
+        if (editableCols.has(ci)) {
+          head.setAttribute("tabindex", "0");
+          head.setAttribute("role", "button");
+          head.setAttribute("aria-label", name);
+        } else {
+          head.classList.add("fixed");
+          head.setAttribute("tabindex", "-1");
+          head.setAttribute("aria-label", name + " (fixed)");
         }
-      });
+        if (active && active.col === ci && active.note === ni) head.classList.add("active");
+      }));
+      layout.svg.removeAttribute("aria-hidden");
       if (validity) applyValidity(validity);
+      if (focusWhenDrawn) { focusWhenDrawn = false; focusActive(); }
+    }
+
+    function slotEl(s) {
+      return surface.querySelector(`.note-slot[data-col="${s.col}"][data-note="${s.note}"]`);
     }
 
     function focusActive() {
       if (!active) return;
-      const sel = `.note-slot[data-col="${active.col}"][data-note="${active.note}"]`;
-      const node = stage.querySelector(sel);
-      if (node) { try { node.focus(); } catch { /* detached */ } }
+      if (!layout) { focusWhenDrawn = true; return; }
+      surface.querySelectorAll(".note-slot.active").forEach((n) => n.classList.remove("active"));
+      const node = slotEl(active);
+      if (node) {
+        node.classList.add("active");
+        try { node.focus(); } catch { /* detached */ }
+      }
     }
 
     function applyValidity(arr) {
-      flatSlots.forEach((s, i) => {
-        const node = stage.querySelector(`.note-slot[data-col="${s.col}"][data-note="${s.note}"]`);
+      flatSlots().forEach((s, i) => {
+        const node = slotEl(s);
         if (!node) return;
         node.classList.remove("error", "ok");
-        const state = arr[i];
-        if (state === "error") node.classList.add("error");
-        else if (state === "ok") node.classList.add("ok");
+        if (arr[i] === "error") node.classList.add("error");
+        else if (arr[i] === "ok") node.classList.add("ok");
       });
     }
 
     function getNotes() {
-      return flatSlots.map((s) => {
-        const n = columns[s.col][s.note];
-        return { letter: n.letter, accidental: n.accidental, octave: n.octave };
-      });
+      return flatSlots().map((s) => copyNote(columns[s.col][s.note]));
     }
 
     return {
@@ -276,7 +360,10 @@
       getNotes,
       // Accepts a flat "ok"/"error"/"" array aligned to getNotes() order.
       setValidity(arr) { validity = arr ? arr.slice() : null; applyValidity(validity || []); },
-      focusFirst() { if (editableFlat.length) { active = Object.assign({}, editableFlat[0]); focusActive(); } },
+      focusFirst() {
+        const first = editableSlots()[0];
+        if (first) { active = first; focusActive(); }
+      },
       destroy() {
         stage.removeEventListener("keydown", onKeydown);
         stage.removeEventListener("click", onClick);

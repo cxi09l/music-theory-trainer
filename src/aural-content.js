@@ -96,25 +96,18 @@
   };
 
   // Notation helpers — render a treble-clef staff snippet inline in a prompt.
-  const PC_NOTE = [
-    { letter: "C", alter: 0 }, { letter: "C", alter: 1 }, { letter: "D", alter: 0 },
-    { letter: "E", alter: -1 }, { letter: "E", alter: 0 }, { letter: "F", alter: 0 },
-    { letter: "F", alter: 1 }, { letter: "G", alter: 0 }, { letter: "A", alter: -1 },
-    { letter: "A", alter: 0 }, { letter: "B", alter: -1 }, { letter: "B", alter: 0 },
-  ];
-  function midiToSpelled(midi) {
-    const pc = ((midi % 12) + 12) % 12;
-    return Object.assign({}, PC_NOTE[pc], { octave: Math.floor(midi / 12) - 1 });
+  // midiToSpelled agrees with midiName, so a staff and its note names match.
+  function midiToSpelled(midi, useFlats) {
+    const names = useFlats ? NOTE_NAMES_FLAT : NOTE_NAMES_SHARP;
+    return global.MTT.music.parseSpelled(names[((midi % 12) + 12) % 12], Math.floor(midi / 12) - 1);
   }
-  function noteStaff(midi) {
+  function sequenceStaff(notes) {
     const N = global.MTT.notation;
     if (!N) return "";
-    return `<div class="staff-wrap">${N.staffHTML({ clef: "treble", notes: [midiToSpelled(midi)] })}</div>`;
+    return `<div class="staff-wrap">${N.staffHTML({ clef: "treble", notes: notes })}</div>`;
   }
-  function sequenceStaff(midiNotes) {
-    const N = global.MTT.notation;
-    if (!N) return "";
-    return `<div class="staff-wrap">${N.staffHTML({ clef: "treble", notes: midiNotes.map(midiToSpelled) })}</div>`;
+  function midiStaff(midiNotes, useFlats) {
+    return sequenceStaff(midiNotes.map((midi) => midiToSpelled(midi, useFlats)));
   }
 
   function spellMelody(melody) {
@@ -164,7 +157,7 @@
     return midiNotes.map(function (midi, i) {
       const spelled = spelledNotes && spelledNotes[i];
       const name = spelled ? M.spelledName(spelled) + spelled.octave : midiName(midi, useFlats);
-      return { midi: midi, name: name, staffHtml: noteStaff(midi) };
+      return { midi: midi, name: name, staffHtml: sequenceStaff([spelled || midiToSpelled(midi, useFlats)]) };
     });
   }
 
@@ -502,17 +495,18 @@
       // deterministic for the same seed.
       const m = auralGen().generateMelody(rng, MELODY_SPECS[specKey]);
       const useFlats = keyUsesFlats(m.key);
+      const spelled = spellMelody(m);
       // Capture m by value in the IIFE so each audioFn closes over its own notes.
       phrases.push((function (notes, durations, uf) {
         return {
-          targets: makeSequenceTargets(notes, uf),
+          targets: makeSequenceTargets(notes, uf, spelled),
           durations: durations,
           durationBeats: durations.reduce(function (sum, duration) { return sum + duration; }, 0),
           audioFn: function () { audio().sequenceRhythm(notes, durations, beatSec); },
           autoPlayAndRespondMs: echoRespondMs(durations, beatSec),
           toleranceSemitones: copy.tolerance != null ? copy.tolerance : 1.0,
           useFlats: uf,
-          revealStaffHtml: sequenceStaff(notes),
+          revealStaffHtml: sequenceStaff(spelled),
         };
       })(m.notes, m.durations, useFlats));
     }
@@ -669,6 +663,7 @@
     // The mic opens after BOTH playings finish.
     const autoPlayAndRespondMs = Math.round(onePlayMs + gapMs + onePlayMs + 350);
     const useFlats = keyUsesFlats(m.key);
+    const spelled = spellMelody(m);
     return {
       prompt: `Listen to this ${MODE_LABEL[m.mode]}-key melody, played <strong>twice</strong>. Then <strong>sing it back from memory</strong> - there is no score to read.`,
       audio: function () {
@@ -679,11 +674,11 @@
       micTask: {
         type: "sequence",
         useFlats: useFlats,
-        targets: makeSequenceTargets(m.notes, useFlats),
+        targets: makeSequenceTargets(m.notes, useFlats, spelled),
         durations: m.durations,
         autoPlayAndRespondMs: autoPlayAndRespondMs,
         toleranceSemitones: 1.0,
-        revealStaffHtml: sequenceStaff(m.notes),
+        revealStaffHtml: sequenceStaff(spelled),
       },
       choices: ["I sang it back", "I couldn't manage it"],
       answer: "I sang it back",
@@ -698,13 +693,14 @@
   function g4SightSingQuestion(rng) {
     const m = auralGen().generateMelody(rng, MELODY_SPECS.g4SightSing);
     const useFlats = keyUsesFlats(m.key);
+    const spelled = spellMelody(m);
     return {
-      prompt: `Listen to the tonic of <b>${m.key} major</b>, then <strong>sing each note</strong> shown in order. Start when you\'re ready.${sequenceStaff(m.notes)}`,
+      prompt: `Listen to the tonic of <b>${m.key} major</b>, then <strong>sing each note</strong> shown in order. Start when you\'re ready.${sequenceStaff(spelled)}`,
       audio: function () { audio().note(m.tonicMidi, 1.2); },
       micTask: {
         type: "sequence",
         useFlats: useFlats,
-        targets: makeSequenceTargets(m.notes, useFlats),
+        targets: makeSequenceTargets(m.notes, useFlats, spelled),
         toleranceSemitones: 1.0,
         minHoldMs: 500,
       },
@@ -802,13 +798,14 @@
   function g5SightSingQuestion(rng) {
     const m = auralGen().generateMelody(rng, MELODY_SPECS.g5SightSing);
     const useFlats = keyUsesFlats(m.key);
+    const spelled = spellMelody(m);
     return {
-      prompt: `Listen to the tonic of <b>${m.key} major</b>, then <strong>sing each note</strong> shown in order. Take a moment to look before starting.${sequenceStaff(m.notes)}`,
+      prompt: `Listen to the tonic of <b>${m.key} major</b>, then <strong>sing each note</strong> shown in order. Take a moment to look before starting.${sequenceStaff(spelled)}`,
       audio: function () { audio().note(m.tonicMidi, 1.2); },
       micTask: {
         type: "sequence",
         useFlats: useFlats,
-        targets: makeSequenceTargets(m.notes, useFlats),
+        targets: makeSequenceTargets(m.notes, useFlats, spelled),
         toleranceSemitones: 1.0,
         minHoldMs: 500,
       },
@@ -1158,7 +1155,7 @@
         durations: m.durations,
         autoPlayAndRespondMs: echoRespondMs(m.durations, MULTI_BEAT),
         toleranceSemitones: gradeLabel === "Grade 7" ? 0.5 : 1.0,
-        revealStaffHtml: sequenceStaff(target),
+        revealStaffHtml: midiStaff(target, useFlats),
       },
       choices: ["I sang the " + which + " line", "I couldn't match it"],
       answer: "I sang the " + which + " line",
@@ -1181,7 +1178,7 @@
         durations: m.durations,
         autoPlayAndRespondMs: echoRespondMs(m.durations, MULTI_BEAT),
         toleranceSemitones: 0.5,
-        revealStaffHtml: sequenceStaff(bottom),
+        revealStaffHtml: midiStaff(bottom, useFlats),
       },
       choices: ["I sang the lowest line", "I couldn't match it"],
       answer: "I sang the lowest line",

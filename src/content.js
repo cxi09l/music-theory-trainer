@@ -79,13 +79,7 @@
 
   // Move a spelled note `steps` diatonic steps (accidental reset), for seeding a
   // start position a little away from the target so there is something to do.
-  function diatonicShift(n, steps) {
-    let idx = M.LETTERS.indexOf(n.letter) + steps;
-    let oct = n.octave;
-    while (idx > 6) { idx -= 7; oct += 1; }
-    while (idx < 0) { idx += 7; oct -= 1; }
-    return M.spelled(M.LETTERS[idx], 0, oct);
-  }
+  function diatonicShift(n, steps) { return M.fromDiatonic(M.diatonic(n) + steps); }
 
   // A start note `steps` away from `target`, flipped to stay inside `range`.
   function seedNote(target, steps, range) {
@@ -619,6 +613,88 @@
     };
   }
   const GRADE2_TIME_SIGS = [...GRADE1_TIME_SIGS, "2/2", "3/2", "4/2", "3/8"];
+
+  // Grade 1 bar completion: a notated bar with one value missing. Lengths are
+  // in quavers. A gap sits only where that value is idiomatic: a minim on beat
+  // 1 or 3 of 4/4 (beat 1 or 2 of 3/4, notes only), a crotchet on any beat, a
+  // quaver sharing its beat with a written quaver.
+  const BAR_VALUES = {
+    semibreve: { len: 8, duration: "w" },
+    "dotted minim": { len: 6, duration: "h", dots: 1 },
+    minim: { len: 4, duration: "h" },
+    crotchet: { len: 2, duration: "q" },
+    quaver: { len: 1, duration: "8" },
+    semiquaver: { len: 0.5, duration: "16" },
+  };
+  const BAR_PITCHES = M.scale("C", "major");
+
+  function minimFits(barLen, p) { return barLen === 8 ? p % 4 === 0 : p === 0 || p === 2; }
+
+  function barCompletionQuestion(rng) {
+    const sig = pick(rng, GRADE1_TIME_SIGS);
+    const barLen = Number(sig.split("/")[0]) * 2;
+    const isRest = rng.bool();
+    const answers = ["crotchet", "quaver"];
+    if (barLen === 8 || (barLen === 6 && !isRest)) answers.push("minim");
+    const value = pick(rng, answers);
+    const gapLen = BAR_VALUES[value].len;
+
+    let gapAt;
+    if (value === "minim") gapAt = pick(rng, [0, 2, 4].filter((p) => p + 4 <= barLen && minimFits(barLen, p)));
+    else if (value === "crotchet") gapAt = 2 * rng.int(0, barLen / 2 - 1);
+    else gapAt = rng.int(0, barLen - 1);
+
+    const pitch = () => Object.assign({}, pick(rng, BAR_PITCHES));
+    const note = (name) => Object.assign(pitch(), { duration: BAR_VALUES[name].duration, dots: BAR_VALUES[name].dots || 0 });
+    const columns = [];
+    const beams = [];
+    function fill(from, to) {
+      let p = from;
+      while (p < to) {
+        const options = ["crotchet", "quavers"];
+        if (p + 4 <= to && minimFits(barLen, p)) options.push("minim");
+        if (p === 0 && barLen === 8 && to - p >= 6) options.push("dotted minim");
+        const choice = pick(rng, options);
+        if (choice === "quavers") {
+          beams.push([columns.length, columns.length + 1]);
+          columns.push(note("quaver"), note("quaver"));
+          p += 2;
+        } else {
+          columns.push(note(choice));
+          p += BAR_VALUES[choice].len;
+        }
+      }
+    }
+    const gap = { gap: true, duration: BAR_VALUES[value].duration };
+    if (value === "quaver") {
+      const beat = gapAt - (gapAt % 2);
+      fill(0, beat);
+      if (gapAt % 2) columns.push(note("quaver"), gap); else columns.push(gap, note("quaver"));
+      fill(beat + 2, barLen);
+    } else {
+      fill(0, gapAt);
+      columns.push(gap);
+      fill(gapAt + gapLen, barLen);
+    }
+
+    const kind = isRest ? "rest" : "note";
+    const label = (name) => (isRest ? name + " rest" : name);
+    const pool = Object.keys(BAR_VALUES).filter((v) => v !== (isRest ? "dotted minim" : "semiquaver"));
+    const answer = label(value);
+    const spec = { clef: "treble", timeSignature: sig, beams, notes: columns };
+    const filledAt = columns.findIndex((c) => c.gap);
+    const filled = columns.slice();
+    filled[filledAt] = isRest ? { rest: true, duration: gap.duration } : Object.assign(pitch(), { duration: gap.duration });
+    const beats = (len) => (len === 1 ? "half a beat" : `${len / 2} beat${len === 2 ? "" : "s"}`);
+    return {
+      prompt: `Which single <b>${kind}</b> completes this bar of <b>${sig}</b>?` + staffBlock(spec),
+      a11yText: a11y(`Which single ${kind} completes this bar of ${sig}?`, spec),
+      choices: choices(rng, answer, pool.map(label)),
+      answer,
+      explanation: `<b>${sig}</b> holds ${barLen / 2} crotchet beats. The written values fill ${beats(barLen - gapLen)}, so the gap is ${beats(gapLen)}: a <b>${answer}</b>.`
+        + staffBlock(Object.assign({}, spec, { notes: filled })),
+    };
+  }
 
   // Grade 5: irregular (asymmetric) metre. A prime top number won't split into
   // equal 2s or 3s, so the bar falls into unequal groups - the lopsided lilt of
@@ -1573,7 +1649,10 @@
           id: "g1-time", title: "Time signatures & beats",
           why: "Two numbers stacked at the start of a piece tell you how to feel it: how many beats fill a bar, and which note value <i>is</i> the beat. They look like a fraction but aren't one - the bar is a measure of time, not a sum.",
           what: "<p>The <b>top</b> number counts the beats per bar; the <b>bottom</b> names the beat by how many fit a semibreve (2 = minim, 4 = crotchet, 8 = quaver). So <b>2/4</b> is two crotchet beats, <b>3/4</b> three, <b>4/4</b> four. Bar-lines fall after each full group of beats.</p><p class=\"muted\" style=\"font-size:.9em\"><b>Why a bottom number at all?</b> Because every note value is built by halving the semibreve, any beat unit is a power of two - which is exactly what the bottom number reports. The double bar-line and the bar itself were Renaissance inventions for keeping many singers aligned; before that, unbarred plainchant simply flowed.</p>",
-          questions: Q("rhythm.time-signature.simple.g1", "Interpret simple time signatures", "rhythm", "calculate", 1, simpleTimeQuestion),
+          questions: QM([
+            Q("rhythm.time-signature.simple.g1", "Interpret simple time signatures", "rhythm", "calculate", 1, simpleTimeQuestion),
+            Q("rhythm.bar-completion.g1", "Complete a bar with one note or rest", "rhythm", "calculate", 1, barCompletionQuestion),
+          ], (rng) => rng.bool() ? 0 : 1),
         },
         {
           id: "g1-triad", title: "The tonic triad",

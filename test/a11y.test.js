@@ -171,9 +171,9 @@ describe("a11y - explainer modal focus trap", () => {
 describe("a11y - quiz interactivity", () => {
   it("a notation prompt has a text alternative and choices are real buttons", () => {
     instance.router.navigate("quiz", { single: notesTopic });
-    const svg = document.querySelector("#main svg.staff");
-    expect(svg).toBeTruthy();
-    expect(svg.getAttribute("aria-label")).toBeTruthy();
+    const staff = document.querySelector('#main .staff[role="img"]');
+    expect(staff).toBeTruthy();
+    expect(staff.getAttribute("aria-label")).toBeTruthy();
     const prompt = document.querySelector(".quiz-prompt");
     expect(prompt.getAttribute("aria-label")).toBeTruthy();
     expect([...document.querySelectorAll(".choice")].every((c) => c.tagName === "BUTTON")).toBe(true);
