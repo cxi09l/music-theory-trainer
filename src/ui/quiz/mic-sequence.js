@@ -1,0 +1,417 @@
+/* ui/quiz/mic-sequence.js - the sung-phrase answer mode.
+ *
+ * Answers a q.micTask question (type "sequence", and any micTask type no other
+ * mode claims) by singing a phrase into the microphone, scored by pitch
+ * detection. A connected or on-screen piano offers an unscored practice take.
+ *
+ * Registers answer mode "sequence" in `MTT.ui.answerModes`.
+ */
+(function (global) {
+  "use strict";
+
+  const { pianoInput, keyboardRange, capturePiano } = global.MTT.ui.pianoCapture;
+  const { micErrorMessage, BLEED_TEXT, watchBleed, silence, soundReady, micTake } = global.MTT.ui.takes;
+
+  // Fraction of a sung phrase's notes that must match (with the final note
+  // landing) for the take to count as correct - graded credit so near-success
+  // is rewarded rather than scored identically to singing nothing.
+  const PASS_FRACTION = 0.8;
+
+  function SG() { return global.MTT.singGrade; }
+
+  function exactMidi(midi, cents) { return midi + (cents || 0) / 100; }
+
+  const NO_TAKE_TEXT = {
+    silent: "No singing detected. Check the microphone and sing a little louder.",
+    unclear: "Heard sound but no steady pitch. Sing each note on a clear \"la\", closer to the mic.",
+    short: "Only caught part of the phrase. Sing every note, then pause.",
+  };
+  const TIMING_CELL = {
+    ok: { cls: "match", label: "✓" },
+    long: { cls: "miss", label: "long" },
+    short: { cls: "miss", label: "short" },
+  };
+  // The last note's length is not judged, so its cell stays blank.
+  const UNTIMED_CELL = { cls: "exp", label: "–" };
+  // Below this combined score a failed take is shown as a clear miss rather
+  // than a partial one.
+  const PARTIAL_SCORE_MIN = 0.3;
+
+  // Sequence variant: play phrase → listen → score.
+  //
+  // If task.autoPlayAndRespondMs is set (echo tasks): one "Hear & respond" button
+  // plays q.audio() then opens the mic automatically after playback ends. The mic
+  // is requested on the button click (user-gesture context) and gated by a
+  // `listening` flag; readings collected during playback are discarded so speaker
+  // bleed from the piano doesn't pollute the buffer.
+  //
+  // If not set (sight-singing): a plain "Start singing" button opens the mic.
+  //
+  // Segmentation and scoring live in MTT.singGrade. When task.durations is set
+  // (echo and memory tasks, where the phrase was heard), rhythm is graded
+  // alongside pitch; sight-singing tasks are graded on pitch only.
+  //
+  // task.targets = [{midi, name, staffHtml}, ...]
+  function renderMicSequence(view, q, C, ctx, onResult, lockPlayback) {
+    const task = q.micTask;
+    const targets = task.targets;
+    const N = targets.length;
+    const ai = global.MTT && global.MTT.audioInput;
+    const hasAutoPlay = !!(task.autoPlayAndRespondMs && q.audio);
+
+    const SILENCE_READINGS = 15; // ~1.2 s at POLL_MS/poll, so a breath mid-phrase doesn't end the take
+    const POLL_MS = 80;          // pitch detector polling interval in milliseconds (matches audio-input.js)
+    const MIN_CLARITY = 0.78;
+    const MAX_LISTEN_MS = 20000; // hard stop so an open mic can't stay live forever
+    const PIANO_QUIET_MS = 2000;
+
+    const take = micTake(lockPlayback);
+    let listening = false; // gated: ignore readings during playback
+    let hasSang = false;
+    let silenceCount = 0;
+    let readings = [];
+
+    const panel = C.el(`<div class="mic-panel mic-sequence-panel"></div>`);
+    const meter = C.pitchMeter("–", { levelOnly: true });
+    const statusEl = C.el(`<p class="mic-status" aria-live="polite" aria-atomic="true"></p>`);
+    const resultEl = C.el(`<div class="mic-seq-result"></div>`);
+    resultEl.hidden = true;
+    const clefButtons = [];
+
+    if (task.notation && global.MTT.notation) {
+      const picker = C.el(`<fieldset class="clef-picker"><legend>Read this phrase in</legend></fieldset>`);
+      const controls = C.el(`<div class="seg" role="group" aria-label="Choose notation clef"></div>`);
+      const staff = C.el(`<div class="staff-wrap sight-sing-staff"></div>`);
+      const clefs = task.notation.clefs || ["treble"];
+
+      function selectClef(clef) {
+        staff.innerHTML = global.MTT.notation.staffHTML({
+          clef: clef,
+          keySignature: task.notation.keySignature || null,
+          notes: task.notation.notes,
+        });
+        clefButtons.forEach(function (button) {
+          const selected = button.dataset.clef === clef;
+          button.classList.toggle("on", selected);
+          button.setAttribute("aria-pressed", String(selected));
+        });
+      }
+
+      clefs.forEach(function (clef) {
+        const button = document.createElement("button");
+        button.type = "button";
+        button.dataset.clef = clef;
+        button.textContent = clef.charAt(0).toUpperCase() + clef.slice(1);
+        button.addEventListener("click", function () { selectClef(clef); });
+        controls.appendChild(button);
+        clefButtons.push(button);
+      });
+      picker.appendChild(controls);
+      picker.appendChild(staff);
+      panel.appendChild(picker);
+      selectClef(clefs[0]);
+    }
+
+    function lockClefChoice(locked) {
+      clefButtons.forEach(function (button) { button.disabled = locked; });
+    }
+
+    // End the take and score whatever was captured. Called on trailing silence,
+    // or by the watchdog if the singer never stops (or never starts).
+    function finishAttempt() {
+      if (!take.end()) return;
+      startBtn.classList.remove("mic-singing");
+      startBtn.textContent = "🎤 Done";
+      statusEl.textContent = "";
+      showResult(SG().segment(readings, N, { hopMs: POLL_MS, minClarity: MIN_CLARITY }));
+    }
+
+    function noteLabel(midi) {
+      return global.MTT.music.midiToName(Math.round(midi), task.useFlats);
+    }
+
+    const tolerance = task.toleranceSemitones != null ? task.toleranceSemitones : SG().DEFAULT_TOLERANCE;
+
+    function compareHTML(label, detected, g, noTakeText) {
+      let html = `<div class="seq-compare">`;
+      html += `<div class="seq-row"><span class="seq-row-label">Expected</span>`;
+      targets.forEach(function (t, i) {
+        html += `<span class="seq-note exp">${t.name}</span>`;
+        if (i < targets.length - 1) html += `<span class="seq-arrow">→</span>`;
+      });
+      html += `</div><div class="seq-row"><span class="seq-row-label">${label}</span>`;
+      if (!detected) {
+        html += `<span class="muted" style="font-style:italic">${noTakeText}</span>`;
+      } else {
+        detected.forEach(function (note, i) {
+          const cls = g.perNote[i] ? g.perNote[i].pitch : "miss";
+          html += `<span class="seq-note ${cls}">${noteLabel(note.midi)}</span>`;
+          if (i < detected.length - 1) html += `<span class="seq-arrow">→</span>`;
+        });
+      }
+      html += `</div>`;
+      if (detected && g.rhythm) {
+        html += `<div class="seq-row seq-rhythm-row"><span class="seq-row-label">Rhythm</span>`;
+        g.perNote.forEach(function (p, i) {
+          const cell = TIMING_CELL[p.timing] || UNTIMED_CELL;
+          html += `<span class="seq-note ${cell.cls}">${cell.label}</span>`;
+          if (i < g.perNote.length - 1) html += `<span class="seq-arrow">→</span>`;
+        });
+        html += `</div>`;
+      }
+      return html + `</div>`;
+    }
+
+    // Playing the phrase on the piano is a practice step only: aural exams ask
+    // for it to be sung, so a piano take is shown but never scored.
+    const piano = pianoInput(ctx, C, keyboardRange(targets.map(function (t) { return t.midi; })));
+    let cancelPiano = null;
+    function pianoPracticeEl() {
+      const box = C.el(`<div class="piano-practice"></div>`);
+      box.appendChild(C.el(`<p class="muted piano-practice-note">Practice step: find the phrase on the piano, then sing it. Only singing is scored, as in the exam.</p>`));
+      const status = C.el(`<p class="mic-status" aria-live="polite" aria-atomic="true"></p>`);
+      const result = C.el(`<div class="mic-seq-result piano-practice-result"></div>`);
+      result.hidden = true;
+      const label = hasAutoPlay ? "🎹 Hear & find it on the piano" : "🎹 Play it on the piano";
+      const btn = take.pianoButton = C.button(label, async function () {
+        if (cancelPiano) cancelPiano();
+        btn.disabled = true;
+        result.hidden = true;
+        if (hasAutoPlay) {
+          if (!(await soundReady(ctx, status))) { btn.disabled = false; return; }
+          status.textContent = "Listen carefully…";
+          try { q.audio(); } catch { /* ignore */ }
+        }
+        cancelPiano = capturePiano(piano.source(), {
+          delayMs: hasAutoPlay ? task.autoPlayAndRespondMs : 0,
+          quietMs: PIANO_QUIET_MS,
+          maxMs: MAX_LISTEN_MS,
+          onStart: function () { status.textContent = "Play the phrase, then stop."; },
+          onNote: function (e, n) { status.textContent = `${n} of ${N} notes…`; },
+          onDone: function (take) {
+            cancelPiano = null;
+            btn.disabled = false;
+            status.textContent = "";
+            const played = take.notes.length ? take.notes : null;
+            const g = SG().grade(played, {
+              midis: targets.map(function (t) { return t.midi; }),
+              durations: task.durations,
+              tolerance: 0,
+            }, { passFraction: PASS_FRACTION });
+            let html = compareHTML("You played", played, g, "No notes played.");
+            if (played) html += `<p class="seq-feedback">${g.feedback}</p>`;
+            html += `<p class="muted" style="font-size:.8em;margin:.3em 0 0">Practice only. Now sing it to score the question.</p>`;
+            result.innerHTML = html;
+            result.hidden = false;
+          },
+        });
+      }, { className: "ghost" });
+      box.appendChild(btn);
+      box.appendChild(piano.host);
+      box.appendChild(status);
+      box.appendChild(result);
+      return box;
+    }
+    panel.appendChild(pianoPracticeEl());
+
+    function teardown() {
+      take.teardown();
+      if (cancelPiano) cancelPiano();
+    }
+
+    function showResult(seg) {
+      const detected = seg.notes;
+      const g = SG().grade(detected, {
+        midis: targets.map(function (t) { return t.midi; }),
+        durations: task.durations,
+        tolerance: tolerance,
+      }, { passFraction: PASS_FRACTION });
+
+      const noTakeText = detected ? null : NO_TAKE_TEXT[seg.reason];
+      let html = compareHTML("You sang", detected, g, noTakeText);
+
+      // Plain-text score summary, reused both in the panel and (on a wrong
+      // result) in the question's reveal feedback.
+      const summaryParts = [];
+      if (detected) {
+        const n = g.pitch.total;
+        summaryParts.push(g.pitch.matched === n ? `All ${n} notes correct` : `${g.pitch.matched} of ${n} notes matched`);
+        if (g.intervals.total > 0) summaryParts.push(`${g.intervals.matched}/${g.intervals.total} intervals correct`);
+        if (g.rhythm) summaryParts.push(`${g.rhythm.matched}/${g.rhythm.total} note lengths in time`);
+        let cls = "bad";
+        if (g.pass) cls = "ok";
+        else if (g.combined > PARTIAL_SCORE_MIN) cls = "part";
+        html += `<p class="seq-score ${cls}">${summaryParts.join(" · ")}</p>`;
+        html += `<p class="seq-feedback">${g.feedback}</p>`;
+        const tolText = `within ${Math.round(tolerance * 100)} cents`;
+        const rhythmText = g.rhythm ? "; rhythm judged relative to your own tempo" : "";
+        html += `<p class="muted" style="font-size:.8em;margin:.3em 0 0">Pitch graded ${tolText}, in any octave${rhythmText}.</p>`;
+      }
+
+      resultEl.innerHTML = html;
+      resultEl.hidden = false;
+
+      // Graded credit: near-success earns the same "correct" the mastery model
+      // records for a perfect take, so a 4-of-5 attempt promotes rather than
+      // being punished like singing nothing.
+      const pass = g.pass;
+      let scoreDetail = null;
+      if (!pass) scoreDetail = detected ? summaryParts.join(", ") + ". " + g.feedback : noTakeText;
+      const actRow = retryRow();
+      actRow.appendChild(C.button("Score it", function () {
+        take.stop();
+        // Report the actual match result, not an automatic "correct" — the reveal
+        // step compares this against q.answer to grade the question. On a wrong
+        // result also pass the component scores so the reveal can explain
+        // *why* it was wrong instead of echoing the self-report sentinel answer.
+        onResult(pass ? q.answer : q.choices.find(function (c) { return c !== q.answer; }), scoreDetail, g.quality);
+      }, { className: pass ? "" : "ghost" }));
+      panel.appendChild(actRow);
+    }
+
+    function retryRow() {
+      const actRow = C.el(`<div class="seq-btn-row"></div>`);
+      actRow.appendChild(C.button("↺ Try again", function () {
+        resultEl.hidden = true;
+        actRow.remove();
+        readings = [];
+        hasSang = false;
+        take.finished = false;
+        silenceCount = 0;
+        listening = false;
+        startBtn.disabled = false;
+        lockClefChoice(false);
+        startBtn.textContent = hasAutoPlay ? "▶ Hear & respond" : "🎤 Sing again";
+        statusEl.textContent = hasAutoPlay ? "" : "Press start, then sing the full phrase.";
+      }));
+      return actRow;
+    }
+
+    function voidTake(reason) {
+      if (!take.end()) return;
+      startBtn.classList.remove("mic-singing");
+      startBtn.textContent = "🎤 Done";
+      statusEl.textContent = "";
+      resultEl.innerHTML = `<p class="seq-score bad">${BLEED_TEXT[reason]}</p>`;
+      resultEl.hidden = false;
+      panel.appendChild(retryRow());
+    }
+
+    if (!ai || !ai.isAvailable()) {
+      panel.appendChild(C.el(`<p class="muted" style="font-size:.9em">Microphone not available — use self-report below.</p>`));
+      view.appendChild(panel);
+      return teardown;
+    }
+
+    const startBtn = document.createElement("button");
+    startBtn.className = "btn mic-start-btn";
+    startBtn.type = "button";
+    startBtn.textContent = hasAutoPlay ? "▶ Hear & respond" : "🎤 Start singing";
+    statusEl.textContent = hasAutoPlay ? "" : "Press start, then sing the full phrase.";
+
+    // Detector callback: the meter always updates; readings are only collected
+    // once `listening` is true (i.e. after playback, when the mic is open).
+    function onPitch({ midi, cents, clarity }) {
+      if (take.finished) return;
+      meter.update({ midi, cents, clarity });
+      if (!listening) return;
+      readings.push({ midi: midi == null ? null : exactMidi(midi, cents), clarity: clarity || 0 });
+      const clear = midi != null && (clarity || 0) >= MIN_CLARITY;
+      if (clear) {
+        hasSang = true;
+        silenceCount = 0;
+        statusEl.textContent = "Singing…";
+      } else if (hasSang) {
+        silenceCount++;
+        const secLeft = Math.ceil((SILENCE_READINGS - silenceCount) * POLL_MS / 1000);
+        statusEl.textContent = secLeft > 0
+          ? `Pause detected — scoring in ${secLeft}s…`
+          : "Scoring…";
+        if (silenceCount >= SILENCE_READINGS) finishAttempt();
+      }
+    }
+
+    // Start the watchdog once the mic is actually open, so an unresponsive or
+    // silent session can't leave the stream running indefinitely.
+    function armWatchdog() {
+      if (take.maxTimer) clearTimeout(take.maxTimer);
+      take.maxTimer = setTimeout(finishAttempt, MAX_LISTEN_MS);
+    }
+
+    // Open the mic (getUserMedia). Returns true on success, false if denied.
+    function beginListening() {
+      return take.listen(function () { return ai.startPitchDetection(onPitch); }, function (err) {
+        startBtn.disabled = false;
+        lockClefChoice(false);
+        startBtn.textContent = hasAutoPlay ? "▶ Hear & respond" : "🎤 Start singing";
+        statusEl.textContent = micErrorMessage(err);
+      });
+    }
+
+    function startListening() {
+      listening = true;
+      take.stopBleedWatch = watchBleed(ctx, true, voidTake);
+      armWatchdog();
+    }
+
+    startBtn.addEventListener("click", async function () {
+      startBtn.disabled = true;
+      lockClefChoice(true);
+      take.lock(true);
+      if (cancelPiano) { cancelPiano(); cancelPiano = null; }
+      silence(ctx);
+      readings = [];
+      hasSang = false;
+      take.finished = false;
+      silenceCount = 0;
+      listening = false;
+
+      if (hasAutoPlay) {
+        if (!(await soundReady(ctx, statusEl))) { take.lock(false); return; }
+        // Phase 1: play the phrase with the mic CLOSED. On Android, getUserMedia
+        // switches the OS audio session to communication mode, which ducks/cuts
+        // any sound currently playing — even on a separate AudioContext — so the
+        // melody must finish sounding before the mic opens.
+        startBtn.textContent = "▶ Playing…";
+        statusEl.textContent = "Listen carefully…";
+        try { q.audio(); } catch { /* ignore */ }
+
+        // Phase 2: after playback completes, open the mic during the silence.
+        take.openTimer = global.setTimeout(async function () {
+          take.openTimer = null;
+          if (take.finished) return;
+          startBtn.textContent = "🎤 Opening mic…";
+          if (!(await beginListening())) return;
+          readings = [];
+          hasSang = false;
+          silenceCount = 0;
+          startListening();
+          startBtn.textContent = "🎤 Sing now!";
+          startBtn.classList.add("mic-singing");
+          statusEl.textContent = "Sing the phrase — stop when done.";
+        }, task.autoPlayAndRespondMs);
+      } else {
+        if (!(await beginListening())) return;
+        startListening();
+        statusEl.textContent = "Sing the whole phrase, then pause — it will score automatically.";
+      }
+    });
+
+    panel.appendChild(meter);
+    panel.appendChild(startBtn);
+    panel.appendChild(statusEl);
+    panel.appendChild(resultEl);
+    view.appendChild(panel);
+    return teardown;
+  }
+
+  const mode = global.MTT.ui.answerModes.register(global.MTT.ui.performedMode({
+    id: "sequence",
+    rank: 30,
+    claims: function (q) { return !!q.micTask; },
+    render: renderMicSequence,
+    passFraction: PASS_FRACTION,
+  }));
+
+  if (typeof module !== "undefined" && module.exports) module.exports = mode;
+})(typeof globalThis !== "undefined" ? globalThis : this);

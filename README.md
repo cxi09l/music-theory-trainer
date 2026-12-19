@@ -77,6 +77,9 @@ index.html ── loads, in order:
 ├── src/ui/lab-visuals.js  responsive diagrams for music-lab results     MTT.ui.labVisuals
 ├── src/ui/lab.js          shared four-stage lab + optional note          MTT.ui.lab
 ├── src/ui/router.js       view routing + focus/announce on change       MTT.ui.router
+├── src/ui/quiz/*.js       answer modes, one per file: choice, build,    MTT.ui.answerModes
+│                          sung phrase, multi-echo, pulse tap, clap;
+│                          plus shared piano capture and mic takes
 ├── src/ui/views/*.js      home, learn, quiz, explainer, playground      MTT.ui.views.*
 ├── src/ui/explainers/*.js one page per explainer id + registry          MTT.ui.explainers
 ├── src/ui/app/*.js        header, MIDI, theme, sync, save-warning       MTT.ui.controllers.*
@@ -87,7 +90,10 @@ index.html ── loads, in order:
 **Responsibilities are kept separate:** theory maths lives only in `music.js`, notation
 rendering only in `notation.js`, the audio engine only in `audio.js`, and the curriculum
 only in `content.js`. The quiz engine is content-agnostic - growing `content.js` grows
-the app with no changes elsewhere.
+the app with no changes elsewhere. The practice loop (`ui/views/quiz.js`) is likewise
+agnostic about how a question is answered: it asks the answer-mode registry
+(`ui/quiz/answer-modes.js`) which mode handles the question, and that mode renders the
+answer controls and supplies the mode-specific feedback wording.
 
 Critical data shapes (`SpelledNote`, `Interval`, `KeySig`, `Question`, `Card`) are
 documented as JSDoc typedefs in their modules.
