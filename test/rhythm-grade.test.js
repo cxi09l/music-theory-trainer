@@ -1,7 +1,7 @@
 import { describe, it, expect } from "vitest";
 
 const { rhythmGrade } = globalThis.MTT;
-const { detectOnsets, gradeClap, gradeTaps, scoreAccents, toIOIs } = rhythmGrade;
+const { detectOnsets, gradeClap, gradeTaps, scoreAccents, strongByVelocity, toIOIs } = rhythmGrade;
 
 // Build a synthetic energy envelope: a flat noise floor with sharp triangular
 // spikes at the given onset times (ms), spaced hopMs apart.
@@ -48,6 +48,13 @@ describe("detectOnsets", () => {
   it("returns nothing for pure silence", () => {
     const frames = new Array(120).fill(0.003);
     expect(detectOnsets(frames, { hopMs: 16 })).toEqual([]);
+  });
+
+  it("keeps unaccented claps a tenth as loud as the accented downbeats", () => {
+    const accented = envelopeWithOnsets([100, 900], { peak: 1.0, durationMs: 1800 });
+    const soft = envelopeWithOnsets([300, 500, 700, 1100, 1300, 1500], { peak: 0.1, durationMs: 1800 });
+    const frames = accented.frames.map((v, i) => Math.max(v, soft.frames[i]));
+    expect(detectOnsets(frames, { hopMs: 16 })).toHaveLength(8);
   });
 
   it("empty input yields empty output", () => {
@@ -196,5 +203,28 @@ describe("gradeTaps", () => {
     const r = gradeTaps({ taps, accents, targetBeatMs: 600, beatsPerBar: 2 });
     expect(r.accent).toBe(0);
     expect(r.pass).toBe(false);
+  });
+});
+
+describe("strongByVelocity", () => {
+  it("marks the harder taps strong", () => {
+    expect(strongByVelocity([80, 50, 52, 49, 78, 51, 53, 50])).toEqual([true, false, false, false, true, false, false, false]);
+  });
+
+  it("is not thrown by one ghost tap far below the rest", () => {
+    const v = [80, 50, 52, 8, 78, 51, 53, 50, 82, 49, 52, 51];
+    expect(strongByVelocity(v)).toEqual(v.map((x) => x > 70));
+  });
+
+  it("splits an even strong-weak alternation", () => {
+    expect(strongByVelocity([84, 30, 80, 28, 82, 31])).toEqual([true, false, true, false, true, false]);
+  });
+
+  it("finds no strong taps in an even touch", () => {
+    expect(strongByVelocity([60, 64, 58, 66, 61, 63, 59, 65])).toEqual(Array(8).fill(false));
+  });
+
+  it("leaves taps without a velocity unmarked", () => {
+    expect(strongByVelocity([null, 80, 50, null, 50, 52])).toEqual([false, true, false, false, false, false]);
   });
 });

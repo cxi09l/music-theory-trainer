@@ -1308,6 +1308,96 @@ describe("DOM - slower replay for singing/memory tasks (issue #54)", () => {
   });
 });
 
+describe("DOM - slower replay of multi-phase stimuli", () => {
+  afterEach(() => { vi.useRealTimers(); });
+
+  it("stretches a later phase's delay and its own timing", async () => {
+    const audio = globalThis.MTT.audio;
+    const realSequence = audio.sequence;
+    const calls = [];
+    audio.sequence = (...args) => { calls.push({ at: Date.now(), step: args[1] }); };
+    const baseTopic = instance.ctx.content.auralGrades.flatMap((ag) => ag.topics)[0];
+    const topic = Object.assign({}, baseTopic, {
+      questions: () => testQuestion({
+        prompt: "Listen and sing it back",
+        choices: ["I sang it correctly", "I did not"],
+        answer: "I sang it correctly",
+        audio: () => {
+          audio.sequence([60, 62], 0.4, 0.4);
+          audio.after(() => audio.sequence([64, 65], 0.4, 0.4), 1000);
+        },
+        micTask: { type: "pitch", targetMidi: 60, targetName: "C4" },
+      }, "test.mic-replay-phases"),
+    });
+    vi.useFakeTimers();
+    try {
+      instance.router.navigate("quiz", { single: topic });
+      audio.cancel();
+      calls.length = 0;
+      const t0 = Date.now();
+      [...document.querySelectorAll(".audio-btn")].find((b) => /Replay slower/.test(b.textContent)).click();
+      await vi.advanceTimersByTimeAsync(1400);
+      expect(calls).toHaveLength(1);
+      await vi.advanceTimersByTimeAsync(200);
+      expect(calls).toHaveLength(2);
+      expect(calls[1].at - t0).toBe(1500);
+      expect(calls[1].step).toBeCloseTo(0.6);
+    } finally {
+      audio.sequence = realSequence;
+    }
+  });
+});
+
+describe("DOM - clap-back on the microphone", () => {
+  afterEach(() => { vi.useRealTimers(); });
+
+  function clapQuestion(targetIOIs) {
+    const topic = auralTopicById("g4-aural-time");
+    const base = topic.questions.forObjective("aural-rhythm.clap-metre.perform.g4", globalThis.MTT.rng.create("clap-mic"));
+    const q = Object.assign({}, base, { micTask: Object.assign({}, base.micTask, { targetIOIs, autoPlayAndRespondMs: 1000 }) });
+    return Object.assign({}, topic, { questions: () => q });
+  }
+
+  function withFakeMic(fn) {
+    const ai = globalThis.MTT.audioInput;
+    const real = { isAvailable: ai.isAvailable, start: ai.startOnsetDetection };
+    const mic = { onFrame: null, opened: 0, stopped: 0 };
+    ai.isAvailable = () => true;
+    ai.startOnsetDetection = async (cb) => { mic.opened++; mic.onFrame = cb; return () => { mic.stopped++; }; };
+    return Promise.resolve(fn(mic)).finally(() => {
+      ai.isAvailable = real.isAvailable;
+      ai.startOnsetDetection = real.start;
+    });
+  }
+
+  it("waits out a minim inside the pattern instead of ending the take", () => withFakeMic(async (mic) => {
+    const gaps = [500, 1000, 500];
+    instance.router.navigate("quiz", { single: clapQuestion(gaps) });
+    vi.useFakeTimers();
+    document.querySelector(".mic-clap-panel .mic-start-btn").click();
+    await vi.advanceTimersByTimeAsync(1010);
+    expect(mic.onFrame).toBeTruthy();
+
+    const clapAt = [0, 500, 1500, 2000].map((ms) => 200 + ms);
+    for (let t = 0; t <= 4000; t += 16) {
+      const clap = clapAt.some((c) => t >= c && t < c + 32);
+      mic.onFrame({ t, energy: clap ? 0.3 : 0.001 });
+    }
+    vi.useRealTimers();
+    expect(document.querySelector(".mic-clap-panel .seq-score").textContent).toBe("Rhythm matched.");
+  }));
+
+  it("never opens the mic once the question has been left during playback", () => withFakeMic(async (mic) => {
+    instance.router.navigate("quiz", { single: clapQuestion([500, 500]) });
+    vi.useFakeTimers();
+    document.querySelector(".mic-clap-panel .mic-start-btn").click();
+    await vi.advanceTimersByTimeAsync(100);
+    instance.router.navigate("home");
+    await vi.advanceTimersByTimeAsync(2000);
+    expect(mic.opened).toBe(0);
+  }));
+});
+
 describe("DOM - 'session saved' cue on leaving a live quiz (issue #54)", () => {
   it("shows a saved cue when navigating away mid-session", () => {
     instance.router.navigate("quiz");

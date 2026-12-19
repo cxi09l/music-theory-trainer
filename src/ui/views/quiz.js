@@ -80,11 +80,20 @@
   };
 
   // Run `fn` with every engine's timing methods temporarily scaled by `factor`,
-  // then restore the originals - even if fn throws.
+  // then restore the originals - even if fn throws. A phase scheduled with
+  // after() fires once the originals are back, so its delay is stretched and the
+  // phase itself re-enters stretched mode when it runs.
   function withStretchedAudio(factor, fn) {
     const engines = [global.MTT && global.MTT.audio, global.MTT && global.MTT.audioPiano].filter(Boolean);
     const restores = [];
     engines.forEach(function (engine) {
+      if (typeof engine.after === "function") {
+        const origAfter = engine.after;
+        engine.after = function (phase, ms) {
+          return origAfter.call(engine, function () { withStretchedAudio(factor, phase); }, ms * factor);
+        };
+        restores.push(function () { engine.after = origAfter; });
+      }
       Object.keys(TIMING_ARG_INDICES).forEach(function (name) {
         const orig = engine[name];
         if (typeof orig !== "function") return;
@@ -218,6 +227,7 @@
     const PIANO_QUIET_MS = 2000;
 
     let stopDetector = null;
+    let openTimer = null;
     let maxTimer = null; // auto-stop watchdog
     let listening = false; // gated: ignore readings during playback
     let hasSang = false;
@@ -271,6 +281,7 @@
     }
 
     function stopMic() {
+      if (openTimer) { clearTimeout(openTimer); openTimer = null; }
       if (maxTimer) { clearTimeout(maxTimer); maxTimer = null; }
       if (stopDetector) { try { stopDetector(); } catch { /* ok */ } stopDetector = null; }
     }
@@ -377,6 +388,7 @@
     panel.appendChild(pianoPracticeEl());
 
     function teardown() {
+      finished = true;
       stopMic();
       if (cancelPiano) cancelPiano();
     }
@@ -488,7 +500,9 @@
     // Open the mic (getUserMedia). Returns true on success, false if denied.
     async function beginListening() {
       try {
-        stopDetector = await ai.startPitchDetection(onPitch);
+        const stopTake = await ai.startPitchDetection(onPitch);
+        if (finished) { stopTake(); return false; }
+        stopDetector = stopTake;
         return true;
       } catch (err) {
         startBtn.disabled = false;
@@ -519,7 +533,8 @@
         try { q.audio(); } catch { /* ignore */ }
 
         // Phase 2: after playback completes, open the mic during the silence.
-        setTimeout(async function () {
+        openTimer = global.setTimeout(async function () {
+          openTimer = null;
           if (finished) return;
           startBtn.textContent = "🎤 Opening mic…";
           if (!(await beginListening())) return;
@@ -786,8 +801,17 @@
     startBtn.textContent = "▶ Play pulse & tap along";
 
     const tapRow = C.el(`<div class="pulse-tap-row" style="display:flex;gap:10px;flex-wrap:wrap;margin:10px 0"></div>`);
-    const beatBtn = C.button("● Tap (Space)", function () { registerTap(false); });
-    const accentBtn = C.button("◆ Strong beat (A)", function () { registerTap(true); }, { className: "ghost" });
+    const beatBtn = tapButton("● Tap (Space)", false);
+    const accentBtn = tapButton("◆ Strong beat (A)", true, "ghost");
+
+    // Timed from the touch, not the lift: a click fires on release, which adds
+    // contact time and makes longer-held accents land late. Keyboard activation
+    // arrives as a detail-0 click, so it is handled there.
+    function tapButton(label, isAccent, className) {
+      const btn = C.button(label, function (e) { if (e.detail === 0) registerTap(isAccent); }, { className: className });
+      btn.addEventListener("pointerdown", function (e) { if (!e.button) registerTap(isAccent); });
+      return btn;
+    }
     beatBtn.disabled = true;
     accentBtn.disabled = true;
     tapRow.appendChild(beatBtn);
@@ -899,19 +923,11 @@
     return stop;
   }
 
-  // A piano tap is a strong beat when it is played harder than the midpoint of
-  // the take's velocity range, provided the range shows a real difference in
-  // touch. Taps from the buttons or keyboard keep their explicit marking.
-  const ACCENT_VELOCITY_SPREAD = 15;
+  // Piano taps take their strong-beat marking from touch; taps from the
+  // buttons or keyboard keep their explicit marking.
   function accentsWithTouch(accents, velocities) {
-    const played = velocities.filter(function (v) { return v != null; });
-    if (!played.length) return accents;
-    const lo = Math.min.apply(null, played), hi = Math.max.apply(null, played);
-    const varied = hi - lo >= ACCENT_VELOCITY_SPREAD;
-    return accents.map(function (a, i) {
-      if (velocities[i] == null) return a;
-      return varied && velocities[i] >= (lo + hi) / 2;
-    });
+    const strong = global.MTT.rhythmGrade.strongByVelocity(velocities);
+    return accents.map(function (a, i) { return velocities[i] == null ? a : strong[i]; });
   }
 
   // Clap-back variant (type "clap"): play a target rhythm, then open the mic and
@@ -929,8 +945,12 @@
 
     const SILENCE_MS = 900;       // trailing silence that ends the take
     const MAX_LISTEN_MS = 12000;  // hard cap so an open mic can't stay live forever
+    // A held note inside the pattern is silent for its whole length, so the
+    // take must wait longer than the longest gap before calling it finished.
+    const quietMs = Math.max(SILENCE_MS, Math.max.apply(null, task.targetIOIs.concat([0])) * 1.5);
 
     let stopDetector = null;
+    let openTimer = null;
     let maxTimer = null;
     let finished = false;
     let listening = false;
@@ -950,12 +970,14 @@
     let startBtn = null;
 
     function stopMic() {
+      if (openTimer) { clearTimeout(openTimer); openTimer = null; }
       if (maxTimer) { clearTimeout(maxTimer); maxTimer = null; }
       if (stopDetector) { try { stopDetector(); } catch { /* ok */ } stopDetector = null; }
       listening = false;
     }
 
     function teardown() {
+      finished = true;
       stopMic();
       if (cancelPiano) { cancelPiano(); cancelPiano = null; }
     }
@@ -963,7 +985,6 @@
     // Tapping the rhythm on a piano key exercises the same skill as clapping it,
     // so a piano take is graded and scored like a clapped one.
     function pianoTapBtn() {
-      const longestGap = Math.max.apply(null, task.targetIOIs.concat([0]));
       const btn = C.button("🎹 Hear & tap it on the piano", async function () {
         if (cancelPiano) cancelPiano();
         btn.disabled = true;
@@ -974,7 +995,7 @@
         try { q.audio(); } catch { /* ignore */ }
         cancelPiano = capturePiano(piano.source(), {
           delayMs: task.autoPlayAndRespondMs || 1500,
-          quietMs: Math.max(SILENCE_MS, longestGap * 1.5),
+          quietMs: quietMs,
           maxMs: MAX_LISTEN_MS,
           onStart: function () { statusEl.textContent = "Tap the rhythm on any key, then stop."; },
           onNote: function () { statusEl.textContent = "Tapping…"; },
@@ -1010,10 +1031,13 @@
       if (!listening || finished) return;
       frames.push(f.energy);
       if (f.energy > maxEnergy) maxEnergy = f.energy;
-      const loud = f.energy >= Math.max(0.02, maxEnergy * 0.3);
-      pulseDot.classList.toggle("clap-pulse-hit", loud);
-      if (loud) { hasClapped = true; lastLoudT = f.t; statusEl.textContent = "Clapping…"; }
-      else if (hasClapped && f.t - lastLoudT >= SILENCE_MS) { finishAttempt(); }
+      const loud = f.energy >= Math.max(0.02, maxEnergy * 0.1);
+      if (loud !== pulseDot.classList.contains("clap-pulse-hit")) pulseDot.classList.toggle("clap-pulse-hit", loud);
+      if (loud) {
+        if (!hasClapped) statusEl.textContent = "Clapping…";
+        hasClapped = true;
+        lastLoudT = f.t;
+      } else if (hasClapped && f.t - lastLoudT >= quietMs) { finishAttempt(); }
     }
 
     function finishAttempt() {
@@ -1031,7 +1055,9 @@
 
     async function beginListening() {
       try {
-        stopDetector = await ai.startOnsetDetection(onFrame);
+        const stopTake = await ai.startOnsetDetection(onFrame);
+        if (finished) { stopTake(); return false; }
+        stopDetector = stopTake;
         return true;
       } catch (err) {
         startBtn.disabled = false;
@@ -1054,7 +1080,8 @@
 
       // Open the mic only after playback ends: on Android getUserMedia ducks any
       // sound currently playing, even on a separate context.
-      global.setTimeout(async function () {
+      openTimer = global.setTimeout(async function () {
+        openTimer = null;
         if (finished) return;
         startBtn.textContent = "🎤 Opening mic…";
         if (!(await beginListening())) return;
