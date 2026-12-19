@@ -177,7 +177,7 @@
     return O.mix(generators, select);
   }
 
-  function keyUsesFlats(melody) {
+  function melodyUsesFlats(melody) {
     return global.MTT.music.keyUsesFlats(melody.key, melody.mode);
   }
 
@@ -468,7 +468,7 @@
       // Each melody is generated from the shared RNG so the sequence is
       // deterministic for the same seed.
       const m = auralGen().generateMelody(rng, MELODY_SPECS[specKey]);
-      const useFlats = keyUsesFlats(m);
+      const useFlats = melodyUsesFlats(m);
       const spelled = spellMelody(m);
       // Capture m by value in the IIFE so each audioFn closes over its own notes.
       phrases.push((function (notes, durations, uf) {
@@ -607,7 +607,8 @@
   function g3TonalityQuestion(rng) {
     const isMajor = rng.bool();
     const root = MIDI.C4;
-    const scale = global.MTT.music.scaleOffsets(isMajor ? "major" : "naturalMinor").slice(0, 5).map((s) => root + s);
+    const steps = global.MTT.music.scaleOffsets(isMajor ? "major" : "naturalMinor");
+    const scale = steps.slice(0, 5).map((s) => root + s);
     const ans = isMajor ? "Major" : "Minor";
     return {
       prompt: `Listen to this short passage. Is it in a <strong>major</strong> or <strong>minor</strong> key?`,
@@ -635,7 +636,7 @@
     const gapMs = 900;
     // The mic opens after BOTH playings finish.
     const autoPlayAndRespondMs = Math.round(onePlayMs + gapMs + onePlayMs + 350);
-    const useFlats = keyUsesFlats(m);
+    const useFlats = melodyUsesFlats(m);
     const spelled = spellMelody(m);
     return {
       prompt: `Listen to this ${MODE_LABEL[m.mode]}-key melody, played <strong>twice</strong>. Then <strong>sing it back from memory</strong> - there is no score to read.`,
@@ -664,7 +665,7 @@
   // Only tonic is played (for pitch reference). Student reads and sings in sequence.
   function g4SightSingQuestion(rng) {
     const m = auralGen().generateMelody(rng, MELODY_SPECS.g4SightSing);
-    const useFlats = keyUsesFlats(m);
+    const useFlats = melodyUsesFlats(m);
     const spelled = spellMelody(m);
     return {
       prompt: `Listen to the tonic of <b>${m.key} major</b>, then <strong>sing each note</strong> shown in order. Start when you\'re ready.${sequenceStaff(spelled)}`,
@@ -767,7 +768,7 @@
   // dominant-to-tonic 4th.
   function g5SightSingQuestion(rng) {
     const m = auralGen().generateMelody(rng, MELODY_SPECS.g5SightSing);
-    const useFlats = keyUsesFlats(m);
+    const useFlats = melodyUsesFlats(m);
     const spelled = spellMelody(m);
     return {
       prompt: `Listen to the tonic of <b>${m.key} major</b>, then <strong>sing each note</strong> shown in order. Take a moment to look before starting.${sequenceStaff(spelled)}`,
@@ -1112,7 +1113,7 @@
     const bottom = auralGen().generateCompanion(rng, m, { direction: "below" });
     const target = voice === "top" ? m.notes : bottom;
     const which = voice === "top" ? "upper" : "lower";
-    const useFlats = keyUsesFlats(m);
+    const useFlats = melodyUsesFlats(m);
     return {
       prompt: `Listen to this two-part phrase, then sing back <strong>just the ${which} line</strong>. Your line stays hidden until afterwards - isolate it by ear.`,
       audio: playParts([m.notes, bottom], m.durations),
@@ -1135,7 +1136,7 @@
     const m = auralGen().generateMelody(rng, MULTI_PART_SPEC);
     const mid = auralGen().generateCompanion(rng, m, { direction: "below" });
     const bottom = auralGen().generateCompanion(rng, { notes: mid, key: m.key, mode: m.mode }, { direction: "below" });
-    const useFlats = keyUsesFlats(m);
+    const useFlats = melodyUsesFlats(m);
     return {
       prompt: `Listen to this three-part phrase, then sing back <strong>just the lowest line</strong>. It stays hidden until afterwards - track it by ear.`,
       audio: playParts([m.notes, mid, bottom], m.durations),
@@ -1196,7 +1197,7 @@
     const tonicDurSec = 1.2;
     const accompDelayMs = tonicDurSec * 1000 + 100;
     const notation = sightSingNotation(m);
-    const useFlats = notation.keySignature.type === "flat" && notation.keySignature.count !== 0;
+    const useFlats = melodyUsesFlats(m);
     const keyLabel = keyModeLabel(m);
     return {
       prompt: `Choose treble or bass clef. Listen to the tonic of <b>${keyLabel}</b>, then <strong>sing each note</strong> shown while the accompaniment plays underneath.`,
@@ -1285,7 +1286,7 @@
     const tonicDurSec = 1.2;
     const accompDelayMs = tonicDurSec * 1000 + 100;
     const notation = sightSingNotation(m);
-    const useFlats = notation.keySignature.type === "flat" && notation.keySignature.count !== 0;
+    const useFlats = melodyUsesFlats(m);
     const keyLabel = keyModeLabel(m);
     return {
       prompt: `Choose treble or bass clef. Listen to the tonic of <b>${keyLabel}</b>, then <strong>sing the upper part</strong> shown while the lower part plays underneath.`,
@@ -1363,7 +1364,7 @@
     const tonicDurSec = 1.2;
     const accompDelayMs = tonicDurSec * 1000 + 100;
     const notation = sightSingNotation(lower);
-    const useFlats = notation.keySignature.type === "flat" && notation.keySignature.count !== 0;
+    const useFlats = melodyUsesFlats(lower);
     const keyLabel = keyModeLabel(lower);
     return {
       prompt: `Choose treble or bass clef. Listen to the tonic of <b>${keyLabel}</b>, then <strong>sing the lower part</strong> shown while the upper part plays above.`,

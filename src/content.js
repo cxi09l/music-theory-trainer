@@ -1221,7 +1221,7 @@
     [6, "minor"], [6, "major"], [7, "minor"], [7, "major"], [8, "perfect"],
   ];
   function intervalQualityQuestion(rng) {
-    const root = M.parseSpelled(pick(rng, ["C", "D", "E", "F", "G", "A", "B"]), 4);
+    const root = M.parseSpelled(pick(rng, M.LETTERS), 4);
     const [num, qual] = pick(rng, G5_INTERVALS);
     const top = M.transpose(root, num, qual);
     const iv = M.interval(root, top);
@@ -2746,7 +2746,7 @@
           why: "Same number, different size: a 3rd can be major or minor. The labels 'perfect' and 'imperfect' preserve medieval classifications of consonance and cadential stability. Simple ratios help explain sensory properties of some ideal tones, while musical function and feeling also depend on style, timbre, context and learned convention.",
           what: "<p>2nds, 3rds, 6ths and 7ths are major or minor; unisons, 4ths, 5ths and octaves are perfect. One semitone outside gives augmented or diminished.</p>",
           questions: QM([
-            Q("intervals.quality.construct.g3", "Construct intervals by quality", "intervals", "construct", 3, (rng) => buildIntervalAboveQuestion(rng, ["C", "D", "E", "F", "G", "A", "B"])),
+            Q("intervals.quality.construct.g3", "Construct intervals by quality", "intervals", "construct", 3, (rng) => buildIntervalAboveQuestion(rng, M.LETTERS)),
             Q("intervals.quality.identify.g3", "Identify interval number and quality", "intervals", "calculate", 3, intervalQuestion),
           ], (rng) => rng.bool(0.3) ? 0 : 1),
         },
@@ -2781,7 +2781,7 @@
           why: "An interval's <i>number</i> (count the letter names) and its <i>quality</i> (the exact semitone span) are two separate facts. That's why C-E and C-Eb are both 'thirds' yet sound different: same number, different quality.",
           what: "<p>Count letter names inclusively for the number (C up to E = C,D,E = a 3rd). Then size it: major/minor for 2nds 3rds 6ths 7ths, perfect for unison 4th 5th octave, with augmented/diminished one semitone outside.</p>",
           questions: QM([
-            Q("intervals.quality.construct.g4", "Construct Grade 4 intervals", "intervals", "construct", 4, (rng) => buildIntervalAboveQuestion(rng, ["C", "D", "E", "F", "G", "A", "B"])),
+            Q("intervals.quality.construct.g4", "Construct Grade 4 intervals", "intervals", "construct", 4, (rng) => buildIntervalAboveQuestion(rng, M.LETTERS)),
             Q("intervals.quality.identify.g4", "Identify Grade 4 intervals", "intervals", "calculate", 4, intervalQuestion),
           ], (rng) => rng.bool(0.3) ? 0 : 1),
         },

@@ -121,9 +121,8 @@
   }
 
   // ASCII-spelled note or key names inside prose ("Bb major", "C#4"). The
-  // leading group skips hex colours and entities; the lookahead skips words.
-  // It captures the preceding character rather than using a lookbehind, which
-  // Safari only parses from 16.4.
+  // leading group skips hex colours and entities (a lookbehind would need
+  // Safari 16.4); the lookahead skips words.
   const ASCII_NOTE = /(^|[^A-Za-z0-9#&])([A-G](?:bb?|##?))(?![A-Za-z])/g;
 
   // HTML tags and their attributes are left untouched.
@@ -175,11 +174,11 @@
     return { count, accidentals: letters, type: count >= 0 ? "sharp" : "flat" };
   }
 
-  // The accidental a key signature gives a letter: 1, -1 or 0.
   function keyUsesFlats(tonic, mode) {
     return keySignature(tonic, mode).type === "flat";
   }
 
+  // The accidental a key signature gives a letter: 1, -1 or 0.
   function keyAccidental(sig, letter) {
     if (!sig || !sig.accidentals || sig.accidentals.indexOf(letter) === -1) return 0;
     return sig.type === "sharp" ? 1 : -1;

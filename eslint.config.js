@@ -41,13 +41,15 @@ export default [
       globals: globals.serviceworker,
     },
   },
-  // Browser floor: Safari / iPadOS 15. That is ES2021 plus everything up to it
-  // except regex lookbehind, which Safari only parses from 16.4.
-  { ...esX.configs["flat/restrict-to-es2021"], files: SHIPPED },
+  // Shipped code runs untranspiled on Safari/iPadOS 15: ES2021 minus regex
+  // lookbehind (Safari 16.4+).
   {
+    ...esX.configs["flat/restrict-to-es2021"],
     files: SHIPPED,
-    plugins: { "es-x": esX },
-    rules: { "es-x/no-regexp-lookbehind-assertions": "error" },
+    rules: {
+      ...esX.configs["flat/restrict-to-es2021"].rules,
+      "es-x/no-regexp-lookbehind-assertions": "error",
+    },
   },
   {
     files: ["test/**/*.js", "scripts/**/*.mjs", "*.config.js"],
