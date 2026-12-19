@@ -47,7 +47,6 @@ describe("pitch build drills", () => {
     ask(id).forEach((q) => {
       expect(validate.validateQuestion(q).errors).toEqual([]);
       const bt = q.buildTask;
-      expect(bt.liveValidate).toBe(false);
       expect(SC.check(bt.check, startModel(bt)).correct, "starts solved").toBe(false);
       expect(SC.check(bt.check, solved(bt)).correct, q.prompt).toBe(true);
       const notes = bt.check.check === "signature" ? bt.check.target : solved(bt).events.flatMap((e) => e.notes);

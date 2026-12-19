@@ -93,6 +93,16 @@ describe("DOM - build-task quiz questions (issue #21)", () => {
     expect(main.querySelector(".reveal").classList.contains("good")).toBe(true);
   });
 
+  it("marks notes right or wrong only once the answer is checked", () => {
+    const main = renderBuild(instance, Object.assign({ columns: [[note("C", 0, 4)]], target: [note("E", 0, 4)] }, base));
+    const marked = () => main.querySelectorAll(".note-slot.ok, .note-slot.error, .validity-mark").length;
+    main.querySelector(".note-slot").dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowUp", bubbles: true }));
+    expect(marked()).toBe(0);
+    checkBtn(main).click();
+    expect(main.querySelector(".note-slot.error")).toBeTruthy();
+    expect(main.querySelector(".validity-mark")).toBeTruthy();
+  });
+
   it("disables Check answer and the piano toggle once answered", () => {
     const main = renderBuild(instance, Object.assign({ columns: [[note("C", 0, 4)]], target: [note("G", 0, 4)] }, base));
     checkBtn(main).click();
@@ -151,12 +161,26 @@ describe("DOM - build tasks answered on a piano", () => {
     checkBtn(main).click();
     expect(main.querySelector(".reveal").classList.contains("good")).toBe(true);
   });
+
+  it("keeps a single-note answer to one note however many keys are tapped", async () => {
+    const q = globalThis.MTT.content.helpers.buildIntervalAboveQuestion(globalThis.MTT.rng.create("piano-one"), 3);
+    const main = renderBuild(instance, q.buildTask);
+    [...main.querySelectorAll("button")].find((b) => /Show piano/.test(b.textContent)).click();
+    await Promise.resolve();
+    const kb = main.querySelector(".build-piano .kb");
+    [72, 74, 76].forEach((m) => {
+      const k = kb.querySelector(`.kb-key[data-midi="${m}"]`);
+      k.dispatchEvent(new MouseEvent("pointerdown", { bubbles: true, button: 0 }));
+      k.dispatchEvent(new MouseEvent("pointerup", { bubbles: true, button: 0 }));
+    });
+    expect(main.querySelectorAll(".note-slot").length).toBe(2);
+  });
 });
 
 describe("DOM - rhythm build tasks", () => {
   const C4 = note("C", 0, 4);
   const task = {
-    clef: "treble", timeSignature: "2/4", editableCols: [], allowAccidentals: false, liveValidate: false,
+    clef: "treble", timeSignature: "2/4", editableCols: [], allowAccidentals: false,
     columns: [[C4], [C4], [C4], [C4]], rhythm: [{ duration: "q" }, { duration: "q" }, { duration: "h" }, { duration: "h" }],
     barlines: [], beams: [], tuplets: [], tools: ["barline"], check: { check: "barlines" }, answerText: "bar lines", piano: false,
   };
@@ -194,7 +218,7 @@ describe("DOM - pitch build tasks", () => {
   it("grades a written key signature sign by sign", () => {
     const target = N.keySignatureNotes(M.keySignature("D", "major"), "treble");
     const task = {
-      clef: "treble", columns: [], editableCols: [], tools: ["keysig"], liveValidate: false,
+      clef: "treble", columns: [], editableCols: [], tools: ["keysig"],
       check: { check: "signature", target, label: "D major" }, answerText: "2 sharps: F♯, C♯",
     };
     const main = renderBuild(instance, task);
@@ -209,7 +233,7 @@ describe("DOM - pitch build tasks", () => {
   it("accepts the signature at its standard places", () => {
     const target = N.keySignatureNotes(M.keySignature("F", "major"), "bass");
     const task = {
-      clef: "bass", columns: [], editableCols: [], tools: ["keysig"], liveValidate: false,
+      clef: "bass", columns: [], editableCols: [], tools: ["keysig"],
       check: { check: "signature", target, label: "F major" }, answerText: "1 flat: B♭",
     };
     const main = renderBuild(instance, task);

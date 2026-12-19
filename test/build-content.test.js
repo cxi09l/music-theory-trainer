@@ -54,6 +54,10 @@ describe("content - build-task generators", () => {
           }
         });
 
+        // Only a chord column takes extra notes, from a click or a piano.
+        const chord = bt.editableCols.some((c) => bt.columns[c].length > 1);
+        expect(bt.resizable).toBe(chord);
+
         // The target grades itself as correct under its own policy.
         expect(SE.grade(bt.target, bt.target, opts)).toBe(true);
       }

@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+- Building notes on the staff (a note an interval above another, say) no
+  longer colours each note right or wrong as it moves, which gave the answer
+  away before it was checked. The notes are marked when Check answer is
+  pressed.
+- Questions that ask for one note (a note an interval above another, the
+  raised 7th of harmonic minor, a natural sign) keep it to one note: playing
+  several piano keys, or clicking the staff, moves that note rather than
+  stacking more on top. Chord questions still take a note per key.
+
 - At Grades 4 and 5, extract sets can offer short notated bars as answer
   choices, as the music-in-context questions on the written paper do. New
   parts ask which bar sounds exactly the same as a bar of the extract
