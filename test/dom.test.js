@@ -930,12 +930,12 @@ describe("DOM - Grades 6-8 sight-singing clef choice", () => {
       const treble = buttons.find((button) => button.dataset.clef === "treble");
       const bass = buttons.find((button) => button.dataset.clef === "bass");
       expect(treble.getAttribute("aria-pressed")).toBe("true");
-      const trebleLabel = picker.querySelector("svg.staff").getAttribute("aria-label");
+      const trebleLabel = picker.querySelector(".staff").getAttribute("aria-label");
 
       bass.click();
       expect(bass.getAttribute("aria-pressed")).toBe("true");
       expect(treble.getAttribute("aria-pressed")).toBe("false");
-      const bassLabel = picker.querySelector("svg.staff").getAttribute("aria-label");
+      const bassLabel = picker.querySelector(".staff").getAttribute("aria-label");
 
       expect(trebleLabel).toMatch(/^Treble clef/);
       expect(bassLabel).toMatch(/^Bass clef/);

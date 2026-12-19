@@ -44,6 +44,22 @@ src("core/state.js");
 
 // UI modules are loaded only when a DOM is present (jsdom test files).
 if (typeof document !== "undefined") {
+  // jsdom has no canvas, so VexFlow gets fixed text metrics: SVG structure can
+  // be asserted, layout cannot.
+  const VexFlow = src("vendor/vexflow-bravura.js");
+  VexFlow.Element.setTextMeasurementCanvas({
+    getContext: () => ({
+      font: "",
+      measureText: (t) => ({
+        width: 8 * String(t).length,
+        actualBoundingBoxAscent: 10, actualBoundingBoxDescent: 2,
+        fontBoundingBoxAscent: 10, fontBoundingBoxDescent: 2,
+      }),
+    }),
+  });
+  globalThis.VexFlow = VexFlow;
+  await globalThis.MTT.notation.load();
+
   src("ui/icons.js");
   src("ui/components.js");
   src("ui/curriculum-dashboard.js");

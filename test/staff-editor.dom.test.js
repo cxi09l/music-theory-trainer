@@ -11,23 +11,31 @@ function key(el, k, opts = {}) {
   el.dispatchEvent(new KeyboardEvent("keydown", Object.assign({ key: k, bubbles: true }, opts)));
 }
 
-describe("notation - interactive markup", () => {
-  it("tags each notehead with a focusable slot only when interactive", () => {
-    const spec = { clef: "treble", notes: [[C4]] };
-    expect(N.staffHTML(spec)).not.toMatch(/note-slot/);
-
-    const html = N.staffHTML(Object.assign({ interactive: true }, spec));
-    expect(html).toMatch(/class="note-slot"/);
-    expect(html).toMatch(/data-col="0"/);
-    expect(html).toMatch(/data-note="0"/);
-    expect(html).toMatch(/tabindex="0"/);
-    expect(html).toMatch(/aria-label="C4"/);
+describe("staffEditor - notehead slots", () => {
+  it("tags each editable notehead with a focusable, labelled slot", () => {
+    const ed = SE.create({ clef: "treble", columns: [[C4]] });
+    const slot = ed.el.querySelector(".note-slot");
+    expect(slot.dataset.col).toBe("0");
+    expect(slot.dataset.note).toBe("0");
+    expect(slot.getAttribute("tabindex")).toBe("0");
+    expect(slot.getAttribute("role")).toBe("button");
+    expect(slot.getAttribute("aria-label")).toBe("C4");
   });
 
   it("tags every note of a chord column separately", () => {
-    const html = N.staffHTML({ clef: "treble", notes: [[C4, note("E", 0, 4), note("G", 0, 4)]], interactive: true });
-    expect((html.match(/class="note-slot"/g) || []).length).toBe(3);
-    expect(html).toMatch(/data-note="2"/);
+    const ed = SE.create({ clef: "treble", columns: [[C4, note("E", 0, 4), note("G", 0, 4)]] });
+    const slots = ed.el.querySelectorAll(".note-slot");
+    expect(slots.length).toBe(3);
+    expect([...slots].map((s) => s.getAttribute("aria-label"))).toEqual(["C4", "E4", "G4"]);
+  });
+
+  it("leaves static staves free of editor markup", () => {
+    const host = document.createElement("div");
+    host.innerHTML = N.staffHTML({ clef: "treble", notes: [[C4]] });
+    return N.hydrate(host).then(() => {
+      expect(host.querySelector("svg")).toBeTruthy();
+      expect(host.querySelector(".note-slot")).toBeNull();
+    });
   });
 });
 
@@ -133,5 +141,79 @@ describe("staffEditor - interactive editing", () => {
     mount({ columns: seed, editableCols: [0] });
     key(ed.el.querySelector(".note-slot"), "ArrowUp");
     expect(seed[0][0]).toMatchObject({ letter: "C", accidental: 0, octave: 4 });
+  });
+});
+
+describe("staffEditor - adding and removing notes", () => {
+  const E4 = note("E", 0, 4), G4 = note("G", 0, 4);
+  let ed, onChange;
+  beforeEach(() => {
+    document.body.innerHTML = "";
+    onChange = vi.fn();
+  });
+
+  function mount(opts) {
+    ed = SE.create(Object.assign({ clef: "treble", range: trebleRange, onChange }, opts));
+    document.body.appendChild(ed.el);
+    return ed;
+  }
+  const button = (label) => ed.el.querySelector(`button[aria-label="${label}"]`);
+  const names = () => ed.getNotes().map((n) => M.spelledName(n, { unicode: false }) + n.octave);
+
+  it("is resizable by default only when one column is editable", () => {
+    mount({ columns: [[C4, E4]] });
+    expect(button("Add a note")).toBeTruthy();
+    mount({ columns: [[C4], [E4]] });
+    expect(button("Add a note")).toBeNull();
+    expect(button("Remove note")).toBeNull();
+  });
+
+  it("adds a 3rd above the highest note", () => {
+    mount({ columns: [[C4, E4]] });
+    button("Add a note").click();
+    expect(names()).toEqual(["C4", "E4", "G4"]);
+    expect(onChange).toHaveBeenLastCalledWith(ed.getNotes());
+    expect(document.activeElement.getAttribute("aria-label")).toBe("G4");
+  });
+
+  it("adds below the lowest note when above would leave the range", () => {
+    mount({ columns: [[note("A", 0, 5), note("C", 0, 6)]] });
+    button("Add a note").click();
+    expect(names()).toEqual(["A5", "C6", "F5"]);
+  });
+
+  it("removes the selected note with the button or Delete, keeping at least one", () => {
+    mount({ columns: [[C4, E4, G4]] });
+    ed.focusFirst();
+    key(document.activeElement, "ArrowRight");
+    key(document.activeElement, "Delete");
+    expect(names()).toEqual(["C4", "G4"]);
+    button("Remove note").click();
+    button("Remove note").click();
+    expect(names()).toEqual(["C4"]);
+  });
+
+  it("refuses to move a note onto a line or space another note in the column holds", () => {
+    mount({ columns: [[C4, note("D", 0, 4)]] });
+    ed.focusFirst();
+    key(document.activeElement, "ArrowUp");
+    expect(names()).toEqual(["C4", "D4"]);
+    key(document.activeElement, "ArrowUp", { shiftKey: true });
+    expect(names()).toEqual(["C#4", "D4"]);
+  });
+
+  it("adds a note where the staff is clicked, and selects one that is already there", () => {
+    mount({ columns: [[C4]] });
+    const svg = ed.el.querySelector("svg");
+    const vb = svg.getAttribute("viewBox").split(" ").map(Number);
+    svg.getBoundingClientRect = () => ({ left: 0, top: 0, width: vb[2], height: vb[3] });
+    const stage = ed.el.querySelector(".staff-editor-stage");
+    // The stave's first path is its top line (F5); B4 is two spaces lower.
+    const topY = Math.floor(Number(/^M[\d.]+ ([\d.]+)/.exec(ed.el.querySelector(".vf-stave path").getAttribute("d"))[1]));
+    const click = (y) => stage.dispatchEvent(new MouseEvent("click", { bubbles: true, clientX: 40, clientY: y }));
+    click(topY + 20);
+    expect(names()).toEqual(["C4", "B4"]);
+    click(topY + 20);
+    expect(names()).toEqual(["C4", "B4"]);
   });
 });

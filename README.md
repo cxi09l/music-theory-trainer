@@ -51,7 +51,8 @@ index.html ── loads, in order:
 │                          key sigs, triads, transposition, inversion
 ├── src/core/validate.js   Topic + Question schema contracts             MTT.validate
 ├── src/core/diagnose.js   diagnostic feedback (likely-confusion hints)  MTT.diagnose
-├── src/notation.js        dependency-free SVG staff + text description  MTT.notation
+├── src/notation.js        staff placeholders + text description;        MTT.notation
+│                          draws them with VexFlow (lazy-loaded from src/vendor)
 ├── src/audio.js           Web Audio synth (autoplay-safe lifecycle)     MTT.audio
 ├── src/core/srs.js        Leitner spaced repetition + response signals  MTT.srs
 ├── src/core/analytics.js  local-only weak-area analytics                MTT.analytics

@@ -91,3 +91,26 @@ The FluidR3 COPYING terms:
 > LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 > OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 > SOFTWARE.
+
+## VexFlow 5.12.0 (Bravura build)
+
+- Local file: `src/vendor/vexflow-bravura.js`
+- Upstream project: [VexFlow](https://github.com/vexflow/vexflow), npm package
+  [`vexflow@5.12.0`](https://www.npmjs.com/package/vexflow/v/5.12.0)
+- Upstream revision: `7852b82fa1f5f47f469ffbdfcc6704711cf20ac8` (from the file's header)
+- Upstream file: `build/cjs/vexflow-bravura.js` in the npm package
+- SHA-256: `3208747502759ab2ecb64e0383d06ead2afdccad49aeab094881ef68dfca8a3d`
+- Licence texts: `src/vendor/licenses/vexflow/`
+
+The local file is byte-for-byte identical to the upstream file. It bundles
+four separately licensed components, each with its notice copied unmodified
+from the npm package:
+
+| Component | Licence | Notice |
+|---|---|---|
+| VexFlow | MIT | `VexFlow-LICENSE.txt`, `VexFlow-AUTHORS.md` |
+| Bravura font (Steinberg Media Technologies GmbH), embedded as a data URI | SIL Open Font License 1.1 | `Bravura.txt` |
+| Academico font (Steinberg Media Technologies GmbH), embedded as a data URI | SIL Open Font License 1.1 | `Academico.txt` |
+| structured-clone-es (Andrea Giammarchi) | ISC | `structured-clone-es.md` |
+
+The fonts are used unmodified, as embedded in the upstream build.

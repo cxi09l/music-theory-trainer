@@ -37,6 +37,7 @@
     components.ensureLiveRegion();
 
     const main = doc.getElementById("main");
+    global.MTT.notation.autoHydrate(main);
     const navButtons = [...doc.querySelectorAll("header.appbar [data-tab]")];
     const libraryToggle = doc.getElementById("library-toggle");
     const libraryMenu = doc.getElementById("library-menu");
