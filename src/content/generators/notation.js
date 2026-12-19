@@ -13,7 +13,7 @@ import notationData from "../data/notation.js";
 import instrumentsData from "../data/instruments.js";
 
 const { pick, choices, taggedChoices, poolPitch, staffBlock, kbBlock, a11y, aOrAn } = helpers;
-const { READ_RANGES, ALTO_NOTES, ENHARM, TENOR_NOTES } = notationData;
+const { READ_RANGES, LEDGER_NOTES, ALTO_NOTES, ENHARM, TENOR_NOTES } = notationData;
 const { TRANSPOSERS } = instrumentsData;
 const SCOPE = curriculum.WRITTEN_SCOPE;
 const CLEFS = SCOPE[5].clefs;
@@ -37,6 +37,96 @@ function readNotesQuestion(rng, clef) {
     audio: () => audio.note(n),
   };
 }
+// How a note beyond the staff is reached: which side, how many ledger lines,
+// the letter of each line counting out from the staff, and whether the note
+// sits on the last line or just past it.
+function ledgerPlace(n, clef) {
+  const top = N.topLine(clef), bottom = top - 8, d = M.diatonic(n);
+  const below = d < bottom;
+  const edge = below ? bottom : top;
+  const count = Math.floor(Math.abs(d - edge) / 2);
+  const step = below ? -2 : 2;
+  const lines = Array.from({ length: count }, (_, i) => M.fromDiatonic(edge + step * (i + 1)).letter);
+  return { side: below ? "below" : "above", count, lines, edgeLetter: M.fromDiatonic(edge).letter, onLine: (d - edge) % 2 === 0 };
+}
+
+function ledgerWords(count) { return count === 1 ? "one ledger line" : `${["", "", "two", "three", "four"][count]} ledger lines`; }
+
+function ledgerExplanation(n, clef) {
+  const p = ledgerPlace(n, clef);
+  const way = p.side === "below" ? "down" : "up";
+  const rest = p.onLine ? "and the note sits on the last of them" : `and the note hangs just ${p.side} the last one`;
+  return `It needs ${ledgerWords(p.count)} ${p.side} the ${clef} staff. Ledger lines carry on the staff's own pattern of lines and spaces: counting ${way} from the ${p.side === "below" ? "bottom" : "top"} line (${p.edgeLetter}), the ledger lines are ${p.lines.join(", then ")}, ${rest}.`;
+}
+
+// Grade 2 reads notes up to two ledger lines from the staff; Grade 3 goes
+// further.
+function ledgerReadQuestion(rng, grade) {
+  const c = pick(rng, SCOPE[grade].clefs.filter((k) => LEDGER_NOTES[grade][k]));
+  const [letter, octave] = pick(rng, LEDGER_NOTES[grade][c]);
+  const n = M.spelled(letter, 0, octave);
+  const spec = { clef: c, notes: [n], accidentals: "none" };
+  return {
+    prompt: `Name this note on the <b>${c} clef</b>:` + staffBlock(spec),
+    a11yText: a11y(`Name this note on the ${c} clef.`, spec),
+    ...clefReadChoices(rng, c, letter, octave, [c === "treble" ? "bass" : "treble"]),
+    explanation: `This note is <b>${letter}</b> (${letter}${octave}). ${ledgerExplanation(n, c)}`,
+    audio: () => audio.note(n),
+  };
+}
+
+// Grade 1 sharps and flats land on black keys: no E♯, B♯, C♭ or F♭.
+const BLACK_KEY_SKIPS = { 1: ["E", "B"], "-1": ["C", "F"] };
+
+// Grade 1: an accidental lasts until the bar line, applies only to its own
+// line or space, and a natural cancels it. One note of a short passage is
+// asked about: one that carries the accidental, one a natural cancels, or
+// one in the next bar.
+function accidentalReadQuestion(rng) {
+  const clef = pick(rng, SCOPE[1].clefs);
+  const pool = READ_RANGES[clef];
+  const acc = pick(rng, [1, -1]);
+  const [letter, octave] = pick(rng, pool.filter(([l]) => !BLACK_KEY_SKIPS[acc].includes(l)));
+  const marked = M.spelled(letter, acc, octave);
+  const others = pool.filter(([l]) => l !== letter);
+  const other = () => { const [l, o] = pick(rng, others); return M.spelled(l, 0, o); };
+  const plain = M.spelled(letter, 0, octave);
+  const situation = pick(rng, ["carry", "cancel", "next-bar"]);
+  let notes, barlines, timeSignature, asked, answer;
+  if (situation === "next-bar") {
+    timeSignature = "2/4";
+    notes = [marked, other(), plain, other()];
+    barlines = [1];
+    asked = 2;
+    answer = plain;
+  } else {
+    timeSignature = "4/4";
+    const first = rng.int(0, 1);
+    notes = [other(), other(), other(), situation === "carry" ? marked : plain];
+    notes[first] = marked;
+    barlines = [];
+    asked = 3;
+    answer = notes[3];
+  }
+  const spec = { clef, timeSignature, notes, barlines, accidentals: "bar", endBar: "final" };
+  const name = (n) => M.spelledName(n);
+  const sign = acc > 0 ? "sharp" : "flat";
+  const why = {
+    carry: `The ${sign} on the first ${letter} still applies: an accidental holds for the rest of its bar on that line or space, so this ${letter} is ${name(marked)} with no sign of its own.`,
+    cancel: `The natural sign cancels the ${sign} written earlier in the bar, so this note is a plain ${letter}.`,
+    "next-bar": `The bar line ends the ${sign}'s effect, so in the next bar ${letter} is plain again unless it is given its own sign.`,
+  }[situation];
+  const ordinal = ["first", "second", "third", "fourth"][asked];
+  return {
+    prompt: `What is the <b>${ordinal} note</b>?` + staffBlock(spec),
+    a11yText: a11y(`What is the ${ordinal} note?`, spec),
+    choices: choices(rng, name(answer), [name(marked), name(plain), name(M.spelled(letter, -acc, octave))].filter((x) => x !== name(answer)), 3),
+    answer: name(answer),
+    explanation: `<b>${name(answer)}.</b> ${why}`,
+    audio: () => audio.sequence(notes),
+  };
+}
+
 function altoClefQuestion(rng) {
   const [letter, octave] = pick(rng, ALTO_NOTES);
   const n = M.spelled(letter, 0, octave);
@@ -240,7 +330,7 @@ function transposeIntervalQuestion(rng) {
   };
 }
 
-const api = { readNotesQuestion, altoClefQuestion, enharmonicQuestion, octaveTransposeQuestion,
+const api = { readNotesQuestion, ledgerReadQuestion, accidentalReadQuestion, ledgerPlace, ledgerWords, ledgerExplanation, BLACK_KEY_SKIPS, altoClefQuestion, enharmonicQuestion, octaveTransposeQuestion,
   fourClefQuestion, clefRewriteQuestion, transposeInstrumentQuestion, transposeIntervalQuestion };
 
 export default api;

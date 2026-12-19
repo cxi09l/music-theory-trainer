@@ -125,8 +125,11 @@ const MANIFEST = Object.freeze([
     strand: "notation",
     objective: "Apply and cancel single accidentals",
     requiredTaskForms: ["recognise", "construct"],
-    status: "planned",
-    trackingIssue: 70,
+    implementations: [
+      family("notation.accidentals.read", "recognise"),
+      family("notation.accidentals.construct", "construct"),
+    ],
+    status: "implemented",
   }),
   objective({
     id: "keys.major-scale-pattern.g1",
@@ -300,8 +303,11 @@ const MANIFEST = Object.freeze([
     objective: "Read notes up to two ledger lines beyond the staff",
     requiredTaskForms: ["recognise", "construct"],
     prerequisiteIds: ["notation.staff-pitch.g1"],
-    status: "planned",
-    trackingIssue: 70,
+    implementations: [
+      family("notation.ledger-lines.read.g2", "recognise"),
+      family("notation.ledger-lines.construct.g2", "construct"),
+    ],
+    status: "implemented",
   }),
   objective({
     id: "intervals.number.g2",
@@ -443,8 +449,11 @@ const MANIFEST = Object.freeze([
     objective: "Read notes beyond two ledger lines",
     requiredTaskForms: ["recognise", "construct"],
     prerequisiteIds: ["notation.ledger-lines.g2"],
-    status: "planned",
-    trackingIssue: 70,
+    implementations: [
+      family("notation.ledger-lines.read.g3", "recognise"),
+      family("notation.ledger-lines.construct.g3", "construct"),
+    ],
+    status: "implemented",
   }),
   objective({
     id: "intervals.quality.g3",
@@ -657,9 +666,11 @@ const MANIFEST = Object.freeze([
     objective: "Recognise and construct chromatic-scale spellings",
     requiredTaskForms: ["recognise", "construct"],
     prerequisiteIds: ["notation.enharmonics.g4", "keys.signatures.g3"],
-    implementations: [family("keys.scale.chromatic", "recognise")],
-    status: "partial",
-    trackingIssue: 70,
+    implementations: [
+      family("keys.scale.chromatic", "recognise"),
+      family("keys.scale.chromatic.construct", "construct"),
+    ],
+    status: "implemented",
   }),
   objective({
     id: "terminology.instruments.g4",

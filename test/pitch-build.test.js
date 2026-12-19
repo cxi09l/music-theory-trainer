@@ -12,6 +12,7 @@ const IDS = [
   "notation.rewrite.octave.g3", "notation.rewrite.clef.g4", "notation.rewrite.clef.g5",
   "notation.transpose.melody", "notation.enharmonic.construct",
   "harmony.primary-triads.construct", "harmony.chord.construct-inversion",
+  "notation.ledger-lines.construct.g2", "notation.ledger-lines.construct.g3", "keys.scale.chromatic.construct",
 ];
 const ALL = families(content.grades);
 const family = (id) => ALL.find((f) => f.id === id);
@@ -34,6 +35,7 @@ function solved(bt) {
   if (c.check === "signature") m.signature = c.target;
   else if (c.check === "chord") m.events[0].notes = c.target;
   else if (c.check === "enharmonic") m.events[0].notes = bt.target;
+  else if (c.check === "chromatic") m.events.forEach((e, i) => { e.notes = [bt.target[i]]; });
   else m.events.forEach((e, i) => { e.notes = [c.target[i]]; });
   return m;
 }
@@ -130,6 +132,51 @@ describe("pitch build drills", () => {
         expect(M.spelledToMidi(n)).toBe(M.spelledToMidi(given));
         expect(n.letter).not.toBe(given.letter);
       });
+    });
+  });
+
+  it("writes ledger-line notes at the reach each grade adds, on the side it names", () => {
+    const N = globalThis.MTT.notation;
+    [[2, [1, 2]], [3, [3, 4]]].forEach(([grade, counts]) => {
+      ask("notation.ledger-lines.construct.g" + grade, "ledger" + grade, 200).forEach((q) => {
+        const bt = q.buildTask;
+        const n = bt.check.target[0];
+        const top = N.topLine(bt.clef), bottom = top - 8, d = M.diatonic(n);
+        const side = d < bottom ? "below" : "above";
+        const lines = Math.floor((side === "below" ? bottom - d : d - top) / 2);
+        expect(counts).toContain(lines);
+        expect(q.prompt).toContain(`<b>${n.letter}</b> ${side} the <b>${bt.clef} staff</b>`);
+        // Naming the side must pick out one note: any other note of that
+        // letter on that side needs no ledger lines or more than four.
+        [-7, 7].forEach((shift) => {
+          const other = M.diatonic(n) + shift;
+          const otherLines = side === "below" ? (other < bottom ? Math.floor((bottom - other) / 2) : 0) : (other > top ? Math.floor((other - top) / 2) : 0);
+          expect(otherLines === 0 || otherLines > 4).toBe(true);
+        });
+      });
+    });
+  });
+
+  it("asks to write an accidental, or to cancel one that is still in force", () => {
+    const qs = ask("notation.accidentals.construct", "acc", 200);
+    const cancel = qs.filter((q) => q.buildTask.check);
+    const apply = qs.filter((q) => !q.buildTask.check);
+    expect(cancel.length).toBeGreaterThan(40);
+    expect(apply.length).toBeGreaterThan(40);
+    cancel.forEach((q) => {
+      const bt = q.buildTask;
+      const [first, , , last] = bt.columns.map((c) => c[0]);
+      expect(first.accidental).not.toBe(0);
+      expect(M.sameSpelling(last, first)).toBe(true);
+      expect(bt.check.target[3]).toEqual(Object.assign({}, first, { accidental: 0 }));
+      expect(bt.editableCols).toEqual([3]);
+      expect(SC.check(bt.check, startModel(bt)).correct).toBe(false);
+      expect(SC.check(bt.check, solved(bt)).correct).toBe(true);
+    });
+    apply.forEach((q) => {
+      const n = q.buildTask.target[0];
+      expect(Math.abs(n.accidental)).toBe(1);
+      expect(M.spelledToMidi(n) % 12).toSatisfy((pc) => [1, 3, 6, 8, 10].includes(pc));
     });
   });
 });

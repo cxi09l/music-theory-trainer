@@ -14,6 +14,10 @@
  *                                   spelt with another letter
  *   "signature"  { target, label } a key signature's signs, in order, each on
  *                                   its standard line or space
+ *   "chromatic"  { tonic, descending } a chromatic scale over an octave in
+ *                                   any spelling that keeps the rules: every
+ *                                   step a semitone, no letter name more than
+ *                                   twice, and the same spelling at each end
  *
  * Default export: the module's API object.
  */
@@ -87,7 +91,34 @@ function checkSignature(model, spec) {
   return result(marks, answer);
 }
 
-const CHECKS = { notes: checkNotes, chord: checkChord, enharmonic: checkEnharmonic, signature: checkSignature };
+function checkChromatic(model, spec) {
+  const marks = marksOf();
+  const notes = model.events.map((e) => e.notes[0]);
+  const dir = spec.descending ? -1 : 1;
+  notes.forEach((n, i) => {
+    if (i === 0) return;
+    const prev = notes[i - 1];
+    if (M.spelledToMidi(n) - M.spelledToMidi(prev) !== dir) {
+      marks.columns[i] = `should be a semitone ${dir > 0 ? "above" : "below"} ${name(prev)}`;
+    }
+  });
+  const last = notes.length - 1;
+  const top = Object.assign({}, spec.tonic, { octave: spec.tonic.octave + dir });
+  if (!marks.columns[last] && !M.sameSpelling(notes[last], top)) marks.columns[last] = `should be spelled ${name(top)}, like the first note`;
+  // The end notes' spelling is fixed, so a letter used too often is marked
+  // on the inner notes that take it past two.
+  M.LETTERS.forEach((letter) => {
+    const at = notes.map((n, i) => (n.letter === letter ? i : -1)).filter((i) => i >= 0);
+    const inner = at.filter((i) => i !== 0 && i !== last);
+    inner.slice(Math.max(0, 2 - (at.length - inner.length))).forEach((i) => {
+      if (!marks.columns[i]) marks.columns[i] = `${letter} is already used twice: spell this note with another letter`;
+    });
+  });
+  const wrong = Object.keys(marks.columns).length;
+  return result(marks, `${wrong} note${wrong === 1 ? " needs" : "s need"} changing. Every step must be a semitone, no letter name may be used more than twice, and the scale must end on the same spelling it starts on.`);
+}
+
+const CHECKS = { chromatic: checkChromatic, notes: checkNotes, chord: checkChord, enharmonic: checkEnharmonic, signature: checkSignature };
 
 function check(spec, model) {
   if (CHECKS[spec.check]) return CHECKS[spec.check](model, spec);

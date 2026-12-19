@@ -283,22 +283,20 @@ describe("session - cognitive-load balancing", () => {
     expect(out.map((x) => x.topic.id)).toEqual(["a", "b", "c"]);
   });
 
-  it("build() separates two naturally-adjacent high-effort topics via load balancing", () => {
-    // With no other SRS signal, unseen topics tie on priority and the pool
-    // keeps its declared order, so a Theory-only recipe of 4 draws the first
-    // four Grade 1 theory topics in order: g1-notes, g1-rhythm, g1-keys, g1-time.
-    // Marking the first two high-effort puts them adjacent before balancing.
-    const srsMap = {
-      "g1-notes": { avgMs: 30000 },
-      "g1-rhythm": { avgMs: 25000 },
-      "g1-keys": { avgMs: 1000 },
-    };
+  it("build() separates two naturally-adjacent high-effort picks via load balancing", () => {
+    // With no other SRS signal, unseen objectives tie on priority and keep
+    // their declared order, so a Theory-only recipe of 4 draws the first four
+    // Grade 1 theory objectives in order. Marking the first two high-effort
+    // puts them adjacent before balancing.
+    const first = content.grades[0].topics[0].objectives.slice(0, 2).map((o) => o.id);
+    const srsMap = { [first[0]]: { avgMs: 30000 }, [first[1]]: { avgMs: 25000 } };
     const s = session.build({
       content, settings: { grade: 1, mode: "daily" }, srsMap, rng: rng.create("load-domain"), now: 0,
       length: 4, recipe: { Theory: 4 },
     });
-    const ids = s.map((x) => x.topic.id);
-    expect(Math.abs(ids.indexOf("g1-notes") - ids.indexOf("g1-rhythm"))).toBeGreaterThan(1);
+    const ids = s.map((x) => x.topic.scheduledObjectiveId);
+    expect(ids).toEqual(expect.arrayContaining(first));
+    expect(Math.abs(ids.indexOf(first[0]) - ids.indexOf(first[1]))).toBeGreaterThan(1);
   });
 });
 

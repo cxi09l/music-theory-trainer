@@ -67,3 +67,31 @@ describe("staff-check - notes, chords and enharmonics", () => {
     expect(SC.check({ check: "bar-total" }, m).correct).toBe(true);
   });
 });
+
+describe("staff-check - chromatic scales", () => {
+  const scale = (text) => text.split(" ").map(n);
+  const spec = { check: "chromatic", tonic: n("C4"), descending: false };
+  const check = (notes, s = spec) => SC.check(s, model({ events: events(notes.map((x) => [x])) }));
+
+  it("accepts any spelling that keeps the rules", () => {
+    expect(check(scale("C4 Db4 D4 Eb4 E4 F4 F#4 G4 Ab4 A4 Bb4 B4 C5")).correct).toBe(true);
+    expect(check(scale("C4 Db4 D4 Eb4 E4 F4 Gb4 G4 Ab4 A4 Bb4 B4 C5")).correct).toBe(true);
+    const down = { check: "chromatic", tonic: n("E5"), descending: true };
+    expect(check(scale("E5 D#5 D5 C#5 C5 B4 A#4 A4 G#4 G4 F#4 F4 E4"), down).correct).toBe(true);
+  });
+
+  it("marks a step that is not a semitone", () => {
+    const r = check(scale("C4 Db4 Eb4 E4 F4 F#4 G4 Ab4 A4 Bb4 B4 C5 C5"));
+    expect(r.marks.columns[2]).toBe("should be a semitone above D♭4");
+  });
+
+  it("marks a letter used a third time on an inner note, never on the fixed ends", () => {
+    const r = check(scale("C4 C#4 D4 Eb4 E4 F4 F#4 G4 Ab4 A4 Bb4 B4 C5"));
+    expect(r.marks.columns).toEqual({ 1: "C is already used twice: spell this note with another letter" });
+  });
+
+  it("wants the top note spelled like the first", () => {
+    const r = check(scale("C4 Db4 D4 Eb4 E4 F4 F#4 G4 Ab4 A4 Bb4 B4 B#4"));
+    expect(r.marks.columns[12]).toBe("should be spelled C5, like the first note");
+  });
+});

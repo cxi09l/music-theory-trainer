@@ -1200,7 +1200,7 @@ describe("DOM - focused curriculum dashboard", () => {
     inst.router.navigate("learn");
     document.querySelector('[data-curriculum-grade="1"]').click();
     const chips = [...document.querySelectorAll("#main .curriculum-progress")].map((c) => c.textContent.trim());
-    expect(chips).toContain("1 of 2 skills started");
+    expect(chips).toContain("1 of 4 skills started");
     expect(chips).toContain("New");
   });
 
