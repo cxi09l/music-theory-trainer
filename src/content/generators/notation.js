@@ -12,7 +12,9 @@
   const audio = () => global.MTT.audio;
   const P = global.MTT.contentParts;
   const { pick, choices, taggedChoices, poolPitch, staffBlock, kbBlock, a11y, aOrAn } = P.helpers;
-  const { READ_RANGES, ALTO_NOTES, ENHARM, CLEFS, TENOR_NOTES, TRANSPOSERS } = P.data;
+  const { READ_RANGES, ALTO_NOTES, ENHARM, TENOR_NOTES, TRANSPOSERS } = P.data;
+  const SCOPE = global.MTT.curriculum.WRITTEN_SCOPE;
+  const CLEFS = SCOPE[5].clefs;
 
   // Letter-name choices led by what the note would be in each of `otherClefs`.
   function clefReadChoices(rng, clef, letter, octave, otherClefs) {
@@ -21,7 +23,7 @@
     return { choices: list, answer: letter, meta: { type: "clefRead", clef, letter, octave, otherClefs, distractors } };
   }
   function readNotesQuestion(rng, clef) {
-    const c = clef || pick(rng, ["treble", "bass"]);
+    const c = clef || pick(rng, SCOPE[1].clefs);
     const [letter, octave] = pick(rng, READ_RANGES[c]);
     const n = M.spelled(letter, 0, octave);
     const spec = { clef: c, notes: [n], accidentals: "none" };

@@ -74,7 +74,7 @@ index.html ── loads, in order:
 ├── src/labs.js            deterministic music-lab models + evidence     MTT.labs
 ├── src/content/           the curriculum (Grades 1-8), split by kind    MTT.content
 │   ├── helpers.js         Q/QM objective wiring; rng-threaded choice, staff, a11y helpers
-│   ├── data/*.js          pure data tables (keys, clefs, terms, signs, instruments, chords)
+│   ├── data/*.js          pure data tables (clef ranges, metres, terms, signs, instruments, chords)
 │   ├── build-tasks.js     constructed-answer (interactive staff) task authoring
 │   ├── generators/*.js    question generators, one file per strand
 │   ├── curriculum.js      the topic tree (prose + Q wiring), explainer index + links

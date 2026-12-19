@@ -36,10 +36,9 @@
     { a: "F♯", b: "G♭", play: "Gb", why: "the black key between F and G" },
   ];
 
-  const CLEFS = ["treble", "alto", "tenor", "bass"];
   const TENOR_NOTES = [["D", 3], ["E", 3], ["F", 3], ["G", 3], ["A", 3], ["B", 3], ["C", 4], ["D", 4], ["E", 4], ["F", 4], ["G", 4]];
 
-  const api = { READ_RANGES, ALTO_NOTES, ENHARM, CLEFS, TENOR_NOTES };
+  const api = { READ_RANGES, ALTO_NOTES, ENHARM, TENOR_NOTES };
 
   Object.assign(P.data, api);
   if (typeof module !== "undefined" && module.exports) module.exports = api;

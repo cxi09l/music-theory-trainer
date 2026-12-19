@@ -7,6 +7,9 @@
  * the app cannot mark). Descriptions and point names are neutral paraphrases,
  * never a publisher's syllabus wording.
  *
+ * WRITTEN_SCOPE records, stage by stage, the keys, time signatures and clefs
+ * written theory may draw on; the content generators read their pools from it.
+ *
  * LISTENING lists the practical listening tasks with the parameters the
  * specification fixes for each, so tests can hold the generators to them.
  *
@@ -1021,6 +1024,70 @@
     "harmony.cadence.interrupted",
   ]);
 
+  // What written theory may draw on at each stage. Each list is cumulative (it
+  // repeats everything the stage before allowed) and a fact a stage leaves out
+  // is the previous stage's. `added` holds what is new at that stage, in the
+  // same order. Order is part of the data: generators draw from these lists by
+  // index with a seeded rng, so reordering one changes the questions it gives.
+  // Nothing states key, metre or clef scope beyond stage 5, so stages 6-8
+  // keep stage 5's.
+  const WRITTEN_FACTS = ["majorKeys", "minorKeys", "timeSignatures", "clefs"];
+
+  function writtenScope(stages) {
+    const scope = {};
+    let previous = Object.fromEntries(WRITTEN_FACTS.map((fact) => [fact, []]));
+    Object.keys(stages).map(Number).sort((a, b) => a - b).forEach((stage) => {
+      const facts = {};
+      const added = {};
+      WRITTEN_FACTS.forEach((fact) => {
+        facts[fact] = Object.freeze((stages[stage][fact] || previous[fact]).slice());
+        added[fact] = Object.freeze(facts[fact].filter((item) => !previous[fact].includes(item)));
+      });
+      scope[stage] = Object.freeze({ ...facts, added: Object.freeze(added) });
+      previous = facts;
+    });
+    return Object.freeze(scope);
+  }
+
+  const WRITTEN_SCOPE = writtenScope({
+    1: {
+      majorKeys: ["C", "G", "D", "F"],
+      minorKeys: [],
+      timeSignatures: ["2/4", "3/4", "4/4"],
+      clefs: ["treble", "bass"],
+    },
+    2: {
+      majorKeys: ["C", "G", "D", "A", "F", "Bb", "Eb"],
+      minorKeys: ["A", "E", "D"],
+      timeSignatures: ["2/4", "3/4", "4/4", "2/2", "3/2", "4/2", "3/8"],
+    },
+    3: {
+      // To four sharps or flats.
+      majorKeys: ["C", "G", "D", "A", "E", "F", "Bb", "Eb", "Ab"],
+      minorKeys: ["A", "E", "B", "F#", "C#", "D", "G", "C", "F"],
+      timeSignatures: ["2/4", "3/4", "4/4", "2/2", "3/2", "4/2", "3/8", "6/8", "9/8", "12/8"],
+    },
+    4: {
+      // To five sharps or flats.
+      majorKeys: ["C", "G", "D", "A", "E", "B", "F", "Bb", "Eb", "Ab", "Db"],
+      minorKeys: ["A", "E", "B", "F#", "C#", "G#", "D", "G", "C", "F", "Bb"],
+      timeSignatures: ["2/4", "3/4", "4/4", "2/2", "3/2", "4/2", "3/8", "6/8", "9/8", "12/8",
+        "6/4", "9/4", "4/8", "6/16", "9/16", "12/16"],
+      clefs: ["treble", "alto", "bass"],
+    },
+    5: {
+      // To six sharps or flats.
+      majorKeys: ["C", "G", "D", "A", "E", "B", "F#", "F", "Bb", "Eb", "Ab", "Db", "Gb"],
+      minorKeys: ["A", "E", "B", "F#", "C#", "G#", "D#", "D", "G", "C", "F", "Bb", "Eb"],
+      timeSignatures: ["2/4", "3/4", "4/4", "2/2", "3/2", "4/2", "3/8", "6/8", "9/8", "12/8",
+        "6/4", "9/4", "4/8", "6/16", "9/16", "12/16", "5/4", "7/8", "5/8", "7/4"],
+      clefs: ["treble", "alto", "tenor", "bass"],
+    },
+    6: {},
+    7: {},
+    8: {},
+  });
+
   // Practical listening tasks, from the aural-test requirements shared by every
   // instrument's practical syllabus, 2027-2028 edition. `test` is
   // "grade/letter". Optional `params`:
@@ -1140,6 +1207,7 @@
     MANIFEST,
     OPEN_ENDED_ALLOWLIST,
     ENRICHMENT_FAMILIES,
+    WRITTEN_SCOPE,
     LISTENING,
   };
 

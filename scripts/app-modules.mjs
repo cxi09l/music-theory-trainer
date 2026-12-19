@@ -40,7 +40,6 @@ export const CORE_MODULES = [
   "core/gist.js",
   "labs.js",
   "content/helpers.js",
-  "content/data/keys.js",
   "content/data/notation.js",
   "content/data/time-signatures.js",
   "content/data/ornaments.js",

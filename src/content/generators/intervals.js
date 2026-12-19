@@ -13,7 +13,7 @@
   const P = global.MTT.contentParts;
   const { pick, choices, tieredChoices, taggedChoices, staffBlock, kbBlock, a11y, keyName, aOrAn,
     EDITOR_RANGE, buildIntervalQ } = P.helpers;
-  const { GRADE4_MAJOR_KEYS, GRADE4_MINOR_KEYS } = P.data;
+  const SCOPE = global.MTT.curriculum.WRITTEN_SCOPE;
 
   function intervalContrast(iv) {
     const noun = M.ordinal(iv.number);
@@ -123,7 +123,7 @@
   const octaveDown = (n) => M.spelled(n.letter, n.accidental, n.octave - 1);
   const G4_ALTERED = G4_INTERVAL_POOL.filter((n) => /^(augmented|diminished) /.test(n));
   const G4_INTERVALS = [];
-  [["minor", GRADE4_MINOR_KEYS], ["major", GRADE4_MAJOR_KEYS]].forEach(([mode, keys]) => keys.forEach((key) => G4_FORMS[mode].forEach(([form, formLabel]) => {
+  [["minor", SCOPE[4].minorKeys], ["major", SCOPE[4].majorKeys]].forEach(([mode, keys]) => keys.forEach((key) => G4_FORMS[mode].forEach(([form, formLabel]) => {
     const sc = [...M.scale(key, form), ...M.scale(key, form, 5).slice(1)];
     for (let i = 0; i < 7; i++) {
       for (let j = i + 1; j < i + 7; j++) {

@@ -12,6 +12,7 @@
   const P = global.MTT.contentParts;
   const { pick, choices, tieredChoices, taggedChoices, tagsOn, staffBlock, a11y } = P.helpers;
   const { TIMES } = P.data;
+  const SCOPE = global.MTT.curriculum.WRITTEN_SCOPE;
 
   const VALUE_PAIRS = [
     ["semibreve", "minims", 2], ["minim", "crotchets", 2], ["crotchet", "quavers", 2], ["quaver", "semiquavers", 2],
@@ -70,14 +71,16 @@
       meta: { type: "noteValue", ask: "count", n, big, small, distractors },
     };
   }
-  const G3_TIMES = TIMES.filter((t) => !t.grade);
-  const G4_TIMES = TIMES.filter((t) => t.grade === 4);
+  const timesIn = (sigs) => TIMES.filter((t) => sigs.includes(t.sig));
+  const G3_TIMES = timesIn(SCOPE[3].timeSignatures);
+  const G4_TIMES = timesIn(SCOPE[4].timeSignatures);
+  const G4_NEW_TIMES = timesIn(SCOPE[4].added.timeSignatures);
   const TIME_CATS = ["simple duple", "simple triple", "simple quadruple", "compound duple", "compound triple", "compound quadruple"];
   // Grade 4 adds the crotchet- and semiquaver-beat metres; its drill leans on
   // those so the earlier ones do not swamp them.
   function timeClassifyQuestion(rng, grade = 3) {
     let pool = G3_TIMES;
-    if (grade >= 4) pool = rng.bool(0.7) ? G4_TIMES : TIMES;
+    if (grade >= 4) pool = rng.bool(0.7) ? G4_NEW_TIMES : G4_TIMES;
     const t = pick(rng, pool);
     const [kind, count] = t.cat.split(" ");
     const top = Number(t.sig.split("/")[0]);
@@ -205,7 +208,6 @@
   // counts the beats in a bar; the bottom names the beat (by how many fit a
   // semibreve: 2 = minim, 4 = crotchet, 8 = quaver).
   const SIMPLE_BEAT_UNIT = { 2: M.BEAT_UNIT[2], 4: M.BEAT_UNIT[4], 8: M.BEAT_UNIT[8] };
-  const GRADE1_TIME_SIGS = ["2/4", "3/4", "4/4"];
   // Time-signature choices led by the answer the other number would give.
   function timesigChoices(rng, sig, ask, answer, pool) {
     const [top, bottom] = sig.split("/").map(Number);
@@ -216,7 +218,7 @@
   }
 
   function simpleTimeQuestion(rng, sigs) {
-    const sig = pick(rng, sigs || GRADE1_TIME_SIGS);
+    const sig = pick(rng, sigs || SCOPE[1].timeSignatures);
     const [top, bottom] = sig.split("/").map(Number);
     if (rng.bool()) {
       return {
@@ -235,7 +237,6 @@
       explanation: `The bottom number names the beat by how many fill a semibreve: ${mapStr}. So in <b>${sig}</b> the beat is a <b>${unit}</b>. (The bottom is a power of two because every note value is reached by halving the semibreve.)`,
     };
   }
-  const GRADE2_TIME_SIGS = [...GRADE1_TIME_SIGS, "2/2", "3/2", "4/2", "3/8"];
 
   // Grade 1 bar completion: a notated bar with one value missing. Lengths are
   // in quavers. A gap sits only where that value is idiomatic: a minim on beat
@@ -254,7 +255,7 @@
   function minimFits(barLen, p) { return barLen === 8 ? p % 4 === 0 : p === 0 || p === 2; }
 
   function barCompletionQuestion(rng) {
-    const sig = pick(rng, GRADE1_TIME_SIGS);
+    const sig = pick(rng, SCOPE[1].timeSignatures);
     const barLen = Number(sig.split("/")[0]) * 2;
     const isRest = rng.bool();
     const answers = ["crotchet", "quaver"];
@@ -420,7 +421,7 @@
   }
 
   const api = { VALUE_PAIRS_DEMI, noteValueQuestion, timeClassifyQuestion, dottedPairQuestion,
-    dottedValueQuestion, tupletQuestion, breveValueQuestion, simpleTimeQuestion, GRADE2_TIME_SIGS,
+    dottedValueQuestion, tupletQuestion, breveValueQuestion, simpleTimeQuestion,
     barCompletionQuestion, irregularTimeQuestion, irregularDivisionQuestion };
 
   Object.assign(P.generators, api);
