@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { describe, it, expect, beforeEach } from "vitest";
 
-const { app, content, notation, music } = globalThis.MTT;
+const { app, content, notation, music, rng } = globalThis.MTT;
 
 function scaffold() {
   document.body.innerHTML = `
@@ -61,6 +61,66 @@ describe("notation - text alternative", () => {
     expect(html).toMatch(/role="img"/);
     expect(html).toMatch(/aria-label="[^"]+"/);
     expect(notation.describe({ clef: "treble", notes: [music.spelled("C", 0, 4)] })).toMatch(/Treble clef/);
+  });
+});
+
+describe("notation - inline music glyphs", () => {
+  const holder = (html) => globalThis.MTT.ui.components.el(html);
+
+  it("every glyph name gives a labelled image whose fallback is readable text", () => {
+    for (const name of notation.glyphNames()) {
+      const el = holder(notation.glyph(name));
+      expect(el.getAttribute("role")).toBe("img");
+      expect(el.getAttribute("aria-label")).toBe(name);
+      expect(el.querySelector(".music-glyph-sign").getAttribute("aria-hidden")).toBe("true");
+      expect(el.querySelector(".music-glyph-fallback").textContent).toBe(name);
+    }
+  });
+
+  it("a dotted value adds the augmentation dot and names it", () => {
+    const el = holder(notation.glyph("dotted crotchet rest"));
+    expect(el.getAttribute("aria-label")).toBe("dotted crotchet rest");
+    expect(el.querySelector(".music-glyph-sign").textContent).toBe("\uE4E5\uE1E7");
+  });
+
+  it("a sign beside its own name is hidden from screen readers and has no fallback", () => {
+    const el = holder(notation.glyphBeside("trill"));
+    expect(el.getAttribute("aria-hidden")).toBe("true");
+    expect(el.querySelector(".music-glyph-fallback")).toBeNull();
+  });
+
+  it("rejects names it cannot draw, so content never ships an empty sign", () => {
+    expect(() => notation.glyph("trumpet")).toThrow(/Unknown music glyph/);
+    expect(() => notation.glyph("dotted forte")).toThrow(/Unknown music glyph/);
+  });
+
+  it("a rhythm choice names every note value it draws", () => {
+    const topic = content.auralGrades.find((ag) => ag.grade === 4).topics.find((t) => t.id === "g4-aural-time");
+    const q = topic.questions.forObjective("aural-rhythm.clap-metre.perform.g4", rng.create("glyph-labels"));
+    for (const choice of q.choices) {
+      const labels = [...holder(`<span>${choice}</span>`).querySelectorAll(".music-glyph")].map((g) => g.getAttribute("aria-label"));
+      expect(labels.length).toBeGreaterThan(0);
+      labels.forEach((l) => expect(l).toMatch(/^(dotted )?(quaver|crotchet|minim)$/));
+    }
+  });
+
+  it("the Reference shows each ornament, dynamic and articulation sign beside its term", () => {
+    instance.router.navigate("reference", "ornaments");
+    const terms = [...document.querySelectorAll(".ref-term dt")];
+    expect(terms.length).toBeGreaterThan(0);
+    terms.forEach((dt) => expect(dt.querySelector(".ref-sign .music-glyph")).toBeTruthy());
+    for (const id of ["dynamics", "articulation"]) {
+      instance.router.navigate("reference", id);
+      expect(document.querySelectorAll(".ref-term dt .music-glyph").length).toBeGreaterThan(0);
+    }
+  });
+
+  it("a glyph reaching the page loads the font that swaps the sign in for its fallback", async () => {
+    const page = holder(`<p>${notation.glyph("trill")}</p>`);
+    document.body.appendChild(page);
+    notation.hydrate(page);
+    await notation.load();
+    expect(document.documentElement.classList.contains("music-font")).toBe(true);
   });
 });
 
