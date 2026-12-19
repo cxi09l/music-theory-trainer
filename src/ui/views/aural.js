@@ -1,6 +1,7 @@
 /* ui/views/aural.js - focused listening and singing curriculum dashboard. */
 import curriculumDashboard from "../curriculum-dashboard.js";
 import learnView from "./learn.js";
+import auralTestView from "./aural-test.js";
 
 function render(main, ctx, arg) {
   const C = ctx.C;
@@ -20,6 +21,13 @@ function render(main, ctx, arg) {
     view.appendChild(C.el(`<p class="muted">Aural exercises aren't available right now. Try reloading the page.</p>`));
     return;
   }
+  const sim = C.el(`<div class="card aural-test-entry"><h2 class="card-title">Aural test simulation</h2>`
+    + `<p>Training here takes one skill at a time. The simulation gives a grade's tests in order, with the exam's limits on hearings and attempts, and an estimated mark at the end.</p></div>`);
+  const saved = auralTestView.savedSitting(ctx);
+  if (saved) sim.appendChild(auralTestView.resumePanel(ctx, saved, () => ctx.router.navigate("aural-test", { resume: true })));
+  sim.appendChild(C.button("Sit the aural tests", () => ctx.router.navigate("aural-test")));
+  view.appendChild(sim);
+
   curriculumDashboard.render(view, {
     C,
     kind: "aural",

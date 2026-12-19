@@ -12,6 +12,7 @@ import terminologyGenerators from "./generators/terminology.js";
 import writtenCurriculum from "./curriculum.js";
 import referenceContent from "./reference.js";
 import auralCurriculum from "./aural/curriculum.js";
+import auralExam from "./aural/exam.js";
 
 const { pick, choices, staffBlock } = helpers;
 const { buildNoteQuestion, buildTonicTriadQuestion, buildIntervalAboveQuestion,
@@ -34,6 +35,7 @@ const api = {
     terms: Object.freeze(TERMS), signs: Object.freeze(SIGNS), synonyms,
   },
   auralGrades,
+  auralExam,
 };
 
 export default api;

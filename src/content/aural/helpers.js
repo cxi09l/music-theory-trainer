@@ -71,6 +71,21 @@ function sightSingNotation(melody) {
   };
 }
 
+// The tonic chord of a melody's key in root position, as MIDI numbers, with
+// its root at the melody's tonic.
+function tonicChordOf(melody) {
+  const notes = music.triad(melody.key, melody.mode, 1, 0, 4).map(music.spelledToMidi);
+  const shift = melody.tonicMidi - notes[0];
+  return notes.map((n) => n + shift);
+}
+
+// What an examiner plays before a sung test: the key chord, the starting
+// note, and a count-in of `beats` beats `beatSec` apart. ui/quiz/lead-in.js
+// plays it; practice questions leave it out.
+function leadFor(melody, start, beats, beatSec) {
+  return { chord: tonicChordOf(melody), note: start, beats: beats || 0, beatSec: beatSec || 0.5 };
+}
+
 function keyModeLabel(melody) {
   return `${melody.key} ${melody.mode}`;
 }
@@ -172,7 +187,7 @@ function playParts(lines, durations) {
 }
 
 const api = { auralAudio: audio, later, auralGen, sequenceStaff, midiStaff, spellMelody,
-  sightSingNotation, keyModeLabel, auralChoices: choices, makeSequenceTargets, melodyUsesFlats,
+  sightSingNotation, keyModeLabel, tonicChordOf, leadFor, auralChoices: choices, makeSequenceTargets, melodyUsesFlats,
   patternGlyphs, patternLabel, rhythmAccents,
   compoundRhythmAccents, echoRespondMs, buildClapMicTask, playParts };
 

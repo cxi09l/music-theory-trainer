@@ -19,6 +19,7 @@
 import srs from "./srs.js";
 import legacyTopicObjectives from "./legacy-topic-objectives.js";
 import mock from "./mock.js";
+import auralTest from "./aural-test.js";
 
 const KEY = "mtt.v1";
 const PROBE = "mtt.probe";
@@ -28,6 +29,7 @@ const MISCONCEPTION_LOG_MAX = 40;
 // deliberate review, not a full answer log.
 const MISS_LOG_MAX = 20;
 const MOCK_LOG_MAX = 20;
+const AURAL_TEST_LOG_MAX = 20;
 const NEWER_VERSION_MESSAGE = "This progress was saved by a newer version of Motif. Reload the app to update it.";
 
 function defaultState() {
@@ -45,6 +47,9 @@ function defaultState() {
     // Finished mock papers, newest first (see core/mock.js record). Kept
     // apart from the SRS so a mock never counts as practice.
     mocks: [],
+    // Finished aural test simulations, newest first (see core/aural-test.js
+    // record), likewise kept apart from the SRS.
+    auralTests: [],
     srs: {}, // objectiveId -> Card (see core/srs.js)
     legacyTopicSrs: {},
     labNotes: {},
@@ -254,6 +259,47 @@ function normalizeMock(m) {
   };
 }
 
+const AURAL_ITEMS_MAX = 40;
+const unit = (x) => (Number.isFinite(x) ? Math.min(1, Math.max(0, x)) : 0);
+const stringOrNull = (x) => (x == null ? null : str(x));
+
+// A stored aural test record (core/aural-test.js record), or null if it is
+// unusable.
+function normalizeAuralTest(t) {
+  if (!isPlainObject(t) || !Number.isFinite(t.seed) || !Array.isArray(t.items)) return null;
+  const grade = Number.isInteger(t.grade) && t.grade >= 0 && t.grade <= 8 ? t.grade : null;
+  if (grade == null) return null;
+  const mark = Math.min(count(t.mark), auralTest.TOTAL_MARKS);
+  const cats = isPlainObject(t.categories) ? t.categories : {};
+  return {
+    grade,
+    seed: t.seed,
+    startedAt: Number.isFinite(t.startedAt) ? t.startedAt : null,
+    finishedAt: Number.isFinite(t.finishedAt) ? t.finishedAt : null,
+    mark,
+    band: auralTest.bandOf(mark).name,
+    categories: Object.fromEntries(auralTest.CATEGORIES.map((c) => {
+      const v = Array.isArray(cats[c]) ? cats[c] : [];
+      const total = count(v[1]);
+      return [c, [Math.min(Number.isFinite(v[0]) ? Math.max(0, v[0]) : 0, total), total]];
+    })),
+    items: t.items.slice(0, AURAL_ITEMS_MAX).filter(isPlainObject).map((it) => ({
+      test: str(it.test),
+      task: str(it.task),
+      category: auralTest.CATEGORIES.includes(it.category) ? it.category : "listening",
+      objectiveId: str(it.objectiveId),
+      topicId: str(it.topicId),
+      prompt: str(it.prompt),
+      given: stringOrNull(it.given),
+      answer: str(it.answer),
+      credit: unit(it.credit),
+      self: it.self === true,
+      plays: count(it.plays),
+      again: it.again === true,
+    })),
+  };
+}
+
 // Merge onto defaults so a partial or hand-edited object never has missing
 // keys, and coerce every field the views interpolate into HTML to its
 // expected type: restored files and synced copies are untrusted input.
@@ -280,6 +326,7 @@ function normalizeClean(data) {
   out.answersTodayDay = dayOrNull(out.answersTodayDay);
   out.misses = Array.isArray(data.misses) ? data.misses.map(normalizeMiss).filter(Boolean).slice(0, MISS_LOG_MAX) : [];
   out.mocks = Array.isArray(data.mocks) ? data.mocks.map(normalizeMock).filter(Boolean).slice(0, MOCK_LOG_MAX) : [];
+  out.auralTests = Array.isArray(data.auralTests) ? data.auralTests.map(normalizeAuralTest).filter(Boolean).slice(0, AURAL_TEST_LOG_MAX) : [];
   out.misconceptionLog = Array.isArray(data.misconceptionLog) ? data.misconceptionLog.map(normalizeMisconception).filter(Boolean).slice(0, MISCONCEPTION_LOG_MAX) : [];
   if (!Number.isFinite(out.savedAt)) delete out.savedAt;
   if (!Number.isFinite(out.resetAt)) delete out.resetAt;
@@ -306,6 +353,7 @@ function hasHistory(s) {
     || (isPlainObject(s.srs) && Object.keys(s.srs).length > 0)
     || (Array.isArray(s.misses) && s.misses.length > 0)
     || (Array.isArray(s.mocks) && s.mocks.length > 0)
+    || (Array.isArray(s.auralTests) && s.auralTests.length > 0)
     || (isPlainObject(s.labNotes) && Object.keys(s.labNotes).length > 0));
 }
 
@@ -408,7 +456,7 @@ function importJSON(text) {
 
 const api = {
   KEY, CURRENT_VERSION, MIGRATIONS, NEWER_VERSION_MESSAGE, MISCONCEPTION_LOG_MAX, MISS_LOG_MAX, MOCK_LOG_MAX,
-  defaultState, probe, migrate, normalize, normalizeMock, load, readRaw, save,
+  AURAL_TEST_LOG_MAX, defaultState, probe, migrate, normalize, normalizeMock, normalizeAuralTest, load, readRaw, save,
   exportJSON, importJSON, validateImport,
   isBlank, holdsProgress, outranks, isFromNewerVersion,
 };

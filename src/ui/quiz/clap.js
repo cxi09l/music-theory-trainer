@@ -16,7 +16,7 @@ import takes from "./takes.js";
 import performedMode from "./performed.js";
 
 const { pianoInput, capturePiano } = pianoCapture;
-const { micErrorMessage, BLEED_TEXT, watchBleed, silence, soundReady, micTake } = takes;
+const { micErrorMessage, BLEED_TEXT, watchBleed, silence, soundReady, micTake, recordQuietly } = takes;
 
 // Clap-back variant (type "clap"): play a target rhythm, then open the mic and
 // grade the clapped-back rhythm against the target inter-onset intervals via
@@ -25,8 +25,10 @@ const { micErrorMessage, BLEED_TEXT, watchBleed, silence, soundReady, micTake } 
 // steps aside and the self-report choices act as a match-the-notation fallback.
 //
 // task = { type:"clap", targetIOIs, beatsPerBar, autoPlayAndRespondMs }; the
-// rhythm plays via the question's top-level q.audio.
-function renderClap(view, q, C, ctx, onResult, lockPlayback) {
+// rhythm plays via the question's top-level q.audio. opts.quiet (exam
+// conditions) records the first take without showing it.
+function renderClap(view, q, C, ctx, onResult, lockPlayback, opts) {
+  const quiet = !!(opts && opts.quiet);
   const task = q.micTask;
   const ai = audioInput;
 
@@ -177,6 +179,13 @@ function renderClap(view, q, C, ctx, onResult, lockPlayback) {
   });
 
   function showResult(res) {
+    const verdict = res.pass ? q.answer : q.choices.find(function (c) { return c !== q.answer; });
+    if (quiet) {
+      teardown();
+      if (take.pianoButton) take.pianoButton.disabled = true;
+      recordQuietly(resultEl, startBtn, () => onResult(verdict, res.feedback, res.total ? res.matched / res.total : (res.pass ? 1 : 0)));
+      return;
+    }
     let html = `<p class="seq-score ${res.pass ? "ok" : res.matched > 0 ? "part" : "bad"}">${res.feedback}</p>`;
     if (res.total > 0) {
       html += `<p class="muted" style="font-size:.8em">${res.matched} of ${res.total} inter-clap gaps in time · ${res.detectedOnsets} claps detected.</p>`;
@@ -193,7 +202,7 @@ function renderClap(view, q, C, ctx, onResult, lockPlayback) {
     }));
     actRow.appendChild(C.button("Score it", function () {
       teardown();
-      onResult(res.pass ? q.answer : q.choices.find(function (c) { return c !== q.answer; }), detail);
+      onResult(verdict, detail);
     }, { className: res.pass ? "" : "ghost" }));
     panel.appendChild(actRow);
   }

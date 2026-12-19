@@ -15,7 +15,7 @@ import takes from "./takes.js";
 import performedMode from "./performed.js";
 
 const { connectedPiano } = pianoCapture;
-const { soundReady } = takes;
+const { soundReady, recordQuietly } = takes;
 
 // Both audio players schedule a sequence's first note this far after the call.
 const SEQUENCE_LEAD_MS = 40;
@@ -43,7 +43,10 @@ function eventMs(e) {
 // the keyboard (Space for a beat, A for the strong beat) or the two buttons.
 //
 // task = { type:"pulse", beatMs, totalBeats, beatsPerBar, playFn }
-function renderPulseTap(view, q, C, ctx, onResult) {
+//
+// opts.quiet (exam conditions) records the first attempt without showing it.
+function renderPulseTap(view, q, C, ctx, onResult, lockPlayback, opts) {
+  const quiet = !!(opts && opts.quiet);
   const task = q.micTask;
   const beatMs = task.beatMs;
   const playMs = beatMs * task.totalBeats;
@@ -166,6 +169,12 @@ function renderPulseTap(view, q, C, ctx, onResult) {
   function pct(x) { return Math.round((x || 0) * 100); }
 
   function showResult(res) {
+    const verdict = res.pass ? q.answer : q.choices.find(function (c) { return c !== q.answer; });
+    if (quiet) {
+      stop();
+      recordQuietly(resultEl, startBtn, () => onResult(verdict, res.feedback));
+      return;
+    }
     const rows = [`<div class="seq-row"><span class="seq-row-label">Steadiness</span><span class="seq-note ${res.ok.stability ? "match" : "miss"}">${pct(res.tempoStability)}%</span></div>`];
     if (res.tempoAccuracy != null) rows.push(`<div class="seq-row"><span class="seq-row-label">Tempo</span><span class="seq-note ${res.ok.tempo ? "match" : "miss"}">${pct(res.tempoAccuracy)}%</span></div>`);
     if (res.accent != null) rows.push(`<div class="seq-row"><span class="seq-row-label">Strong beat</span><span class="seq-note ${res.ok.accent ? "match" : "miss"}">${pct(res.accent)}%</span></div>`);
@@ -182,7 +191,7 @@ function renderPulseTap(view, q, C, ctx, onResult) {
     }));
     actRow.appendChild(C.button("Score it", function () {
       stop();
-      onResult(res.pass ? q.answer : q.choices.find(function (c) { return c !== q.answer; }), detail);
+      onResult(verdict, detail);
     }, { className: res.pass ? "" : "ghost" }));
     panel.appendChild(actRow);
   }

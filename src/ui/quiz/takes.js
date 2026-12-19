@@ -117,6 +117,15 @@ function micTake(lockPlayback, onStop) {
   return take;
 }
 
-const api = { micErrorMessage, BLEED_TEXT, watchBleed, silence, soundReady, micTake };
+// Under exam conditions a take is not shown or retried: it is recorded as it
+// stands. Shows that in `resultEl`, retires `startBtn` and reports `report()`.
+function recordQuietly(resultEl, startBtn, report) {
+  resultEl.innerHTML = `<p class="seq-score">Take recorded.</p>`;
+  resultEl.hidden = false;
+  if (startBtn) startBtn.disabled = true;
+  report();
+}
+
+const api = { micErrorMessage, BLEED_TEXT, watchBleed, silence, soundReady, micTake, recordQuietly };
 
 export default api;

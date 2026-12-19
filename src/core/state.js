@@ -201,6 +201,16 @@ function create(opts) {
     notify();
   }
 
+  // Keep a finished aural test simulation (core/aural-test.js record),
+  // newest first, apart from the SRS like a mock paper.
+  function recordAuralTest(entry) {
+    const record = storage.normalizeAuralTest(entry);
+    if (!record) return;
+    state.auralTests = [record].concat(state.auralTests).slice(0, storage.AURAL_TEST_LOG_MAX);
+    persist();
+    notify();
+  }
+
   function saveLabNote(labId, note) {
     const prediction = (note.prediction || "").trim();
     const observation = (note.observation || "").trim();
@@ -222,7 +232,7 @@ function create(opts) {
 
   return {
     get, settings, srsMap, cardFor, subscribe,
-    setSetting, recordAnswer, recordSessionDay, doneToday, recordMiss, recordMock, saveLabNote,
+    setSetting, recordAnswer, recordSessionDay, doneToday, recordMiss, recordMock, recordAuralTest, saveLabNote,
     restore, reset, hydrate, exportJSON,
     get storageOK() { return storageOK; },
     get saveOK() { return saveOK; },
