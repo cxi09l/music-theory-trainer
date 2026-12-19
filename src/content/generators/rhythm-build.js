@@ -246,91 +246,98 @@ function completeBarQuestion(rng) {
 
 // --- Fill a gap with one note --------------------------------------------
 
-// Groups that show off a grade's new values, each spanning whole beats, with
-// the index of the note the learner writes. Grade 3: demisemiquavers (and the
-// dotted semiquaver they pair with); Grade 4: double dots and the breve.
+// Groups that each span whole beats of `unit`; `gaps` lists which events may
+// be the one left wrong.
 const GAP_FEATURES = {
   3: [
-    { unit: "crotchet", beats: 1, notes: [["8"], ["16", 1], ["32"]], gaps: [1, 2] },
-    { unit: "crotchet", beats: 1, notes: [["16", 1], ["32"], ["8"]], gaps: [0, 1] },
-    { unit: "crotchet", beats: 1, notes: [["32"], ["32"], ["16"], ["8"]], gaps: [0, 1] },
-    { unit: "crotchet", beats: 1, notes: [["8", 1], ["32"], ["32"]], gaps: [1, 2] },
-    { unit: "crotchet", beats: 1, notes: [["16"], ["32"], ["32"], ["8"]], gaps: [1, 2] },
+    { unit: "q", notes: [["8"], ["16", 1], ["32"]], gaps: [1, 2] },
+    { unit: "q", notes: [["16", 1], ["32"], ["8"]], gaps: [0, 1] },
+    { unit: "q", notes: [["32"], ["32"], ["16"], ["8"]], gaps: [0, 1] },
+    { unit: "q", notes: [["8", 1], ["32"], ["32"]], gaps: [1, 2] },
+    { unit: "q", notes: [["16"], ["32"], ["32"], ["8"]], gaps: [1, 2] },
+    { unit: "q", notes: [["8", 1], ["32", 0, true], ["32"]], gaps: [1] },
+    { unit: "q", notes: [["16", 1], ["32", 0, true], ["8"]], gaps: [1] },
   ],
   4: [
-    { unit: "crotchet", beats: 1, notes: [["8", 2], ["32"]], gaps: [0] },
-    { unit: "crotchet", beats: 2, notes: [["q", 2], ["16"]], gaps: [0] },
-    { unit: "crotchet", beats: 4, notes: [["h", 2], ["8"]], gaps: [0] },
-    { unit: "minim", beats: 1, notes: [["q", 2], ["16"]], gaps: [0] },
-    { unit: "minim", beats: 2, notes: [["h", 2], ["8"]], gaps: [0] },
-    { unit: "minim", beats: 4, notes: [["w", 2], ["q"]], gaps: [0] },
-    { unit: "minim", beats: 4, notes: [["breve"]], gaps: [0] },
+    { unit: "q", notes: [["8", 2], ["32"]], gaps: [0] },
+    { unit: "q", notes: [["q", 2], ["16"]], gaps: [0] },
+    { unit: "q", notes: [["h", 2], ["8"]], gaps: [0] },
+    { unit: "h", notes: [["q", 2], ["16"]], gaps: [0] },
+    { unit: "h", notes: [["h", 2], ["8"]], gaps: [0] },
+    { unit: "h", notes: [["w", 2], ["q"]], gaps: [0] },
+    { unit: "h", notes: [["breve"]], gaps: [0] },
   ],
 };
-const GAP_SIGS = { crotchet: ["2/4", "3/4", "4/4"], minim: ["2/2", "3/2", "4/2"] };
-const GAP_DURATIONS = { 3: ["w", "h", "q", "8", "16", "32"], 4: ["breve", "w", "h", "q", "8", "16", "32"] };
+const GAP_SIGS = { q: ["2/4", "3/4", "4/4"], h: ["2/2", "3/2", "4/2"] };
+const GAP_DURATIONS = { 3: ["w", "h", "q", "8", "16", "32"] };
+GAP_DURATIONS[4] = ["breve", ...GAP_DURATIONS[3]];
+
+const spanBeats = (f) => f.notes.reduce((t, [d, dots]) => t + RM.valueTicks(d, dots || 0), 0) / RM.valueTicks(f.unit, 0);
+const beatsIn = (sig) => { const m = RM.metre(sig); return m.bar / m.beat; };
 
 const VALUE_FACT = {
-  32: "A demisemiquaver is half a semiquaver: eight of them make a crotchet.",
-  16: "A dot adds half the note's value again, so a dotted semiquaver lasts three demisemiquavers.",
-  breve: "A breve lasts two semibreves, eight crotchets, so it fills a whole bar of 4/2 on its own.",
+  demisemiquaver: "A demisemiquaver is half a semiquaver: eight of them make a crotchet.",
+  "demisemiquaver rest": "A demisemiquaver rest lasts as long as a demisemiquaver: an eighth of a crotchet.",
+  "dotted semiquaver": "A dot adds half the note's value again, so a dotted semiquaver lasts three demisemiquavers.",
+  breve: "A breve lasts two semibreves, so it fills a whole bar of 4/2 on its own.",
 };
-const START_VALUE = { 32: "16", breve: "w" };
 const EIGHTHS = ["", "⅛", "¼", "⅜", "½", "⅝", "¾", "⅞"];
 
-// 3.875 -> "3⅞", 0.125 -> "⅛"
-function crotchetText(x) {
+function crotchetsText(ticks) {
+  const x = ticks / RM.TICKS_PER_CROTCHET;
   const whole = Math.floor(x);
   const part = EIGHTHS[Math.round((x - whole) * 8)];
-  return whole && part ? `${whole}${part}` : part || String(whole);
+  if (!whole) return `${part} of a crotchet`;
+  return `${whole}${part} crotchet${x === 1 ? "" : "s"}`;
 }
 
-const DOUBLE_DOT = "A second dot adds half of what the first dot added, so a double-dotted note lasts its own value plus a half plus a quarter.";
+// Any other offered value would do as the start; a neighbouring one keeps the
+// written beams valid.
+function startValue(answer, durations) {
+  if (answer.dots) return { duration: answer.duration, dots: 0 };
+  const i = durations.indexOf(answer.duration);
+  return { duration: durations[i + 1] || durations[i - 1], dots: 0 };
+}
 
-// A bar with one note's value left wrong. Only its value can change and the
-// number of notes is fixed, so the one value that fills the bar is the answer.
+// A bar with one value left wrong. Only that value can change and the number
+// of events is fixed, so the one value that fills the bar is the answer.
 function fillGapQuestion(rng, grade) {
   const feature = pick(rng, GAP_FEATURES[grade]);
-  const sig = pick(rng, GAP_SIGS[feature.unit].filter((s) => RM.metre(s).bar / RM.metre(s).beat >= feature.beats));
-  const beats = RM.metre(sig).bar / RM.metre(sig).beat;
-  const start = rng.int(0, beats - feature.beats);
+  const span = spanBeats(feature);
+  const sig = pick(rng, GAP_SIGS[feature.unit].filter((s) => beatsIn(s) >= span));
+  const start = rng.int(0, beatsIn(sig) - span);
   const pitch = pitchWalk(rng);
-  const groups = [];
-  let gap = 0;
-  for (let b = 0; b < beats; b++) {
-    if (b === start) {
-      gap = groups.flat().length + pick(rng, feature.gaps);
-      groups.push(toBeats(feature.notes, pitch));
-      b += feature.beats - 1;
-    } else {
-      groups.push(toBeats(pick(rng, BEAT_PATTERNS[feature.unit].filter((p) => b > 0 || !p.some((n) => n[2]))), pitch));
-    }
-  }
+  const groups = composeBar(rng, sig, pitch, { noLong: true });
+  groups.splice(start, span, toBeats(feature.notes, pitch));
+  const gap = groups.slice(0, start).flat().length + pick(rng, feature.gaps);
   const full = flatten([groups]);
   const answer = full.events[gap];
-  // The starting value keeps the written beams valid and is never the answer.
-  const startValue = answer.dots ? { duration: answer.duration, dots: 0 } : { duration: START_VALUE[answer.duration], dots: 0 };
-  const startEvents = full.events.map((e, i) => (i === gap ? Object.assign({}, e, startValue) : e));
+  const durations = GAP_DURATIONS[grade];
+  const startEvents = full.events.map((e, i) => (i === gap ? Object.assign({}, e, startValue(answer, durations)) : e));
   const name = RM.valueName(answer);
-  const fact = answer.dots === 2 ? DOUBLE_DOT : VALUE_FACT[answer.duration];
-  const crotchets = (ticks) => crotchetText(ticks / RM.TICKS_PER_CROTCHET);
-  const bar = RM.metre(sig).bar, length = RM.valueTicks(answer.duration, answer.dots);
+  const thing = answer.rest ? "rest" : "note";
+  const bar = RM.metre(sig).bar;
+  const length = RM.valueTicks(answer.duration, answer.dots);
+  const plain = RM.valueName({ duration: answer.duration });
+  const fact = answer.dots === 2
+    ? `A second dot adds half of what the first dot added, so a ${name} lasts a ${plain}, plus half a ${plain}, plus a quarter of a ${plain}: ${crotchetsText(length)}.`
+    : VALUE_FACT[name];
   return rhythmBuildQ({
-    prompt: `One note in this bar of <b>${sig}</b> has the wrong value. Give the selected note the value that makes the bar exactly full: set the value with the buttons or keys, and add dots with the dot button or the . key.`,
-    a11yText: `One note in this bar of ${sig} has the wrong value. Give the selected note the value that makes the bar exactly full.`,
+    prompt: `One ${thing} in this bar of <b>${sig}</b> has the wrong value. Give the selected ${thing} the value that makes the bar exactly full: set the value with the buttons or keys, and add dots with the dot button or the . key.`,
+    a11yText: `One ${thing} in this bar of ${sig} has the wrong value. Give the selected ${thing} the value that makes the bar exactly full.`,
     timeSignature: sig,
     ...editorFields(startEvents),
     editableCols: [gap],
     beams: full.beams,
     barlines: [],
     tools: ["duration", "dot"],
-    durations: GAP_DURATIONS[grade],
+    durations,
     maxDots: grade >= 4 ? 2 : 1,
     check: { check: "gap", col: gap },
     answerText: `a ${name}`,
     explanation: (length === bar
-      ? `A bar of ${sig} holds ${crotchets(bar)} crotchets and this note is the only one, so it must last all ${crotchets(bar)}: one <b>${name}</b>. ${fact}`
-      : `A bar of ${sig} holds ${crotchets(bar)} crotchets. The other notes fill ${crotchets(bar - length)}, leaving ${crotchets(length)}: exactly one <b>${name}</b>. ${fact}`)
+      ? `A bar of ${sig} holds ${crotchetsText(bar)} and this ${thing} is the only one, so it must last all of them: one <b>${name}</b>. ${fact}`
+      : `A bar of ${sig} holds ${crotchetsText(bar)}. Everything else fills ${crotchetsText(bar - length)}, leaving ${crotchetsText(length)}: exactly one <b>${name}</b>. ${fact}`)
       + staffBlock(staffOf(sig, full)),
     audio: rhythmAudio(full),
   });
@@ -393,7 +400,7 @@ function tupletBuildQuestion(rng, kindName) {
 
 const api = {
   BEAT_PATTERNS, TUPLET_KINDS, composeBar, flatten, barlinesQuestion, beamingQuestion,
-  completeBarQuestion, tupletBuildQuestion, fillGapQuestion, GAP_FEATURES,
+  completeBarQuestion, tupletBuildQuestion, fillGapQuestion,
 };
 
 export default api;

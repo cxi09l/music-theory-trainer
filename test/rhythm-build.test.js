@@ -106,7 +106,6 @@ describe("fill the gap with one note", () => {
     const r = rng.create("gap" + grade);
     return Array.from({ length: n }, () => fam.topic.questions.forObjective(id, r));
   };
-  const VALUES = { 3: ["w", "h", "q", "8", "16", "32"], 4: ["breve", "w", "h", "q", "8", "16", "32"] };
 
   it.each([3, 4])("Grade %i: one value, and only one, fills the bar", (grade) => {
     const seen = new Set();
@@ -118,7 +117,7 @@ describe("fill the gap with one note", () => {
       const start = bt.rhythm[bt.editableCols[0]];
       expect([start.duration, start.dots]).not.toEqual([answer.duration, answer.dots]);
       const ticks = RM.valueTicks(answer.duration, answer.dots);
-      const fits = VALUES[grade].flatMap((d) => Array.from({ length: bt.maxDots + 1 }, (_, dots) => [d, dots]))
+      const fits = bt.durations.flatMap((d) => Array.from({ length: bt.maxDots + 1 }, (_, dots) => [d, dots]))
         .filter(([d, dots]) => RM.valueTicks(d, dots) === ticks);
       expect(fits).toEqual([[answer.duration, answer.dots]]);
       seen.add(RM.valueName(answer));
@@ -126,17 +125,8 @@ describe("fill the gap with one note", () => {
       expect(Object.keys(marked)).toEqual([String(bt.editableCols[0])]);
     });
     const expected = grade === 3
-      ? ["demisemiquaver", "dotted semiquaver"]
+      ? ["demisemiquaver", "demisemiquaver rest", "dotted semiquaver"]
       : ["double-dotted quaver", "double-dotted crotchet", "double-dotted minim", "double-dotted semibreve", "breve"];
     expect([...seen].sort()).toEqual(expected.sort());
-  });
-});
-
-
-describe("gap features", () => {
-  const UNIT = { crotchet: 1, minim: 2 };
-  it.each(Object.entries(RB.GAP_FEATURES).flatMap(([grade, list]) => list.map((f) => [grade, f])))("Grade %s %j fills the beats it spans", (_, f) => {
-    const ticks = f.notes.reduce((t, [d, dots]) => t + RM.valueTicks(d, dots || 0), 0);
-    expect(ticks).toBe(f.beats * UNIT[f.unit] * RM.TICKS_PER_CROTCHET);
   });
 });
