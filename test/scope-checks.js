@@ -20,6 +20,7 @@ export function keyOf(q) {
 export const stavesOf = (q) => staffSpecsIn(q.prompt).flatMap((spec) => spec.staves || [spec]);
 
 export function metreOf(q) {
+  if (q.buildTask && q.buildTask.timeSignature) return q.buildTask.timeSignature;
   return q.meta && (q.meta.type === "timesig" || q.meta.type === "metre") ? q.meta.sig : null;
 }
 

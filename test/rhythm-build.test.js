@@ -76,7 +76,7 @@ describe("rhythm build drills", () => {
   });
 
   it("beams only in metres whose grouping rules are settled", () => {
-    const allowed = { 1: ["2/4", "3/4", "4/4"], 3: ["6/8", "9/8", "12/8"], 4: ["6/16", "9/16", "12/16"], 5: ["5/8", "7/8"] };
+    const allowed = { 1: ["2/4", "3/4", "4/4"], 3: ["6/8", "9/8", "12/8"], 4: ["6/16", "9/16", "12/16"], 5: ["2/4", "3/4", "4/4", "6/8", "9/8", "12/8", "6/16", "9/16", "12/16", "5/8", "7/8"] };
     Object.entries(allowed).forEach(([grade, sigs]) => {
       const f = RHYTHM_BUILD.find((x) => x.id === "rhythm.beaming.g" + grade);
       const r = rng.create("beam-sigs-" + grade);

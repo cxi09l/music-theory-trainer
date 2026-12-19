@@ -13,7 +13,7 @@ import buildTasks from "../build-tasks.js";
 
 const { pick, pickAdded, choices, tieredChoices, taggedChoices, staffBlock, a11y, keyName, cap, sigCount,
   sigOrder } = helpers;
-const { pickKeyAndMode, pickGradeKey } = buildTasks;
+const { pickGradeKey } = buildTasks;
 const SCOPE = curriculum.WRITTEN_SCOPE;
 
 // The reverse of naming a key's signature: read the drawn signature.
@@ -80,8 +80,8 @@ function keySignatureQuestion(rng, grade, mode = rng.bool() ? "major" : "minor")
 }
 
 // Minor keys use the harmonic form, whose degrees the specification numbers.
-function degreeNumberQuestion(rng, majors, minors = []) {
-  const { key, mode, label: keyLabel } = pickKeyAndMode(rng, majors, minors);
+function degreeNumberQuestion(rng, grade) {
+  const { key, mode, label: keyLabel } = pickGradeKey(rng, grade);
   const sc = M.scale(key, mode === "minor" ? "harmonicMinor" : "major");
   const degree = rng.int(2, 7);
   const note = sc[degree - 1];

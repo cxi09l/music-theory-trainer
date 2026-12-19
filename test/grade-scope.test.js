@@ -67,16 +67,6 @@ const USES = {
   "notation.transpose.melody": ["transposingKeys"],
 };
 
-// Facts an objective names outside its grade, left out of its check.
-// Each entry fails once the objective keeps to that fact, so the list cannot
-// go stale.
-const KNOWN_GAPS = {
-  "analysis.extract.g1": ["noteValues", "rests"],
-  "analysis.extract.g2": ["noteValues", "rests", "keys"],
-  "analysis.extract.g3": ["rests"],
-  "analysis.extract.g4": ["rests"],
-  "analysis.extract.g5": ["rests"],
-};
 
 // Drills weighted toward what their grade adds, and the fact they draw from.
 const WEIGHTED = [
@@ -89,6 +79,15 @@ const WEIGHTED = [
   ["intervals.number.g2", "keys"],
   ["harmony.primary-triads.function", "keys"],
   ["harmony.chord.function-inversion", "keys"],
+  ["keys.degree-number.g2", "keys"],
+  ["keys.degree-number.g3", "keys"],
+  ["harmony.tonic-triad.identify.g2", "keys"],
+  ["harmony.tonic-triad.construct.g2", "keys"],
+  ["harmony.tonic-triad.identify.g3", "keys"],
+  ["harmony.tonic-triad.construct.g3", "keys"],
+  ["harmony.primary-triads.construct", "keys"],
+  ["harmony.chord.construct-inversion", "keys"],
+  ["rhythm.beaming.g5", "timeSignatures"],
   ["rhythm.time-signature.simple.g2", "timeSignatures"],
   ["rhythm.metre.simple-compound", "timeSignatures"],
   ["rhythm.metre.simple-compound.g4", "timeSignatures"],
@@ -104,21 +103,16 @@ describe("Grades 1-5 written questions keep to their grade's scope", () => {
   it.each(written.map((family) => [family.id, family]))("%s", (id, family) => {
     const scope = WRITTEN_SCOPE[family.grade];
     const allowed = Object.fromEntries(Object.entries(FACTS).map(([fact, f]) => [fact, new Set(f.allowed(scope))]));
-    const gaps = KNOWN_GAPS[id] || [];
-    const outside = new Set();
     sample(family).map(namedValues).forEach((named) => {
       Object.entries(named).forEach(([fact, values]) => values.forEach((value) => {
-        if (allowed[fact].has(value)) return;
-        outside.add(fact);
-        if (!gaps.includes(fact)) expect.fail(`${id} names ${fact} "${value}", outside Grade ${family.grade}`);
+        if (!allowed[fact].has(value)) expect.fail(`${id} names ${fact} "${value}", outside Grade ${family.grade}`);
       }));
       (USES[id] || []).forEach((fact) => expect(named[fact].length, `${id} names no ${fact}`).toBeGreaterThan(0));
     });
-    gaps.forEach((fact) => expect(outside.has(fact), `${id} keeps its ${fact} in scope; drop it from KNOWN_GAPS`).toBe(true));
   });
 
   it("declares only real objectives and facts", () => {
-    Object.entries({ ...USES, ...KNOWN_GAPS }).forEach(([id, facts]) => {
+    Object.entries(USES).forEach(([id, facts]) => {
       expect(byId.has(id), id).toBe(true);
       facts.forEach((fact) => expect(FACTS, fact).toHaveProperty(fact));
     });

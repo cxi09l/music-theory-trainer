@@ -18,8 +18,8 @@ import notationData from "../data/notation.js";
 import instrumentData from "../data/instruments.js";
 import notationGen from "./notation.js";
 
-const { pick, staffBlock, keyName, aOrAn, cap, stepInKey, keyPitches, keyWalk } = helpers;
-const { buildQ, pickKeyAndMode, scopeChords } = buildTasks;
+const { pick, pickAdded, staffBlock, keyName, aOrAn, cap, stepInKey, keyPitches, keyWalk } = helpers;
+const { buildQ, pickKeyAndMode, pickGradeKey, scopeChords } = buildTasks;
 const { composeBar, flatten } = rhythmBuild;
 const { ENHARM, LEDGER_NOTES, READ_RANGES } = notationData;
 const { ledgerPlace, ledgerExplanation, BLACK_KEY_SKIPS } = notationGen;
@@ -203,9 +203,10 @@ const SCALE_NAME = { major: "major", harmonicMinor: "harmonic minor" };
 
 // One octave, up or down, written with accidentals rather than a key
 // signature. The first note is given; the rest start on it.
-function scaleBuildQuestion(rng, keys, type, clefs) {
-  const key = pick(rng, keys);
-  const clef = pick(rng, clefs);
+function scaleBuildQuestion(rng, grade, type, skip = []) {
+  const keysOf = (scope) => scope[type === "major" ? "majorKeys" : "minorKeys"].filter((k) => !skip.includes(k));
+  const key = pickAdded(rng, keysOf(SCOPE[grade]), keysOf(SCOPE[grade].added));
+  const clef = pick(rng, SCOPE[grade].clefs);
   const notes = centreOn(M.scale(key, type, 4), clef);
   const descending = rng.bool();
   const target = descending ? notes.slice().reverse() : notes;
@@ -236,7 +237,7 @@ const TRIAD_CLEFS = ["treble", "bass"];
 // position: graded from the bottom note up, in any octave.
 function triadBuildQuestion(rng, grade) {
   const { degrees, inversions } = scopeChords(grade);
-  const { key, mode, label } = pickKeyAndMode(rng, SCOPE[grade].majorKeys, SCOPE[grade].minorKeys);
+  const { key, mode, label } = pickGradeKey(rng, grade);
   const degree = pick(rng, degrees);
   const inversion = pick(rng, inversions);
   const clef = pick(rng, TRIAD_CLEFS);

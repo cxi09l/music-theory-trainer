@@ -64,8 +64,8 @@ function ornamentQuestion(rng) {
   };
 }
 
-// Grade 5: ornaments in a key, both ways round - read a written-out
-// realisation and name its sign, or read a sign and say which notes it plays.
+// Grade 5: read an ornament written out in a key and name the sign that
+// replaces it. The other direction, realising a sign, is not set until Grade 6.
 // Restricted to the multi-note ornaments, whose realisations are distinctive.
 const REALISED_ORNAMENTS = ORNAMENTS.filter((o) => o.shape.length >= 3);
 function ornamentSignQuestion(rng) {
@@ -74,26 +74,14 @@ function ornamentSignQuestion(rng) {
   const sig = M.keySignature(key, mode);
   const main = stepInKey(M.spelled("E", 0, 4), rng.int(0, 7), sig);
   const played = realise(o, main, sig);
-  if (rng.bool()) {
-    const written = played.map((n, i) => Object.assign({}, n, { duration: i === played.length - 1 ? "q" : "16" }));
-    const spec = { clef: "treble", keySignature: sig, notes: written, beams: [[0, played.length - 2]] };
-    return {
-      prompt: `In <b>${k}</b>, this ornament is written out in full. Which ornament sign does it stand for?` + staffBlock(spec),
-      a11yText: a11y(`In ${k}, this ornament is written out in full. Which ornament sign does it stand for?`, spec),
-      choices: choices(rng, o.name, ORNAMENTS.map((x) => x.name)),
-      answer: o.name,
-      explanation: `${noteList(played)} is ${aOrAn(o.name)} <b>${o.name}</b> on ${M.spelledName(main)}: ${o.desc}. A composer writes ${o.looks} instead, and the player takes the upper and lower notes from the key signature.`,
-      audio: () => audio.sequence(played, 0.13, 0.16),
-    };
-  }
-  const spec = { clef: "treble", keySignature: sig, notes: [withSign(o, main, sig)] };
-  const answer = noteList(played);
+  const written = played.map((n, i) => Object.assign({}, n, { duration: i === played.length - 1 ? "q" : "16" }));
+  const spec = { clef: "treble", keySignature: sig, notes: written, beams: [[0, played.length - 2]] };
   return {
-    prompt: `In <b>${k}</b>, which notes does this ornament sign tell the player to play?` + staffBlock(spec),
-    a11yText: a11y(`In ${k}, which notes does this ornament sign tell the player to play?`, spec),
-    choices: choices(rng, answer, REALISED_ORNAMENTS.map((x) => noteList(realise(x, main, sig)))),
-    answer,
-    explanation: `The sign is ${aOrAn(o.name)} <b>${o.name}</b> (${o.looks}): ${o.desc}. On ${M.spelledName(main)} in ${k} it plays <b>${answer}</b>, its neighbours taken from the key signature.`,
+    prompt: `In <b>${k}</b>, this ornament is written out in full. Which ornament sign does it stand for?` + staffBlock(spec),
+    a11yText: a11y(`In ${k}, this ornament is written out in full. Which ornament sign does it stand for?`, spec),
+    choices: choices(rng, o.name, ORNAMENTS.map((x) => x.name)),
+    answer: o.name,
+    explanation: `${noteList(played)} is ${aOrAn(o.name)} <b>${o.name}</b> on ${M.spelledName(main)}: ${o.desc}. A composer writes ${o.looks} instead, and the player takes the upper and lower notes from the key signature.`,
     audio: () => audio.sequence(played, 0.13, 0.16),
   };
 }

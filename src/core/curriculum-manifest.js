@@ -525,7 +525,6 @@ const MANIFEST = Object.freeze([
     prerequisiteIds: ["terminology.performance.g2"],
     implementations: [
       family("terminology.terms.g3", "recognise"),
-      family("terminology.signs.g3", "recognise"),
     ],
     status: "implemented",
   }),
@@ -732,7 +731,7 @@ const MANIFEST = Object.freeze([
     stage: 4,
     sourceReferences: ["4.5/orchestral-instruments"],
     strand: "notation",
-    objective: "Answer questions on a passage for an orchestral instrument",
+    objective: "Answer questions on a melody or a passage for an orchestral instrument",
     requiredTaskForms: ["analyse"],
     prerequisiteIds: ["analysis.melody.g3", "terminology.instruments.g4", "terminology.ornaments.g4"],
     implementations: [family("analysis.extract.g4", "analyse")],
@@ -847,6 +846,7 @@ const MANIFEST = Object.freeze([
     prerequisiteIds: ["terminology.performance.g4"],
     implementations: [
       family("terminology.terms.g5", "recognise"),
+      family("terminology.signs.g5", "recognise"),
     ],
     status: "implemented",
   }),
@@ -895,7 +895,7 @@ const MANIFEST = Object.freeze([
     stage: 5,
     sourceReferences: ["5.5/general-observation"],
     strand: "notation",
-    objective: "Apply theory to observation questions on a passage",
+    objective: "Apply theory to observation questions on a piano piece or instrumental passage",
     requiredTaskForms: ["analyse"],
     prerequisiteIds: ["analysis.passage.g4", "terminology.instruments-voices.g5"],
     implementations: [family("analysis.extract.g5", "analyse")],

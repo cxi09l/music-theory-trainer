@@ -42,11 +42,8 @@ function triadFunctionQuestion(rng) {
 
 // Grades 1-2: the tonic triad - the chord built on the key note. Asked from
 // the key name alone (no staff), so it tests construction, not note-reading.
-// minorKeys is its own list (not every major key here has a syllabus-legal
-// minor counterpart yet), so mode and key are picked together, not crossed.
-function tonicTriadQuestion(rng, majorKeys, minorKeys) {
-  const mode = minorKeys && minorKeys.length && rng.bool() ? "minor" : "major";
-  const key = pick(rng, mode === "minor" ? minorKeys : majorKeys);
+function tonicTriadQuestion(rng, grade) {
+  const { key, mode } = pickGradeKey(rng, grade);
   const t = M.triad(key, mode, 1, 0);
   const correct = t.map((n) => M.spelledName(n)).join("-");
   const distractors = [2, 4, 5].map((d) => M.triad(key, mode, d, 0).map((n) => M.spelledName(n)).join("-"));

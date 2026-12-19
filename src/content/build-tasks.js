@@ -126,8 +126,8 @@ function pickGradeKey(rng, grade) {
   return { key, mode, label: `${keyName(key)} ${mode}` };
 }
 
-function buildTonicTriadQuestion(rng, keys, minorKeys = []) {
-  const { key, mode, label } = pickKeyAndMode(rng, keys, minorKeys);
+function buildTonicTriadQuestion(rng, grade) {
+  const { key, mode, label } = pickGradeKey(rng, grade);
   const target = M.triad(key, mode, 1);
   const start = M.chordTriad(M.spelled("C", 0, 4), "major");
   return buildQ({

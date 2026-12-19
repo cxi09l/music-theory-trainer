@@ -241,7 +241,7 @@ function intervalInversionQuestion(rng) {
   };
 }
 
-const api = { INTERVAL_NAME_POOL, G4_INTERVAL_POOL, intervalNumberChoices, toneSemitoneQuestion, intervalNumberQuestion, intervalQuestion,
+const api = { INTERVAL_NAME_POOL, G4_INTERVAL_POOL, intervalNumberChoices, intervalChoices, toneSemitoneQuestion, intervalNumberQuestion, intervalQuestion,
   g4IntervalQuestion, buildG4IntervalQuestion, buildG5IntervalQuestion, intervalQualityQuestion,
   compoundIntervalQuestion, intervalInversionQuestion };
 

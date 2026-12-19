@@ -16,7 +16,7 @@ import curriculum from "../../core/curriculum-manifest.js";
 import buildTasks from "../build-tasks.js";
 import helpers from "../helpers.js";
 
-const { pick, staffBlock } = helpers;
+const { pick, pickAdded, staffBlock } = helpers;
 const { rhythmBuildQ } = buildTasks;
 const SCOPE = curriculum.WRITTEN_SCOPE;
 
@@ -205,6 +205,16 @@ function beamingQuestion(rng, grade, sigs) {
       + staffBlock(staffOf(sig, flat)),
     audio: rhythmAudio(flat),
   });
+}
+
+// Metres whose beaming conventions are settled: crotchet, dotted-crotchet and
+// dotted-quaver beats, and the 2+3 groupings of 5/8 and 7/8.
+const SETTLED_BEAMING = ["2/4", "3/4", "4/4", "6/8", "9/8", "12/8", "6/16", "9/16", "12/16", "5/8", "7/8"];
+// A grade's settled metres, weighted toward those it adds.
+function gradeBeamingQuestion(rng, grade) {
+  const beamable = (sigs) => sigs.filter((sig) => SETTLED_BEAMING.includes(sig));
+  const sig = pickAdded(rng, beamable(SCOPE[grade].timeSignatures), beamable(SCOPE[grade].added.timeSignatures));
+  return beamingQuestion(rng, grade, [sig]);
 }
 
 // --- Complete the bar -----------------------------------------------------
@@ -398,7 +408,7 @@ function tupletBuildQuestion(rng, kindName) {
 }
 
 const api = {
-  BEAT_PATTERNS, TUPLET_KINDS, composeBar, flatten, barlinesQuestion, beamingQuestion,
+  BEAT_PATTERNS, TUPLET_KINDS, composeBar, flatten, barlinesQuestion, beamingQuestion, gradeBeamingQuestion,
   completeBarQuestion, tupletBuildQuestion, fillGapQuestion,
 };
 

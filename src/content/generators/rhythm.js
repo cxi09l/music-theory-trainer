@@ -367,10 +367,8 @@ function irregularTimeQuestion(rng) {
 // so a beat splits naturally into 2, 4 or 8. A group of 5 or 6 has no note
 // value of its own; it borrows the next smaller value and is played in the
 // time of four of them, with the count written over the group.
-const IRREGULAR_GROUPS = [
-  { name: "quintuplet", count: 5 },
-  { name: "sextuplet", count: 6 },
-];
+const GROUP_SIZE = { quintuplet: 5, sextuplet: 6 };
+const IRREGULAR_GROUPS = SCOPE[5].added.tuplets.map((name) => ({ name, count: GROUP_SIZE[name] }));
 const DIVISION_VALUES = [
   { name: "semiquaver", duration: "16", whole: "crotchet", crotchets: 1 },
   { name: "quaver", duration: "8", whole: "minim", crotchets: 2 },
@@ -397,7 +395,7 @@ function irregularDivisionQuestion(rng) {
         ? `In simple time, a <b>${group.name}</b> of ${value.name}s is played in the time of how many ${value.name}s?`
         : `In simple time, a <b>${group.name}</b> of ${value.name}s lasts as long as which single note?`,
       choices: asCount
-        ? choices(rng, answer, ["2", "3", "5", "6", "7", "8"])
+        ? choices(rng, answer, ["2", "3", "8", ...IRREGULAR_GROUPS.map((g) => String(g.count))])
         : choices(rng, answer, ["semiquaver", "quaver", "crotchet", "minim", "semibreve"]),
       answer,
       explanation: `A ${group.name} squeezes <b>${group.count}</b> ${value.name}s into the time of <b>4</b>, so the group lasts one <b>${value.whole}</b>. Note values only halve, giving groups of 2, 4 or 8; a group of 5 or 6 fits none of those, so it borrows the next value down and the small ${group.count} over it tells the player to fit them evenly into that space.`,
