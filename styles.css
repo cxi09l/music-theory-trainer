@@ -474,11 +474,9 @@ main { max-width: var(--maxw); margin: 0 auto; padding: clamp(18px, 3.5vw, 40px)
 .staff .note-slot:focus-visible, .staff .note-slot:focus {
   color: var(--accent); filter: drop-shadow(0 0 2px var(--accent));
 }
+.staff .note-slot.fixed { cursor: default; color: var(--ink-soft); }
 .staff .note-slot.error { color: var(--bad); }
 .staff .note-slot.ok { color: var(--good); }
-.staff .note-slot.fixed { cursor: default; color: var(--ink-soft); }
-.staff .note-slot.fixed.error { color: var(--bad); }
-.staff .note-slot.fixed.ok { color: var(--good); }
 .staff .validity-mark { fill: var(--bad); font: bold 11px system-ui, sans-serif; }
 .staff-editor.locked .staff-editor-stage { cursor: default; }
 .staff-editor-btn:disabled { opacity: .45; cursor: default; }

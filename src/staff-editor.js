@@ -45,6 +45,8 @@
   const TOUCH_SNAP_STEPS = 1;
   const SVG_NS = "http://www.w3.org/2000/svg";
   const VALIDITY_LABEL = { ok: "fits the answer", error: "not in the answer" };
+  const MARK_DX = 16; // clears a notehead and its stem
+  const MARK_DY = 4; // centres the glyph on the line or space
 
   // A staff step lands on the adjacent line/space with a natural accidental;
   // sharps and flats are added separately, as when writing by hand.
@@ -230,7 +232,6 @@
     }
 
     function onKeydown(e) {
-      if (locked) return;
       const slot = e.target.closest && e.target.closest(".note-slot");
       if (!slot || slot.classList.contains("fixed")) return;
       active = { col: +slot.dataset.col, note: +slot.dataset.note };
@@ -254,7 +255,7 @@
     // diatonic step under the pointer.
     function onClick(e) {
       const svg = surface.querySelector("svg");
-      if (locked || !layout || !svg) return;
+      if (!layout || !svg) return;
       const box = svg.getBoundingClientRect();
       if (!box.width || !box.height) return;
       const x = (e.clientX - box.left) * (layout.width / box.width);
@@ -295,7 +296,7 @@
     }
 
     function setActiveNote(next) {
-      if (locked || !active || next == null) return;
+      if (!active || next == null) return;
       if (sameNote(next, columns[active.col][active.note]) || !inRange(next, range)) return;
       if (occupied(active.col, M.diatonic(next), active.note)) return;
       columns[active.col][active.note] = next;
@@ -402,7 +403,7 @@
     }
 
     function addNote(col, n) {
-      if (locked || !resizable || !editableCols.has(col) || columns[col].length >= MAX_PER_COLUMN) return;
+      if (!resizable || !editableCols.has(col) || columns[col].length >= MAX_PER_COLUMN) return;
       if (!inRange(n, range) || occupied(col, M.diatonic(n), -1)) return;
       columns[col].push(n);
       active = { col, note: columns[col].length - 1 };
@@ -421,7 +422,7 @@
     }
 
     function removeActive() {
-      if (locked || !resizable || !active || columns[active.col].length <= 1) return;
+      if (!resizable || !active || columns[active.col].length <= 1) return;
       columns[active.col].splice(active.note, 1);
       active = { col: active.col, note: Math.min(active.note, columns[active.col].length - 1) };
       changed();
@@ -455,10 +456,10 @@
 
     function slotLabel(ci, ni, mark) {
       const name = noteName(columns[ci][ni]);
-      const parts = [name];
-      if (!editableCols.has(ci)) parts.push("fixed");
-      if (VALIDITY_LABEL[mark]) parts.push(VALIDITY_LABEL[mark]);
-      return parts.length === 1 ? name : name + " (" + parts.slice(1).join(", ") + ")";
+      const extra = [];
+      if (!editableCols.has(ci)) extra.push("fixed");
+      if (VALIDITY_LABEL[mark]) extra.push(VALIDITY_LABEL[mark]);
+      return extra.length ? `${name} (${extra.join(", ")})` : name;
     }
 
     function slotEl(s) {
@@ -486,15 +487,15 @@
       marks.setAttribute("class", "validity-marks");
       marks.setAttribute("aria-hidden", "true");
       flatSlots().forEach((s, i) => {
-        const node = slotEl(s);
+        const node = layout.heads[s.col][s.note];
         if (!node) return;
         node.classList.remove("error", "ok");
         if (arr[i] === "error" || arr[i] === "ok") node.classList.add(arr[i]);
         node.setAttribute("aria-label", slotLabel(s.col, s.note, arr[i]));
         if (arr[i] !== "error") return;
         const t = document.createElementNS(SVG_NS, "text");
-        t.setAttribute("x", String(layout.columnX[s.col] + 16));
-        t.setAttribute("y", String(layout.yForDiatonic(M.diatonic(columns[s.col][s.note])) + 4));
+        t.setAttribute("x", String(layout.columnX[s.col] + MARK_DX));
+        t.setAttribute("y", String(layout.yForDiatonic(M.diatonic(columns[s.col][s.note])) + MARK_DY));
         t.setAttribute("class", "validity-mark");
         t.textContent = "✗";
         marks.appendChild(t);
@@ -505,7 +506,8 @@
     // Names the selected note's verdict, so a screen reader hears what the
     // colour shows.
     function announceActive(arr) {
-      const i = flatSlots().findIndex((s) => active && s.col === active.col && s.note === active.note);
+      if (!active) return;
+      const i = flatSlots().findIndex((s) => s.col === active.col && s.note === active.note);
       if (i === -1 || !VALIDITY_LABEL[arr[i]]) return;
       status.textContent = noteName(columns[active.col][active.note]) + ", " + VALIDITY_LABEL[arr[i]];
     }
