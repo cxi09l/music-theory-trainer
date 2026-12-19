@@ -2,6 +2,23 @@
 
 ## Unreleased
 
+- Recognition drills at Grades 4-8 are asked in notation and in a key instead
+  of as definition matching. Chromatic chords (diminished 7th, Neapolitan 6th),
+  augmented 6ths (Italian, French, German, and the dominant 7th that sounds like
+  a German 6th) and secondary dominants are generated in a random key, drawn on
+  the staff with playback, and asked both ways: name the chord, or pick its
+  notes from near-miss spellings. Melodic decoration is identified from a marked
+  note in a two-chord fragment on a grand staff. Grade 4 ornaments draw the sign
+  itself (including grace notes); Grade 5 ornaments vary pitch and key, and also
+  ask which notes a sign plays. The chromatic scale is judged on the staff
+  against near-miss spellings (a missing semitone, a repeated pitch, a letter
+  used three times). Key signatures at Grades 1-4 are also read from a drawn
+  signature. Grade 3 octave transposition compares a treble melody with its
+  bass-clef rewrite, replacing the item whose answer was stated in the prompt.
+- Staff notation can draw ornament signs (trill, upper and lower mordent,
+  turn), grace notes with or without a slashed stem, and a marked note, and can
+  carry accidentals to the bar line so a later note gets a cancelling natural.
+  Text alternatives describe each sign by its appearance, not its name.
 - Grade 5 written theory matches the published scope. Cadence questions use C,
   G, D and F major and the perfect, plagal and imperfect cadences; the
   interrupted cadence appears as a separate extra marked "Beyond Grade 5" that

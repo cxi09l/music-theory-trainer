@@ -266,19 +266,24 @@ describe("content generators - property/smoke tests", () => {
     expect(sawCadenceHarmony).toBe(true);
   });
 
-  it("g5-ornaments: every answer is a multi-note ornament, and all four appear", () => {
+  it("g5-ornaments: realisations name one of the four multi-note ornaments, signs read back as their notes", () => {
     const topic = content.grades.find((g) => g.grade === 5).topics.find((t) => t.id === "g5-ornaments");
-    expect(topic).toBeTruthy();
     const realised = new Set(["trill", "upper mordent", "lower mordent", "turn"]);
     const seen = new Set();
+    let signs = 0;
     const r = rng.create("g5-ornaments");
     for (let i = 0; i < 80; i++) {
       const q = topic.questions(r);
-      expect(q.prompt).toContain("written out in full");
-      expect(realised.has(q.answer)).toBe(true);
-      seen.add(q.answer);
+      if (q.prompt.includes("written out in full")) {
+        expect(realised.has(q.answer)).toBe(true);
+        seen.add(q.answer);
+      } else {
+        signs++;
+        expect(q.answer).toMatch(/^[A-G][♯♭]?(-[A-G][♯♭]?){2,6}$/);
+      }
     }
     expect(seen).toEqual(realised);
+    expect(signs).toBeGreaterThan(20);
   });
 
   it("g6-chords: supertonic 7th is only ever root position (7) or first inversion (6/5)", () => {
