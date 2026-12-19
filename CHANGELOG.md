@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- Aural metre and modulation tasks follow the practical specification. Grades 1
+  and 2 always offer exactly two time and three time. Grades 4-6 drill the metre
+  as its own question after a clapped rhythm (two, three or four time), and the
+  clap-back no-mic fallback keeps every option in one metre. Grade 8 minor-key
+  passages can modulate to the relative major, the dominant or the subdominant,
+  starting from five minor keys. Rhythm notation choices carry spoken note names
+  for screen readers.
 - Accidentals are always shown as ♯/♭ (and 𝄪/𝄫) in prompts, choices, answers
   and explanations. Some generators mixed glyphs with ASCII ("Bb", "C#"), so an
   answer with an accidental could be the only option formatted that way and be
