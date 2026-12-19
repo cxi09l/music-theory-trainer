@@ -2,6 +2,25 @@
 
 ## Unreleased
 
+- Terms and signs at Grades 1-5 are asked four ways: what a term means, which
+  term has a given meaning, how a passage marked with the term should be played
+  (the term is drawn on a short phrase), and which of four is the slowest,
+  fastest, quietest or loudest. Wrong answers come from the same kind of term
+  first (tempo with tempo, French with French), and near-synonyms such as
+  ritardando and rallentando are never set against each other. Each term's
+  feedback explains the word itself (its literal meaning and how it differs from
+  its neighbours) instead of a shared note about Italian.
+- A new signs drill at each grade draws staccato, staccatissimo, tenuto, accent
+  and marcato marks, slurs and ties (and asks which is which), hairpins, the
+  pause, repeat marks, first- and second-time bars, 8va lines and pedal marks.
+  The Library gains Signs and Qualifying words sections.
+- The vocabulary grows: Italian qualifiers (molto, poco, sempre, senza, ma non
+  troppo, subito, assai, quasi), Larghetto and Andantino, 21 French terms from
+  Grade 4 and 22 German terms at Grade 5.
+- Staff notation can draw articulation marks, words above and dynamics below
+  a note, slurs, hairpins, 8va lines, pedal brackets, repeat bar lines and
+  first- and second-time brackets.
+
 - Staff-building questions can be answered on a piano: play the notes on a
   connected MIDI keyboard (a chord together), or open the on-screen piano and
   tap them. A piano gives only the pitch, so notes arrive as naturals or

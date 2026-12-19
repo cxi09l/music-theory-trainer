@@ -139,7 +139,10 @@
       strand: "terminology",
       objective: "Recognise introductory performance terms and signs",
       requiredTaskForms: ["recognise"],
-      implementations: [family("terminology.terms.g1", "recognise")],
+      implementations: [
+        family("terminology.terms.g1", "recognise"),
+        family("terminology.signs.g1", "recognise"),
+      ],
       status: "implemented",
     }),
 
@@ -238,7 +241,10 @@
       objective: "Recognise stage-two performance terms and signs",
       requiredTaskForms: ["recognise"],
       prerequisiteIds: ["terminology.performance.g1"],
-      implementations: [family("terminology.terms.g2", "recognise")],
+      implementations: [
+        family("terminology.terms.g2", "recognise"),
+        family("terminology.signs.g2", "recognise"),
+      ],
       status: "implemented",
     }),
 
@@ -333,7 +339,10 @@
       objective: "Recognise stage-three performance terms and signs",
       requiredTaskForms: ["recognise"],
       prerequisiteIds: ["terminology.performance.g2"],
-      implementations: [family("terminology.terms.g3", "recognise")],
+      implementations: [
+        family("terminology.terms.g3", "recognise"),
+        family("terminology.signs.g3", "recognise"),
+      ],
       status: "implemented",
     }),
 
@@ -485,7 +494,10 @@
       objective: "Recognise stage-four performance terms and signs",
       requiredTaskForms: ["recognise"],
       prerequisiteIds: ["terminology.performance.g3"],
-      implementations: [family("terminology.terms.g4", "recognise")],
+      implementations: [
+        family("terminology.terms.g4", "recognise"),
+        family("terminology.signs.g4", "recognise"),
+      ],
       status: "implemented",
     }),
 
@@ -594,7 +606,10 @@
       objective: "Recognise stage-five performance terms and signs",
       requiredTaskForms: ["recognise"],
       prerequisiteIds: ["terminology.performance.g4"],
-      implementations: [family("terminology.terms.g5", "recognise")],
+      implementations: [
+        family("terminology.terms.g5", "recognise"),
+        family("terminology.signs.g5", "recognise"),
+      ],
       status: "implemented",
     }),
     objective({
