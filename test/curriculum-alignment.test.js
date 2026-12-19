@@ -184,6 +184,9 @@ describe("written scope table", () => {
   });
 });
 
+// The common-time and alla breve signs written in place of their metres.
+const METRE_OF_SIGN = { C: "4/4", "C|": "2/2" };
+
 describe("written generators keep to their grade's scope", () => {
   it.each(writtenFamilies.map((family) => [family.id, family]))("%s", (id, family) => {
     const scope = WRITTEN_SCOPE[family.grade];
@@ -198,7 +201,7 @@ describe("written generators keep to their grade's scope", () => {
       if (metre) expect(scope.timeSignatures).toContain(metre);
       clefsOf(q).forEach((clef) => expect(scope.clefs).toContain(clef));
       stavesOf(q).forEach((staff) => {
-        if (staff.timeSignature) expect(scope.timeSignatures).toContain(staff.timeSignature);
+        if (staff.timeSignature) expect(scope.timeSignatures).toContain(METRE_OF_SIGN[staff.timeSignature] || staff.timeSignature);
         if (staff.keySignature) expect(signatures.has(staff.keySignature.count), `signature ${staff.keySignature.count}`).toBe(true);
       });
     });

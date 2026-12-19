@@ -21,7 +21,8 @@ const { pickScopeKey } = buildTasks;
 const { ORNAMENTS, ORNAMENT_HISTORY } = ornamentsData;
 const { TERMS, LANG_NAME } = termsData;
 const { SIGNS } = signsData;
-const { INSTRUMENTS, FAMILY_SOUND, CLEF_WHY, FAMILIES, FAMILY_ADJECTIVE, FAMILY_EXTREMES, FAMILY_WHY, VOICES } = instrumentsData;
+const { INSTRUMENTS, FAMILY_SOUND, LIKE_SOUNDS, CLEF_WHY, FAMILIES, FAMILY_ADJECTIVE, FAMILY_EXTREMES, FAMILY_WHY,
+  PITCH_WHY, VOICES } = instrumentsData;
 const SCOPE = curriculum.WRITTEN_SCOPE;
 
 const nameOrigin = (o) => (o.ety ? `The name is ${o.ety}.` : `It is also called by its Italian name, ${o.alias}.`);
@@ -135,7 +136,7 @@ function meaningTermQuestion(rng, t, pool) {
 
 // A short phrase with the term written where a player would meet it:
 // dynamics below the stave, words above.
-const CONTEXT_CATS = ["tempo", "tempochange", "dynamics", "articulation", "expression"];
+const CONTEXT_CATS = ["tempo", "tempochange", "dynamics", "articulation", "technique", "expression"];
 function termInContextQuestion(rng, t, pool) {
   const notes = phrase(rng, 4);
   const mark = writtenForm(t);
@@ -230,17 +231,32 @@ function signQuestion(rng, maxLvl) {
 }
 const soundOf = (inst) => inst.sound || FAMILY_SOUND[inst.family];
 const SOUNDS = [...new Set(INSTRUMENTS.map(soundOf))];
+const aside = (inst) => (inst.note ? " " + inst.note : "");
+const inFamily = (inst) => FAMILIES.includes(inst.family);
+const FAMILY_RULE = "A family is defined by <i>how</i> it makes its sound, not its shape or material";
+const unlike = (sound) => SOUNDS.filter((s) => !LIKE_SOUNDS.some((group) => group.includes(sound) && group.includes(s)));
 const TENOR_CLEF_USERS = INSTRUMENTS.filter((i) => i.upper);
 const TREBLE_CLEF_READERS = INSTRUMENTS.filter((i) => i.clef === "treble").map((i) => i.name);
 const CLEF_READERS = INSTRUMENTS.filter((i) => i.clef);
+const TWO_STAVE = INSTRUMENTS.filter((i) => i.staves);
 function instrumentClefQuestion(rng) {
-  if (rng.bool(0.3)) {
+  const r = rng.next();
+  if (r < 0.2) {
     const inst = pick(rng, TENOR_CLEF_USERS);
     return {
       prompt: `Which of these instruments regularly switches to the <b>tenor clef</b> for its higher notes?`,
       choices: choices(rng, inst.name, TREBLE_CLEF_READERS),
       answer: inst.name,
       explanation: `The <b>${inst.name}</b> normally reads the ${inst.clef} clef and moves to the tenor clef (a C clef with middle C on the fourth line) for higher passages, so they stay on the stave instead of climbing a ladder of ledger lines. The ${andList(TENOR_CLEF_USERS.map((i) => i.name))} all do this; the other choices already read the treble clef.`,
+    };
+  }
+  if (r < 0.4) {
+    const inst = pick(rng, TWO_STAVE);
+    return {
+      prompt: `Which of these instruments normally reads from <b>two staves</b>, treble and bass, joined by a brace?`,
+      choices: choices(rng, inst.name, CLEF_READERS.map((i) => i.name)),
+      answer: inst.name,
+      explanation: `The <b>${inst.name}</b> covers too wide a range for one clef, so its part sits on two staves joined by a brace: the treble clef above, the bass clef below. The ${andList(TWO_STAVE.map((i) => i.name))} all read this way; the other choices each read one clef.${aside(inst)}`,
     };
   }
   const inst = pick(rng, CLEF_READERS);
@@ -253,16 +269,87 @@ function instrumentClefQuestion(rng) {
 }
 function instrumentSoundQuestion(rng) {
   const inst = pick(rng, INSTRUMENTS);
+  const saxophone = inst.family === "woodwind" ? ": the metal saxophone is woodwind because it uses a reed" : "";
+  const family = inFamily(inst) ? `, which places it in the ${inst.family} family. ${FAMILY_RULE}${saxophone}` : "";
   return {
     prompt: `How does the <b>${inst.name}</b> produce its sound?`,
-    choices: choices(rng, soundOf(inst), SOUNDS),
+    choices: choices(rng, soundOf(inst), unlike(soundOf(inst))),
     answer: soundOf(inst),
-    explanation: `The ${inst.name} sounds by <b>${soundOf(inst)}</b>, which places it in the ${inst.family} family. A family is defined by <i>how</i> it makes its sound, not its shape or material${inst.family === "woodwind" ? ": the metal saxophone is woodwind because it uses a reed" : ""}.`,
+    explanation: `The ${inst.name} sounds by <b>${soundOf(inst)}</b>${family}.${aside(inst)}`,
   };
 }
+
+const PERCUSSION = INSTRUMENTS.filter((i) => i.pitch);
+// Definite or indefinite pitch, from the percussion of grades up to maxLvl.
+function percussionPitchQuestion(rng, maxLvl) {
+  const pool = PERCUSSION.filter((i) => i.lvl <= maxLvl);
+  const inst = pick(rng, pool);
+  const why = `The <b>${inst.name}</b> is of <b>${inst.pitch} pitch</b>: ${PITCH_WHY[inst.pitch]}.${aside(inst)}`;
+  if (rng.bool()) {
+    return {
+      prompt: `Does the <b>${inst.name}</b> play sounds of definite or indefinite pitch?`,
+      choices: ["definite pitch", "indefinite pitch"],
+      answer: `${inst.pitch} pitch`,
+      explanation: why,
+    };
+  }
+  return {
+    prompt: `Which of these percussion instruments plays sounds of <b>${inst.pitch} pitch</b>?`,
+    choices: choices(rng, inst.name, pool.filter((i) => i.pitch !== inst.pitch).map((i) => i.name)),
+    answer: inst.name,
+    explanation: `${why} The other choices are of ${inst.pitch === "definite" ? "indefinite" : "definite"} pitch.`,
+  };
+}
+
+const TRANSPOSING = INSTRUMENTS.filter((i) => i.transposes);
+const AT_PITCH = INSTRUMENTS.filter((i) => !i.transposes && !i.octave && i.family !== "percussion");
+function transposingQuestion(rng) {
+  const inst = pick(rng, TRANSPOSING);
+  return {
+    prompt: `Which of these is a <b>transposing</b> instrument, whose written notes sound at a different pitch?`,
+    choices: choices(rng, inst.name, AT_PITCH.map((i) => i.name)),
+    answer: inst.name,
+    explanation: `The <b>${inst.name}</b> transposes: ${inst.transposes}. Its part is written so that the same written note always takes the same fingering. The other choices sound the notes as written.${aside(inst)}`,
+  };
+}
+
+const FAMILY_MEMBERS = INSTRUMENTS.filter(inFamily);
+function instrumentFamilyQuestion(rng) {
+  const inst = pick(rng, FAMILY_MEMBERS);
+  return {
+    prompt: `Which family does the <b>${inst.name}</b> belong to?`,
+    choices: choices(rng, inst.family, FAMILIES),
+    answer: inst.family,
+    explanation: `The ${inst.name} is ${aOrAn(FAMILY_ADJECTIVE[inst.family])} <b>${FAMILY_ADJECTIVE[inst.family]}</b> instrument: ${FAMILY_WHY[inst.family]}. ${FAMILY_RULE}.${aside(inst)}`,
+  };
+}
+
+const voiceOrder = (list) => "From highest to lowest: " + list.map((v) => v.name).join(", ") + ".";
+function voiceQuestion(rng) {
+  if (rng.bool()) {
+    const four = rng.shuffle(VOICES).slice(0, 4).sort((a, b) => VOICES.indexOf(a) - VOICES.indexOf(b));
+    const low = rng.bool();
+    const v = low ? four[3] : four[0];
+    return {
+      prompt: `Which of these voices is the <b>${low ? "lowest" : "highest"}</b>?`,
+      choices: rng.shuffle(four.map((x) => x.name)),
+      answer: v.name,
+      explanation: `${voiceOrder(four)} The <b>${v.name}</b> is the ${v.note}: ${v.why}.`,
+    };
+  }
+  const v = pick(rng, VOICES);
+  return {
+    prompt: `Which voice is the <b>${v.note}</b>?`,
+    choices: choices(rng, v.name, VOICES.map((x) => x.name)),
+    answer: v.name,
+    explanation: `The <b>${v.name}</b> is the ${v.note} - ${v.why}. ${voiceOrder(VOICES)}`,
+  };
+}
+
+// The Grade 4 instruments a single-staff passage can be written for.
 // Percussion is left out: most of it is unpitched, so it has no clear highest
 // or lowest member.
-const PASSAGE_INSTRUMENTS = INSTRUMENTS.filter((i) => i.family !== "percussion");
+const PASSAGE_INSTRUMENTS = INSTRUMENTS.filter((i) => i.lvl === 4 && i.family !== "percussion");
 const membersOf = (family) => PASSAGE_INSTRUMENTS.filter((i) => i.family === family).map((i) => i.name);
 
 const PASSAGE_KINDS = {
@@ -318,37 +405,16 @@ function instrumentPassageQuestion(rng) {
 
 function instrumentQuestion(rng) {
   const r = rng.next();
-  if (r < 0.25) return instrumentClefQuestion(rng);
-  if (r < 0.5) return instrumentSoundQuestion(rng);
-  if (r < 0.8) {
-    const inst = pick(rng, INSTRUMENTS);
-    return {
-      prompt: `Which family does the <b>${inst.name}</b> belong to?`,
-      choices: choices(rng, inst.family, FAMILIES),
-      answer: inst.family,
-      explanation: `The ${inst.name} is ${aOrAn(FAMILY_ADJECTIVE[inst.family])} <b>${FAMILY_ADJECTIVE[inst.family]}</b> instrument: ${FAMILY_WHY[inst.family]}. A family is defined by <i>how</i> it makes its sound, not its shape or material.`,
-    };
-  }
-  const order = rng.bool();
-  if (order) {
-    return {
-      prompt: `Which is the <b>lowest</b> of the four standard voices (SATB)?`,
-      choices: choices(rng, "bass", VOICES.map((v) => v.name)),
-      answer: "bass",
-      explanation: `SATB runs highest to lowest: soprano, alto, tenor, <b>bass</b> - and bass is from Italian <i>basso</i> (low). The names are an old four-voice texture from church choral writing, which is why so much harmony is still taught in four parts.`,
-    };
-  }
-  const v = pick(rng, VOICES);
-  return {
-    prompt: `In SATB, which voice is the <b>${v.note}</b>?`,
-    choices: choices(rng, v.name, VOICES.map((x) => x.name)),
-    answer: v.name,
-    explanation: `The <b>${v.name}</b> is the ${v.note} - ${v.why}.`,
-  };
+  if (r < 0.2) return instrumentClefQuestion(rng);
+  if (r < 0.4) return instrumentSoundQuestion(rng);
+  if (r < 0.55) return instrumentFamilyQuestion(rng);
+  if (r < 0.7) return percussionPitchQuestion(rng, 5);
+  if (r < 0.8) return transposingQuestion(rng);
+  return voiceQuestion(rng);
 }
 
 const api = { ornamentQuestion, ornamentSignQuestion, synonyms, termQuestion, signQuestion,
-  instrumentQuestion, instrumentPassageQuestion, termMeaningQuestion, termsUpTo, signsUpTo, writtenForm, withSign,
-  passageKindQuestion, PASSAGE_INSTRUMENTS };
+  instrumentQuestion, instrumentPassageQuestion, percussionPitchQuestion, termMeaningQuestion, termsUpTo, signsUpTo,
+  writtenForm, withSign, passageKindQuestion, PASSAGE_INSTRUMENTS };
 
 export default api;

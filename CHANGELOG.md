@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+- The instrumental directions are taught at their grades. Grade 4 adds up
+  bow and down bow, con and senza sordino, avec and sans sourdines and sul G;
+  Grade 5 adds una corda, tre corde, con and senza pedale, m.s., m.d. and the
+  spread chord. Grade 1 gains the metronome mark and common time, and Grade 2
+  semi-staccato, the alla breve sign and the multiple-bar rest, each drawn on
+  the staff. Grade 4 gains the bass drum and cymbals and asks which
+  percussion has definite pitch. Grade 5 adds the harp, piccolo, cor anglais,
+  piano and the rest of its percussion list, the mezzo-soprano and baritone
+  voices, and questions on two-stave parts, transposing instruments and
+  definite or indefinite pitch.
 - Terms and signs sit at the grade whose specification list first names
   them, so each grade asks exactly its own list and those before it. Grade 1
   gains allegretto, cantabile, da capo, fine, pp, ff and the pause, and hands

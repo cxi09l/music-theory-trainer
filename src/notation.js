@@ -34,14 +34,15 @@
  *   gap?: boolean, tieToNext?: boolean, mark?: boolean,
  *   ornament?: "trill"|"upperMordent"|"lowerMordent"|"turn",
  *   grace?: { note: StaffNote, slash?: boolean },
- *   articulation?: "staccato"|"staccatissimo"|"tenuto"|"accent"|"marcato"|"fermata",
- *   dynamic?: string, text?: string }} StaffNote
+ *   articulation?: "staccato"|"staccatissimo"|"tenuto"|"accent"|"marcato"|"fermata"|"upBow"|"downBow",
+ *   arpeggio?: boolean, dynamic?: string, text?: string }} StaffNote
  * A column is one StaffNote or an array of them (a chord); rhythm, mark,
  * ornament and grace fields are read from the column's first note. `gap` takes
  * the time without drawing a note and marks the space with "?". `mark` puts an
  * asterisk above the column; `grace` draws a small note before it, slashed for
- * an acciaccatura. `dynamic` is printed below the column (p, sfz), `text`
- * above it in italics (rit., pizz.). Without `duration` a column is a crotchet.
+ * an acciaccatura; `arpeggio` puts a wavy line before it. `dynamic` is printed
+ * below the column (p, sfz), `text` above it in italics (rit., pizz.). Without
+ * `duration` a column is a crotchet.
  *
  * @typedef {{ clef?: "treble"|"bass"|"alto"|"tenor", keySignature?: object|null,
  *   notes?: Array, voices?: Array<Array>, accidentals?: "auto"|"all"|"bar"|"none",
@@ -52,7 +53,8 @@
  *   ottava?: number[][], pedal?: number[][],
  *   voltas?: Array<[number, number, string, boolean?]>,
  *   barStyles?: Object<number, string>, startBar?: string, endBar?: string,
- *   signature?: StaffNote[], signatureRoom?: number }} StaffSpec
+ *   signature?: StaffNote[], signatureRoom?: number,
+ *   tempo?: { duration: string, bpm: number }, multiRest?: number }} StaffSpec
  * `voices` puts two voices on one stave (first stems up). `beams` ([first,
  * last] column indices, inclusive), `tuplets` ([first, last, notesOccupied?])
  * and `barlines` (a bar line after each listed column) index the first voice.
@@ -64,7 +66,10 @@
  * after a column, `startBar`/`endBar` the stave's own ends: "repeat-begin",
  * "repeat-end", "double" or "final". `signature` draws a key signature sign by
  * sign at the given places (a learner's attempt, right or wrong) in place of
- * `keySignature`, with room for at least `signatureRoom` signs.
+ * `keySignature`, with room for at least `signatureRoom` signs. `tempo` prints
+ * a metronome mark above the stave. `multiRest` fills an otherwise empty stave
+ * with one rest lasting that many bars. A `timeSignature` of "C" or "C|"
+ * draws the common-time or alla breve sign.
  *
  * `glyph` draws one SMuFL sign from the Bravura font that VexFlow registers,
  * so the font arrives with the first hydrate that finds a glyph. Until then
@@ -97,7 +102,8 @@ const ORNAMENT = {
 };
 
 // Articulation marks, also described by their look rather than their name.
-// A fermata sits above the note; the rest go on the notehead side.
+// A fermata and the bowing marks sit above the note; the rest go on the
+// notehead side.
 const ARTICULATION = {
   staccato: { code: "a.", looks: "a dot" },
   staccatissimo: { code: "av", looks: "a small wedge" },
@@ -105,6 +111,13 @@ const ARTICULATION = {
   accent: { code: "a>", looks: "a sideways wedge (>)" },
   marcato: { code: "a^", looks: "an upright wedge (^)" },
   fermata: { code: "a@a", looks: "an arc over a dot", above: true },
+  upBow: { code: "a|", looks: "a narrow V above", above: true },
+  downBow: { code: "am", looks: "a square bracket open at the bottom above", above: true },
+};
+
+const TIME_SIGN = {
+  C: { looks: "a C", ts: { numBeats: 4, beatValue: 4 } },
+  "C|": { looks: "a C with a vertical line through it", ts: { numBeats: 2, beatValue: 2 } },
 };
 
 const BAR_STYLE = {
@@ -143,6 +156,7 @@ function columnText(col, figures) {
     if (head.grace) text = "small grace note " + noteName(head.grace.note) + (head.grace.slash ? " with a stroke through its stem" : "") + ", then " + text;
     if (head.ornament) text += " with " + ORNAMENT[head.ornament].looks + " above";
     if (head.articulation) text += " with " + ARTICULATION[head.articulation].looks;
+    if (head.arpeggio) text += " with a wavy vertical line before it";
   }
   if (head.text) text += " with the word " + head.text + " above";
   if (head.dynamic) text += " marked " + head.dynamic;
@@ -187,8 +201,10 @@ function describeStave(spec) {
     const n = Math.abs(sig.count);
     head += ", key signature " + n + " " + sig.type + (n > 1 ? "s" : "");
   }
-  if (spec.timeSignature) head += ", time signature " + spec.timeSignature;
+  if (spec.timeSignature) head += ", time signature " + (TIME_SIGN[spec.timeSignature] ? TIME_SIGN[spec.timeSignature].looks : spec.timeSignature);
+  if (spec.tempo) head += ", marked " + durationWord(spec.tempo) + " = " + spec.tempo.bpm + " above";
   const parts = [head];
+  if (spec.multiRest) parts.push("A thick bar along the middle line with the number " + spec.multiRest + " above it");
   const voices = voicesOf(spec);
   if (voices.length > 1) {
     voices.forEach((v, i) => {
@@ -277,6 +293,11 @@ const GLYPHS = {
   staccatissimo: ["\uE4A6", 0.01],
   marcato: ["\uE4AC", 0],
   fermata: ["\uE4C0", 0.01],
+  "up bow": ["\uE612", 0],
+  "down bow": ["\uE610", 0],
+  arpeggio: ["\uE63C", 0.04, TALL],
+  "common time": ["\uE08A", 1, ACC],
+  "alla breve": ["\uE08B", 1.44, ACC],
   trill: ["\uE566", 0.04],
   turn: ["\uE567", 0],
   "upper mordent": ["\uE56C", 0],
@@ -464,6 +485,7 @@ function buildNote(VF, col, clef, accidentals, stem) {
     const below = !art.above && note.getStemDirection() === 1;
     note.addModifier(new VF.Articulation(art.code).setPosition(below ? VF.Modifier.Position.BELOW : VF.Modifier.Position.ABOVE), 0);
   }
+  if (head.arpeggio) note.addStroke(0, new VF.Stroke(VF.Stroke.Type.ARPEGGIO_DIRECTIONLESS));
   if (head.text) {
     note.addModifier(new VF.Annotation(head.text).setFont("Academico", 14, "normal", "italic")
       .setVerticalJustification(VF.Annotation.VerticalJustify.TOP), 0);
@@ -481,6 +503,7 @@ function buildNote(VF, col, clef, accidentals, stem) {
 }
 
 function timeSig(spec) {
+  if (TIME_SIGN[spec.timeSignature]) return TIME_SIGN[spec.timeSignature].ts;
   const m = /^(\d+)\/(\d+)$/.exec(spec.timeSignature || "");
   return m ? { numBeats: +m[1], beatValue: +m[2] } : { numBeats: 4, beatValue: 4 };
 }
@@ -514,9 +537,11 @@ function buildStave(VF, spec) {
     extras.push(new VF.StaveTie({ firstNote: notes[v][c], lastNote: notes[v][c + 1], firstIndexes: idx, lastIndexes: idx }));
   }));
   const first = notes[0];
+  // A slur over articulated notes clears the marks on the notehead side.
+  const marked = (a, b) => columns[0].slice(a, b + 1).some(([h]) => h.articulation && !ARTICULATION[h.articulation].above);
   (spec.slurs || []).forEach(([a, b]) => {
     const down = first[a].getStemDirection() === -1;
-    extras.push(new VF.Curve(first[a], first[b], down ? { invert: true } : {}));
+    extras.push(new VF.Curve(first[a], first[b], Object.assign(down ? { invert: true } : {}, marked(a, b) ? { yShift: 20 } : {})));
   });
   (spec.hairpins || []).forEach(([a, b, kind]) => {
     const pin = new VF.StaveHairpin({ firstNote: first[a], lastNote: first[b] },
@@ -562,8 +587,8 @@ function buildStave(VF, spec) {
   })));
   const figureRows = Math.max(0, ...(spec.figures || []).map((f) => (f ? f.length : 0)));
   const heads = columns.flatMap((cols) => cols.map((col) => col[0]));
-  const hasAbove = heads.some((h) => h.ornament || h.mark || h.text || h.articulation === "fermata")
-    || !!(spec.ottava || []).length || !!(spec.voltas || []).length;
+  const hasAbove = heads.some((h) => h.ornament || h.mark || h.text || (h.articulation && ARTICULATION[h.articulation].above))
+    || !!(spec.ottava || []).length || !!(spec.voltas || []).length || !!spec.tempo;
   const hasBelow = heads.some((h) => h.dynamic) || !!(spec.hairpins || []).length || !!(spec.pedal || []).length;
   const signAbove = hasAbove ? 2.5 : 0;
   const signBelow = hasBelow ? 3 : 0;
@@ -591,6 +616,7 @@ function render(host, spec) {
     const key = vexKeySignature(b.sig);
     if (key) stave.addKeySignature(key);
     if (b.spec.timeSignature) stave.addTimeSignature(b.spec.timeSignature);
+    if (b.spec.tempo) stave.setTempo(b.spec.tempo, 0);
     y += (b.above + 4 + b.below) * SPACE;
     return stave;
   });
@@ -601,7 +627,8 @@ function render(host, spec) {
   built.forEach((b) => { if (b.voices.length) formatter.joinVoices(b.voices); });
   const columnCount = Math.max(1, ...built.map((b) => Math.max(...b.columns.map((c) => c.length))));
   const minWidth = allVoices.length ? formatter.preCalculateMinTotalWidth(allVoices) : 0;
-  const noteWidth = Math.max(minWidth * 1.25, columnCount * 34);
+  const restWidth = specs.some((s) => s.multiRest) ? 120 : 0;
+  const noteWidth = Math.max(minWidth * 1.25, columnCount * 34, restWidth);
   const sigRoom = (b) => (b.spec.signature ? Math.max(b.spec.signature.length, b.spec.signatureRoom || 0) * SIG_STEP + 6 : 0);
   const sigX = staves.map((s) => s.getNoteStartX() + 4);
   const startX = Math.max(...staves.map((s, i) => s.getNoteStartX() + sigRoom(built[i])));
@@ -618,6 +645,9 @@ function render(host, spec) {
   ctx.setFillStyle("currentColor");
   ctx.setStrokeStyle("currentColor");
   staves.forEach((s) => s.setContext(ctx).draw());
+  built.forEach((b, i) => {
+    if (b.spec.multiRest) new VF.MultiMeasureRest(b.spec.multiRest, {}).setStave(staves[i]).setContext(ctx).draw();
+  });
   if (staves.length > 1) {
     const types = braced ? ["brace", "singleLeft", "singleRight"] : ["singleLeft"];
     types.forEach((t) => new VF.StaveConnector(staves[0], staves[staves.length - 1]).setType(t).setContext(ctx).draw());

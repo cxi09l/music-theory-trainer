@@ -52,3 +52,29 @@ describe("Grade 4 instrument questions", () => {
     });
   });
 });
+
+describe("Grade 4 percussion pitch", () => {
+  const id = "terminology.instruments.percussion";
+  const topic = families(content.grades).find((f) => f.id === id).topic;
+  const r = rng.create("percussion-g4");
+  const qs = Array.from({ length: 200 }, () => topic.questions.forObjective(id, r));
+  const named = (q) => byName[/<b>([^<]+)<\/b>/.exec(q.prompt)[1]];
+
+  it("asks only about the Grade 4 percussion and answers from each one's pitch", () => {
+    const g4 = new Set(INSTRUMENTS.filter((i) => i.lvl === 4 && i.family === "percussion").map((i) => i.name));
+    qs.forEach((q) => {
+      expect(validate.validateQuestion(q).errors).toEqual([]);
+      if (q.prompt.startsWith("Does the")) {
+        expect(g4.has(named(q).name)).toBe(true);
+        expect(q.answer).toBe(`${named(q).pitch} pitch`);
+      } else {
+        const want = /<b>(\w+) pitch<\/b>/.exec(q.prompt)[1];
+        q.choices.forEach((c) => {
+          expect(g4.has(c), c).toBe(true);
+          expect(byName[c].pitch === want, c).toBe(c === q.answer);
+        });
+      }
+    });
+    expect(new Set(qs.map((q) => q.answer))).toEqual(new Set([...g4, "definite pitch", "indefinite pitch"]));
+  });
+});

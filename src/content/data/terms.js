@@ -110,10 +110,33 @@ const TERMS = [
     note: "'Held' (<i>tenere</i>, to hold): give the note its whole length, often with slight weight. Written as a short line." },
   { term: "Marcato", glyph: "marcato", lang: "It.", meaning: "marked and accented", cat: "articulation",
     note: "'Marked': every note stands out. As a sign (^) it is a stronger accent than &gt;." },
-  { term: "Pizzicato (pizz.)", lang: "It.", meaning: "plucked (strings)", cat: "articulation",
+  // Instrumental directions: how to work the instrument itself.
+  { term: "Pizzicato (pizz.)", lang: "It.", meaning: "plucked (strings)", cat: "technique",
     note: "'Pinched' (<i>pizzicare</i>, to pinch): string players pluck with a finger instead of bowing. <i>Arco</i> cancels it." },
-  { term: "Arco", lang: "It.", meaning: "with the bow (strings)", cat: "articulation",
+  { term: "Arco", lang: "It.", meaning: "with the bow (strings)", cat: "technique",
     note: "Literally 'bow', the same word as an archer's bow and an architectural arch: it cancels <i>pizzicato</i>." },
+  { term: "Con sordino (con sord.)", lang: "It.", meaning: "with the mute", cat: "technique", same: "muted",
+    note: "<i>Sordino</i> is a mute, from <i>sordo</i>, 'deaf' or 'muffled'. A string player clips it onto the bridge, a brass player pushes it into the bell; either way the tone turns veiled and distant. A section all muting is told <i>con sordini</i>." },
+  { term: "Senza sordino (senza sord.)", lang: "It.", meaning: "without the mute", cat: "technique", same: "unmuted",
+    note: "Take the mute off again: the full, open tone comes back. Also written <i>senza sordini</i> for a whole section." },
+  { term: "Avec sourdines", lang: "Fr.", meaning: "with mutes", cat: "technique", same: "muted",
+    note: "The French way of saying <i>con sordini</i>: <i>sourdine</i> comes from the same Latin root, <i>surdus</i>, 'deaf'. A single player reads <i>avec sourdine</i>." },
+  { term: "Sans sourdines", lang: "Fr.", meaning: "without mutes", cat: "technique", same: "unmuted",
+    note: "French for <i>senza sordini</i>: take the mutes off. <i>Sans</i> is the French <i>senza</i>." },
+  { term: "Sul G", lang: "It.", meaning: "play on the G string", cat: "technique",
+    note: "'On the G': a violinist keeps to the lowest string, climbing up it instead of crossing to the next, for a darker and warmer tone. <i>Sul D</i>, <i>sul A</i> and <i>sul C</i> name the other strings the same way." },
+  { term: "Una corda", lang: "It.", meaning: "with the soft pedal (piano)", cat: "technique",
+    note: "'One string'. The left pedal of a grand piano slides the hammers sideways, so each strikes fewer of the strings tuned to its note and the tone turns soft and veiled." },
+  { term: "Tre corde", lang: "It.", meaning: "release the soft pedal (piano)", cat: "technique",
+    note: "'Three strings': let the left pedal up so the hammers strike every string of each note again. <i>Tutte le corde</i>, 'all the strings', means the same." },
+  { term: "Con pedale", lang: "It.", meaning: "with the sustaining pedal (piano)", cat: "technique",
+    note: "Use the right pedal, leaving the exact changes to the player where the composer has not marked each one with <i>Ped.</i> and a release." },
+  { term: "Senza pedale", lang: "It.", meaning: "without the sustaining pedal (piano)", cat: "technique",
+    note: "Keep the right pedal up, so every note stops as its key rises: a dry, clear sound with no blurring between harmonies." },
+  { term: "Mano sinistra (m.s.)", lang: "It.", meaning: "with the left hand", cat: "technique",
+    note: "<i>Sinistra</i> is Latin and Italian for 'left'. Keyboard music marks it where a note on the upper stave is meant for the left hand, often when the hands cross." },
+  { term: "Mano destra (m.d.)", lang: "It.", meaning: "with the right hand", cat: "technique",
+    note: "<i>Destra</i>, 'right', shares its root with English 'dexterity'. French scores use the same letters, for <i>main droite</i>." },
   // Expression & mood.
   { term: "Dolce", lang: "It.", meaning: "sweetly", cat: "expression", same: "sweet",
     note: "'Sweet', the root of 'dulcet': a soft, gentle tone rather than a speed or a volume." },
@@ -322,7 +345,7 @@ const TERMS = [
 ];
 // The grade whose specification list first names each term. Grades 1-5 are
 // the Terms lists, with Tenuto, Staccatissimo and the pause from the Signs
-// lists and Pizzicato and Arco from the Grade 4 instrumental directions.
+// lists and the words of the Grade 4 and 5 instrumental directions.
 // Grades 6-8 are listed for reference only: no drill reaches past Grade 5.
 // UNLISTED terms appear in no grade's list, so no grade asks them.
 const TERM_GRADES = {
@@ -338,10 +361,12 @@ const TERM_GRADES = {
     "Scherzando", "Semplice", "Triste (tristamente)", "Sempre", "Subito", "Ben", "Prima (primo)"],
   4: ["Larghetto", "Comodo (tempo comodo)", "Stringendo", "Rubato", "Come prima", "Alla breve", "Pizzicato (pizz.)",
     "Arco", "Con brio", "Affettuoso", "Amabile", "Appassionato", "Deciso", "Mesto", "Misterioso", "Ritmico", "Assai",
-    "Lent", "Modéré", "Vite", "Animé", "Retenu", "Douce"],
+    "Lent", "Modéré", "Vite", "Animé", "Retenu", "Douce", "Con sordino (con sord.)", "Senza sordino (senza sord.)",
+    "Avec sourdines", "Sans sourdines", "Sul G"],
   5: ["Morendo", "Smorzando (smorz.)", "Perdendosi", "A niente", "rfz (rinforzando)", "Ad libitum (ad lib.)",
     "Sotto voce", "Cantando", "Con dolore", "Doloroso", "Con spirito", "Largamente", "Sonoro", "Attacca", "Quasi",
-    "Langsam", "Mässig", "Schnell", "Lebhaft", "Ruhig", "Traurig"],
+    "Langsam", "Mässig", "Schnell", "Lebhaft", "Ruhig", "Traurig", "Una corda", "Tre corde", "Con pedale",
+    "Senza pedale", "Mano sinistra (m.s.)", "Mano destra (m.d.)"],
   6: ["Calando", "Très", "Un peu", "Avec", "Sans", "Et", "Plus", "Mit Ausdruck", "Sehr", "Etwas", "Mit", "Ohne",
     "Und", "Nicht"],
   7: ["Vif", "Cédez", "Mouvement (mouvt)", "Assez", "Mais", "Moins", "Zart", "Süss", "Fröhlich", "Aber"],

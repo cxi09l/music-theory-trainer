@@ -21,6 +21,7 @@ const SMALL_POOLS = {
   "harmony.tonic-triad.construct.g3": "one per key Grade 3 adds (two major, six minor)",
   "keys.minor-scale.construct-leading-note": "one per Grade 3 minor key",
   "harmony.figured-bass.suspensions": "the three standard suspensions, asked both ways",
+  "terminology.instruments.percussion": "the four Grade 4 percussion instruments, asked both ways",
 };
 
 const written = families(content.grades);
