@@ -11,16 +11,16 @@ import curriculum from "../../core/curriculum-manifest.js";
 import helpers from "../helpers.js";
 import buildTasks from "../build-tasks.js";
 
-const { pick, pickAdded, choices, tieredChoices, taggedChoices, staffBlock, a11y, keyName, cap, sigCount,
+const { pick, choices, tieredChoices, taggedChoices, staffBlock, a11y, keyName, cap, sigCount,
   sigOrder } = helpers;
-const { pickGradeKey, pickGradeMinor } = buildTasks;
+const { keyLabel, gradeKeys, pickInScope, pickGradeKey, pickGradeMinor } = buildTasks;
 const SCOPE = curriculum.WRITTEN_SCOPE;
 
 // The reverse of naming a key's signature: read the drawn signature.
 function readKeySignatureQuestion(rng, key, mode, pool) {
   const sig = M.keySignature(key, mode);
   const spec = { clef: pick(rng, ["treble", "bass"]), keySignature: sig };
-  const label = (k) => `${keyName(k)} ${mode}`;
+  const label = (k) => keyLabel({ key: k, mode });
   let why = sig.count === 0
     ? `No sharps or flats: <b>${label(key)}</b>.`
     : `${cap(sigCount(sig))} (${sigOrder(sig)}) is the signature of <b>${label(key)}</b>.`;
@@ -54,8 +54,7 @@ function keysigChoices(rng, key, mode, pool) {
 
 // The signatures a grade's keys use, as "how many" answers.
 function signatureCounts(grade) {
-  const { majorKeys, minorKeys } = SCOPE[grade];
-  const sigs = [...majorKeys.map((k) => M.keySignature(k, "major")), ...minorKeys.map((k) => M.keySignature(k, "minor"))];
+  const sigs = gradeKeys(grade).map(({ key, mode }) => M.keySignature(key, mode));
   return [...new Set(sigs.sort((x, y) => x.count - y.count).map(sigCount))];
 }
 
@@ -63,11 +62,11 @@ function signatureCounts(grade) {
 // weighted toward the keys the grade adds. Without a mode, major and minor
 // are equally likely.
 function keySignatureQuestion(rng, grade, mode = rng.bool() ? "major" : "minor") {
-  const keys = SCOPE[grade][`${mode}Keys`];
-  const key = pickAdded(rng, keys, SCOPE[grade].added[`${mode}Keys`]);
-  if (rng.bool()) return readKeySignatureQuestion(rng, key, mode, keys);
+  const keys = `${mode}Keys`;
+  const key = pickInScope(rng, grade, keys);
+  if (rng.bool()) return readKeySignatureQuestion(rng, key, mode, SCOPE[grade][keys]);
   const sig = M.keySignature(key, mode);
-  const label = `${keyName(key)} ${mode}`;
+  const label = keyLabel({ key, mode });
   let explanation = sig.count === 0
     ? `${label} has no sharps or flats.`
     : `${label} has <b>${sigCount(sig)}</b>: ${sigOrder(sig)}, added in the fixed circle-of-fifths order.`;
@@ -82,7 +81,7 @@ function keySignatureQuestion(rng, grade, mode = rng.bool() ? "major" : "minor")
 // Minor keys use the harmonic form, whose degrees the specification numbers.
 function degreeNumberQuestion(rng, grade) {
   const { key, mode, label: keyLabel } = pickGradeKey(rng, grade);
-  const sc = M.scale(key, mode === "minor" ? "harmonicMinor" : "major");
+  const sc = M.keyScale(key, mode);
   const degree = rng.int(2, 7);
   const note = sc[degree - 1];
   const spec = { clef: "treble", keySignature: M.keySignature(key, mode), notes: [note] };
@@ -168,7 +167,7 @@ function minorFormQuestion(rng) {
 function degreeNameQuestion(rng) {
   const { key, mode, label: k } = pickGradeKey(rng, 4);
   const degree = rng.int(1, 7);
-  const sc = M.scale(key, mode === "minor" ? "harmonicMinor" : "major");
+  const sc = M.keyScale(key, mode);
   const noteName = M.spelledName(sc[degree - 1]);
   const correct = M.degreeName(degree);
   const blurbs = {

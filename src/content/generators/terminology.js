@@ -86,7 +86,15 @@ function ornamentSignQuestion(rng) {
     audio: () => audio.sequence(played, 0.13, 0.16),
   };
 }
-const termsUpTo = (maxLvl) => TERMS.filter((x) => x.lvl <= maxLvl);
+// Each grade's list is shared between callers, so it is frozen.
+function upToGrade(list) {
+  const cache = new Map();
+  return (maxLvl) => {
+    if (!cache.has(maxLvl)) cache.set(maxLvl, Object.freeze(list.filter((x) => x.lvl <= maxLvl)));
+    return cache.get(maxLvl);
+  };
+}
+const termsUpTo = upToGrade(TERMS);
 const groupsOf = (t) => [].concat(t.same || []);
 const synonyms = (a, b) => a === b || a.meaning === b.meaning || groupsOf(a).some((g) => groupsOf(b).indexOf(g) !== -1);
 
@@ -188,7 +196,7 @@ function termQuestion(rng, maxLvl) {
 }
 
 const signLabel = (s) => `<b>${cap(s.name)}</b>: ${s.meaning}. ${s.note}`;
-const signsUpTo = (maxLvl) => SIGNS.filter((s) => s.lvl <= maxLvl);
+const signsUpTo = upToGrade(SIGNS);
 
 function slurOrTieQuestion(rng) {
   const slur = rng.bool();

@@ -43,12 +43,9 @@ const TOTAL_MARKS = 75;
 // that fills its places is worth the same.
 const MARKS_PER_QUESTION = 5;
 
-const BANDS = Object.freeze([
-  Object.freeze({ name: "Distinction", min: 65, max: 75 }),
-  Object.freeze({ name: "Merit", min: 60, max: 64 }),
-  Object.freeze({ name: "Pass", min: 50, max: 59 }),
-  Object.freeze({ name: "Below Pass", min: 0, max: 49 }),
-]);
+// Highest first: each band runs up to the mark below the next band up.
+const BANDS = Object.freeze(/** @type {[string, number][]} */ ([["Distinction", 65], ["Merit", 60], ["Pass", 50], ["Below Pass", 0]])
+  .map(([name, min], i, list) => Object.freeze({ name, min, max: i ? list[i - 1][1] - 1 : TOTAL_MARKS })));
 
 const section = (id, title, marks) => Object.freeze({ id, title, marks });
 
@@ -152,9 +149,15 @@ const EXTRACT_DRAWS = 16;
 const isExtractUnit = (unit) => unit.scheduledObjectiveId.startsWith("analysis.extract.");
 const unitTopic = (unit) => topicOf(unit.scheduledObjectiveId);
 
+const unitsByContent = new WeakMap();
 function gradeUnits(content, grade) {
-  return session.scheduleUnits(session.quizableTopics(content).filter((t) => t.grade === grade))
-    .filter((u) => u.scheduledObjectiveId && !ENRICHMENT.has(u.scheduledObjectiveId));
+  if (!unitsByContent.has(content)) unitsByContent.set(content, new Map());
+  const byGrade = unitsByContent.get(content);
+  if (!byGrade.has(grade)) {
+    byGrade.set(grade, session.scheduleUnits(session.quizableTopics(content).filter((t) => t.grade === grade))
+      .filter((u) => u.scheduledObjectiveId && !ENRICHMENT.has(u.scheduledObjectiveId)));
+  }
+  return byGrade.get(grade);
 }
 
 /** Grades with a blueprint and an extract set, which are the grades a mock paper covers. */
@@ -243,7 +246,6 @@ function paper(content, grade, seed) {
     objectiveTitle: unit.scheduledObjective.title,
     section: sectionId,
     marks: marksOf(pick.q),
-    value: 0,
   });
   const sections = pools.map((pool) => {
     const order = rotation(pool.units, taken);
@@ -275,21 +277,19 @@ function paper(content, grade, seed) {
     if (ask(best)) short--;
   }
   const items = sections.flatMap((sec) => sec.items).concat(item(extractUnit, extract, EXTRACT));
-
-  plan.sections.forEach((s) => {
-    const inSection = items.filter((item) => item.section === s.id);
-    const raw = inSection.reduce((n, item) => n + item.marks, 0);
-    inSection.forEach((item) => { item.value = s.marks * item.marks / raw; });
-  });
-  return { grade, seed: rng.seed, items };
+  const raw = (id) => items.filter((it) => it.section === id).reduce((n, it) => n + it.marks, 0);
+  const value = (it) => sectionOf(plan, it.section).marks * it.marks / raw(it.section);
+  return { grade, seed: rng.seed, items: items.map((it) => Object.assign(it, { value: value(it) })) };
 }
 
 /** A grade's blueprint; a grade without one is read as Grades 1-3. */
 const planOf = (grade) => BLUEPRINT[grade] || LOWER;
 
+const sectionOf = (plan, id) => plan.sections.find((x) => x.id === id);
+
 /** The specification title of a section of `grade`'s paper, or "". */
 function sectionTitle(grade, id) {
-  const s = planOf(grade).sections.find((x) => x.id === id);
+  const s = sectionOf(planOf(grade), id);
   return s ? s.title : "";
 }
 
@@ -318,16 +318,28 @@ function tally(grade, items) {
   return { earned, marks: TOTAL_MARKS, band: bandOf(grade, earned).name, sections };
 }
 
+const isRight = (pick, answer) => pick != null && pick === answer;
+
 /**
- * The response to `item` given `picks`, one per part with null for a blank,
- * or null when every part is blank. `staffCorrect` marks a staff answer,
- * whose correctness the staff checker decides.
+ * The response to a chosen-answer `item` given `picks`, one per part with
+ * null for a blank, or null when every part is blank.
  */
-function respond(item, picks, staffCorrect) {
+function respond(item, picks) {
   if (picks.every((x) => x == null)) return null;
-  if (item.q.buildTask) return { picks, earned: staffCorrect ? 1 : 0 };
   const answers = answersOf(item.q);
-  return { picks, earned: picks.filter((x, k) => x != null && x === answers[k]).length };
+  return { picks, earned: picks.filter((x, k) => isRight(x, answers[k])).length };
+}
+
+/** The response to a staff answer, whose correctness the staff checker decides. */
+const respondStaff = (correct) => ({ picks: [ON_STAFF], earned: correct ? 1 : 0 });
+
+/**
+ * Whether each part of a stored item { picks, answers, earned, marks } was
+ * answered right. A one-part item is right when it earned its marks, since a
+ * staff answer's pick is not its answer.
+ */
+function partsRight(it) {
+  return it.answers.length === 1 ? [it.earned >= it.marks] : it.answers.map((a, k) => isRight(it.picks[k], a));
 }
 
 /** The stored record of a finished attempt (see core/storage.js normalizeMock). */
@@ -390,9 +402,9 @@ function answered(screen, responses) {
 }
 
 const api = {
-  BLUEPRINT, BANDS, TOTAL_MARKS, MARKS_PER_QUESTION, TOPICS, CONTEXT_PARTS, EXTRACT, ON_STAFF,
-  grades, paper, planOf, sectionTitle, answersOf, marksOf, topicOf, partTopic, bandOf, worth, tally, respond, score, record,
-  isBanded, matches, screens, answered,
+  BLUEPRINT, TOTAL_MARKS, MARKS_PER_QUESTION, TOPICS, CONTEXT_PARTS, EXTRACT,
+  grades, paper, planOf, sectionTitle, answersOf, marksOf, topicOf, partTopic, bandOf, worth, tally, respond, respondStaff,
+  partsRight, score, record, isBanded, matches, screens, answered,
 };
 
 export default api;

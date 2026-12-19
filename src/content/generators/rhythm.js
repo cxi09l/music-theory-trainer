@@ -7,10 +7,14 @@
 import M from "../../music.js";
 import N from "../../notation.js";
 import curriculum from "../../core/curriculum-manifest.js";
+import RM from "../../rhythm-model.js";
 import helpers from "../helpers.js";
+import buildTasks from "../build-tasks.js";
+import rhythmBuild from "./rhythm-build.js";
 import timeSignaturesData from "../data/time-signatures.js";
 
 const { pick, pickAdded, choices, tieredChoices, taggedChoices, tagsOn, staffBlock, a11y } = helpers;
+const { pickInScope } = buildTasks;
 const { TIMES } = timeSignaturesData;
 const SCOPE = curriculum.WRITTEN_SCOPE;
 
@@ -73,9 +77,8 @@ function noteValueQuestion(rng, pairs) {
   };
 }
 const TIME_CATS = ["simple duple", "simple triple", "simple quadruple", "compound duple", "compound triple", "compound quadruple"];
-const pickGradeTime = (rng, grade) => pickAdded(rng, SCOPE[grade].timeSignatures, SCOPE[grade].added.timeSignatures);
 function timeClassifyQuestion(rng, grade = 3) {
-  const sig = pickGradeTime(rng, grade);
+  const sig = pickInScope(rng, grade, "timeSignatures");
   const t = TIMES.find((x) => x.sig === sig);
   const [kind, count] = t.cat.split(" ");
   const top = Number(t.sig.split("/")[0]);
@@ -128,10 +131,12 @@ function dottedPairQuestion(rng) {
     meta: { type: "dotted", ask: "count", plain, value: whole, distractors },
   };
 }
-// Lengths in demisemiquavers. A double dot adds half and then a quarter, so a
-// count comes out whole only in a unit a quarter of the note or shorter, and
-// the paper goes no shorter than an eighth: every answer is 7 or 14 units.
-const LENGTH = { semibreve: 32, minim: 16, crotchet: 8, quaver: 4, semiquaver: 2, demisemiquaver: 1 };
+// Lengths by value name, longest first. A double dot adds half and then a
+// quarter, so a count comes out whole only in a unit a quarter of the note or
+// shorter, and the paper goes no shorter than an eighth: every answer is 7
+// or 14 units.
+const LENGTH = Object.fromEntries(Object.keys(RM.VALUE_NAME).sort((a, b) => RM.valueTicks(b, 0) - RM.valueTicks(a, 0))
+  .map((duration) => [RM.VALUE_NAME[duration], RM.valueTicks(duration, 0)]));
 const DOUBLE_DOTTED = SCOPE[4].noteValues.filter((v) => v.startsWith("double-dotted ")).map((v) => v.split(" ")[1]);
 const DOUBLE_DOT_UNITS = DOUBLE_DOTTED.flatMap((name) => Object.keys(LENGTH)
   .filter((unit) => [4, 8].includes(LENGTH[name] / LENGTH[unit])).map((unit) => [name, unit]));
@@ -229,7 +234,7 @@ function timesigChoices(rng, sig, ask, answer, pool) {
 }
 
 function simpleTimeQuestion(rng, grade = 1) {
-  const sig = pickGradeTime(rng, grade);
+  const sig = pickInScope(rng, grade, "timeSignatures");
   const [top, bottom] = sig.split("/").map(Number);
   if (rng.bool()) {
     return {
@@ -369,8 +374,7 @@ function irregularTimeQuestion(rng) {
 // so a beat splits naturally into 2, 4 or 8. A group of 5 or 6 has no note
 // value of its own; it borrows the next smaller value and is played in the
 // time of four of them, with the count written over the group.
-const GROUP_SIZE = { quintuplet: 5, sextuplet: 6 };
-const IRREGULAR_GROUPS = SCOPE[5].added.tuplets.map((name) => ({ name, count: GROUP_SIZE[name] }));
+const IRREGULAR_GROUPS = SCOPE[5].added.tuplets.map((name) => ({ name, count: rhythmBuild.TUPLET_KINDS[name].notes }));
 const DIVISION_VALUES = [
   { name: "semiquaver", duration: "16", whole: "crotchet", crotchets: 1 },
   { name: "quaver", duration: "8", whole: "minim", crotchets: 2 },

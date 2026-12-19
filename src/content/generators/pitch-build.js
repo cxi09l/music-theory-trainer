@@ -15,15 +15,13 @@ import buildTasks from "../build-tasks.js";
 import helpers from "../helpers.js";
 import rhythmBuild from "./rhythm-build.js";
 import notationData from "../data/notation.js";
-import instrumentData from "../data/instruments.js";
 import notationGen from "./notation.js";
 
-const { pick, pickAdded, staffBlock, keyName, aOrAn, cap, stepInKey, keyPitches, keyWalk } = helpers;
-const { buildQ, pickGradeKey, scopeChords } = buildTasks;
+const { pick, staffBlock, keyName, aOrAn, cap, stepInKey, keyPitches, keyWalk } = helpers;
+const { buildQ, pickGradeKey, pickInScope, scopeChords } = buildTasks;
 const { composeBar, flatten } = rhythmBuild;
 const { ENHARM, LEDGER_NOTES, READ_RANGES } = notationData;
-const { ledgerPlace, ledgerExplanation, BLACK_KEY_SKIPS } = notationGen;
-const { TRANSPOSERS } = instrumentData;
+const { ledgerPlace, ledgerExplanation, BLACK_KEY_SKIPS, G5_TRANSPOSERS } = notationGen;
 const SCOPE = curriculum.WRITTEN_SCOPE;
 
 const noteText = M.spelledNoteName;
@@ -162,7 +160,7 @@ function rewriteMelodyQuestion(rng, grade) {
 
 // Every (instrument, concert key) whose written key has at most six sharps
 // or flats.
-const TRANSPOSITIONS = TRANSPOSERS.filter((inst) => SCOPE[5].transposingKeys.includes(inst.key)).flatMap((inst) => SCOPE[5].majorKeys.flatMap((concertKey) => {
+const TRANSPOSITIONS = G5_TRANSPOSERS.flatMap((inst) => SCOPE[5].majorKeys.flatMap((concertKey) => {
   const writtenKey = M.spelledName(M.transpose(M.parseSpelled(concertKey, 4), inst.number, inst.quality, 1), { unicode: false });
   let writtenSig;
   try { writtenSig = M.keySignature(writtenKey, "major"); } catch { return []; }
@@ -203,8 +201,7 @@ const SCALE_NAME = { major: "major", harmonicMinor: "harmonic minor" };
 // One octave, up or down, written with accidentals rather than a key
 // signature. The first note is given; the rest start on it.
 function scaleBuildQuestion(rng, grade, type, skip = []) {
-  const keysOf = (scope) => scope[type === "major" ? "majorKeys" : "minorKeys"].filter((k) => !skip.includes(k));
-  const key = pickAdded(rng, keysOf(SCOPE[grade]), keysOf(SCOPE[grade].added));
+  const key = pickInScope(rng, grade, type === "major" ? "majorKeys" : "minorKeys", (k) => !skip.includes(k));
   const clef = pick(rng, SCOPE[grade].clefs);
   const notes = centreOn(M.scale(key, type, 4), clef);
   const descending = rng.bool();

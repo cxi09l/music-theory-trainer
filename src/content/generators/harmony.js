@@ -13,7 +13,7 @@ import chordsData from "../data/chords.js";
 import buildTasks from "../build-tasks.js";
 
 const { pick, choices, tieredChoices, taggedChoices, staffBlock, a11y, keyName, aOrAn, cap,
-  noteList, stack, placeFrom, TREBLE_CHORD_FLOOR, resolving, stepInKey } = helpers;
+  noteList, stack, placeFrom, TREBLE_CHORD_FLOOR, resolving, stepInKey, triadDegrees } = helpers;
 const { pickScopeKey, pickGradeKey, scopeChords } = buildTasks;
 const SCOPE = curriculum.WRITTEN_SCOPE;
 const { CADENCES, FIGURED, SUSPENSIONS, DIATONIC_SEVENTHS, CHROMATIC_CHORDS, AUG_SIXTHS } = chordsData;
@@ -71,7 +71,7 @@ function chordIdQuestion(rng) {
   const distractors = degrees.flatMap((d) => inversions.map((iv) => roman[d] + INV_SUFFIX[iv]));
   const spec = { clef: "treble", keySignature: M.keySignature(key, mode), notes: [notes] };
   const bass = M.spelledName(notes[0]);
-  const bassDegree = ((degree - 1 + [0, 2, 4][inv]) % 7) + 1;
+  const bassDegree = triadDegrees(degree)[inv];
   const tagged = [[roman[degree] + INV_SUFFIX[(inv + 1) % 3], "inversion-bass"]];
   if (inv > 0 && roman[bassDegree] && distractors.includes(roman[bassDegree])) tagged.unshift([roman[bassDegree], "root-vs-bass"]);
   const { choices: list, distractors: tags } = taggedChoices(rng, correct, tagged, distractors);
@@ -127,7 +127,6 @@ function interruptedCadenceQuestion(rng) {
 // major). Any cadence a Grade 5 answer may use can be the target. The
 // distractors are only pairs that cannot harmonise the melody, so no other
 // valid answer is ever on offer.
-const triadDegrees = (root) => [0, 2, 4].map((step) => ((root - 1 + step) % 7) + 1);
 const CADENCE_PAIRS = [
   { chords: [5, 1], name: "perfect" }, { chords: [4, 1], name: "plagal" },
   { chords: [1, 5], name: "imperfect" }, { chords: [2, 5], name: "imperfect" }, { chords: [4, 5], name: "imperfect" },
@@ -241,11 +240,10 @@ function supertonic7thQuestion(rng) {
 
 // Dominant 7th read from the notes on the stave rather than from its figure.
 function dominant7thNotationQuestion(rng) {
-  const { key, mode } = pickScopeKey(rng, 6);
+  const { key, mode, label: k } = pickScopeKey(rng, 6);
   const inv = rng.int(0, 3);
   const notes = M.seventh(key, mode, 5, inv);
   const spec = { clef: "treble", keySignature: M.keySignature(key, mode), notes: [notes] };
-  const k = `${keyName(key)} ${mode}`;
   return {
     prompt: `This is the dominant 7th of <b>${k}</b>. Which position is it in?` + staffBlock(spec),
     a11yText: a11y(`The dominant 7th of ${k}. Which position is it in?`, spec),
@@ -290,14 +288,13 @@ function figuredChordsIn(key, mode) {
 // Grade 7: a bass note and its figure, in a key, name the chord - the step
 // before realising a figured bass in four parts.
 function figuredBassInKeyQuestion(rng) {
-  const { key, mode } = pickScopeKey(rng, 7);
+  const { key, mode, label: k } = pickScopeKey(rng, 7);
   const all = figuredChordsIn(key, mode);
   const c = pick(rng, all);
   const sig = M.keySignature(key, mode);
   const [bass] = placeFrom([c.notes[0]], M.spelled("D", 0, 3));
   const spec = { clef: "bass", keySignature: sig, notes: [bass] };
   const shown = c.figure || "no figure";
-  const k = `${keyName(key)} ${mode}`;
   const sameBass = all.filter((x) => x.notes[0].letter === c.notes[0].letter).map((x) => x.label);
   const sameRoot = all.filter((x) => x.roman === c.roman).map((x) => x.label);
   const altered = c.notes.slice(1).find((n) => n.accidental !== M.keyAccidental(sig, n.letter));
@@ -588,10 +585,9 @@ function chromaticChordsIn(key, mode) {
 }
 
 function chromaticChordQuestion(rng) {
-  const { key, mode } = pickScopeKey(rng, 7);
+  const { key, mode, label: k } = pickScopeKey(rng, 7);
   const chords = chromaticChordsIn(key, mode);
   const c = pick(rng, chords);
-  const k = `${keyName(key)} ${mode}`;
   const notes = placeFrom(c.notes, TREBLE_CHORD_FLOOR);
   return chordInKeyQuestion(rng, {
     k, sig: M.keySignature(key, mode), chords, c, ask: "which chord is this?",
@@ -617,7 +613,7 @@ function augmentedSixthsIn(key) {
 }
 
 function augmentedSixthQuestion(rng) {
-  const { key, mode } = pickScopeKey(rng, 8);
+  const { key, mode, label } = pickScopeKey(rng, 8);
   const chords = augmentedSixthsIn(key);
   const c = pick(rng, chords);
   const notes = placeFrom(c.notes, TREBLE_CHORD_FLOOR);
@@ -632,7 +628,7 @@ function augmentedSixthQuestion(rng) {
     play = () => audio.events(resolving(notes, dominant));
   }
   return chordInKeyQuestion(rng, {
-    k: `${keyName(key)} ${mode}`, sig: M.keySignature(key, mode), chords, c, ask: "which chord is this?", why, play,
+    k: label, sig: M.keySignature(key, mode), chords, c, ask: "which chord is this?", why, play,
   });
 }
 

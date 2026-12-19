@@ -18,6 +18,7 @@
  */
 import srs from "./srs.js";
 import legacyTopicObjectives from "./legacy-topic-objectives.js";
+import mock from "./mock.js";
 
 const KEY = "mtt.v1";
 const PROBE = "mtt.probe";
@@ -215,7 +216,6 @@ function normalizeMisconception(m) {
 
 const MOCK_ITEMS_MAX = 40;
 const MOCK_PARTS_MAX = 12;
-const MOCK_MARKS_MAX = 75;
 
 function texts(list) {
   return Array.isArray(list) ? list.slice(0, MOCK_PARTS_MAX).map(str) : [];
@@ -245,7 +245,7 @@ function normalizeMock(m) {
       objectiveId: str(it.objectiveId),
       topicId: str(it.topicId),
       section: str(it.section),
-      value: Number.isFinite(it.value) && it.value > 0 ? Math.min(it.value, MOCK_MARKS_MAX) : 0,
+      value: Number.isFinite(it.value) && it.value > 0 ? Math.min(it.value, mock.TOTAL_MARKS) : 0,
       marks: count(it.marks),
       earned: Math.min(count(it.earned), count(it.marks)),
       picks: picks(it.picks),

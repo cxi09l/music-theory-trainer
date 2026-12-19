@@ -57,7 +57,12 @@ function durationText(minutes) {
 
 const tenths = (x) => Math.round(x * 10) / 10;
 const marksText = (x) => `${tenths(x)} mark${tenths(x) === 1 ? "" : "s"}`;
-const screenLabel = (s) => `Question ${s.item + 1}${s.parts > 1 ? `, part ${s.part + 1}` : ""}`;
+// "Question 14, part 3", or out of `count` questions "Question 14 of 14,
+// part 3 of 10".
+function screenLabel(s, count) {
+  const of = (n) => (count ? ` of ${n}` : "");
+  return `Question ${s.item + 1}${of(count)}${s.parts > 1 ? `, part ${s.part + 1}${of(s.parts)}` : ""}`;
+}
 
 function render(main, ctx, arg) {
   const C = ctx.C;
@@ -105,7 +110,7 @@ function render(main, ctx, arg) {
             <li>Nothing is marked until you hand the paper in.</li>
             <li>Move back and forth, change any answer, and flag questions to come back to.</li>
             <li>Timed to the exam's limit, unless you choose untimed.</li>
-            <li>Marked out of 75 by section, with the exam's result bands.</li>
+            <li>Marked out of ${mock.TOTAL_MARKS} by section, with the exam's result bands.</li>
             <li>The result is kept on its own and never changes your practice.</li>
           </ul></div>
         </div>
@@ -301,7 +306,7 @@ function render(main, ctx, arg) {
       }
       if (answered) box.appendChild(C.el(`<p class="muted mock-staff-saved">Your saved answer stands until you submit a new one.</p>`));
       return modes.byId("build").render(box, item.q, C, ctx, (correct) => {
-        responses[s.item] = mock.respond(item, [mock.ON_STAFF], correct);
+        responses[s.item] = mock.respondStaff(correct);
         go(at + 1);
       }, null, { quiet: true });
     }
@@ -309,7 +314,7 @@ function render(main, ctx, arg) {
     function screen(s, opts) {
       const item = p.items[s.item];
       const q = item.q;
-      const label = `Question ${s.item + 1} of ${p.items.length}${s.parts > 1 ? `, part ${s.part + 1} of ${s.parts}` : ""}`;
+      const label = screenLabel(s, p.items.length);
       const view = C.el(`<div class="view mock-sitting"></div>`);
       view.appendChild(bar(`<b>Grade ${p.grade} mock</b> · ${label}`
         + ` · ${mock.sectionTitle(p.grade, item.section)} · ${marksText(item.value / s.parts)}`));
@@ -327,8 +332,9 @@ function render(main, ctx, arg) {
         const part = q.extract.parts[s.part];
         const ask = C.el(`<div class="extract-ask" tabindex="-1"></div>`);
         ask.innerHTML = part.prompt;
-        const group = C.el(`<div class="extract-part" role="group" aria-label="Part ${s.part + 1} of ${s.parts}">`
-          + `<p class="extract-count muted">Part ${s.part + 1} of ${s.parts}</p></div>`);
+        const count = `Part ${s.part + 1} of ${s.parts}`;
+        const group = C.el(`<div class="extract-part" role="group" aria-label="${count}">`
+          + `<p class="extract-count muted">${count}</p></div>`);
         group.appendChild(ask);
         box.appendChild(group);
         stopAnswer = choiceArea(group, s, part.choices);
@@ -490,10 +496,11 @@ function render(main, ctx, arg) {
     }
     const parts = q && q.extract ? q.extract.parts : [q ? { choices: q.choices, explanation: q.explanation } : {}];
     const answers = q ? mock.answersOf(q) : stored.answers.map((a) => C.escapeHtml(stripTags(a)));
+    const rightParts = mock.partsRight(stored);
     answers.forEach((answer, k) => {
       const part = parts[k] || {};
       const pick = stored.picks[k];
-      const right = answers.length === 1 ? stored.earned >= stored.marks : pick != null && pick === stored.answers[k];
+      const right = rightParts[k];
       const line = C.el(`<div class="mock-part ${right ? "ok" : "bad"}"></div>`);
       if (q && q.extract) line.appendChild(C.el(`<p class="mock-part-ask"><b>${k + 1}.</b> ${part.prompt}</p>`));
       const yours = q && q.buildTask ? C.escapeHtml(stripTags(pick == null ? BLANK : pick)) : shown(pick, part.choices);

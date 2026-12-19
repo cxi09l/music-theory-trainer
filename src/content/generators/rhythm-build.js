@@ -16,8 +16,8 @@ import curriculum from "../../core/curriculum-manifest.js";
 import buildTasks from "../build-tasks.js";
 import helpers from "../helpers.js";
 
-const { pick, pickAdded, staffBlock } = helpers;
-const { rhythmBuildQ } = buildTasks;
+const { pick, staffBlock } = helpers;
+const { rhythmBuildQ, pickInScope } = buildTasks;
 const SCOPE = curriculum.WRITTEN_SCOPE;
 
 // A pattern is a list of [duration, dots?, rest?]. BEAT_PATTERNS fill one
@@ -212,8 +212,7 @@ function beamingQuestion(rng, grade, sigs) {
 const SETTLED_BEAMING = ["2/4", "3/4", "4/4", "6/8", "9/8", "12/8", "6/16", "9/16", "12/16", "5/8", "7/8"];
 // A grade's settled metres, weighted toward those it adds.
 function gradeBeamingQuestion(rng, grade) {
-  const beamable = (sigs) => sigs.filter((sig) => SETTLED_BEAMING.includes(sig));
-  const sig = pickAdded(rng, beamable(SCOPE[grade].timeSignatures), beamable(SCOPE[grade].added.timeSignatures));
+  const sig = pickInScope(rng, grade, "timeSignatures", (s) => SETTLED_BEAMING.includes(s));
   return beamingQuestion(rng, grade, [sig]);
 }
 

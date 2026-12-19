@@ -92,14 +92,14 @@ function buildNoteQuestion(rng, clef) {
   });
 }
 
-// "Build the tonic triad of <key> major" - three notes, any octave/voicing,
-// spelt correctly (a set: root, 3rd, 5th).
+const keyLabel = ({ key, mode }) => `${keyName(key)} ${mode}`;
+
 // Every key in either list is equally likely.
 function pickKeyAndMode(rng, majors, minors = []) {
   const minor = minors.length > 0 && rng.bool(minors.length / (majors.length + minors.length));
   const key = pick(rng, minor ? minors : majors);
   const mode = minor ? "minor" : "major";
-  return { key, mode, label: `${keyName(key)} ${mode}` };
+  return { key, mode, label: keyLabel({ key, mode }) };
 }
 
 function pickScopeKey(rng, grade) {
@@ -115,21 +115,33 @@ function scopeChords(grade) {
   };
 }
 
+// One of a grade's `fact` list (its time signatures, say), weighted toward
+// those the grade adds (see pickAdded). `keep` narrows the list to those a
+// question can use.
+function pickInScope(rng, grade, fact, keep = () => true) {
+  return pickAdded(rng, SCOPE[grade][fact].filter(keep), SCOPE[grade].added[fact].filter(keep));
+}
+
 const keyEntries = ({ majorKeys, minorKeys }) => [
   ...majorKeys.map((key) => ({ key, mode: "major" })),
   ...minorKeys.map((key) => ({ key, mode: "minor" })),
 ];
 const GRADE_KEYS = Object.fromEntries(Object.entries(SCOPE).map(([grade, scope]) => [grade, { all: keyEntries(scope), added: keyEntries(scope.added) }]));
+/** A grade's keys as { key, mode }, majors first. */
+const gradeKeys = (grade) => GRADE_KEYS[grade].all;
+
 // A key of the grade, weighted toward the keys the grade adds (see pickAdded).
 // `keep` narrows both lists to the keys a question can use.
 function pickGradeKey(rng, grade, keep = () => true) {
   const { all, added } = GRADE_KEYS[grade];
   const { key, mode } = pickAdded(rng, all.filter(keep), added.filter(keep));
-  return { key, mode, label: `${keyName(key)} ${mode}` };
+  return { key, mode, label: keyLabel({ key, mode }) };
 }
 
 const pickGradeMinor = (rng, grade) => pickGradeKey(rng, grade, ({ mode }) => mode === "minor").key;
 
+// "Build the tonic triad of <key> major" - three notes, any octave/voicing,
+// spelt correctly (a set: root, 3rd, 5th).
 function buildTonicTriadQuestion(rng, grade) {
   const { key, mode, label } = pickGradeKey(rng, grade);
   const target = M.triad(key, mode, 1);
@@ -165,7 +177,7 @@ function intervalAboveTonic(rng, grade) {
 // editable, spelt exactly (so E, not Fb, for a major 3rd above C).
 function buildIntervalAboveQuestion(rng, grade) {
   const { key, mode, low, high } = intervalAboveTonic(rng, grade);
-  const q = buildIntervalQ(rng, low, high, `${keyName(key)} ${mode}`);
+  const q = buildIntervalQ(rng, low, high, keyLabel({ key, mode }));
   return Object.assign(q, { meta: { ...q.meta, key, mode } });
 }
 function buildIntervalQ(rng, low, high, context) {
@@ -226,7 +238,7 @@ function buildDominantSeventhQuestion(rng, keys) {
   });
 }
 
-const api = { EDITOR_RANGE, inRange, buildQ, rhythmBuildQ, buildNoteQuestion, pickScopeKey, pickGradeKey, pickGradeMinor, scopeChords, KEY_FORMS, buildTonicTriadQuestion,
+const api = { EDITOR_RANGE, inRange, buildQ, rhythmBuildQ, buildNoteQuestion, keyLabel, gradeKeys, pickScopeKey, pickInScope, pickGradeKey, pickGradeMinor, scopeChords, KEY_FORMS, buildTonicTriadQuestion,
   intervalAboveTonic, buildIntervalAboveQuestion, buildIntervalQ, buildHarmonicSeventhQuestion,
   buildDominantSeventhQuestion };
 
