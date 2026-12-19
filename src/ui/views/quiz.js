@@ -28,6 +28,22 @@
 
   function SG() { return global.MTT.singGrade; }
 
+  const NO_TAKE_TEXT = {
+    silent: "No singing detected. Check the microphone and sing a little louder.",
+    unclear: "Heard sound but no steady pitch. Sing each note on a clear \"la\", closer to the mic.",
+    short: "Only caught part of the phrase. Sing every note, then pause.",
+  };
+  const TIMING_CELL = {
+    ok: { cls: "match", label: "✓" },
+    long: { cls: "miss", label: "long" },
+    short: { cls: "miss", label: "short" },
+  };
+  // The last note's length is not judged, so its cell stays blank.
+  const UNTIMED_CELL = { cls: "exp", label: "–" };
+  // Below this combined score a failed take is shown as a clear miss rather
+  // than a partial one.
+  const PARTIAL_SCORE_MIN = 0.3;
+
   // A recovery-oriented message for a getUserMedia failure, keyed on the DOM
   // exception name so the user is told what to actually do.
   function micErrorMessage(err) {
@@ -275,13 +291,12 @@
     }
 
     const tolerance = task.toleranceSemitones != null ? task.toleranceSemitones : 1;
-    const TIMING_LABEL = { ok: "✓", long: "long", short: "short" };
 
     function showResult(seg) {
       const detected = seg.notes;
       const g = SG().grade(detected, {
         midis: targets.map(function (t) { return t.midi; }),
-        durations: task.durations || null,
+        durations: task.durations,
         tolerance: tolerance,
       }, { passFraction: PASS_FRACTION });
 
@@ -292,11 +307,10 @@
         if (i < targets.length - 1) html += `<span class="seq-arrow">→</span>`;
       });
       html += `</div><div class="seq-row"><span class="seq-row-label">You sang</span>`;
+      const noTakeText = detected ? null : NO_TAKE_TEXT[seg.reason];
       if (!detected) {
-        html += `<span class="muted" style="font-style:italic">${SG().REASON_TEXT[seg.reason]}</span>`;
+        html += `<span class="muted" style="font-style:italic">${noTakeText}</span>`;
       } else {
-        // match = spot on; close = within the grading tolerance but not exact,
-        // so leniency reads as "nearly", not "correct".
         detected.forEach(function (note, i) {
           html += `<span class="seq-note ${g.perNote[i].pitch}">${noteLabel(note.midi)}</span>`;
           if (i < detected.length - 1) html += `<span class="seq-arrow">→</span>`;
@@ -304,11 +318,10 @@
       }
       html += `</div>`;
       if (detected && g.rhythm) {
-        // The last note's length is not judged, so its cell stays blank.
         html += `<div class="seq-row seq-rhythm-row"><span class="seq-row-label">Rhythm</span>`;
         g.perNote.forEach(function (p, i) {
-          const cls = p.timing == null ? "exp" : p.timing === "ok" ? "match" : "miss";
-          html += `<span class="seq-note ${cls}">${p.timing == null ? "–" : TIMING_LABEL[p.timing]}</span>`;
+          const cell = TIMING_CELL[p.timing] || UNTIMED_CELL;
+          html += `<span class="seq-note ${cell.cls}">${cell.label}</span>`;
           if (i < g.perNote.length - 1) html += `<span class="seq-arrow">→</span>`;
         });
         html += `</div>`;
@@ -323,7 +336,9 @@
         summaryParts.push(g.pitch.matched === n ? `All ${n} notes correct` : `${g.pitch.matched} of ${n} notes matched`);
         if (g.intervals.total > 0) summaryParts.push(`${g.intervals.matched}/${g.intervals.total} intervals correct`);
         if (g.rhythm) summaryParts.push(`${g.rhythm.matched}/${g.rhythm.total} note lengths in time`);
-        const cls = g.pass ? "ok" : g.combined > 0.3 ? "part" : "bad";
+        let cls = "bad";
+        if (g.pass) cls = "ok";
+        else if (g.combined > PARTIAL_SCORE_MIN) cls = "part";
         html += `<p class="seq-score ${cls}">${summaryParts.join(" · ")}</p>`;
         html += `<p class="seq-feedback">${g.feedback}</p>`;
         const tolText = tolerance < 1 ? `within ±${tolerance} of a semitone` : `within ±${tolerance} semitone`;
@@ -336,10 +351,10 @@
 
       // Graded credit: near-success earns the same "correct" the mastery model
       // records for a perfect take, so a 4-of-5 attempt promotes rather than
-      // being punished like singing nothing. `quality` (0..1) comes from the
-      // combined pitch, interval, rhythm and landing score.
-      const pass = !!detected && g.pass;
-      const quality = detected ? g.quality : 0;
+      // being punished like singing nothing.
+      const pass = g.pass;
+      let scoreDetail = null;
+      if (!pass) scoreDetail = detected ? summaryParts.join(", ") + ". " + g.feedback : noTakeText;
       const actRow = C.el(`<div class="seq-btn-row"></div>`);
       actRow.appendChild(C.button("↺ Try again", function () {
         resultEl.hidden = true;
@@ -360,8 +375,7 @@
         // step compares this against q.answer to grade the question. On a wrong
         // result also pass the component scores so the reveal can explain
         // *why* it was wrong instead of echoing the self-report sentinel answer.
-        const scoreDetail = pass ? null : (detected ? summaryParts.join(", ") + ". " + g.feedback : SG().REASON_TEXT[seg.reason]);
-        onResult(pass ? q.answer : q.choices.find(function (c) { return c !== q.answer; }), scoreDetail, quality);
+        onResult(pass ? q.answer : q.choices.find(function (c) { return c !== q.answer; }), scoreDetail, g.quality);
       }, { className: pass ? "" : "ghost" }));
       panel.appendChild(actRow);
     }

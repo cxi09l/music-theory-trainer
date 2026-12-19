@@ -15,7 +15,7 @@
 (function (global) {
   "use strict";
 
-  const DEFAULTS = {
+  const DEFAULTS = Object.freeze({
     hopMs: 80,
     minClarity: 0.78,
     // A clarity this high with no usable pitch still means "something was
@@ -26,7 +26,10 @@
     rhythmTolerance: 0.25,
     passFraction: 0.8,
     rhythmPassFraction: 0.75,
-  };
+  });
+
+  const WEIGHTS_TIMED = { pitch: 0.4, intervals: 0.2, rhythm: 0.3, final: 0.1 };
+  const WEIGHTS_UNTIMED = { pitch: 0.6, intervals: 0.25, rhythm: 0, final: 0.15 };
 
   function opt(opts, key) {
     return opts && opts[key] != null ? opts[key] : DEFAULTS[key];
@@ -63,13 +66,11 @@
       return { i: i, midi: clear ? f.midi : null, clarity: (f && f.clarity) || 0 };
     });
     const clearCount = tagged.filter(function (f) { return f.midi != null; }).length;
-    if (!n || clearCount < n) {
-      let reason = "short";
-      if (clearCount === 0) {
-        reason = tagged.some(function (f) { return f.clarity >= voiced; }) ? "unclear" : "silent";
-      }
-      return { notes: null, reason: reason };
+    if (clearCount === 0) {
+      const heard = tagged.some(function (f) { return f.clarity >= voiced; });
+      return { notes: null, reason: heard ? "unclear" : "silent" };
     }
+    if (!n || clearCount < n) return { notes: null, reason: "short" };
 
     const groups = [];
     let cur = [];
@@ -160,10 +161,10 @@
       if (!(tgt[i] > 0)) return;
       const timing = classify(d / tgt[i]);
       const ok = timing.filter(function (t) { return t === "ok"; }).length;
-      if (!best || ok > best.ok) best = { ok: ok, timing: timing, beatMs: d / tgt[i] };
+      if (!best || ok > best.ok) best = { ok: ok, timing: timing };
     });
     if (!best) return null;
-    return { matched: best.ok, total: total, score: best.ok / total, timing: best.timing, beatMs: best.beatMs };
+    return { matched: best.ok, total: total, score: best.ok / total, timing: best.timing };
   }
 
   function listNotes(idxs) {
@@ -182,6 +183,8 @@
     return same ? `${listNotes(off)} ${verb} too ${dirs[0]}` : `${listNotes(off)} ${verb} off pitch`;
   }
 
+  const TIMING_PHRASE = { long: "held too long", short: "cut short" };
+
   function rhythmFeedback(timing) {
     const parts = [];
     ["long", "short"].forEach(function (kind) {
@@ -189,9 +192,16 @@
       timing.forEach(function (t, i) { if (t === kind) idxs.push(i); });
       if (!idxs.length) return;
       const verb = idxs.length === 1 ? "was" : "were";
-      parts.push(`${listNotes(idxs)} ${verb} ${kind === "long" ? "held too long" : "cut short"}`);
+      parts.push(`${listNotes(idxs)} ${verb} ${TIMING_PHRASE[kind]}`);
     });
     return parts.join("; ");
+  }
+
+  // "match" is spot on; "close" is within tolerance but inexact, so leniency
+  // reads as "nearly" rather than "correct".
+  function classifyPitch(dist, tolerance) {
+    if (dist === 0) return "match";
+    return dist <= tolerance ? "close" : "miss";
   }
 
   function capitalise(s) {
@@ -218,8 +228,7 @@
       const s = sung[i];
       if (!s) return { midi: null, pitch: "miss", offset: 0, timing: null };
       const offset = pcOffset(s.midi, exp);
-      const dist = Math.abs(offset);
-      return { midi: s.midi, pitch: dist === 0 ? "match" : dist <= tolerance ? "close" : "miss", offset: offset, timing: null };
+      return { midi: s.midi, pitch: classifyPitch(Math.abs(offset), tolerance), offset: offset, timing: null };
     });
 
     const pitchMatched = perNote.filter(function (p) { return p.pitch !== "miss"; }).length;
@@ -242,9 +251,9 @@
 
     const finalOk = n > 0 && perNote[n - 1].pitch !== "miss";
 
-    const combined = rhythm
-      ? 0.4 * pitch.score + 0.2 * intervals.score + 0.3 * rhythm.score + 0.1 * (finalOk ? 1 : 0)
-      : 0.6 * pitch.score + 0.25 * intervals.score + 0.15 * (finalOk ? 1 : 0);
+    const w = rhythm ? WEIGHTS_TIMED : WEIGHTS_UNTIMED;
+    const combined = sung.length === 0 ? 0
+      : w.pitch * pitch.score + w.intervals * intervals.score + w.rhythm * (rhythm ? rhythm.score : 0) + w.final * (finalOk ? 1 : 0);
 
     const pitchPass = sung.length > 0 && pitch.score >= passFraction && finalOk;
     const rhythmOk = !rhythm || rhythm.score >= rhythmPass;
@@ -265,7 +274,6 @@
     } else {
       feedback = capitalise([pitchMsg, rhythmMsg].filter(Boolean).join("; ")) + ".";
     }
-    if (!finalOk && n > 0) feedback += " The last note needs to land on the right pitch.";
 
     return {
       pitch: pitch,
@@ -280,13 +288,7 @@
     };
   }
 
-  const REASON_TEXT = {
-    silent: "No singing detected. Check the microphone and sing a little louder.",
-    unclear: "Heard sound but no steady pitch. Sing each note on a clear \"la\", closer to the mic.",
-    short: "Only caught part of the phrase. Sing every note, then pause.",
-  };
-
-  const api = { segment: segment, grade: grade, gradeRhythm: gradeRhythm, pcOffset: pcOffset, REASON_TEXT: REASON_TEXT, DEFAULTS: DEFAULTS };
+  const api = { segment: segment, grade: grade, DEFAULTS: DEFAULTS };
 
   global.MTT = global.MTT || {};
   global.MTT.singGrade = api;

@@ -146,7 +146,7 @@ describe("singGrade.grade", () => {
     const { g } = take(sungNotes, TARGET);
     expect(g.finalOk).toBe(false);
     expect(g.pass).toBe(false);
-    expect(g.feedback).toMatch(/last note/);
+    expect(g.feedback).toBe("Rhythm matched; note 5 was too low.");
   });
 
   it("ignores octave and grades pitch only when no durations are given", () => {

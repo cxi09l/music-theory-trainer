@@ -1021,56 +1021,61 @@ describe("DOM - clap-back falls back to match-the-notation without a mic", () =>
   });
 });
 
+// Drive one sung take: feed `readingMidis` as sung pitches then trailing
+// silence, click "Score it", and report the reveal verdict plus the recorded
+// SRS card. Widely-spaced targets keep note segmentation deterministic.
+async function singTake(readingMidis, { topicId = "g4-aural-sight-sing", task } = {}) {
+  scaffold();
+  sessionStorage.clear();
+  const inst = app.boot({ document, storage: fakeStore(RETURNING), now: () => NOW, seed: "sing-grade" });
+  const topic = inst.ctx.content.auralGrades.flatMap((ag) => ag.topics)
+    .find((t) => t.id === topicId);
+  const base = topic.questions(globalThis.MTT.rng.create("sightsing-fixed"));
+  const targets = [
+    { midi: 60, name: "C4" }, { midi: 64, name: "E4" }, { midi: 67, name: "G4" },
+    { midi: 71, name: "B4" }, { midi: 74, name: "D5" },
+  ];
+  const fixedQuestion = Object.assign({}, base, {
+    micTask: Object.assign({}, base.micTask, { targets, toleranceSemitones: 1.0 }, task),
+  });
+  const fixedTopic = Object.assign({}, topic, { questions: () => fixedQuestion });
+
+  const ai = globalThis.MTT.audioInput;
+  const realIsAvailable = ai.isAvailable;
+  const realStart = ai.startPitchDetection;
+  let capturedCallback = null;
+  ai.isAvailable = () => true;
+  ai.startPitchDetection = async (cb) => { capturedCallback = cb; return () => {}; };
+  try {
+    inst.router.navigate("quiz", { single: fixedTopic });
+    document.querySelector(".mic-start-btn").click();
+    await new Promise((r) => setTimeout(r, 0)); // let the mic open (beginListening)
+    expect(capturedCallback).toBeTruthy();
+    readingMidis.forEach((m) => capturedCallback({ midi: m, cents: 0, clarity: m == null ? 0.2 : 0.9 }));
+    for (let i = 0; i < 18; i++) capturedCallback({ midi: null, cents: 0, clarity: 0 });
+
+    const result = document.querySelector(".mic-seq-result");
+    const rhythmCells = [...result.querySelectorAll(".seq-rhythm-row .seq-note")].map((n) => n.textContent);
+    const feedback = result.querySelector(".seq-feedback")?.textContent;
+    const scoreBtn = [...document.querySelectorAll(".seq-btn-row button")]
+      .find((b) => /Score it/.test(b.textContent));
+    expect(scoreBtn).toBeTruthy();
+    scoreBtn.click();
+
+    return {
+      rhythmCells,
+      feedback,
+      revealText: document.querySelector(".reveal").textContent,
+      card: inst.store.srsMap()[fixedQuestion.meta.objectiveId],
+    };
+  } finally {
+    ai.isAvailable = realIsAvailable;
+    ai.startPitchDetection = realStart;
+  }
+}
+
 describe("DOM - graded singing credit (issue #47)", () => {
   afterEach(() => { vi.useRealTimers(); });
-
-  // Drive one sight-sing take: feed `readingMidis` as sung pitches then trailing
-  // silence, click "Score it", and report the reveal verdict plus the recorded
-  // SRS card. Widely-spaced targets keep note segmentation deterministic.
-  async function sightSingTake(readingMidis, extraTask) {
-    scaffold();
-    sessionStorage.clear();
-    const inst = app.boot({ document, storage: fakeStore(RETURNING), now: () => NOW, seed: "sing-grade" });
-    const topic = inst.ctx.content.auralGrades.flatMap((ag) => ag.topics)
-      .find((t) => t.id === "g4-aural-sight-sing");
-    const base = topic.questions(globalThis.MTT.rng.create("sightsing-fixed"));
-    const targets = [
-      { midi: 60, name: "C4" }, { midi: 64, name: "E4" }, { midi: 67, name: "G4" },
-      { midi: 71, name: "B4" }, { midi: 74, name: "D5" },
-    ];
-    const fixedQuestion = Object.assign({}, base, {
-      micTask: Object.assign({}, base.micTask, { targets, toleranceSemitones: 1.0 }, extraTask),
-    });
-    const fixedTopic = Object.assign({}, topic, { questions: () => fixedQuestion });
-
-    const ai = globalThis.MTT.audioInput;
-    const realIsAvailable = ai.isAvailable;
-    const realStart = ai.startPitchDetection;
-    let capturedCallback = null;
-    ai.isAvailable = () => true;
-    ai.startPitchDetection = async (cb) => { capturedCallback = cb; return () => {}; };
-    try {
-      inst.router.navigate("quiz", { single: fixedTopic });
-      document.querySelector(".mic-start-btn").click();
-      await new Promise((r) => setTimeout(r, 0)); // let the mic open (beginListening)
-      expect(capturedCallback).toBeTruthy();
-      readingMidis.forEach((m) => capturedCallback({ midi: m, cents: 0, clarity: m == null ? 0.2 : 0.9 }));
-      for (let i = 0; i < 18; i++) capturedCallback({ midi: null, cents: 0, clarity: 0 });
-
-      const scoreBtn = [...document.querySelectorAll(".seq-btn-row button")]
-        .find((b) => /Score it/.test(b.textContent));
-      expect(scoreBtn).toBeTruthy();
-      scoreBtn.click();
-
-      return {
-        revealText: document.querySelector(".reveal").textContent,
-        card: inst.store.srsMap()[fixedQuestion.meta.objectiveId],
-      };
-    } finally {
-      ai.isAvailable = realIsAvailable;
-      ai.startPitchDetection = realStart;
-    }
-  }
 
   it("a 4-of-5 take is credited as correct, unlike a take that matches nothing", async () => {
     // Four target pitches sung, one (the middle) off, final note landing.
@@ -1079,8 +1084,8 @@ describe("DOM - graded singing credit (issue #47)", () => {
     ];
     const none = new Array(20).fill(69); // one off-key pitch throughout: 0 of 5
 
-    const good = await sightSingTake(four);
-    const bad = await sightSingTake(none);
+    const good = await singTake(four);
+    const bad = await singTake(none);
 
     expect(good.revealText).toMatch(/Correct/);
     expect(good.card.correct).toBe(1);
@@ -1096,7 +1101,7 @@ describe("DOM - graded singing credit (issue #47)", () => {
     const closeFinal = [
       60, 60, 60, 60, 64, 64, 64, 64, 67, 67, 67, 67, 71, 71, 71, 71, 75, 75, 75, 75,
     ];
-    await sightSingTake(closeFinal);
+    await singTake(closeFinal);
     const sung = [...document.querySelectorAll(".mic-seq-result .seq-note.close")];
     expect(sung.length).toBeGreaterThanOrEqual(1);
   });
@@ -1111,51 +1116,11 @@ describe("DOM - rhythm-aware singing grade (issue #73)", () => {
   }
   const durations = [2, 1, 1, 2, 2];
 
-  async function rhythmTake(beats) {
-    scaffold();
-    sessionStorage.clear();
-    const inst = app.boot({ document, storage: fakeStore(RETURNING), now: () => NOW, seed: "sing-rhythm" });
-    const topic = inst.ctx.content.auralGrades.flatMap((ag) => ag.topics)
-      .find((t) => t.id === "g4-aural-memory");
-    const base = topic.questions(globalThis.MTT.rng.create("memory-fixed"));
-    const targets = [60, 64, 67, 71, 74].map((midi) => ({ midi, name: String(midi) }));
-    const fixedQuestion = Object.assign({}, base, {
-      micTask: Object.assign({}, base.micTask, { targets, durations, toleranceSemitones: 1.0, autoPlayAndRespondMs: 10 }),
-    });
-    const fixedTopic = Object.assign({}, topic, { questions: () => fixedQuestion });
-
-    const ai = globalThis.MTT.audioInput;
-    const realIsAvailable = ai.isAvailable;
-    const realStart = ai.startPitchDetection;
-    let capturedCallback = null;
-    ai.isAvailable = () => true;
-    ai.startPitchDetection = async (cb) => { capturedCallback = cb; return () => {}; };
-    try {
-      inst.router.navigate("quiz", { single: fixedTopic });
-      vi.useFakeTimers();
-      document.querySelector(".mic-start-btn").click();
-      await vi.advanceTimersByTimeAsync(100);
-      vi.useRealTimers();
-      expect(capturedCallback).toBeTruthy();
-      phrase(beats).forEach((m) => capturedCallback({ midi: m, cents: 0, clarity: m == null ? 0.2 : 0.9 }));
-      for (let i = 0; i < 18; i++) capturedCallback({ midi: null, cents: 0, clarity: 0 });
-
-      const result = document.querySelector(".mic-seq-result");
-      const rhythmCells = [...result.querySelectorAll(".seq-rhythm-row .seq-note")].map((n) => n.textContent);
-      const feedback = result.querySelector(".seq-feedback").textContent;
-      [...document.querySelectorAll(".seq-btn-row button")].find((b) => /Score it/.test(b.textContent)).click();
-      return {
-        rhythmCells,
-        feedback,
-        revealText: document.querySelector(".reveal").textContent,
-        card: inst.store.srsMap()[fixedQuestion.meta.objectiveId],
-      };
-    } finally {
-      ai.isAvailable = realIsAvailable;
-      ai.startPitchDetection = realStart;
-      vi.useRealTimers();
-    }
-  }
+  // The plain start path, so the take is fed straight after opening the mic.
+  const rhythmTake = (beats) => singTake(phrase(beats), {
+    topicId: "g4-aural-memory",
+    task: { durations, autoPlayAndRespondMs: undefined },
+  });
 
   it("credits right pitches in the right rhythm and shows a separate rhythm row", async () => {
     const res = await rhythmTake(durations);
