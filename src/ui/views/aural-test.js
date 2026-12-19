@@ -27,6 +27,7 @@ import "../quiz/mic-sequence.js";
 import "../quiz/multi-echo.js";
 import "../quiz/clap.js";
 import "../quiz/pulse-tap.js";
+import "../quiz/describe.js";
 
 const { AGAIN } = auralTest;
 const gradeName = (g) => (g === 0 ? "Initial Grade" : `Grade ${g}`);
@@ -181,7 +182,9 @@ function render(main, ctx, arg) {
     if (sitting.at > screens.length) { slot.clear(ctx.resumeStore); landing(); return; }
     const responses = tests.map((t, ti) => t.parts.map((p, pi) => p.items.map((q, ii) => {
       const r = sitting.responses[ti] && sitting.responses[ti][pi] && sitting.responses[ti][pi][ii];
-      return r && Number.isFinite(r.credit) ? { given: String(r.given == null ? "" : r.given), credit: r.credit, self: !!r.self } : null;
+      if (!r || !Number.isFinite(r.credit)) return null;
+      if (q.describe) return auralTest.described(q, r.picks && typeof r.picks === "object" ? r.picks : {});
+      return { given: String(r.given == null ? "" : r.given), credit: r.credit, self: !!r.self };
     })));
     const chances = tests.map((t, ti) => t.parts.map((p, pi) => {
       const c = sitting.chances[ti] && sitting.chances[ti][pi];
@@ -286,7 +289,12 @@ function render(main, ctx, arg) {
         view.appendChild(row);
       }
 
-      part.items.forEach((q, ii) => view.appendChild(performedItem(q) ? performedArea(q, ii) : choiceArea(q, ii)));
+      part.items.forEach((q, ii) => {
+        let area = choiceArea;
+        if (performedItem(q)) area = performedArea;
+        else if (q.describe) area = describeArea;
+        view.appendChild(area(q, ii));
+      });
 
       function respond(ii, r) {
         responses[ti][pi][ii] = r;
@@ -311,6 +319,19 @@ function render(main, ctx, arg) {
         buttons.forEach((b) => b.classList.add("mock-choice"));
         mark(buttons.find((b) => current && b._choice === current.given) || null);
         if (part.items.length === 1) stops.push(modes.numberKeys(buttons, select));
+        return box;
+      }
+
+      // Nothing is marked until the end, so each change is kept as it reads.
+      function describeArea(q, ii) {
+        const box = C.el(`<div class="aural-test-item"></div>`);
+        const prompt = C.el(`<div class="quiz-prompt"></div>`);
+        prompt.innerHTML = q.prompt;
+        box.appendChild(prompt);
+        const current = responses[ti][pi][ii];
+        const stopMode = modes.forQuestion(q).render(box, q, C, ctx, (picks) => respond(ii, auralTest.described(q, picks)), null,
+          { quiet: true, saved: current && current.picks });
+        stops.push(stopMode);
         return box;
       }
 

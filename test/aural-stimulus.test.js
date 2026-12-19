@@ -61,17 +61,23 @@ describe("aural stimulus quality (issue #6) - character / structure / describe-f
     expect(seen).toEqual(new Set(FORMS));
   });
 
-  it("describe-features: answer is a full three-feature description, distractors differ, both modes appear", () => {
-    const shape = /^(Major|Minor) key, (slow|moderate|fast) tempo, \S.+$/;
-    const modesSeen = new Set();
+  it("describe-features: an open description of at least three features, from real and composed music", () => {
+    const seen = new Set();
+    const sources = new Set();
     for (const q of sample("g8-aural-features", 200)) {
-      expect(q.answer).toMatch(shape);
-      expect(q.choices).toHaveLength(4);
-      expect(new Set(q.choices).size).toBe(4);
-      for (const c of q.choices) expect(c).toMatch(shape);
-      modesSeen.add(q.answer.split(" ")[0]);
+      const d = q.describe;
+      expect(d.open).toBe(true);
+      expect(d.require).toBe(3);
+      expect(d.categories.length).toBeGreaterThanOrEqual(3);
+      d.categories.forEach((c) => {
+        seen.add(c.id);
+        expect(c.values).toContain(c.answer);
+        expect(q.answer).toContain(`${c.label}: ${c.answer}`);
+      });
+      sources.add(q.meta.stimulus.source);
     }
-    expect(modesSeen).toEqual(new Set(["Major", "Minor"]));
+    ["dynamics", "articulation", "tempo", "tonality", "character", "style", "texture"].forEach((f) => expect(seen).toContain(f));
+    expect(sources.size).toBe(2);
   });
 });
 

@@ -45,6 +45,7 @@ const { CATEGORIES, AGAIN } = auralTest;
 const [LISTENING, PERFORMING, DESCRIBING] = CATEGORIES;
 
 const SIMPLE = ["2/4", "3/4", "4/4"];
+const DESCRIBED_FROM = 4;
 const WITH_COMPOUND = SIMPLE.concat(["6/8"]);
 
 const FEATURE_NAMES = Object.freeze({
@@ -144,10 +145,14 @@ const featureTest = (grade, pickFeatures, opts) => (rng) => {
   const metres = o.metres || SIMPLE;
   const { piece, features, clap } = featurePiece(rng, grade, pickFeatures, metres, o.clapMetres);
   const objective = (f) => (grade === 0 ? "aural-features.identify.g0" : featureObjective(f, grade));
+  // From Grade 4 the features are described in the candidate's own words,
+  // together, rather than chosen from answers one question at a time.
+  const items = grade >= DESCRIBED_FROM
+    ? [tagged(objective(features[features.length - 1]), featuresGen.describeAsked(rng, piece, features))]
+    : features.map((f) => tagged(objective(f), featuresGen.ask(rng, piece, f)));
   const parts = [part({
     task: features.length > 1 ? "Answer questions on two features" : "Answer a question on one feature",
-    category: DESCRIBING, features, audio: featuresGen.pieceAudio(piece),
-    items: features.map((f) => tagged(objective(f), featuresGen.ask(rng, piece, f))),
+    category: DESCRIBING, features, audio: featuresGen.pieceAudio(piece), items,
   })];
   if (clap) {
     const clapMetre = clap.micTask.metre;

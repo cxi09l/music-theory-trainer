@@ -149,8 +149,10 @@ describe("axe rule sweep - returning learner", () => {
     const seen = new Set();
     while (!document.querySelector(".mock-review")) {
       const item = document.querySelector(".aural-test-item");
-      const kind = item.querySelector(".mock-choice") ? "choice" : "performed";
-      const pick = item.querySelector(".mock-choice") || item.querySelector(".aural-test-self .choice");
+      const pick = item.querySelector(".mock-choice") || item.querySelector(".aural-test-self .choice") || item.querySelector(".describe-value");
+      let kind = "performed";
+      if (pick.classList.contains("mock-choice")) kind = "choice";
+      else if (pick.classList.contains("describe-value")) kind = "describe";
       if (!seen.has(kind)) {
         seen.add(kind);
         expect(await violations()).toEqual([]);
@@ -158,7 +160,7 @@ describe("axe rule sweep - returning learner", () => {
       pick.click();
       press(/^Next →$|^Finish the tests$/);
     }
-    expect([...seen].sort()).toEqual(["choice", "performed"]);
+    expect([...seen].sort()).toEqual(["choice", "describe", "performed"]);
     expect(await violations()).toEqual([]);
   });
 

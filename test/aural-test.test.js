@@ -77,7 +77,12 @@ describe("aural test blueprint", () => {
       expect(part.features).toHaveLength(lists.length);
       part.features.forEach((f, i) => expect(lists[i]).toContain(f));
       expect(new Set(part.features).size).toBe(part.features.length);
-      expect(part.items).toHaveLength(part.features.length);
+      if (grade < 4) expect(part.items).toHaveLength(part.features.length);
+      else {
+        expect(part.items).toHaveLength(1);
+        expect(part.items[0].describe).toMatchObject({ open: false, require: part.features.length });
+        expect(part.items[0].describe.categories.map((c) => c.id)).toEqual(part.features);
+      }
     });
   });
 

@@ -4,8 +4,10 @@
  *   - a Topic: the curriculum node authored in content/curriculum.js
  *   - a Question: the object a topic's generator returns
  *
- * A question either offers `choices` with one `answer`, or carries
- * `extract.parts`, several such questions on the one extract its prompt shows.
+ * A question either offers `choices` with one `answer`, carries
+ * `extract.parts`, several such questions on the one extract its prompt shows,
+ * or carries `describe`: categories the learner describes in their own words
+ * (content/aural/describe.js), with `answer` a model description.
  * A choice is HTML: text, or a staff placeholder (notation.js staffHTML)
  * whose label is how it reads as text.
  *
@@ -23,6 +25,8 @@
  *   explanation?: string, audio?: Function, a11yText?: string,
  *   extract?: { parts: Array<{ prompt: string, choices: string[], answer: string,
  *     explanation?: string }> },
+ *   describe?: { open: boolean, require: number, categories: Array<{ id: string,
+ *     label: string, values: string[], answer: string, explanation?: string }> },
  *   meta: { objectiveId: string, taskKind: string, strand: string,
  *     difficulty: number } }} Question
  */
@@ -65,6 +69,27 @@ function checkChoices(q, errors, where) {
   }
 }
 
+function checkDescribe(d, errors) {
+  const cats = d && d.categories;
+  if (!Array.isArray(cats) || !cats.length) {
+    errors.push("describe.categories must be a non-empty array");
+    return;
+  }
+  if (!Number.isInteger(d.require) || d.require < 1 || d.require > cats.length) {
+    errors.push("describe.require must be a whole number from 1 to the number of categories");
+  }
+  if (new Set(cats.map((c) => c && c.id)).size !== cats.length) errors.push("describe categories must have different ids");
+  cats.forEach((c, i) => {
+    const where = `describe category ${i + 1}: `;
+    if (!c || !isNonEmptyString(c.id) || !isNonEmptyString(c.label)) {
+      errors.push(where + "needs an id and a label");
+      return;
+    }
+    checkChoices({ choices: c.values, answer: c.answer }, errors, where);
+    checkExplanation(c, errors, where);
+  });
+}
+
 function checkExplanation(q, errors, where) {
   if (q.explanation !== undefined && typeof q.explanation !== "string") {
     errors.push(where + "explanation, when present, must be a string");
@@ -103,6 +128,9 @@ function validateQuestion(q) {
         checkExplanation(p, errors, where);
       });
     }
+  } else if (q.describe !== undefined) {
+    checkDescribe(q.describe, errors);
+    if (!isNonEmptyString(q.answer)) errors.push("answer must be a non-empty model description");
   } else {
     checkChoices(q, errors, "");
   }

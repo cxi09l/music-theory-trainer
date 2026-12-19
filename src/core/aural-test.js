@@ -21,6 +21,7 @@
  * Default export: the module's API object.
  */
 import N from "../notation.js";
+import describe from "../content/aural/describe.js";
 
 const TOTAL_MARKS = 18;
 
@@ -49,6 +50,13 @@ function chose(q, pick) {
 function performed(q, detected, detail, quality) {
   const pass = detected === q.answer;
   return { given: detail || (pass ? "Matched" : "Not matched"), credit: typeof quality === "number" ? clamp01(quality) : (pass ? 1 : 0), self: false };
+}
+
+// Credit for a description by category (content/aural/describe.js), keeping
+// what each category read as so a resumed sitting shows it again.
+function described(q, picks) {
+  const marked = describe.mark(q.describe, picks);
+  return { given: describe.summary(marked) || null, credit: marked.credit, self: false, picks: Object.assign({}, picks) };
 }
 
 // Credit when a take was self-reported because the microphone or tapping
@@ -104,6 +112,6 @@ function record(sitting, tests, responses, chances) {
   };
 }
 
-const api = { TOTAL_MARKS, BANDS, CATEGORIES, AGAIN, bandOf, chose, performed, selfReported, score, record };
+const api = { TOTAL_MARKS, BANDS, CATEGORIES, AGAIN, bandOf, chose, performed, described, selfReported, score, record };
 
 export default api;
