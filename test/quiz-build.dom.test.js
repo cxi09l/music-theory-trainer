@@ -1,10 +1,11 @@
 // @vitest-environment jsdom
 import { describe, it, expect, beforeEach, vi } from "vitest";
 
-const { app } = globalThis.MTT;
+const { app, content, rng } = globalThis.MTT;
 const M = globalThis.MTT.music;
 
 const note = (letter, accidental, octave) => ({ letter, accidental, octave });
+const press = (el, k) => el.dispatchEvent(new KeyboardEvent("keydown", { key: k, bubbles: true }));
 
 function scaffold() {
   document.body.innerHTML = `
@@ -87,10 +88,19 @@ describe("DOM - build-task quiz questions (issue #21)", () => {
 
   it("passes once the learner nudges the note to the target", () => {
     const main = renderBuild(instance, Object.assign({ columns: [[note("C", 0, 4)]], target: [note("D", 0, 4)] }, base));
-    const slot = main.querySelector(".note-slot");
-    slot.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowUp", bubbles: true })); // C4 -> D4
+    press(main.querySelector(".note-slot"), "ArrowUp"); // C4 -> D4
     checkBtn(main).click();
     expect(main.querySelector(".reveal").classList.contains("good")).toBe(true);
+  });
+
+  it("marks notes right or wrong only once the answer is checked", () => {
+    const main = renderBuild(instance, Object.assign({ columns: [[note("C", 0, 4)]], target: [note("E", 0, 4)] }, base));
+    const marked = () => main.querySelectorAll(".note-slot.ok, .note-slot.error, .validity-mark").length;
+    press(main.querySelector(".note-slot"), "ArrowUp");
+    expect(marked()).toBe(0);
+    checkBtn(main).click();
+    expect(main.querySelector(".note-slot.error")).toBeTruthy();
+    expect(main.querySelector(".validity-mark")).toBeTruthy();
   });
 
   it("disables Check answer and the piano toggle once answered", () => {
@@ -115,6 +125,18 @@ describe("DOM - build tasks answered on a piano", () => {
     target: [note("F", 0, 4), note("A", 0, 4), note("C", 0, 5)],
   };
 
+  async function showPiano(main) {
+    [...main.querySelectorAll("button")].find((b) => /Show piano/.test(b.textContent)).click();
+    await Promise.resolve();
+    return main.querySelector(".build-piano .kb");
+  }
+
+  function tap(kb, m) {
+    const k = kb.querySelector(`.kb-key[data-midi="${m}"]`);
+    k.dispatchEvent(new MouseEvent("pointerdown", { bubbles: true, button: 0 }));
+    k.dispatchEvent(new MouseEvent("pointerup", { bubbles: true, button: 0 }));
+  }
+
   it("takes a chord from a connected MIDI keyboard", async () => {
     const port = { id: "kbd", name: "Piano", state: "connected", onmidimessage: null };
     const midi = globalThis.MTT.midiInput.create({
@@ -137,31 +159,31 @@ describe("DOM - build tasks answered on a piano", () => {
   it("pops up the on-screen piano and takes taps on it", async () => {
     const main = renderBuild(instance, triad);
     expect(main.querySelector(".build-piano .kb")).toBeNull();
-    [...main.querySelectorAll("button")].find((b) => /Show piano/.test(b.textContent)).click();
-    await Promise.resolve();
-    const kb = main.querySelector(".build-piano .kb");
+    const kb = await showPiano(main);
     expect(kb).toBeTruthy();
-    const tap = (m) => {
-      const k = kb.querySelector(`.kb-key[data-midi="${m}"]`);
-      k.dispatchEvent(new MouseEvent("pointerdown", { bubbles: true, button: 0 }));
-      k.dispatchEvent(new MouseEvent("pointerup", { bubbles: true, button: 0 }));
-    };
-    [65, 69, 72, 60, 64, 67].forEach(tap);
+    [65, 69, 72, 60, 64, 67].forEach((m) => tap(kb, m));
 
     checkBtn(main).click();
     expect(main.querySelector(".reveal").classList.contains("good")).toBe(true);
+  });
+
+  it("keeps a single-note answer to one note however many keys are tapped", async () => {
+    const q = content.helpers.buildIntervalAboveQuestion(rng.create("piano-one"), 3);
+    const main = renderBuild(instance, q.buildTask);
+    const kb = await showPiano(main);
+    [72, 74, 76].forEach((m) => tap(kb, m));
+    expect(main.querySelectorAll(".note-slot").length).toBe(2);
   });
 });
 
 describe("DOM - rhythm build tasks", () => {
   const C4 = note("C", 0, 4);
   const task = {
-    clef: "treble", timeSignature: "2/4", editableCols: [], allowAccidentals: false, liveValidate: false,
+    clef: "treble", timeSignature: "2/4", editableCols: [], allowAccidentals: false,
     columns: [[C4], [C4], [C4], [C4]], rhythm: [{ duration: "q" }, { duration: "q" }, { duration: "h" }, { duration: "h" }],
     barlines: [], beams: [], tuplets: [], tools: ["barline"], check: { check: "barlines" }, answerText: "bar lines", piano: false,
   };
   const slotAt = (main, i) => main.querySelectorAll(".note-slot")[i];
-  const press = (el, k) => el.dispatchEvent(new KeyboardEvent("keydown", { key: k, bubbles: true }));
 
   it("grades the rhythm model and says what is wrong", () => {
     const main = renderBuild(instance, task);
@@ -188,13 +210,12 @@ describe("DOM - rhythm build tasks", () => {
 });
 
 describe("DOM - pitch build tasks", () => {
-  const press = (el, k) => el.dispatchEvent(new KeyboardEvent("keydown", { key: k, bubbles: true }));
   const N = globalThis.MTT.notation;
 
   it("grades a written key signature sign by sign", () => {
     const target = N.keySignatureNotes(M.keySignature("D", "major"), "treble");
     const task = {
-      clef: "treble", columns: [], editableCols: [], tools: ["keysig"], liveValidate: false,
+      clef: "treble", columns: [], editableCols: [], tools: ["keysig"],
       check: { check: "signature", target, label: "D major" }, answerText: "2 sharps: F♯, C♯",
     };
     const main = renderBuild(instance, task);
@@ -209,7 +230,7 @@ describe("DOM - pitch build tasks", () => {
   it("accepts the signature at its standard places", () => {
     const target = N.keySignatureNotes(M.keySignature("F", "major"), "bass");
     const task = {
-      clef: "bass", columns: [], editableCols: [], tools: ["keysig"], liveValidate: false,
+      clef: "bass", columns: [], editableCols: [], tools: ["keysig"],
       check: { check: "signature", target, label: "F major" }, answerText: "1 flat: B♭",
     };
     const main = renderBuild(instance, task);

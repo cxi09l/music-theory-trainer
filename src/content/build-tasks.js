@@ -41,7 +41,7 @@ function inRange(n, range) {
 // The question around a build task. Everything in `spec` but the question's
 // own fields goes to the task, and so on to the staff editor. A task with a
 // `check` spec is graded by src/staff-check.js when submitted; one without
-// is graded against `target`, live as notes move unless liveValidate is false.
+// is graded against `target`.
 function buildQ(spec) {
   const { prompt, a11yText, explanation, audio: sound, meta, ...task } = spec;
   const clef = task.clef || "treble";
@@ -56,7 +56,7 @@ function buildQ(spec) {
     buildTask: Object.assign({
       spelling: "exact",
       allowAccidentals: true,
-      liveValidate: !task.check,
+      resizable: false,
       keySignature: null,
       answerText: task.target && task.target.map(M.spelledNoteName).join(" "),
       label: a11yText || prompt,
@@ -83,7 +83,6 @@ function buildNoteQuestion(rng, clef) {
     a11yText: `Build the note ${letter} on the ${c} clef using the arrow keys to move the notehead up or down.`,
     columns: [start],
     editableCols: [0],
-    resizable: false,
     target,
     spelling: "exact",
     ignoreOctave: true,
@@ -150,6 +149,7 @@ function buildTonicTriadQuestion(rng, grade) {
     prompt: `Build the <b>tonic triad</b> of <b>${label}</b> - the key note with a 3rd and a 5th stacked above it.`,
     a11yText: `Build the tonic triad of ${label}. Three noteheads are stacked in one column; move each with the arrows to make the root, third and fifth.`,
     columns: [start],
+    resizable: true,
     editableCols: [0],
     target,
     spelling: "exact",
@@ -230,6 +230,7 @@ function buildDominantSeventhQuestion(rng, keys) {
     a11yText: `Build the dominant seventh chord of ${key} major. Four noteheads are stacked in one column; move each to make the dominant triad plus its seventh.`,
     columns: [start],
     editableCols: [0],
+    resizable: true,
     target,
     spelling: "exact",
     ignoreOctave: true,
