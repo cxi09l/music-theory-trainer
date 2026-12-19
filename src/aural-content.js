@@ -227,7 +227,6 @@
 
   const BEAT_NAMES = { 0.5: "quaver", 1: "crotchet", 1.5: "dotted crotchet", 2: "minim" };
 
-  // Each sign is labelled, so a notation choice reads as its note names.
   function patternGlyphs(pattern) {
     return pattern.map((beats) => global.MTT.notation.glyph(BEAT_NAMES[beats])).join(" ");
   }

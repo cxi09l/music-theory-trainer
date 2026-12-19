@@ -65,7 +65,7 @@ describe("notation - text alternative", () => {
 });
 
 describe("notation - inline music glyphs", () => {
-  const holder = (html) => { const d = document.createElement("div"); d.innerHTML = html; return d.firstChild; };
+  const holder = (html) => globalThis.MTT.ui.components.el(html);
 
   it("every glyph name gives a labelled image whose fallback is readable text", () => {
     for (const name of notation.glyphNames()) {
@@ -84,7 +84,7 @@ describe("notation - inline music glyphs", () => {
   });
 
   it("a sign beside its own name is hidden from screen readers and has no fallback", () => {
-    const el = holder(notation.glyph("trill", { beside: true }));
+    const el = holder(notation.glyphBeside("trill"));
     expect(el.getAttribute("aria-hidden")).toBe("true");
     expect(el.querySelector(".music-glyph-fallback")).toBeNull();
   });

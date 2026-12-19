@@ -757,7 +757,7 @@ describe("DOM - reference", () => {
     const values = globalThis.MTT.content.reference.find((s) => s.id === "values");
     const hit = view.matches(values, "sixteenth");
     expect(hit.rows.map((r) => r[0])).toEqual(["Semiquaver (sixteenth)"]);
-    expect(hit.signs).toEqual(["semiquaver"]);
+    expect(hit.glyphs[hit.rows[0][0]]).toBe("semiquaver");
   });
 
   it("renders a grouped menu and shows the first section by default", () => {

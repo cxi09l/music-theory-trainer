@@ -11,6 +11,7 @@
  * Public surface: global `MTT.notation`.
  *   staffHTML(spec)        -> placeholder string (pure; safe in Node)
  *   glyph(name, opts)      -> inline Bravura sign as an HTML string (pure)
+ *   glyphBeside(name)      -> the same, for a sign printed beside its name
  *   glyphNames()           -> every name glyph() accepts
  *   describe(spec)         -> plain-text alternative (pure)
  *   staff(spec)            -> placeholder element, hydrating
@@ -290,7 +291,8 @@
     ottava: ["\uE511", 0.04, ACC],
   };
   const AUGMENTATION_DOT = "\uE1E7";
-  const DOTTABLE = /^(breve|semibreve|minim|crotchet|quaver|semiquaver|demisemiquaver)( rest)?$/;
+  const DOTTED = "dotted ";
+  const DOTTABLE = new Set(Object.values(DURATION_NAME));
 
   function glyphNames() { return Object.keys(GLYPHS); }
 
@@ -300,10 +302,10 @@
   // hidden from screen readers and has no fallback of its own.
   function glyph(name, opts) {
     const o = opts || {};
-    const dotted = name.startsWith("dotted ");
-    const base = dotted ? name.slice(7) : name;
+    const dotted = name.startsWith(DOTTED);
+    const base = dotted ? name.slice(DOTTED.length) : name;
     const entry = GLYPHS[base];
-    if (!entry || (dotted && !DOTTABLE.test(base))) throw new Error("Unknown music glyph: " + name);
+    if (!entry || (dotted && !DOTTABLE.has(base.replace(/ rest$/, "")))) throw new Error("Unknown music glyph: " + name);
     const [code, drop, size = 1] = entry;
     const style = `vertical-align:${drop / 4}em;font-size:${+(SIGN_EM * size).toFixed(3)}em`;
     const sign = `<span class="music-glyph-sign" aria-hidden="true" style="${style}">${code}${dotted ? AUGMENTATION_DOT : ""}</span>`;
@@ -312,6 +314,8 @@
     return `<span class="music-glyph" role="img" aria-label="${escapeAttr(name)}">${sign}`
       + `<span class="music-glyph-fallback" aria-hidden="true">${escapeAttr(fallback)}</span></span>`;
   }
+
+  function glyphBeside(name) { return glyph(name, { beside: true }); }
 
   // --- Placeholder (pure) --------------------------------------------------
 
@@ -685,8 +689,15 @@
     return !!((root.matches && root.matches(".music-glyph")) || (root.querySelector && root.querySelector(".music-glyph")));
   }
 
+  // One attempt: unlike a stave, a glyph is never marked done, so retrying
+  // after a failed load would inject the bundle again on every re-render.
+  let _glyphFontRequested = false;
+
   function hydrate(root) {
-    if (root && !_ready && hasGlyphs(root)) load().catch(() => {});
+    if (root && !_ready && !_glyphFontRequested && hasGlyphs(root)) {
+      _glyphFontRequested = true;
+      load().catch(() => {});
+    }
     const list = root ? pending(root) : [];
     if (!list.length) return Promise.resolve();
     if (_ready) {
@@ -752,7 +763,7 @@
   }
 
   const api = {
-    staff, staffHTML, glyph, glyphNames, describe, hydrate, autoHydrate, load, isReady, render,
+    staff, staffHTML, glyph, glyphBeside, glyphNames, describe, hydrate, autoHydrate, load, isReady, render,
     noteName, keyboardHTML, isDynamicLetters,
   };
 
