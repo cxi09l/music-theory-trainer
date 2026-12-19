@@ -351,3 +351,80 @@ describe("session - due aural folding (issue #48)", () => {
     expect(s.some((x) => x.topic.id === auralTopic.id)).toBe(false);
   });
 });
+
+describe("session - spaced repetition across days", () => {
+  const DAY = srs.DAY;
+  const start = new Date(2026, 0, 5, 19, 0).getTime();
+
+  // Practise one session a day, answering everything correctly, and report how
+  // often each objective came up and the largest box gain any card made in a day.
+  function simulate({ grade, days, length, mode }) {
+    const srsMap = {};
+    const exposures = {};
+    let maxDailyGain = 0;
+    for (let d = 0; d < days; d++) {
+      const now = start + d * DAY;
+      const boxesBefore = Object.fromEntries(Object.entries(srsMap).map(([k, c]) => [k, c.box]));
+      const picks = session.build({
+        content, settings: { grade, mode: mode || "daily" }, srsMap, rng: rng.create("sim-" + d), now, length,
+      });
+      picks.forEach(({ q }, i) => {
+        const id = q.meta.objectiveId;
+        exposures[id] = (exposures[id] || 0) + 1;
+        srsMap[id] = srs.update(srsMap[id], { correct: true, responseMs: 4000, now: now + i * 60000 });
+      });
+      Object.entries(srsMap).forEach(([k, c]) => {
+        maxDailyGain = Math.max(maxDailyGain, c.box - (boxesBefore[k] || 0));
+      });
+    }
+    return { srsMap, exposures, maxDailyGain };
+  }
+
+  const objectivesAt = (grade) => session.objectiveUnits(session.gradeTopics(content, grade))
+    .filter((t) => t.grade === grade).map(session.cardKey);
+
+  it("spreads a month of daily Grade 5 practice evenly over the grade's objectives", () => {
+    const { exposures, maxDailyGain } = simulate({ grade: 5, days: 30, length: 10 });
+    const counts = objectivesAt(5).map((id) => exposures[id] || 0);
+    expect(Math.min(...counts)).toBeGreaterThan(0);
+    expect(Math.max(...counts)).toBeLessThanOrEqual(3 * Math.min(...counts));
+    expect(maxDailyGain).toBeLessThanOrEqual(1);
+  });
+
+  it("does not ask a secure, not-yet-due objective while due ones are waiting", () => {
+    const g5 = objectivesAt(5);
+    const now = start + 40 * DAY;
+    const srsMap = {};
+    const secure = g5[0];
+    srsMap[secure] = Object.assign(srs.defaultCard(), {
+      box: 5, seen: 6, correct: 6, evidence: 6, earned: 6, lastSeen: now - DAY, dueAt: now + 15 * DAY,
+    });
+    g5.slice(1).forEach((id) => {
+      srsMap[id] = Object.assign(srs.defaultCard(), {
+        box: 5, seen: 6, correct: 6, evidence: 6, earned: 6, lastSeen: now - 20 * DAY, dueAt: now - 4 * DAY,
+      });
+    });
+    session.objectiveUnits(session.gradeTopics(content, 4)).forEach((t) => {
+      srsMap[session.cardKey(t)] = srsMap[g5[1]];
+    });
+    const picks = session.build({ content, settings: { grade: 5, mode: "daily" }, srsMap, rng: rng.create("due"), now });
+    expect(picks.map(({ q }) => q.meta.objectiveId)).not.toContain(secure);
+  });
+
+  it("a long single-topic sitting moves each objective up at most one box", () => {
+    const topic = session.gradeTopics(content, 8).find((t) => t.grade === 8);
+    const srsMap = {};
+    session.buildSingle(topic, rng.create("single"), 10).forEach(({ q }, i) => {
+      const id = q.meta.objectiveId;
+      srsMap[id] = srs.update(srsMap[id], { correct: true, responseMs: 4000, now: start + i * 60000 });
+    });
+    Object.values(srsMap).forEach((card) => expect(card.box).toBeLessThanOrEqual(1));
+  });
+
+  it("introduces unseen lower-grade objectives nearest grade first", () => {
+    const order = session.orderPool(session.gradeTopics(content, 8).filter((t) => t.grade < 8), {}, start, 8, "daily");
+    const grades = order.map((t) => t.grade);
+    expect(grades[0]).toBe(7);
+    expect(grades).toEqual(grades.slice().sort((a, b) => b - a));
+  });
+});

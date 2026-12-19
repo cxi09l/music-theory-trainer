@@ -95,7 +95,7 @@
         card.evidence = card.seen;
         card.earned = card.correct;
         card.lastSeen = lastSeen[id] || null;
-        card.dueAt = card.lastSeen ? card.lastSeen + S.intervalMs(box) : null;
+        card.dueAt = card.lastSeen ? S.dueFrom(card.lastSeen, box) : null;
         next.srs[id] = card;
       });
       next.stateVersion = 2;
