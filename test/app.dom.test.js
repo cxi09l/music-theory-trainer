@@ -371,7 +371,7 @@ describe("DOM - new topic banner (issue #49)", () => {
   });
 
   it("does not show on a repeat exposure to a topic already answered once", () => {
-    const topic = instance.ctx.content.grades[0].topics.find((t) => t.id === "g1-terms");
+    const topic = instance.ctx.content.grades[1].topics.find((t) => t.id === "g2-intervals");
     instance.router.navigate("quiz", { single: topic });
     expect(document.querySelector(".new-topic-banner")).toBeTruthy();
 

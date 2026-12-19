@@ -523,7 +523,6 @@ const MANIFEST = Object.freeze([
     prerequisiteIds: ["terminology.performance.g2"],
     implementations: [
       family("terminology.terms.g3", "recognise"),
-      family("terminology.signs.g3", "recognise"),
     ],
     status: "implemented",
   }),
@@ -845,6 +844,7 @@ const MANIFEST = Object.freeze([
     prerequisiteIds: ["terminology.performance.g4"],
     implementations: [
       family("terminology.terms.g5", "recognise"),
+      family("terminology.signs.g5", "recognise"),
     ],
     status: "implemented",
   }),

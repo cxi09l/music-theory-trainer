@@ -17,6 +17,18 @@
   Fixed: a Grade 2 key question could offer a relative minor from beyond the
   grade's keys.
 
+- Terms and signs sit at the grade whose specification list first names
+  them, so each grade asks exactly its own list and those before it. Grade 1
+  gains allegretto, cantabile, da capo, fine, pp, ff and the pause, and hands
+  largo, lento, molto and poco to Grade 2. Grade 3 hands stringendo, rubato,
+  con brio and larghetto to Grade 4, and morendo, sotto voce and quasi to
+  Grade 5. Staccatissimo, the strong accent and 8va move to Grade 2, and the
+  pedal marking to Grade 5. Terms the lists name but the app lacked are added
+  (for example alla marcia, pesante, scherzando, mesto, attacca and sonoro).
+  French and German words from later grades' lists, and a few from none, stay
+  in the Reference tab without being asked. Each grade's terms lesson lists
+  exactly what its questions draw on, and the Grade 5 ornament drill only
+  asks for the sign that replaces a written-out ornament.
 - Mock papers for Grades 1-5, opened from Home. A paper takes two questions
   from each section of the grade (rhythm, pitch, keys, intervals, chords,
   terms and signs), mixing staff-writing and choice questions, and ends with

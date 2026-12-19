@@ -30,6 +30,7 @@ import curriculum from "../core/curriculum-manifest.js";
 import labs from "../labs.js";
 import helpers from "./helpers.js";
 import signsData from "./data/signs.js";
+import termsData from "./data/terms.js";
 import buildTasks from "./build-tasks.js";
 import notationGenerators from "./generators/notation.js";
 import rhythmGenerators from "./generators/rhythm.js";
@@ -41,7 +42,7 @@ import terminologyGenerators from "./generators/terminology.js";
 import harmonyGenerators from "./generators/harmony.js";
 import extractGenerators from "./generators/extract.js";
 
-const { Q, QM } = helpers;
+const { Q, QM, andList } = helpers;
 const { buildNoteQuestion, buildTonicTriadQuestion, buildIntervalAboveQuestion,
   buildHarmonicSeventhQuestion, buildDominantSeventhQuestion } = buildTasks;
 const { barlinesQuestion, beamingQuestion, completeBarQuestion, tupletBuildQuestion, fillGapQuestion } = rhythmBuild;
@@ -49,6 +50,7 @@ const { keySignatureBuildQuestion, rewriteMelodyQuestion, transposeMelodyQuestio
   triadBuildQuestion, enharmonicBuildQuestion, ledgerBuildQuestion, accidentalBuildQuestion, chromaticBuildQuestion } = pitchBuild;
 const SCOPE = curriculum.WRITTEN_SCOPE;
 const { SIGNS } = signsData;
+const { TERMS, LANG_NAME } = termsData;
 const { readNotesQuestion, ledgerReadQuestion, accidentalReadQuestion, altoClefQuestion, enharmonicQuestion, octaveTransposeQuestion,
   fourClefQuestion, clefRewriteQuestion, transposeInstrumentQuestion,
   transposeIntervalQuestion } = notationGenerators;
@@ -80,6 +82,24 @@ function termsAndSigns(grade) {
     terms,
     Q(`terminology.signs.g${grade}`, `Read Grade ${grade} signs`, "terminology", "recognise", grade, (rng) => signQuestion(rng, grade)),
   ], (rng) => (rng.bool(0.6) ? 0 : 1));
+}
+
+const TERM_GROUPS = { tempo: "Speed", tempochange: "Changing speed", dynamics: "Dynamics", articulation: "Touch",
+  expression: "Character", navigation: "Finding your way", qualifier: "Small words" };
+const FOREIGN = ["Fr.", "Ger."];
+
+// The lesson lists exactly what the grade's questions draw on.
+function gradeVocabulary(grade) {
+  const terms = TERMS.filter((t) => t.lvl === grade);
+  const groups = Object.entries(TERM_GROUPS)
+    .map(([cat, label]) => ({ label, list: terms.filter((t) => t.cat === cat && !FOREIGN.includes(t.lang)) }))
+    .concat(FOREIGN.map((lang) => ({ label: LANG_NAME[lang], list: terms.filter((t) => t.lang === lang) })))
+    .filter((g) => g.list.length);
+  const signs = SIGNS.filter((s) => s.lvl === grade);
+  return "<p><b>New at this grade</b>, on top of everything from the grades before:</p><ul>"
+    + groups.map((g) => `<li>${g.label}: ${andList(g.list.map((t) => `<i>${t.term}</i>`))}</li>`).join("")
+    + (signs.length ? `<li>Signs: ${andList(signs.map((x) => x.name))}</li>` : "")
+    + "</ul>";
 }
 
 // How to approach a set of questions on one extract, for every grade's set.
@@ -148,7 +168,7 @@ const grades = [
         id: "g1-terms", title: "Everyday terms & signs",
         why: "Notes alone don't say how fast, how loud, or how smoothly to play. A shared set of short words lets a composer say that on the page, and any player who knows the words can follow them, whatever language they speak.",
         history: "The words are mostly Italian because opera, the sonata and the concerto took shape in Italy in the 17th and early 18th centuries, and Italian musicians worked all over Europe. Their working vocabulary became everyone's.",
-        what: "<p>The common speed words (<i>Adagio, Andante, Allegro</i>), the loud/soft marks (<i>p, f, mf</i>), the gradual changes (<i>crescendo, diminuendo, ritardando</i>), the touch marks (<i>legato, staccato</i>) and the little words <i>molto</i> and <i>poco</i>.</p><p>The signs: staccato dots, accents, slurs and ties, crescendo and diminuendo hairpins, and repeat marks.</p>",
+        what: "<p>The everyday speed words, the loud and soft marks from <i>pp</i> to <i>ff</i>, gradual changes of speed and volume, smooth and detached playing, and the words that send you back to the start and tell you where to stop.</p>" + gradeVocabulary(1),
         questions: termsAndSigns(1),
       },
       {
@@ -220,9 +240,9 @@ const grades = [
       },
       {
         id: "g2-terms", title: "More terms & signs",
-        why: "Navigation signs let a repeated section be written once: the player is sent back to the start, or to a sign, and told where to stop. The other new words fill in the extremes of speed and volume and more shades of character.",
-        history: "The navigation words are plain Italian: <i>da capo</i> means 'from the head' (the beginning), <i>dal segno</i> 'from the sign', <i>fine</i> 'end' and <i>coda</i> 'tail'.",
-        what: "<p>Faster and slower extremes (<i>Presto, Grave, Vivace</i>), the loud/soft extremes (<i>pp, ff</i>), the navigation signs (<i>Da capo, Dal segno, Fine, Coda</i>) expressive words like <i>cantabile</i> and <i>espressivo</i>, and qualifiers like <i>sempre</i>, <i>senza</i> and <i>ma non troppo</i>.</p><p>The signs: tenuto lines, the pause, first- and second-time bars and pedal marks.</p>",
+        why: "<i>Dal segno</i> sends the player back to a sign instead of the start, so a repeat can begin partway through. The other new words fill in the slowest and fastest speeds, changes of speed that happen at once rather than gradually, and small words like <i>molto</i> and <i>poco</i> that sharpen the others.",
+        history: "The navigation words are plain Italian: <i>da capo</i> means 'from the head' (the beginning), <i>dal segno</i> 'from the sign' and <i>fine</i> 'end'.",
+        what: "<p>The slowest and fastest everyday speeds, sudden changes of speed, more shades of character, and the small words (<i>molto, poco, più, meno, con, senza</i>) that combine with the others.</p>" + gradeVocabulary(2),
         questions: termsAndSigns(2),
       },
       {
@@ -297,9 +317,9 @@ const grades = [
       },
       {
         id: "g3-terms", title: "Terms & signs",
-        why: "Once speed and volume are covered, the next things a composer needs to ask for are character (<i>grazioso</i>, <i>agitato</i>), how the sound is made (<i>pizzicato</i>, <i>arco</i>) and sudden stresses (<i>sf</i>, <i>fp</i>).",
-        history: "Many terms are everyday Italian words: <i>sforzando</i> means 'forcing', <i>pizzicato</i> 'pinched', <i>arco</i> 'bow' and <i>rubato</i> 'robbed', time taken from one note and given back to another.",
-        what: "<p>Character and mood (<i>grazioso, con brio, tranquillo, agitato</i>), string touch (<i>pizzicato, arco</i>), sudden accents (<i>sforzando, fortepiano</i>), the flexible-time word <i>rubato</i>, and <i>subito</i>, <i>assai</i> and <i>quasi</i>.</p><p>The signs: staccatissimo and marcato, and the <i>8va</i> line.</p>",
+        why: "Once speed and volume are covered, most new words describe character: whether the music is light or heavy, calm or agitated, simple or majestic, and whether a change comes gradually or <i>subito</i>.",
+        history: "Many terms are everyday Italian words: <i>sforzando</i> means 'forcing', <i>pesante</i> 'weighing' and <i>scherzando</i> 'joking', from the same root as the <i>scherzo</i>.",
+        what: "<p>Mostly words of character and mood, with the sudden accent <i>sforzando</i> and a few more small words.</p>" + gradeVocabulary(3),
         questions: termsAndSigns(3),
       },
       {
@@ -405,7 +425,7 @@ const grades = [
         id: "g4-terms", title: "Terms & signs",
         why: "Composers write directions in whatever language they choose, and from the late 19th century many French composers used French, so reading their scores means knowing the French words too.",
         history: "Debussy and Ravel are well-known examples: Debussy's piano preludes are marked in French, such as <i>Très calme et doucement expressif</i>, rather than in Italian.",
-        what: "<p>The remaining everyday Italian terms - the dying-away dynamics (<i>smorzando, perdendosi</i>), <i>tacet</i> ('silent - do not play') and the rest - and the common <b>French</b> terms (<i>lent, vif, cédez, en dehors, très, un peu</i>), with German to follow at Grade 5.</p>",
+        what: "<p>More Italian terms of speed and character, the string players' <i>pizzicato</i> and <i>arco</i>, and the first <b>French</b> terms, with German to follow at Grade 5.</p>" + gradeVocabulary(4),
         questions: termsAndSigns(4),
       },
       {
@@ -463,7 +483,7 @@ const grades = [
       {
         id: "g5-ornaments", title: "Ornament signs", domain: "History",
         why: "A single squiggle can stand for a whole flurry of notes. Recognising an ornament from its written-out realisation - and knowing the sign it replaces - lets you read at a glance what a composer wants decorated.",
-        what: "<p>The common signs and their realisations: the <b>trill</b> (a long alternation with the note above), the <b>upper</b> and <b>lower mordent</b> (one quick alternation above or below), and the <b>turn</b> (above, main note, below, main note). Grade 5 asks you to recognise the written-out version and name the sign it stands for, and to read a sign and say which notes it plays. The notes above and below come from the key signature, so an upper mordent on E uses F in C major but F♯ in D major.</p>",
+        what: "<p>The common signs and their realisations: the <b>trill</b> (a long alternation with the note above), the <b>upper</b> and <b>lower mordent</b> (one quick alternation above or below), and the <b>turn</b> (above, main note, below, main note). Grade 5 shows the written-out version and asks you to name the sign it stands for. The notes above and below come from the key signature, so an upper mordent on E uses F in C major but F♯ in D major.</p>",
         questions: Q("terminology.ornaments.sign", "Match ornaments to their signs", "terminology", "recognise", 5, ornamentSignQuestion),
       },
       {
@@ -492,7 +512,7 @@ const grades = [
         id: "g5-terms", title: "Foreign terms & signs",
         why: "Directions are written in whatever language the composer chooses, so a working vocabulary needs Italian plus the French and German that many 19th- and 20th-century composers used.",
         history: "Italian is the default because opera, the sonata and the concerto took shape in Italy in the 17th and early 18th centuries, and Italian musicians worked all over Europe. Later composers sometimes chose their own language: Beethoven gave German tempo markings in his Piano Sonata Op. 101 (1816), which a reviewer at the time took as a sign of a German-minded style.",
-        what: "<p>A working vocabulary of tempo, dynamic and expression terms - mostly <b>Italian</b>, with common <b>French</b> and <b>German</b> equivalents.</p>",
+        what: "<p>The dying-away dynamics, more Italian terms of character, the pedal marking, and the first <b>German</b> terms.</p>" + gradeVocabulary(5),
         questions: termsAndSigns(5),
       },
       {
