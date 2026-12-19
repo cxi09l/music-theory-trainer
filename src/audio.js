@@ -23,6 +23,17 @@
   let lastPlay = null; // a thunk replaying the previous sound
   let scheduled = []; // pending setTimeout ids for multi-phase playback
 
+  // While the sampled piano decodes, sounds wait for it rather than switching
+  // timbre mid-exercise; the synth is used only if it never becomes ready.
+  const PIANO_WAIT_MS = 10000;
+  const PIANO_POLL_MS = 100;
+  let pianoFailed = false;
+  let pendingSound = null;
+  let readyWaiters = [];
+  let waitTimer = null;
+  let waitStarted = 0;
+  const loadingListeners = [];
+
   function AudioCtor() {
     return global.AudioContext || global.webkitAudioContext || null;
   }
@@ -63,6 +74,7 @@
     // lazy vendor-script download for sound they've opted out of.
     if (!enabled) return;
     const piano = global.MTT && global.MTT.audioPiano;
+    if (piano && piano.preload) piano.preload();
     if (piano && piano.unlock) piano.unlock();
   }
 
@@ -86,15 +98,91 @@
     }
   }
 
-  // Returns the piano engine when loaded and ready; null otherwise.
-  // Checked at call time so audio.js can load before audio-piano.js. Also
-  // triggers the (idempotent) lazy-load of the piano's vendor scripts on
-  // first use, so playback never waits on them up front.
-  function getPiano() {
-    if (!enabled) return null;
+  function pianoEngine() {
+    if (!enabled || pianoFailed) return null;
     const p = global.MTT && global.MTT.audioPiano;
-    if (p && p.preload) p.preload();
-    return (p && p.isReady()) ? p : null;
+    if (!p) return null;
+    if (p.preload) p.preload();
+    return p;
+  }
+
+  function isLoading() {
+    return waitTimer !== null && (pendingSound !== null || readyWaiters.length > 0);
+  }
+
+  function notifyLoading() {
+    const loading = isLoading();
+    loadingListeners.slice().forEach((fn) => { try { fn(loading); } catch { /* ok */ } });
+  }
+
+  /** Subscribe to the "waiting for the piano" state. Returns an unsubscribe. */
+  function onLoadingChange(fn) {
+    loadingListeners.push(fn);
+    return () => {
+      const i = loadingListeners.indexOf(fn);
+      if (i >= 0) loadingListeners.splice(i, 1);
+    };
+  }
+
+  function finishWaiting() {
+    global.clearInterval(waitTimer);
+    waitTimer = null;
+    const sound = pendingSound;
+    pendingSound = null;
+    const waiters = readyWaiters;
+    readyWaiters = [];
+    notifyLoading();
+    if (sound && enabled) playNow(sound);
+    waiters.forEach((resolve) => resolve(true));
+  }
+
+  function startWaiting() {
+    if (waitTimer === null) {
+      waitStarted = Date.now();
+      waitTimer = global.setInterval(() => {
+        const p = pianoEngine();
+        if (!p || p.isReady()) return finishWaiting();
+        if (Date.now() - waitStarted >= PIANO_WAIT_MS) {
+          pianoFailed = true;
+          finishWaiting();
+        }
+      }, PIANO_POLL_MS);
+    }
+    notifyLoading();
+  }
+
+  function playNow(sound) {
+    const p = pianoEngine();
+    if (p && p.isReady()) {
+      lastPlay = () => sound.piano(p);
+      try { lastPlay(); } catch { /* never throw out of a play call */ }
+    } else {
+      play(sound.synth);
+    }
+  }
+
+  // Play on the piano when its samples are ready. While they decode, hold the
+  // latest request (an earlier one would be stale) and play it once they are.
+  function dispatch(piano, synth) {
+    if (!enabled) return;
+    const p = pianoEngine();
+    if (!p || p.isReady()) return playNow({ piano, synth });
+    pendingSound = { piano, synth };
+    startWaiting();
+  }
+
+  /**
+   * Resolves true once a sound would play immediately (the piano is ready, or
+   * the synth is in use), or false if cancel() is called first. Lets timed
+   * tasks start their response window when the sound starts, not before.
+   */
+  function ready() {
+    const p = pianoEngine();
+    if (!p || p.isReady()) return Promise.resolve(true);
+    return new Promise((resolve) => {
+      readyWaiters.push(resolve);
+      startWaiting();
+    });
   }
 
   const music = () => global.MTT.music;
@@ -122,17 +210,13 @@
   }
 
   function note(n, dur = 0.6) {
-    const p = getPiano();
-    if (p) { lastPlay = () => p.note(n, dur); lastPlay(); return; }
-    play((c) => tone(freqList([n])[0], c.currentTime, dur));
+    dispatch((p) => p.note(n, dur), (c) => tone(freqList([n])[0], c.currentTime, dur));
   }
 
   // `velocities`, when given, is a per-note loudness multiplier (0-1) used for
   // metric accents (strong/medium/weak beats). Omitted → uniform default gain.
   function sequence(notes, step = 0.42, dur = 0.46, velocities) {
-    const p = getPiano();
-    if (p) { lastPlay = () => p.sequence(notes, step, dur, velocities); lastPlay(); return; }
-    play((c) => {
+    dispatch((p) => p.sequence(notes, step, dur, velocities), (c) => {
       const t0 = c.currentTime + 0.04;
       freqList(notes).forEach((f, i) => tone(f, t0 + i * step, dur, velocities ? 0.32 * velocities[i] : 0.25));
     });
@@ -143,9 +227,7 @@
   // opposed to sequence()'s isochronous pulse. A `null` entry in notes is a
   // rest: silent, but still advances the clock by its duration.
   function sequenceRhythm(notes, durations, beatSec = 0.5, velocities) {
-    const p = getPiano();
-    if (p) { lastPlay = () => p.sequenceRhythm(notes, durations, beatSec, velocities); lastPlay(); return; }
-    play((c) => {
+    dispatch((p) => p.sequenceRhythm(notes, durations, beatSec, velocities), (c) => {
       let t = c.currentTime + 0.04;
       notes.forEach((n, i) => {
         const noteDur = (durations[i] || 1) * beatSec;
@@ -156,9 +238,7 @@
   }
 
   function chord(notes, dur = 1.1) {
-    const p = getPiano();
-    if (p) { lastPlay = () => p.chord(notes, dur); lastPlay(); return; }
-    play((c) => {
+    dispatch((p) => p.chord(notes, dur), (c) => {
       const t0 = c.currentTime + 0.04;
       freqList(notes).forEach((f) => tone(f, t0, dur, 0.18));
     });
@@ -182,9 +262,7 @@
 
   // Play two note sequences back-to-back with a one-beat gap between them.
   function sequencePair(notes1, notes2, step = 0.42, dur = 0.46) {
-    const p = getPiano();
-    if (p) { lastPlay = () => p.sequencePair(notes1, notes2, step, dur); lastPlay(); return; }
-    play((c) => {
+    dispatch((p) => p.sequencePair(notes1, notes2, step, dur), (c) => {
       const t0 = c.currentTime + 0.04;
       const gap = notes1.length * step + step;
       freqList(notes1).forEach((f, i) => tone(f, t0 + i * step, dur));
@@ -195,9 +273,7 @@
   // Play at a specific volume level (aural dynamics tasks). Per-note gain, so a
   // concurrent sound's volume is never corrupted by mutating the shared master.
   function sequenceAt(notes, gain, step = 0.42, dur = 0.46) {
-    const p = getPiano();
-    if (p) { lastPlay = () => p.sequenceAt(notes, gain, step, dur); lastPlay(); return; }
-    play((c) => {
+    dispatch((p) => p.sequenceAt(notes, gain, step, dur), (c) => {
       const g = Math.max(0, Math.min(1, gain));
       const t0 = c.currentTime + 0.04;
       freqList(notes).forEach((f, i) => tone(f, t0 + i * step, dur, g));
@@ -236,13 +312,20 @@
   function cancel() {
     scheduled.forEach((id) => global.clearTimeout(id));
     scheduled = [];
+    pendingSound = null;
+    global.clearInterval(waitTimer);
+    waitTimer = null;
+    const waiters = readyWaiters;
+    readyWaiters = [];
+    waiters.forEach((resolve) => resolve(false));
+    notifyLoading();
     const p = global.MTT && global.MTT.audioPiano;
     if (p && p.cancel) { try { p.cancel(); } catch { /* ok */ } }
   }
 
   const api = {
     note, sequence, sequenceRhythm, sequencePair, sequenceAt, chord, freqSequence, freqChord, replay,
-    after, cancel, setEnabled, isEnabled, ensure, unlock, isAvailable,
+    after, cancel, setEnabled, isEnabled, ensure, unlock, isAvailable, ready, onLoadingChange,
   };
 
   global.MTT = global.MTT || {};

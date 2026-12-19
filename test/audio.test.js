@@ -1,0 +1,92 @@
+import { describe, it, expect, beforeEach, afterEach, afterAll, vi } from "vitest";
+
+const { audio } = globalThis.MTT;
+
+let ready;
+let played;
+const fakePiano = {
+  preload() {},
+  isReady: () => ready,
+  sequence: (notes) => played.push(notes),
+  cancel() {},
+};
+
+const loading = [];
+const unsubscribe = audio.onLoadingChange((on) => loading.push(on));
+
+beforeEach(() => {
+  vi.useFakeTimers();
+  ready = false;
+  played = [];
+  loading.length = 0;
+  globalThis.MTT.audioPiano = fakePiano;
+  audio.setEnabled(true);
+});
+
+afterEach(() => {
+  audio.cancel();
+  vi.useRealTimers();
+});
+
+afterAll(() => {
+  unsubscribe();
+  delete globalThis.MTT.audioPiano;
+});
+
+describe("audio waits for the sampled piano", () => {
+  it("holds a sound until the piano is ready, showing the loading state meanwhile", async () => {
+    audio.sequence([60, 64]);
+    expect(played).toEqual([]);
+    expect(loading).toEqual([true]);
+
+    ready = true;
+    await vi.advanceTimersByTimeAsync(150);
+    expect(played).toEqual([[60, 64]]);
+    expect(loading).toEqual([true, false]);
+  });
+
+  it("plays only the latest of several sounds requested while loading", async () => {
+    audio.sequence([60]);
+    audio.sequence([62]);
+    ready = true;
+    await vi.advanceTimersByTimeAsync(150);
+    expect(played).toEqual([[62]]);
+  });
+
+  it("plays straight away once the piano is ready", () => {
+    ready = true;
+    audio.sequence([67]);
+    expect(played).toEqual([[67]]);
+    expect(loading).toEqual([]);
+  });
+
+  it("resolves ready() when the piano is, and false when cancelled first", async () => {
+    const first = audio.ready();
+    ready = true;
+    await vi.advanceTimersByTimeAsync(150);
+    await expect(first).resolves.toBe(true);
+
+    ready = false;
+    const second = audio.ready();
+    audio.cancel();
+    await expect(second).resolves.toBe(false);
+  });
+
+  it("drops a waiting sound on cancel", async () => {
+    audio.sequence([60]);
+    audio.cancel();
+    expect(loading[loading.length - 1]).toBe(false);
+    ready = true;
+    await vi.advanceTimersByTimeAsync(150);
+    expect(played).toEqual([]);
+  });
+
+  it("gives up on a piano that never loads and stops waiting for it", async () => {
+    audio.sequence([60]);
+    await vi.advanceTimersByTimeAsync(10100);
+    expect(loading[loading.length - 1]).toBe(false);
+    await expect(audio.ready()).resolves.toBe(true);
+    audio.sequence([62]);
+    expect(played).toEqual([]);
+  });
+});

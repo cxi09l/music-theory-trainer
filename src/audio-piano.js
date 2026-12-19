@@ -50,10 +50,11 @@
     const doc = global.document;
     if (!doc || !doc.body) return;
     _vendorRequested = true;
-    VENDOR_SCRIPTS.forEach(function (src) {
+    VENDOR_SCRIPTS.forEach(function (src, i) {
       const el = doc.createElement("script");
       el.src = src;
       el.async = false;
+      if (i === VENDOR_SCRIPTS.length - 1) el.onload = function () { if (vendorLoaded()) createEngine(); };
       doc.body.appendChild(el);
     });
   }
