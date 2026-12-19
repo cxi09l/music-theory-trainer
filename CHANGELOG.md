@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Every topic's "Why" now gives the reason the thing exists or works as it
+  does, not what the exam asks. Historical and etymological reasons are shown
+  separately, labelled "History", and what the exam asks appears as an "In the
+  exam" note under the lesson. Aural topics gain a Lesson page, so their lesson
+  text, history and exam note can be read before practising.
 - New drills for syllabus items that had none: numbering scale degrees
   (Grades 1-3), pairing relative major and minor keys (Grade 2), Grade 3
   tonic triads, and writing simple and compound intervals above any note

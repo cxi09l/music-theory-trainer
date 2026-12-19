@@ -57,9 +57,9 @@
     return [...ids];
   }
 
-  function topicFormats(topic, kind) {
+  function topicFormats(topic, hasLesson) {
     const formats = [];
-    if (kind === "theory") formats.push("Lesson");
+    if (hasLesson) formats.push("Lesson");
     if (typeof topic.questions === "function") formats.push("Practice");
     if (topic.lab) formats.push("Lab");
     if ((topic.tags || []).includes("simulation")) formats.push("Simulation");
@@ -272,7 +272,7 @@
     function cardFor(entry) {
       const topic = entry.topic;
       const coming = !availableForRecommendation(topic);
-      const formats = topicFormats(topic, kind);
+      const formats = topicFormats(topic, Boolean(options.onLesson));
       const icon = global.MTT.ui.icons.iconHtml(topic.id);
       const progress = coming
         ? `<span class="pill outline curriculum-progress">Coming next</span>`
@@ -297,7 +297,7 @@
         actions.appendChild(button);
       }
 
-      if (kind === "theory") addAction(coming ? "Preview lesson" : "Lesson", options.onLesson, !primaryIsPractice);
+      if (options.onLesson) addAction(coming ? "Preview lesson" : "Lesson", options.onLesson, !primaryIsPractice);
       if (!coming) addAction("Practice", options.onPractice, primaryIsPractice);
       if (topic.lab && options.onLab) addAction("Lab", options.onLab, false);
       return card;
@@ -317,7 +317,7 @@
 
       let matches = query ? entries : entries.filter((entry) => entry.grade === selectedGrade);
       if (query) {
-        matches = matches.filter((entry) => `${entry.topic.title} ${entry.topic.why || ""}`.toLowerCase().includes(query));
+        matches = matches.filter((entry) => `${entry.topic.title} ${entry.topic.why || ""} ${entry.topic.history || ""}`.toLowerCase().includes(query));
       }
       if (selectedStrand !== "all") matches = matches.filter((entry) => entry.strands.includes(selectedStrand));
 

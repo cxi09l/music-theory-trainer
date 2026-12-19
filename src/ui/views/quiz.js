@@ -1298,17 +1298,19 @@
       else safe(q.audio);
     }
 
-    function findLearnTopic(topicId) {
-      for (const grade of ctx.content.grades || []) {
-        const lesson = grade.topics && grade.topics.find((t) => t.id === topicId);
-        if (lesson) return lesson;
+    function findLesson(topicId) {
+      const sources = [["learn", ctx.content.grades || []], ["aural", ctx.content.auralGrades || []]];
+      for (const [view, grades] of sources) {
+        for (const grade of grades) {
+          const lesson = grade.topics && grade.topics.find((t) => t.id === topicId);
+          if (lesson) return { view, lesson };
+        }
       }
       return null;
     }
 
     // A button that opens the topic's "Why" explainer in a modal, falling back
-    // to its Learn page lesson. Returns null if the topic has neither (e.g. an
-    // aural topic with no matching theory lesson).
+    // to its lesson page. Returns null if the topic has neither.
     function makeDigDeeperButton(topic, label) {
       if (topic.explainer) {
         const ex = (ctx.content.explainers || []).find((e) => e.id === topic.explainer);
@@ -1337,13 +1339,14 @@
           return btn;
         }
       }
-      const lesson = findLearnTopic(topic.id);
-      if (lesson) {
+      const found = findLesson(topic.id);
+      if (found) {
+        const { view, lesson } = found;
         const btn = document.createElement("button");
         btn.type = "button";
         btn.className = "dig-deeper";
         btn.innerHTML = `${label}: ${lesson.title} <span aria-hidden="true">→</span>`;
-        btn.addEventListener("click", () => ctx.router.navigate("learn", lesson.id));
+        btn.addEventListener("click", () => ctx.router.navigate(view, lesson.id));
         return btn;
       }
       return null;

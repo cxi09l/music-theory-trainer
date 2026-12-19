@@ -1,7 +1,10 @@
 /* content.js - the curriculum.
  *
  * Every grade/topic the app teaches. Each topic carries:
- *   why       - a short hook grounding the topic in *why* it exists
+ *   why       - the logical, acoustic or perceptual reason the topic exists or
+ *               works as it does; never the exam requirement
+ *   history   - optional historical or etymological reason, shown labelled
+ *   exam      - optional note of what the exam asks, kept out of `why`
  *   what      - the concise lesson (HTML string)
  *   questions - a generator (rng) => Question, producing a fresh question each
  *               call so practice never runs dry. The rng is a seeded generator
@@ -2867,7 +2870,8 @@
         },
         {
           id: "g1-keys", title: "C, G, D & F major",
-          why: "The first four major keys you meet - and the start of the circle of fifths in both directions from C.",
+          why: "C major uses only the white keys. Start the same tone-tone-semitone pattern on any other note and some notes must be raised or lowered to fit it: from G you need F♯, from F you need B♭. G and F lie a 5th either side of C, and each needs just one accidental, which is where the circle of fifths begins.",
+          history: "The flat, natural and sharp signs all began as the letter b. Medieval singers wrote a round b for the 'soft' B (our B♭) and a square b for the 'hard' B (our B♮). The round b became ♭; the square b became both ♮ and ♯.",
           what: "<p>C major (no sharps or flats), then G major (1 sharp) and D major (2 sharps) clockwise, and F major (1 flat) anticlockwise. Plus naming simple intervals by number, and numbering each note of the scale as a degree, counting the tonic as 1.</p>",
           questions: QM([
             Q("keys.signature.g1", "Recognise Grade 1 key signatures", "keys", "recognise", 1, (rng) => keySigSubset(rng, ["C", "G", "D", "F"])),
@@ -2887,6 +2891,7 @@
         {
           id: "g1-triad", title: "The tonic triad",
           why: "Stack a 3rd and a 5th on the key note and you have the tonic triad, the principal point of rest in common-practice tonal music. It is one historically important way to organise harmony, not a physical template for every chord or musical tradition.",
+          history: "<i>Triad</i> is from Latin <i>trias</i>, 'a group of three'. The German theorist Johannes Lippius is credited with the term <i>trias harmonica</i>, 'harmonic triad', in 1612.",
           what: "<p>A <b>triad</b> is three notes a 3rd apart: a root, the note a 3rd above, and the note a 5th above. Built on the <b>tonic</b> (the key note), it is the <b>tonic triad</b> - C-E-G in C major. It is the most stable chord in the key, which is why so many pieces begin and end on it.</p>",
           questions: QM([
             Q("harmony.tonic-triad.construct.g1", "Construct tonic triads", "harmony", "construct", 1, (rng) => buildTonicTriadQuestion(rng, ["C", "G", "D", "F"])),
@@ -2895,7 +2900,8 @@
         },
         {
           id: "g1-terms", title: "Everyday terms & signs",
-          why: "The words on the page are mostly Italian because Italy led European music when notation was standardising (c.1600-1750) - so 'play loudly' became <i>forte</i> everywhere, and the convention stuck.",
+          why: "Notes alone don't say how fast, how loud, or how smoothly to play. A shared set of short words lets a composer say that on the page, and any player who knows the words can follow them, whatever language they speak.",
+          history: "The words are mostly Italian because opera, the sonata and the concerto took shape in Italy in the 17th and early 18th centuries, and Italian musicians worked all over Europe. Their working vocabulary became everyone's.",
           what: "<p>The common speed words (<i>Adagio, Andante, Allegro</i>), the loud/soft marks (<i>p, f, mf</i>), the gradual changes (<i>crescendo, diminuendo, ritardando</i>), the touch marks (<i>legato, staccato</i>) and the little words <i>molto</i> and <i>poco</i>.</p><p>The signs: staccato dots, accents, slurs and ties, crescendo and diminuendo hairpins, and repeat marks.</p>",
           questions: termsAndSigns(1),
         },
@@ -2906,7 +2912,7 @@
       topics: [
         {
           id: "g2-keys", title: "More keys, major & minor",
-          why: "Each new key is one more step round the circle of fifths - and every major key has a relative minor that shares its signature.",
+          why: "A major key a 5th higher keeps all but one note of the old key, and the one that changes is raised to become its new leading note. So each step round the circle of fifths adds exactly one sharp (or, going the other way, one flat). A relative minor shares its major's signature because it uses the same seven notes, starting from the major's 6th.",
           what: "<p>Major keys out to A, B♭ and E♭, plus the minor keys <b>A, E and D minor</b> - the relative minors of C, G and F major. The minor's signature comes from its <i>relative major</i>.</p>",
           questions: QM([
             Q("keys.signature.major.g2", "Recognise Grade 2 major key signatures", "keys", "recognise", 2, (rng) => keySigSubset(rng, ["G", "D", "A", "F", "Bb", "Eb"])),
@@ -2926,19 +2932,21 @@
         },
         {
           id: "g2-intervals", title: "Intervals by number",
-          why: "Before quality comes counting: name the size of an interval just by counting letter names, inclusively.",
+          why: "Counting letter names gives an interval a number that ignores sharps and flats: C-E and C♯-E♭ are both 3rds, though they span different numbers of semitones. The number tells you how the notes sit on the staff; the exact size, the quality, is a separate fact you add later.",
+          history: "Interval names are ordinal numbers inherited from Latin (<i>tertia</i>, 'third'; <i>quinta</i>, 'fifth'). Ordinals count positions starting from the first, so both end notes are counted and a note against itself is a unison, 'one', never zero. The older Greek names counted the same way: the 5th was <i>diapente</i>, 'through five'.",
           what: "<p>Count the lower note as 1 and step up the letters to the higher note. C up to G is C-D-E-F-G = a 5th. The same count works regardless of any sharps or flats.</p>",
           questions: Q("intervals.number.g2", "Count Grade 2 intervals by number", "intervals", "calculate", 2, (rng) => intervalNumberQuestion(rng, ["C", "G", "D", "A", "F", "Bb"])),
         },
         {
           id: "g2-rhythm", title: "Note values & rests",
-          why: "Reading rhythm fluently means knowing every value in terms of every other, not just counting beats.",
+          why: "Rests mirror note values because a player who stops still has to know exactly when to come back in. A dot adds half the value again, which is how a system built entirely by halving gets a note worth three of the next value down.",
           what: "<p>The same halving relationships extend to rests, which mirror the note values. Knowing how many of one value fill another is the key skill.</p><p>A <b>dot</b> adds half the note's value again, so a dotted note holds three of the next value down: a <b>dotted semibreve</b> lasts three minims, a dotted minim three crotchets. Rests take dots too: a <b>dotted crotchet rest</b> is three quavers' silence, a <b>dotted quaver rest</b> three semiquavers'.</p><p class=\"muted\" style=\"font-size:.9em\"><b>Why notate silence at all?</b> Early plainchant had no rests - a single voice simply paused. Rests became essential once medieval polyphony wove several independent lines together: to keep parts lined up, a singer needed to count exactly how long to wait, so each note value was given a matching symbol for its silence. Franco of Cologne's mensural notation (c.1280) already had them.</p>",
           questions: Q("rhythm.note-values.g2", "Relate Grade 2 note values and rests", "rhythm", "calculate", 2, dottedPairQuestion),
         },
         {
           id: "g2-triad", title: "Tonic triads, major & minor",
-          why: "A minor key has its own tonic triad, and the single note that separates it from the major's is the 3rd - lower it a semitone and bright turns dark.",
+          why: "Lower the 3rd of a major triad by a semitone and you have a minor triad: the root and 5th stay put and only the 3rd changes. That one note is the whole difference between the two chords.",
+          history: "<i>Major</i> and <i>minor</i> are Latin for 'greater' and 'lesser': the major 3rd is the larger of the two 3rds.",
           what: "<p>The tonic triad is still root + 3rd + 5th on the key note. In a <b>minor</b> key the 3rd is a semitone lower than in major (A-C-E, not A-C♯-E), which is the whole difference in colour. The 5th is unchanged.</p>",
           questions: QM([
             Q("harmony.tonic-triad.construct.g2", "Construct Grade 2 tonic triads", "harmony", "construct", 2, (rng) => buildTonicTriadQuestion(rng, ["C", "G", "D", "F", "Bb"])),
@@ -2947,7 +2955,8 @@
         },
         {
           id: "g2-terms", title: "More terms & signs",
-          why: "Each grade widens the vocabulary outward from the everyday words - here the extremes of speed and volume, the structural signs that tell you where to jump, and a few more shades of character.",
+          why: "Navigation signs let a repeated section be written once: the player is sent back to the start, or to a sign, and told where to stop. The other new words fill in the extremes of speed and volume and more shades of character.",
+          history: "The navigation words are plain Italian: <i>da capo</i> means 'from the head' (the beginning), <i>dal segno</i> 'from the sign', <i>fine</i> 'end' and <i>coda</i> 'tail'.",
           what: "<p>Faster and slower extremes (<i>Presto, Grave, Vivace</i>), the loud/soft extremes (<i>pp, ff</i>), the navigation signs (<i>Da capo, Dal segno, Fine, Coda</i>) expressive words like <i>cantabile</i> and <i>espressivo</i>, and qualifiers like <i>sempre</i>, <i>senza</i> and <i>ma non troppo</i>.</p><p>The signs: tenuto lines, the pause, first- and second-time bars and pedal marks.</p>",
           questions: termsAndSigns(2),
         },
@@ -2958,7 +2967,7 @@
       topics: [
         {
           id: "g3-melodic", title: "The three minor scales",
-          why: "Minor isn't one scale but three closely-related forms - telling them apart by sight and sound is the Grade 3 leap. The three forms exist to solve one problem: natural minor has no leading note (its 7th sits a whole tone below the tonic), so it lacks the semitone pull that makes a cadence feel final. Harmonic minor raises the 7th to recover that pull - but that leaves an awkward augmented 2nd to the 6th. Melodic minor smooths the gap by raising the 6th too when ascending, then relaxes back to the natural form coming down, where the leading note isn't needed.",
+          why: "Natural minor has no leading note: its 7th sits a whole tone below the tonic, so it lacks the semitone pull into the tonic that makes a cadence sound final. Harmonic minor raises the 7th to get that pull back, which gives the dominant chord its leading note (hence 'harmonic'), but leaves an awkward augmented 2nd between the 6th and 7th. Melodic minor smooths that gap for a tune (hence 'melodic') by raising the 6th too on the way up, then falls back to the natural form on the way down, where no leading note is needed.",
           what: "<p><b>Natural</b> minor uses the key signature as-is; <b>harmonic</b> minor raises the 7th (making an augmented 2nd); <b>melodic</b> minor raises the 6th and 7th ascending, reverting descending.</p>",
           questions: QM([
             Q("keys.minor-scale.construct-leading-note", "Construct the harmonic-minor leading note", "keys", "construct", 3, buildHarmonicSeventhQuestion),
@@ -2968,7 +2977,7 @@
         },
         {
           id: "g3-keys", title: "Keys up to 4 sharps and flats",
-          why: "The circle of fifths keeps turning: past the three-accidental keys of Grade 2 lie the four-accidental keys, majors and their relative minors alike. E major and A♭ major, C♯ and F minor - each one step further round.",
+          why: "Each step further round the circle adds one more accidental, and the new one is always in the same place in the scale: a new sharp is the new key's leading note, and a new flat is the new key's 4th. A relative minor starts on its major's 6th, a minor 3rd below the major's tonic, and borrows its signature.",
           what: "<p>All major and minor keys up to <b>four sharps or flats</b>: the majors C, G, D, A, E and F, B♭, E♭, A♭, and the minors A, E, B, F♯, C♯ and D, G, C, F. A minor key takes the key signature of its relative major, a minor 3rd above it.</p><p>Each new key brings its tonic triad and its scale degrees, numbered from the tonic as 1.</p>",
           questions: QM([
             Q("keys.signature.major.g3", "Recognise Grade 3 major key signatures", "keys", "recognise", 3, (rng) => keySigSubset(rng, GRADE3_MAJOR_KEYS)),
@@ -2980,13 +2989,15 @@
         },
         {
           id: "g3-compound", title: "Simple & compound time",
-          why: "The written contrast between 6/8 and 2/4 is whether each beat normally divides into three or two. Medieval mensural notation called triple division <i>perfect</i> and duple <i>imperfect</i>, partly through Christian symbolism; modern compound time signatures were standardised later. Performance style, tempo and accent determine whether a written metre actually lilts or marches.",
+          why: "Whether each beat divides into three or two is what separates 6/8 from 2/4: both have two beats in a bar, but in 6/8 each beat splits into three quavers. How a written metre actually sounds, lilting or marching, still depends on tempo, accent and performance style.",
+          history: "Medieval mensural notation called triple division <i>perfect</i> and duple <i>imperfect</i>, and marked them with a full circle and a broken one. That broken circle survives as the C sign for 4/4: it was never a C for 'common time'.",
           what: "<p>In compound time (6/8, 9/8, 12/8) the beat is a dotted note dividing into three; divide the top number by three for the number of beats.</p>",
           questions: Q("rhythm.metre.simple-compound", "Classify simple and compound metre", "rhythm", "recognise", 3, timeClassifyQuestion),
         },
         {
           id: "g3-quality", title: "Interval quality", domain: "Physics",
-          why: "Same number, different size: a 3rd can be major or minor. The labels 'perfect' and 'imperfect' preserve medieval classifications of consonance and cadential stability. Simple ratios help explain sensory properties of some ideal tones, while musical function and feeling also depend on style, timbre, context and learned convention.",
+          why: "Interval numbers count letters, so two 3rds can differ by a semitone: C-E spans four semitones (major), C-E♭ three (minor). Quality names the exact size. 4ths, 5ths and octaves don't come in a major and minor pair the way 3rds do; their usual size is called perfect.",
+          history: "'Perfect' and 'imperfect' come from medieval classifications of consonance: the unison, 4th, 5th and octave were the perfect consonances, 3rds and 6ths imperfect. Simple frequency ratios help explain how some of these intervals sound, but how they feel in music also depends on style, timbre, context and learned convention.",
           what: "<p>2nds, 3rds, 6ths and 7ths are major or minor; unisons, 4ths, 5ths and octaves are perfect. One semitone outside gives augmented or diminished.</p>",
           questions: QM([
             Q("intervals.quality.construct.g3", "Construct intervals by quality", "intervals", "construct", 3, (rng) => buildIntervalAboveQuestion(rng, M.LETTERS)),
@@ -2995,7 +3006,8 @@
         },
         {
           id: "g3-notation", title: "Demisemiquavers & octave transposition",
-          why: "Two ways the page stretches at Grade 3: the note tree gains another rung downward (the demisemiquaver), and a line too high or low can be shifted a whole octave - same notes, new register - to keep it readable.",
+          why: "Note values halve without end, so the demisemiquaver is just the next rung down. An octave line exists because notes far above or below the staff need stacks of ledger lines that are slow to read; moving the line an octave keeps every letter name and changes only the register.",
+          history: "<i>Demisemiquaver</i> stacks two 'halves' onto quaver: <i>demi</i> and <i>semi</i> both mean half, so it is half of half a quaver. <i>8va</i> abbreviates Italian <i>ottava</i>, 'octave'.",
           what: "<p>A <b>demisemiquaver</b> is half a semiquaver: two of them fill one semiquaver, 32 fill a semibreve. The halving just continues. <b>Octave transposition</b> rewrites a melody an octave higher or lower; because an octave is the 'same note' higher, every letter name and interval is kept - only the octave number changes, which is how a part hops between treble and bass clef without ledger-line pile-ups.</p>",
           questions: QM([
             Q("rhythm.note-values.demisemiquaver", "Relate demisemiquaver values", "rhythm", "calculate", 3, (rng) => noteValueQuestion(rng, VALUE_PAIRS_DEMI)),
@@ -3004,7 +3016,8 @@
         },
         {
           id: "g3-terms", title: "Terms & signs",
-          why: "By Grade 3 the words start naming character and touch, not just speed and volume - <i>grazioso</i>, <i>agitato</i>, <i>pizzicato</i> - and the sudden accents (<i>sf, fp</i>) that punctuate a line.",
+          why: "Once speed and volume are covered, the next things a composer needs to ask for are character (<i>grazioso</i>, <i>agitato</i>), how the sound is made (<i>pizzicato</i>, <i>arco</i>) and sudden stresses (<i>sf</i>, <i>fp</i>).",
+          history: "Many terms are everyday Italian words: <i>sforzando</i> means 'forcing', <i>pizzicato</i> 'pinched', <i>arco</i> 'bow' and <i>rubato</i> 'robbed', time taken from one note and given back to another.",
           what: "<p>Character and mood (<i>grazioso, con brio, tranquillo, agitato</i>), string touch (<i>pizzicato, arco</i>), sudden accents (<i>sforzando, fortepiano</i>), the flexible-time word <i>rubato</i>, and <i>subito</i>, <i>assai</i> and <i>quasi</i>.</p><p>The signs: staccatissimo and marcato, and the <i>8va</i> line.</p>",
           questions: termsAndSigns(3),
         },
@@ -3015,7 +3028,8 @@
       topics: [
         {
           id: "g4-degree-names", title: "Technical names of scale degrees",
-          why: "Every note in a key has a <i>job</i>, not just a letter. The 'dominant' pulls toward the tonic; the 'leading note' leans up into it by a semitone. Naming the role explains why melodies feel like they're going somewhere.",
+          why: "Naming a note by its place relative to the tonic, rather than by its letter, works the same in every key, so it describes the note's role. Most names are positional: the dominant is the 5th above the tonic, the subdominant the 5th below it, the mediant halfway (a 3rd) from tonic up to dominant, and the submediant halfway from tonic down to subdominant. The leading note is the one name that describes behaviour: a semitone below the tonic, it leads up into it.",
+          history: "<i>Mediant</i> comes from Latin for 'in the middle'. The subdominant ('under-dominant') appears as <i>soudominant</i> in Dandrieu's 1719 treatise on accompaniment, and Rameau took it up in 1726 as the dominant's mirror image a 5th below the tonic.",
           what: "<p>The seven degrees, in order: <b>tonic, supertonic, mediant, subdominant, dominant, submediant, leading note</b>. The subdominant sits a 5th <i>below</i> the tonic (mirroring the dominant a 5th above), and the leading note is only a semitone below the tonic in major and harmonic/melodic (ascending) minor. In natural minor the unraised 7th is a whole tone below the tonic and is called the <i>subtonic</i> instead - it doesn't lean into the tonic the way a true leading note does.</p>",
           questions: Q("keys.scale-degree.names", "Name scale-degree functions", "keys", "recognise", 4, degreeNameQuestion),
         },
@@ -3036,7 +3050,8 @@
         },
         {
           id: "g4-alto-clef", title: "The alto (C) clef", domain: "History",
-          why: "The viola lives mostly between the treble and bass staves; the alto clef centres middle C on the middle line so it needs almost no ledger lines. The clef symbol itself is a stylised letter C - in medieval manuscripts, pitch was shown by marking a letter on the relevant line. The treble clef is a stylised G (it loops around the G line), the bass clef a stylised F (with two dots flanking the F line). The C clef simply moved to different lines for different instruments, giving us the alto and tenor variants.",
+          why: "The viola's range sits between the treble and bass staves, so either of those clefs would need many ledger lines. The alto clef puts middle C on the middle line, which keeps most viola notes on the staff.",
+          history: "The clef sign is a stylised letter C. Medieval scribes fixed the pitch of a staff by writing a letter on one of its lines; the treble clef is a stylised G and the bass clef an F. The C clef could sit on different lines for different voices, which is why alto and tenor versions both survive.",
           what: "<p>The alto clef is a <b>C clef</b>: its centre marks <b>middle C (C4)</b>, which sits on the <b>middle line</b>. From there, read up and down in line/space steps just like any clef. The lines from bottom to top are <b>F A C E G</b>; the spaces are <b>G B D F</b>.</p>",
           questions: Q("notation.clef.alto", "Read the alto clef", "notation", "recognise", 4, altoClefQuestion),
         },
@@ -3049,7 +3064,8 @@
         {
           id: "g4-time", title: "Time, duplets, double dots & the breve",
           why: "Whether a beat splits in two or in three is what gives a march its stride and a jig its lilt - it's the difference between simple and compound time.",
-          what: "<p>In <b>simple time</b> (2/4, 3/4, 4/4) each beat divides into two. In <b>compound time</b> (6/8, 9/8, 12/8) each beat is a <i>dotted</i> note that divides into three; the top number divided by three gives the number of beats. The same rules cover the other beat lengths: <b>4/8</b> is four quaver beats, <b>6/4</b> and <b>9/4</b> have dotted-minim beats, and <b>6/16</b>, <b>9/16</b> and <b>12/16</b> have dotted-quaver beats. A <b>dot</b> adds half a note's value, a <b>second dot</b> adds half again. A <b>duplet</b> fits two notes into the time of three; a <b>triplet</b> fits three into the time of two. The <b>breve</b> is the longest common value - twice a semibreve - a survival of the medieval <i>brevis</i>, which despite its name ('short') was once one of the briefer notes.</p>",
+          history: "The breve's name is Latin <i>brevis</i>, 'short'. In medieval notation it was shorter than the long (<i>longa</i>) and the maxima; as music came to be written in ever shorter values, the breve ended up the longest note still in common use.",
+          what: "<p>In <b>simple time</b> (2/4, 3/4, 4/4) each beat divides into two. In <b>compound time</b> (6/8, 9/8, 12/8) each beat is a <i>dotted</i> note that divides into three; the top number divided by three gives the number of beats. The same rules cover the other beat lengths: <b>4/8</b> is four quaver beats, <b>6/4</b> and <b>9/4</b> have dotted-minim beats, and <b>6/16</b>, <b>9/16</b> and <b>12/16</b> have dotted-quaver beats. A <b>dot</b> adds half a note's value, a <b>second dot</b> adds half again. A <b>duplet</b> fits two notes into the time of three; a <b>triplet</b> fits three into the time of two. The <b>breve</b> is the longest common value - twice a semibreve.</p>",
           questions: QM([
             Q("rhythm.note-values.breve", "Relate the breve to shorter values", "rhythm", "calculate", 4, breveValueQuestion),
             Q("rhythm.note-values.double-dotted", "Calculate double-dotted note values", "rhythm", "calculate", 4, dottedValueQuestion),
@@ -3065,19 +3081,22 @@
         },
         {
           id: "g4-ornaments", title: "Ornaments", domain: "History",
-          why: "Ornaments are shorthand for decorations performers once improvised. The harpsichord was the culprit: its strings are plucked, not struck, so notes decay immediately with no sustain. Players ornamented notes to prolong and emphasise them - rapid alternation (trill, mordent) kept the sound alive on long notes. The piano sustains naturally, so ornaments became purely expressive. Baroque performers improvised far more of this than is written down.",
+          why: "An ornament sign packs a short group of decorating notes into one symbol, so the score stays readable and the player knows which decoration is meant.",
+          history: "In the Baroque period singers and players were expected to decorate melodies themselves, and much of this was improvised rather than written. Signs let composers ask for particular decorations, though exactly how each was played varied by country and period. <i>Mordent</i> comes from Italian <i>mordente</i>, 'biting'.",
           what: "<p>The common ornaments: the <b>trill</b> (rapid alternation with the note above), the <b>upper</b> and <b>lower mordent</b> (one quick alternation above or below), the <b>turn</b> (above-note-below-note), and the grace notes - the crushed <b>acciaccatura</b> and the leaning <b>appoggiatura</b>.</p><p>Each has its own sign: <b>tr</b> for the trill, a short zigzag for the upper mordent and the same zigzag with a vertical stroke for the lower, a sideways S for the turn, and a small grace note before the main note - with a stroke through its stem for the acciaccatura, without one for the appoggiatura.</p>",
           questions: Q("terminology.ornaments.sound", "Recognise ornament signs", "terminology", "recognise", 4, ornamentQuestion),
         },
         {
           id: "g4-chromatic", title: "The chromatic scale",
           why: "Major and minor scales pick seven notes and skip the rest. The chromatic scale skips nothing: it walks all twelve semitones in the octave, the complete palette every other scale is carved from.",
+          history: "<i>Chromatic</i> comes from Greek <i>chroma</i>, 'colour'. Ancient Greek theory used it as the name of one of its three kinds of tetrachord (a four-note scale segment).",
           what: "<p>A <b>chromatic scale</b> rises or falls entirely by <b>semitones</b>, so it sounds all twelve different pitches before repeating at the octave. The name is from Greek <i>chroma</i> (colour) - the extra notes 'colour' the plain diatonic scale. The seven notes of a major scale plus these five in-between notes make the full twelve.</p><p>Written out, a chromatic scale must move only by semitones, sound each pitch once before the octave, and use no letter name more than twice. One reliable spelling (the 'harmonic' chromatic scale) keeps the tonic and dominant letters once each and uses every other letter twice, the same way up and down: C D♭ D E♭ E F F♯ G A♭ A B♭ B C.</p>",
           questions: Q("keys.scale.chromatic", "Recognise chromatic-scale spelling", "keys", "recognise", 4, chromaticScaleQuestion),
         },
         {
           id: "g4-terms", title: "Terms & signs",
-          why: "Not every composer marked a score in Italian. From the late 19th century Debussy, Fauré and Ravel wrote their directions in French, so Grade 4 adds the common French words alongside the last of the everyday Italian ones.",
+          why: "Composers write directions in whatever language they choose, and from the late 19th century many French composers used French, so reading their scores means knowing the French words too.",
+          history: "Debussy and Ravel are well-known examples: Debussy's piano preludes are marked in French, such as <i>Très calme et doucement expressif</i>, rather than in Italian.",
           what: "<p>The remaining everyday Italian terms - the dying-away dynamics (<i>smorzando, perdendosi</i>), <i>tacet</i> ('silent - do not play') and the rest - and the common <b>French</b> terms (<i>lent, vif, cédez, en dehors, très, un peu</i>), with German to follow at Grade 5.</p>",
           questions: termsAndSigns(4),
         },
@@ -3088,13 +3107,13 @@
       topics: [
         {
           id: "g5-key-id", title: "All keys & key identification",
-          why: "Grade 5 completes the circle of fifths. Once you can name any key from its signature - in either direction - every later analysis question starts from solid ground.",
+          why: "A key signature lists exactly the notes the key needs, so the key can be read off it. In a sharp key the last sharp is the leading note, a semitone below the major tonic; with two or more flats, the second-to-last flat names the major key. Each signature also stands for a minor key, a minor 3rd below its relative major.",
           what: "<p>All major and minor keys up to <b>six</b> sharps and flats. Recognise a key from its signature, and give the signature of any named key. A minor key borrows the signature of its relative major (a minor 3rd above).</p>",
           questions: Q("keys.identify.g5", "Identify all Grade 5 keys", "keys", "recognise", 5, keyIdQuestion),
         },
         {
           id: "g5-intervals", title: "All intervals, compound & inverted",
-          why: "By Grade 5 every interval must be named exactly - including the augmented and diminished ones - and you must handle intervals bigger than an octave and work out inversions.",
+          why: "An interval's number follows the spelling and its quality gives the exact size, so C-G♯ (augmented 5th) and C-A♭ (minor 6th) sound the same on a piano but are different intervals: they belong to different keys and move differently. Inverted intervals add up to 9, not 8, because the note the two intervals share is counted in both.",
           what: "<p>Name any simple interval by number and quality, including <b>augmented</b> and <b>diminished</b>. A <b>compound</b> interval is larger than an octave (a 9th, 10th...). To <b>invert</b> an interval, the numbers add to 9 and the quality flips (major↔minor, augmented↔diminished, perfect stays perfect).</p><p>Writing an interval means finding the right letter first (count up the number), then the accidental that gives the quality.</p>",
           questions: QM([
             Q("intervals.quality.g5", "Name all interval qualities", "intervals", "calculate", 5, intervalQualityQuestion),
@@ -3105,7 +3124,8 @@
         },
         {
           id: "g5-chords", title: "Chords & cadences",
-          why: "Naming chords by Roman numeral and inversion, and hearing the cadences at phrase-ends, is the gateway to all the harmony in Grades 6-8.",
+          why: "A Roman numeral names a chord by the scale degree of its root, so the label shows the chord's job in the key (I is home, V the dominant) whatever the key. An inversion changes which note is in the bass, and with it how settled the chord sounds, without changing its name. A cadence is the chord pair at a phrase end: V-I sounds closed partly because the leading note in V rises a semitone to the tonic while the bass moves from dominant to tonic.",
+          history: "Roman numerals for chord roots appear in Vogler's writing in 1778 and were popularised by Gottfried Weber in 1817-21, who used capitals for major chords and small letters for minor ones. <i>Cadence</i> comes from Latin <i>cadere</i>, 'to fall'.",
           what: "<p>Identify the triads on <b>I, ii, IV and V</b> in root position and first/second inversion. Recognise three cadences in C, G, D and F major: <b>perfect</b> (V-I), <b>plagal</b> (IV-I) and <b>imperfect</b> (ending on V). The <b>interrupted</b> cadence (V-vi) and building the <b>dominant seventh</b> (V7) appear now and then as extras, marked <i>Beyond Grade 5</i>; they do not count toward your Grade 5 level.</p><p class=\"muted\" style=\"font-size:.9em\"><b>Why these names?</b> 'Perfect' (V-I) is the most conclusive landing, ending on the 'perfect' stability of the tonic; it is strongest with both chords in root position, as written here, and an inverted chord weakens it without changing its name. 'Plagal' (IV-I) comes from Greek <i>plagios</i> (oblique); it was the 'Amen' cadence of church music, approaching home from the subdominant below rather than the dominant above - quieter and less forceful. 'Interrupted' (V-vi) tricks the ear: the dominant sets up an expected resolution to I, then goes somewhere else instead.</p>",
           questions: QM([
             Q("harmony.dominant-seventh.construct", "Construct dominant seventh chords (beyond Grade 5)", "harmony", "construct", 5, (rng) => beyondGrade5(buildDominantSeventhQuestion(rng, ALL_MAJOR_KEYS))),
@@ -3123,7 +3143,8 @@
         },
         {
           id: "g5-clefs", title: "The four clefs", domain: "History",
-          why: "Treble, bass, alto and tenor between them keep almost every instrument's part near the staff, with few ledger lines. Reading all four fluently is a Grade 5 staple. All four are descended from a single idea: a scribe writing a letter on a staff line to fix its pitch. The G, F and C clefs are those letters, stylised over centuries. The C clef in particular was movable - placed on whichever line kept a given voice or instrument off the ledger lines - which is why it survives in two positions: alto (middle line, for the viola) and tenor (fourth line, for the upper cello, bassoon and trombone).",
+          why: "Each clef puts a different part of the pitch range on the five lines, so each instrument can use the one that keeps its usual notes on the staff. The tenor clef serves the higher notes of the cello, bassoon and trombone, which would otherwise need ledger lines above the bass staff.",
+          history: "All four come from one idea: medieval scribes wrote a letter on a staff line to fix its pitch, and the G, F and C clefs are those letters stylised over centuries. The C clef could be placed on whichever line suited a voice, which is why it survives in two positions, alto and tenor.",
           what: "<p>The <b>tenor clef</b> is a C clef centring middle C on the <b>fourth line up</b> (used for higher cello, bassoon and trombone passages). With the alto clef (middle C on the centre line) you can now read all four common clefs, and compare a melody rewritten from one clef to another at the same pitch or an octave or two away.</p>",
           questions: QM([
             Q("notation.clefs.four", "Read treble, bass, alto and tenor clefs", "notation", "recognise", 5, fourClefQuestion),
@@ -3132,7 +3153,8 @@
         },
         {
           id: "g5-transposition", title: "Transposition", domain: "History",
-          why: "Transposing instruments sound at a different pitch from what's written - and the reason is historical. 18th-century natural horns and trumpets were built for a single key; to change key a player would swap a crook (a tube of different length that changed the instrument's pitch). Clarinettists did the same job by switching between instruments in C, B♭ and A. When valves and keywork were invented, the notation convention stayed because players had trained with it. A B♭ clarinet player uses the same fingering for every 'written C' regardless of the actual key - what pitch comes out is the arranger's problem.",
+          why: "A transposing part is written so that the same written note always takes the same fingering, whatever size the instrument is. A player can switch between B♭ and A clarinets, or between different saxophones, without relearning; working out the gap between written and sounding pitch is the composer's or arranger's job.",
+          history: "18th-century natural horns and trumpets had no valves and could play only the notes of one harmonic series. To change key the player swapped a crook, a length of tubing that changed the instrument's pitch, and the part was written as if in C. Clarinettists did the same job by switching between instruments in C, B♭ and A. Valves and keywork removed most of the need, but the notation stayed.",
           what: "<p>Transpose a melody by a named interval, up or down. Know the common transposing instruments: instruments <b>in B♭</b> sound a major 2nd lower than written, <b>in A</b> a minor 3rd lower, <b>in F</b> a perfect 5th lower. To sound a given concert pitch you write that interval <i>higher</i>.</p>",
           questions: QM([
             Q("notation.transpose.instrument", "Transpose for common instruments", "notation", "calculate", 5, transposeInstrumentQuestion),
@@ -3141,13 +3163,15 @@
         },
         {
           id: "g5-terms", title: "Foreign terms & signs",
-          why: "Italian terms dominate because Italy dominated European music from roughly 1600-1750: opera, the sonata, and the concerto all originated there, and Italian publishers first circulated standardised notation internationally. By the time German and French composers became pre-eminent, Italian was already the convention. Some Romantic composers (Schumann, Beethoven in his later works) deliberately switched to German as a point of national pride - hence the French and German sections.",
+          why: "Directions are written in whatever language the composer chooses, so a working vocabulary needs Italian plus the French and German that many 19th- and 20th-century composers used.",
+          history: "Italian is the default because opera, the sonata and the concerto took shape in Italy in the 17th and early 18th centuries, and Italian musicians worked all over Europe. Later composers sometimes chose their own language: Beethoven gave German tempo markings in his Piano Sonata Op. 101 (1816), which a reviewer at the time took as a sign of a German-minded style.",
           what: "<p>A working vocabulary of tempo, dynamic and expression terms - mostly <b>Italian</b>, with common <b>French</b> and <b>German</b> equivalents.</p>",
           questions: termsAndSigns(5),
         },
         {
           id: "g5-instruments", title: "Instruments & voices",
-          why: "Knowing the instrument families and the four voice types (SATB) is the groundwork for reading scores and understanding how music is laid out.",
+          why: "The families group instruments by how they make sound: a vibrating string, a reed or an air edge, the player's lips, or something struck or shaken. That shapes each instrument's tone and range, and scores list the families in a fixed order so a reader always knows where to look.",
+          history: "The voice names are older than the modern voice types. <i>Tenor</i> is from Latin <i>tenere</i>, 'to hold': in medieval music the tenor part held the main melody. <i>Alto</i> is Latin <i>altus</i>, 'high', meaning higher than the tenor. <i>Soprano</i> is from Italian <i>sopra</i>, 'above'.",
           what: "<p>The four families - <b>strings, woodwind, brass, percussion</b> - how each produces its sound, the clef each instrument reads, and the four standard voices from highest to lowest: <b>soprano, alto, tenor, bass</b>.</p><p class=\"muted\" style=\"font-size:.9em\"><b>What defines the families?</b> Strings are bowed or plucked (the vibrating string is the source). Woodwind produce sound by a reed (oboe, clarinet, bassoon, saxophone) or an edge-tone across a hole (flute, piccolo) - the material doesn't matter, which is why the saxophone is woodwind despite being metal. Brass use the player's vibrating lips against a cup mouthpiece (trumpet, horn, trombone, tuba). Percussion are struck or shaken.</p>",
           questions: Q("terminology.instruments-voices", "Classify instruments and voices", "terminology", "recognise", 5, instrumentQuestion),
         },
@@ -3167,7 +3191,8 @@
       topics: [
         {
           id: "g6-figured-bass", title: "Figured bass & inversions", domain: "History",
-          why: "Figured bass is harmony's shorthand: a few numbers under a bass note tell you the whole chord and its inversion. It developed from Baroque continuo practice (c.1600-1750), where keyboard players - harpsichordists, organists, lutenists - improvised the middle harmony from just a bass line and chord-number clues. The composer wrote the melody and bass; the continuo player filled in the chords on the fly. Full written-out accompaniments only became standard gradually.",
+          why: "The figures count intervals above the bass, so a bass line plus a few numbers fixes the whole chord and its inversion without writing out every part.",
+          history: "It comes from Baroque continuo practice (c.1600-1750): keyboard and lute players improvised the harmony from a bass line and these figures, while the composer wrote out the melody and the bass.",
           what: "<p>The figures count intervals above the bass. A triad: <b>5/3</b> (root), <b>6</b> (first inversion), <b>6/4</b> (second inversion). A 7th chord: <b>7</b>, <b>6/5</b>, <b>4/3</b>, <b>4/2</b> for its four positions.</p>",
           questions: QM([
             Q("harmony.figured-bass.positions", "Decode figured-bass positions", "harmony", "calculate", 6, figuredBassQuestion),
@@ -3176,7 +3201,7 @@
         },
         {
           id: "g6-chords", title: "Dominant & supertonic 7ths",
-          why: "The dominant 7th (V7) is the engine of tonal harmony. In C major it is G-B-D-F: the tritone B-F wants to resolve inward by contrary motion (B rises a semitone to C, F falls a semitone to E), landing squarely on the tonic chord. No other interval has that built-in directional pull.",
+          why: "The dominant 7th holds two notes that each lie a semitone from a note of the tonic chord. In C major it is G-B-D-F: B, the leading note, rises to C, and F, the 7th, falls to E. Those two semitone steps, a tritone apart and moving inward, are why V7 resolves so firmly onto I.",
           what: "<p><b>V7</b> adds a minor 7th above the dominant triad (e.g. G-B-D-F in C major). The tritone between the 3rd and 7th of the chord (B-F) resolves inward: B rises to C (the tonic), F falls to E (the 3rd). It has four positions - root position plus three inversions (V7, V7b, V7c, V7d). The <b>supertonic 7th (ii7)</b> commonly precedes V; at Grade 6 it appears in root position (figure 7) and first inversion (figure 6/5).</p>",
           questions: QM([
             Q("harmony.dominant-seventh.identify", "Identify dominant seventh chords", "harmony", "recognise", 6, dominant7thNotationQuestion),
@@ -3185,19 +3210,21 @@
         },
         {
           id: "g6-non-chord", title: "Melodic decoration",
-          why: "Not every note belongs to the chord beneath it. Naming passing notes, suspensions and the rest is how you analyse and write expressive melodic lines.",
+          why: "Melodies move by step far more than chords change, so notes between or around the chord notes are unavoidable. Naming them by how they are approached and left tells you whether a clash is a passing colour or a deliberate tension that resolves.",
+          history: "Several names describe the gesture: <i>appoggiatura</i> is from Italian <i>appoggiare</i>, 'to lean', and a suspension is a note held over (suspended) from the previous chord.",
           what: "<p>The non-chord notes: <b>passing</b> and <b>auxiliary</b> notes (stepwise), the <b>suspension</b> (held over and resolved down), the <b>appoggiatura</b> (leant on, by leap then step), the <b>anticipation</b> and the <b>changing note</b>.</p>",
           questions: Q("harmony.non-chord-notes", "Identify melodic decoration", "harmony", "recognise", 6, nonChordToneQuestion),
         },
         {
           id: "g6-modulation", title: "Principles of modulation",
-          why: "Modulation is how a piece changes key mid-flight. It turns on a pivot chord shared by both keys, and the ear catches it through a new accidental - typically the leading note of the key being moved to.",
+          why: "The dominant and subdominant keys each differ from the home key by one note, and the relative minor uses the same notes apart from its raised leading note. So a single new accidental is enough to move to any of them, and a pivot chord that belongs to both keys lets the change happen smoothly.",
           what: "<p>Music most often modulates to <b>closely related keys</b>: the <b>dominant</b> (a 5th above), the <b>subdominant</b> (a 4th above) and the <b>relative minor</b>. A move to the dominant is signalled by a <b>raised 4th</b> (a new leading note); to the subdominant by a <b>flattened 7th</b>; to the relative minor by a <b>raised 5th</b>. A <b>pivot chord</b> belongs to both keys and eases the change - the same chord has a function in each key.</p>",
           questions: Q("harmony.modulation.principles", "Analyse closely related modulations", "harmony", "calculate", 6, modulationQuestion),
         },
         {
           id: "g6-harmony-write", title: "Harmonising a melody",
-          why: "Choosing chords to support a tune - and voicing them well - is the core compositional skill of Grade 6. It is open-ended writing, not a single-answer drill.",
+          why: "Choosing chords for a melody puts the separate rules together: each chord must contain the melody note, the progression must lead convincingly to the cadence, and every part must move smoothly. There are many good answers, which is why it is practised as writing rather than as a single-answer drill.",
+          history: "Four-part writing for soprano, alto, tenor and bass is the texture of the Lutheran chorale, and Bach's chorale harmonisations have long been the standard model for it.",
           what: "<p>This is a writing task: given a short melody, choose suitable chords (by Roman numeral) at the cadence points and through the phrase, then voice them in four parts. Drill the building blocks - figured bass, 7th chords, cadences - in the other Grade 6 topics; full harmonisation practice is coming next.</p>",
           questions: null,
           tags: ["comingNext"],
@@ -3209,13 +3236,13 @@
       topics: [
         {
           id: "g7-chromatic", title: "Chromatic chords",
-          why: "Grade 7 adds colour beyond the diatonic chords: the tense diminished 7th and the dark Neapolitan 6th are the first of the chromatic chords that make late-Romantic harmony so rich.",
+          why: "The diminished 7th is built entirely from minor 3rds, so it divides the octave into four equal parts: there are only three different ones, and each can resolve into several keys, which makes it a useful pivot. The Neapolitan replaces the supertonic chord with a major chord on the flattened 2nd, whose ♭2 falls to the leading note when it moves to V.",
           what: "<p>The <b>diminished 7th</b> stacks minor 3rds and is highly unstable. The <b>Neapolitan 6th</b> is a major triad on the <i>flattened</i> supertonic (♭II), almost always in first inversion, used to approach the dominant. Plus secondary (non-dominant) 7th chords.</p><p class=\"muted\" style=\"font-size:.9em\"><b>Why 'Neapolitan'?</b> The name conventionally links the chord to the Neapolitan opera school of the early 18th century - composers like Alessandro Scarlatti and Pergolesi worked in Naples, then the dominant opera centre of Europe, and made frequent use of this striking ♭II chord. But the chord itself is older: it already appears in Carissimi, Corelli, and Purcell. The name's exact origin is uncertain.</p>",
           questions: Q("harmony.chromatic-chords.g7", "Identify diminished sevenths and Neapolitan sixths", "harmony", "recognise", 7, chromaticChordQuestion),
         },
         {
           id: "g7-secondary-sevenths", title: "Secondary 7th chords",
-          why: "Beyond the dominant 7th, every degree of the scale carries its own diatonic 7th chord. Recognising these secondary 7ths - and telling a minor 7th from a major or half-diminished 7th - opens up the richer harmony of Grade 7.",
+          why: "Add another 3rd on top of any triad in the key and you get a 7th chord. The added 7th is a dissonance that wants to fall by step, so these chords push forward to the next chord, as in ii7-V7-I. 'Half-diminished' means only the triad is diminished: the 7th above the root is minor, not diminished as in a full diminished 7th.",
           what: "<p>The diatonic 7ths of a major key: <b>Imaj7</b> and <b>IVmaj7</b> (major 7ths); <b>ii7, iii7, vi7</b> (minor 7ths); <b>V7</b> (dominant 7th); and <b>viiø7</b> (half-diminished). All but V7 are the <b>secondary 7ths</b>. Each has four positions, figured <b>7, 6/5, 4/3, 4/2</b> like any 7th chord.</p>",
           questions: Q("harmony.secondary-sevenths", "Identify secondary seventh chords", "harmony", "calculate", 7, secondarySeventhQuestion),
         },
@@ -3230,7 +3257,7 @@
         },
         {
           id: "g7-composition", title: "Figured bass & melody writing",
-          why: "Realising a figured bass in four parts and composing/continuing a melody are the substantial written tasks of Grade 7 - open-ended craft, not single-answer drills.",
+          why: "Realising a figured bass turns the figures into four moving parts, and continuing a melody calls on phrase shape and cadence. Both have many good answers, so they are learned by writing, not by single-answer drills.",
           what: "<p>These are writing tasks: realise a more complex figured bass in four-part harmony, and compose or continue a melodic line with stylistic awareness. The chord-recognition and figured-bass drills here build the toolkit; guided writing practice is coming next.</p>",
           questions: null,
           tags: ["comingNext"],
@@ -3242,19 +3269,21 @@
       topics: [
         {
           id: "g8-aug-sixth", title: "Augmented 6th chords",
-          why: "The Italian, French and German augmented 6ths are the signature chromatic chords of Grade 8 - three flavours of the same striking interval, each resolving outward to the dominant.",
+          why: "All three chords surround the dominant from both sides: in C, A♭ lies a semitone above G and F♯ a semitone below it. The augmented 6th between them opens out by step to an octave on the dominant, which is why these chords lead so strongly to V.",
+          history: "The names Italian, French and German are conventional labels of uncertain origin; they don't describe where the chords were used.",
           what: "<p>All three share an <b>augmented 6th</b> above the bass. The <b>Italian</b> adds a major 3rd; the <b>French</b> adds a major 3rd and an augmented 4th; the <b>German</b> adds a major 3rd and a perfect 5th (and sounds like a dominant 7th).</p><p class=\"muted\" style=\"font-size:.9em\"><b>Why Italian, French, German?</b> These are conventional nicknames of uncertain origin and don't reflect actual national usage - the labels just distinguish the three shapes by ear, not by where composers used them. The structural differences matter more than the names: Italian has three notes (the leanest), French adds a note that creates a whole-tone sonority, German adds a perfect 5th making it enharmonically identical to a dominant 7th - which is why it needs careful voice-leading to avoid parallel 5ths when resolving.</p>",
           questions: Q("harmony.augmented-sixths", "Identify augmented sixth chords", "harmony", "recognise", 8, augmentedSixthQuestion),
         },
         {
           id: "g8-secondary-dominant", title: "Secondary dominants",
-          why: "Borrowing the dominant of a chord other than the tonic (V/V, V/ii...) tonicises it briefly and is the workhorse of chromatic harmony from Bach to jazz.",
+          why: "Any major or minor chord in the key can be made to sound like a brief tonic by putting its own dominant before it. The dominant's 3rd becomes a temporary leading note, usually a note outside the key, which is why V/V and the rest add colour without leaving the key.",
+          history: "Walter Piston popularised the term 'secondary dominant' in his 1941 textbook <i>Harmony</i>. Hugo Riemann's earlier German term, <i>Zwischendominante</i> ('in-between dominant'), is still used in German.",
           what: "<p>A <b>secondary dominant</b> is the dominant 7th (or triad) of a chord other than I, written V/x, or V7/x with the 7th. V/V resolves to V, V/ii to ii, and so on - a momentary 'mini-key' within the prevailing key. To label one, find its root: it lies a perfect 5th above the chord it resolves to, and its 3rd is usually a note outside the key.</p>",
           questions: Q("harmony.secondary-dominants", "Identify secondary dominants", "harmony", "calculate", 8, secondaryDominantQuestion),
         },
         {
           id: "g8-composition", title: "Stylistic composition & analysis",
-          why: "The top grade is largely a composition-and-analysis paper - stylistic pastiche and detailed score commentary - which is craft and prose, not single-answer drilling.",
+          why: "Writing in a period style and commenting on a score both ask you to explain why a passage works, using harmony, texture and form together. That kind of answer is judged rather than marked right or wrong, so it is learned by writing.",
           what: "<p>These are extended written tasks: compose in a defined style (often Baroque), and analyse a substantial score for harmony, modulation, texture and form. The chromatic-chord drills here sharpen the analytical eye; guided composition and analysis practice is coming next.</p>",
           questions: null,
           tags: ["comingNext"],
@@ -3509,7 +3538,7 @@
       items: ORNAMENTS.map((o) => ({ term: o.name, glyph: o.name, def: o.desc + (o.ety ? ` (${o.ety})` : ` (also called ${o.alias})`) })) },
     // French & German
     { id: "french", group: "French & German", title: "French terms", type: "glossary",
-      note: "French and German terms appear because not every composer wrote in Italian. Some Romantic composers - Debussy, Fauré, Ravel - deliberately marked their scores in French as a point of national pride.",
+      note: "French and German terms appear because not every composer wrote in Italian. Debussy and Ravel marked much of their music in French; Beethoven used German tempo markings in some late works, such as the Piano Sonata Op. 101.",
       items: termsIn("Fr.") },
     { id: "german", group: "French & German", title: "German terms", type: "glossary",
       note: "German markings (in Schumann, Brahms, Mahler, late Beethoven) reflect the same 19th-century turn away from Italian as music's automatic lingua franca.",

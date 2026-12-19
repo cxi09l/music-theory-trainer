@@ -2,9 +2,10 @@
 (function (global) {
   "use strict";
 
-  function render(main, ctx) {
+  function render(main, ctx, arg) {
     const C = ctx.C;
     const auralGrades = (ctx.content && ctx.content.auralGrades) || [];
+    if (typeof arg === "string" && global.MTT.ui.views.learn.renderLesson(main, ctx, auralGrades, arg, "aural")) return;
     const view = C.el(`
       <div class="view aural-view">
         <header class="page-heading">
@@ -26,6 +27,9 @@
       currentGrade: ctx.store.settings().grade,
       srsMap: ctx.store.srsMap(),
       now: ctx.now ? ctx.now() : Date.now(),
+      onLesson: function (topic) {
+        ctx.router.navigate("aural", topic.id);
+      },
       onPractice: function (topic, grade) {
         ctx.router.navigate("quiz", { single: Object.assign({}, topic, { grade }) });
       },
