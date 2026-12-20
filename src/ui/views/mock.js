@@ -522,7 +522,7 @@ function render(main, ctx, arg) {
     }
     if (objective) {
       row.appendChild(C.button(`Practise: ${objective.title}`, () => ctx.router.navigate("quiz", {
-        single: Object.assign({}, topic, { scheduledObjectiveId: objective.id, scheduledObjective: objective }),
+        single: ctx.session.objectiveUnit(topic, objective.id),
       }), { className: "ghost" }));
     }
     return row;

@@ -5,6 +5,34 @@ const { content, validate, rng, music, notation, singGrade } = globalThis.MTT;
 const allTopics = content.auralGrades.flatMap((ag) =>
   ag.topics.map((t) => ({ grade: ag.grade, gradeTitle: ag.title, topic: t })));
 
+// Piano Practical Grades specification 2025-26, pp. 48-52: these tests may
+// be sung or played; every other sung answer may only be sung.
+const MAY_PLAY = ["aural-pitch.memory.perform.g4", "aural-pitch.memory.perform.g5",
+  "aural-pitch.echo-upper.perform.g6", "aural-pitch.echo-lower.perform.g7", "aural-pitch.echo-lowest.perform.g8"];
+
+describe("aural content - sing or play", () => {
+  it("marks exactly the tests the specification lets a pianist play back", () => {
+    const marked = allTopics.filter(({ topic }) => topic.mayPlay).flatMap(({ topic }) => topic.objectives.map((o) => o.id));
+    expect(marked.sort()).toEqual(MAY_PLAY.slice().sort());
+  });
+
+  for (const { topic } of allTopics) {
+    it(`${topic.id}: its sung questions ${topic.mayPlay ? "may" : "may not"} be played back`, () => {
+      const r = rng.create("play-" + topic.id);
+      for (let i = 0; i < 10; i++) {
+        const q = topic.questions(r);
+        if (!q.micTask) continue;
+        expect(!!q.micTask.mayPlay).toBe(!!topic.mayPlay);
+        expect(/or play/i.test(q.prompt)).toBe(!!topic.mayPlay);
+      }
+      (topic.objectives || []).forEach((o) => {
+        const q = topic.questions.forObjective(o.id, r);
+        if (q && q.micTask) expect(!!q.micTask.mayPlay).toBe(!!topic.mayPlay);
+      });
+    });
+  }
+});
+
 describe("aural content - every generator passes the Question schema", () => {
   for (const { topic } of allTopics) {
     it(`${topic.id}: 80 generated questions are valid`, () => {
