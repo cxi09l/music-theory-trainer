@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- Choosing bass clef for Grade 6 to 8 sight-singing writes the melody an
+  octave lower, on the bass staff, instead of the treble pitches on ledger
+  lines above it. The key chord, starting note, tonic and the other part all
+  sound in that lower register, and the expected notes shown after a take
+  name the bass-clef octave. A phrase sung wholly in another
+  octave still scores, so a high voice may read bass clef too.
+
 - Aural melodies follow the practical specification more closely. Grade 6
   to 8 sight-singing is now a four-bar melody in 2/4, 3/4 or 4/4 with mixed
   note values, written with its time signature and bar lines, counted in

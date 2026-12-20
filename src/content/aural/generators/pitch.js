@@ -9,7 +9,7 @@ import auralData from "../data.js";
 import auralHelpers from "../helpers.js";
 
 const { auralAudio: audio, later, auralGen, sequenceStaff, midiStaff, spellMelody,
-  sightSingNotation, keyModeLabel, auralChoices: choices, makeSequenceTargets, melodyUsesFlats,
+  clefReadings, readingLead, keyModeLabel, auralChoices: choices, makeSequenceTargets, melodyUsesFlats,
   echoRespondMs, playParts, leadFor, metredMelody } = auralHelpers;
 const { SING_TOLERANCE_ADVANCED, MELODY_SPECS, MULTI_PART_SPEC, MULTI_BEAT } = auralData;
 
@@ -280,23 +280,25 @@ const SIGHT_SING_BEAT_SEC = 0.6;
 // part played with it, in the same rhythm.
 function metredSightSing(sung, other, opts) {
   const tonicDurSec = 1.2;
-  const notation = sightSingNotation(sung);
   const useFlats = melodyUsesFlats(sung);
+  const reading = clefReadings(sung, useFlats);
+  const inRegister = (midi) => midi + reading.semitones;
   return {
-    lead: leadFor(sung, sung.notes[0], 2 * sung.beatsPerBar, SIGHT_SING_BEAT_SEC),
+    lead: readingLead(leadFor(sung, sung.notes[0], 2 * sung.beatsPerBar, SIGHT_SING_BEAT_SEC), reading),
     prompt: `Choose treble or bass clef. Listen to the tonic of <b>${keyModeLabel(sung)}</b> and ${opts.hear}, then <strong>sing the ${opts.part}</strong> shown, in time. ${SOLO_TAKE_NOTE}`,
     audio: function () {
       const a = audio();
-      a.note(sung.tonicMidi, tonicDurSec);
-      later(function () { a.sequenceRhythm(other, sung.durations, SIGHT_SING_BEAT_SEC); }, tonicDurSec * 1000 + 100);
+      a.note(inRegister(sung.tonicMidi), tonicDurSec);
+      later(function () { a.sequenceRhythm(other.map(inRegister), sung.durations, SIGHT_SING_BEAT_SEC); }, tonicDurSec * 1000 + 100);
     },
     micTask: {
       type: "sequence",
       useFlats: useFlats,
-      targets: makeSequenceTargets(sung.notes, useFlats, notation.notes),
+      targets: reading.byClef[reading.clef].targets,
       durations: sung.durations,
       metre: sung.metre,
-      notation: notation,
+      notation: reading.written,
+      reading: reading,
       toleranceSemitones: opts.toleranceSemitones,
     },
     choices: ["I sang the phrase", "I couldn't manage it"],
