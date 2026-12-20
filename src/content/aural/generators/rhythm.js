@@ -37,10 +37,10 @@ function metreStimulus(rng, grade, metres) {
   const stage = S.chooseStage(rng, grade, S.withTransfer(["generalise"], excerpts));
   if (stage === "transfer") {
     const ex = S.pickByAnswer(rng, excerpts, (e) => e.facts.metre);
-    return { stage, stim: S.excerptStimulus(ex), metre: ex.facts.metre, bpm: ex.tempo.bpm };
+    return { stage, stim: S.excerptStimulus(ex), metre: ex.facts.metre, bpm: ex.tempo.bpm, bars: ex.last - ex.first + 1 };
   }
   const metre = pick(rng, metres);
-  return { stage, stim: S.phrase(rng, { metre, bars: 4 }), metre, bpm: metre === "6/8" ? rng.int(56, 72) : rng.int(88, 112) };
+  return { stage, stim: S.phrase(rng, { metre, bars: 4 }), metre, bpm: metre === "6/8" ? rng.int(56, 72) : rng.int(88, 112), bars: 4 };
 }
 
 // Name the metre of a passage as 2, 3 or 4 beats in a bar.
@@ -96,12 +96,11 @@ function metreAskedQuestion(rng, metre, options) {
 
 // Tap the pulse of a passage: every beat, with a firmer tap on each
 // downbeat. Graded on tempo stability, tempo accuracy and accent placement,
-// so the passage keeps a strict tempo.
-function pulseTapQuestion(rng, beatOptions, gradeAccents) {
-  const beats = pick(rng, beatOptions);
-  const bars = 4;
-  const beatSec = 0.6;
-  const stim = S.phrase(rng, { metre: `${beats}/4`, bars });
+// so the passage keeps a strict tempo, held to a comfortable tapping speed.
+function pulseTapQuestion(rng, grade, beatOptions, gradeAccents) {
+  const { stage, stim, metre, bpm, bars } = metreStimulus(rng, grade, beatOptions.map((b) => `${b}/4`));
+  const beats = Number(metre.split("/")[0]);
+  const beatSec = 60 / Math.min(120, Math.max(60, bpm));
   const count = beats === 2 ? "ONE two" : (beats === 3 ? "ONE two three" : "ONE two THREE four");
   const accentsRequired = gradeAccents !== false;
   return {
@@ -112,15 +111,15 @@ function pulseTapQuestion(rng, beatOptions, gradeAccents) {
       playFn: S.playable(stim, { tempo: { bpm: 60 / beatSec }, articulation: "detached", dynamics: { level: "mf" } }) },
     choices: ["I tapped the pulse", "I lost the pulse"],
     answer: "I tapped the pulse",
-    explanation: accentsRequired
+    explanation: (accentsRequired
       ? `That passage was in <b>${beats}/4</b>: ${beats} beats per bar, with the accent on beat 1. Feel the pulse and mark the downbeat as "${count}".`
-      : `Keep each tap evenly spaced while the music goes on, whatever the tune does. The passage was in <b>${beats}/4</b>, counted "${count}".`,
-    meta: meta("generalise", stim),
+      : `Keep each tap evenly spaced while the music goes on, whatever the tune does. The passage was in <b>${beats}/4</b>, counted "${count}".`) + S.credit(stim),
+    meta: meta(stage, stim),
   };
 }
-function g1PulseTapQuestion(rng) { return pulseTapQuestion(rng, [2, 3]); }
-function g3PulseTapQuestion(rng) { return pulseTapQuestion(rng, [2, 3, 4]); }
-function g0PulseClapQuestion(rng) { return pulseTapQuestion(rng, [2, 3], false); }
+function g1PulseTapQuestion(rng) { return pulseTapQuestion(rng, 1, [2, 3]); }
+function g3PulseTapQuestion(rng) { return pulseTapQuestion(rng, 3, [2, 3, 4]); }
+function g0PulseClapQuestion(rng) { return pulseTapQuestion(rng, 0, [2, 3], false); }
 
 // A tune carrying a given rhythm, ending on its key note.
 function tuneFor(rng, durations) {

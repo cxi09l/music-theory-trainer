@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+- Cadence questions on real music keep to the chords the exam uses: root
+  position at Grades 6 and 7, and the Grade 8 chord list at Grade 8.
+- The Grade 7 mock's cadence test can play a real cadence, then the two
+  chords that closed it.
+- The pulse test at Initial to Grade 3 is sometimes tapped along to real
+  music, as in the exam, held to a steady, tappable beat.
+- A real passage in a minor key that moves to the dominant major counts as
+  modulating to the dominant, as the exam allows.
+- A real-music answer is only asked about once it can be heard in at least
+  three different pieces, so it can't be answered by recognising one piece.
 - Twentieth-century music in the style question comes from 46 excerpts of
   Janáček's and Bartók's string quartets, Lili Boulanger's songs and
   Ravel's quartet, instead of three overlapping extracts of the Ravel, so
