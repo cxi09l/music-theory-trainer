@@ -62,7 +62,8 @@ const PARTIAL_SCORE_MIN = 0.3;
 //
 // task.targets = [{midi, name, staffHtml}, ...]
 // task.reading (see content/aural/helpers.js clefReadings), where present,
-// replaces the notation's notes and the targets with those of the clef chosen.
+// shows the phrase written out in a clef the learner picks, and swaps in that
+// clef's targets.
 //
 // opts.quiet (exam conditions) records the first take without showing it,
 // and leaves out the piano practice step (but not a piano answer).
@@ -100,23 +101,21 @@ function renderMicSequence(view, q, C, ctx, onResult, lockPlayback, opts) {
   const piano = pianoInput(ctx, C, function () { return keyboardRange(targets.map(function (t) { return t.midi; })); });
   let cancelPiano = null;
 
-  if (task.notation && notation) {
+  if (task.reading && notation) {
     const picker = C.el(`<fieldset class="clef-picker"><legend>Read this phrase in</legend></fieldset>`);
     const controls = C.el(`<div class="seg" role="group" aria-label="Choose notation clef"></div>`);
     const staff = C.el(`<div class="staff-wrap sight-sing-staff"></div>`);
-    const clefs = task.notation.clefs || ["treble"];
+    const written = task.reading.written;
+    const clefs = written.clefs;
 
     function selectClef(clef) {
-      const shown = Object.assign({}, task.notation, { clef: clef, keySignature: task.notation.keySignature || null });
+      task.reading.clef = clef;
+      const reading = task.reading.byClef[clef];
+      const shown = Object.assign({}, written, { clef: clef, keySignature: written.keySignature || null, notes: reading.notes });
       delete shown.clefs;
-      if (task.reading) {
-        task.reading.clef = clef;
-        const reading = task.reading.byClef[clef];
-        shown.notes = reading.notes;
-        if (reading.targets !== targets) {
-          targets = reading.targets;
-          piano.reset();
-        }
+      if (reading.targets !== targets) {
+        targets = reading.targets;
+        piano.reset();
       }
       staff.innerHTML = notation.staffHTML(shown);
       clefButtons.forEach(function (button) {

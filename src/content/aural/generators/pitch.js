@@ -282,7 +282,7 @@ function metredSightSing(sung, other, opts) {
   const tonicDurSec = 1.2;
   const useFlats = melodyUsesFlats(sung);
   const reading = clefReadings(sung, useFlats);
-  const inRegister = (midi) => midi + reading.semitones;
+  const { inRegister } = reading;
   return {
     lead: readingLead(leadFor(sung, sung.notes[0], 2 * sung.beatsPerBar, SIGHT_SING_BEAT_SEC), reading),
     prompt: `Choose treble or bass clef. Listen to the tonic of <b>${keyModeLabel(sung)}</b> and ${opts.hear}, then <strong>sing the ${opts.part}</strong> shown, in time. ${SOLO_TAKE_NOTE}`,
@@ -297,7 +297,6 @@ function metredSightSing(sung, other, opts) {
       targets: reading.byClef[reading.clef].targets,
       durations: sung.durations,
       metre: sung.metre,
-      notation: reading.written,
       reading: reading,
       toleranceSemitones: opts.toleranceSemitones,
     },

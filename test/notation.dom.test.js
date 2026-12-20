@@ -208,9 +208,8 @@ function staffSpecs(q) {
   const host = document.createElement("div");
   host.innerHTML = html;
   const specs = [...host.querySelectorAll(".staff[data-staff]")].map((el) => JSON.parse(el.getAttribute("data-staff")));
-  const sung = q.micTask && q.micTask.notation;
   const reading = q.micTask && q.micTask.reading;
-  if (sung) (sung.clefs || ["treble"]).forEach((clef) => specs.push({ clef, keySignature: sung.keySignature || null, notes: reading ? reading.byClef[clef].notes : sung.notes }));
+  if (reading) reading.written.clefs.forEach((clef) => specs.push({ clef, keySignature: reading.written.keySignature || null, notes: reading.byClef[clef].notes }));
   return specs;
 }
 
