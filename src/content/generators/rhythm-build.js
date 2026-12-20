@@ -157,8 +157,8 @@ function barlinesQuestion(rng, grade, sigs) {
   const m = RM.metre(sig);
   const beats = m.bar / m.beat;
   return rhythmBuildQ({
-    prompt: `Add the <b>bar lines</b> to this melody in <b>${sig}</b>. Select a note and press <b>B</b> (or the | button) to put a bar line after it.`,
-    a11yText: `Add the bar lines to this melody in ${sig}. Select a note and press B to put a bar line after it.`,
+    prompt: `Add the <b>bar lines</b> to this melody in <b>${sig}</b>. Select a note and add a bar line after it.`,
+    a11yText: `Add the bar lines to this melody in ${sig}. Select a note and add a bar line after it.`,
     timeSignature: sig,
     ...editorFields(flat.events),
     editableCols: [],
@@ -183,8 +183,8 @@ function beamingQuestion(rng, grade, sigs) {
   if (!flat.beams.length) return beamingQuestion(rng, grade, sigs);
   const unit = isIrregular(sig) ? "group of 2 or 3 quavers" : beatName(sig) + " beat";
   return rhythmBuildQ({
-    prompt: `Beam these notes correctly for <b>${sig}</b>. Select a note and press <b>G</b> (or the Beam button) to join it to the next one, or to split them.`,
-    a11yText: `Beam these notes correctly for ${sig}. Select a note and press G to beam it to the next one, or to split them.`,
+    prompt: `Beam these notes correctly for <b>${sig}</b>. Select a note to beam it to the next one, or to split them.`,
+    a11yText: `Beam these notes correctly for ${sig}. Select a note to beam it to the next one, or to split them.`,
     timeSignature: sig,
     ...editorFields(flat.events),
     editableCols: [],
@@ -537,8 +537,8 @@ function tupletBuildQuestion(rng, kindName) {
   const unit = beatName(sig);
   const what = `${kind.notes} ${RM.VALUE_NAME[kind.value]}s in the time of ${kind.occupied}`;
   return rhythmBuildQ({
-    prompt: `Some beats in this <b>${sig}</b> melody hold too many or too few notes. Mark each one as a <b>${kind.name}</b>: select its first note and press <b>U</b> (or the ${kind.notes} button).`,
-    a11yText: `Some beats in this ${sig} melody hold too many or too few notes. Mark each as a ${kind.name}: select its first note and press U.`,
+    prompt: `Some beats in this <b>${sig}</b> melody hold too many or too few notes. Mark each one as a <b>${kind.name}</b>, starting from its first note.`,
+    a11yText: `Some beats in this ${sig} melody hold too many or too few notes. Mark each as a ${kind.name}, starting from its first note.`,
     timeSignature: sig,
     ...editorFields(flat.events),
     editableCols: [],
