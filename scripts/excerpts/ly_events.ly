@@ -17,9 +17,12 @@
 
 #(define (grace? m) (not (zero? (ly:moment-grace-numerator m))))
 
-#(define (emit ctx . fields)
+#(define (ensure-port)
    (if (not events-port)
-       (set! events-port (open-file (string-append (ly:parser-output-name) ".events") "w")))
+       (set! events-port (open-file (string-append (ly:parser-output-name) ".events") "w"))))
+
+#(define (emit ctx . fields)
+   (ensure-port)
    (let ((now (ly:context-current-moment ctx)))
      (if (not (grace? now))
          (begin
@@ -95,7 +98,7 @@
               (pos (ly:context-property context 'measurePosition))
               (len (ly:context-property context 'measureLength))
               (bar (ly:context-property context 'currentBarNumber))
-              (state (list (and ts (format #f "~a/~a" (car ts) (cdr ts)))
+              (state (list (if ts (format #f "~a/~a" (car ts) (cdr ts)) "")
                            (moment->string len))))
          (if (or (not (equal? state last)) (zero? (ly:moment-main-numerator pos)))
              (begin
@@ -119,8 +122,7 @@
 
 #(define header-count 0)
 #(define (emit-header score)
-   (if (not events-port)
-       (set! events-port (open-file (string-append (ly:parser-output-name) ".events") "w")))
+   (ensure-port)
    (set! header-count (1+ header-count))
    (let* ((hdr (ly:score-header score))
           (piece (and (module? hdr) (module-variable hdr 'piece))))

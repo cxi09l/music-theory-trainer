@@ -9,6 +9,8 @@
   the question pairs with style. The excerpts include pieces by Bach, Handel,
   Corelli, Vivaldi, Telemann, Purcell, Rameau and Buxtehude. Arrangements and
   works whose composer is in doubt are left out.
+- Listening questions draw on about a quarter more real music: about 730
+  excerpts from some 300 pieces, up from about 590.
 - Each real excerpt's explanation names the edition it came from, with its
   licence and a link, and the harmonic analysis where one was used. The home
   page's "About this project" note lists the sources of the real music.

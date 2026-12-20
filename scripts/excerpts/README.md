@@ -46,7 +46,7 @@ page's "About this project" note lists the sources.
   508-518, and any source whose composer header names someone other than the
   folder's composer, or names them jointly (`DOUBTFUL`, `not_only_by`).
   BWV 508 (*Bist du bei mir*) is by Stölzel, and BWV Anh. 114 (the G major
-  Minuet) is now attributed to Petzold.
+  Minuet) is attributed to Petzold.
 - **Lyrics are not taken.**
 
 ### Sources checked and not used
@@ -81,18 +81,18 @@ edited by hand.
 **A source LilyPond reports any error in is left out**, because LilyPond's
 error recovery can drop or misread notes.
 
-`mutopia.read` turns a `.events` file into what `build.py` takes from a
-music21 score:
-- one movement per `\score`, named by its `piece` header, with a bare number
-  replaced by "movement N"
+`mutopia.read` turns one movement (one `\score`) of a `.events` file into
+what `build.py` takes from a music21 score:
 - tied notes merged
 - a tablature staff that repeats another staff dropped
 - the first staff as the melody and the last as the bass
 - an anacrusis as bar 0
 
-Where Mutopia has several sources for one movement, `mutopia.jobs` keeps the
-original instrument, then the full score over a single part, then the
-shorter path.
+`mutopia.jobs` names each movement by its `piece` header. A movement with no
+heading, or only a number, is called "movement N", as is a heading that
+repeats within the source. Where Mutopia has several sources for one
+movement, `jobs` keeps the original instrument, then the full score over a
+single part, then the shorter path.
 
 ## Rebuilding
 
@@ -102,10 +102,11 @@ binary release from <https://lilypond.org/download.html>. The 2.24.4
 `darwin-x86_64` build runs on Apple silicon.
 
 ```bash
-# 1. Clone the sources at the revisions above into one folder, e.g. $CORPORA:
-#    Lieder, StringQuartets and When-in-Rome (full clones), and the Mutopia
-#    repository (a --filter=blob:none clone with a sparse checkout of the
-#    composer folders in mutopia.COMPOSERS is enough).
+# 1. Clone Lieder, StringQuartets and When-in-Rome at the revisions above
+#    into one folder, $CORPORA. Clone the Mutopia repository at its revision
+#    into $MUTOPIA (a --filter=blob:none clone with a sparse checkout of the
+#    composer folders in mutopia.COMPOSERS is enough). Unpack LilyPond 2.24
+#    into $LILYPOND.
 
 # 2. List the accepted Mutopia sources (rewrites mutopia.json; review the diff).
 python scripts/excerpts/mutopia.py survey --src $MUTOPIA
@@ -128,9 +129,13 @@ Selection is deterministic: candidates are sorted by id before choosing.
 
 ## Known gaps
 
-- **Twentieth century.** The data holds one twentieth-century work (Ravel's
-  string quartet), so that period comes up in about one Grade 5 style
-  question in twenty.
+Issue #219 tracks sources that could fill these.
+
+- **Twentieth century.** Every twentieth-century candidate comes from one
+  work, Ravel's string quartet. The Janáček quartets fail to parse in music21,
+  the Bartók quartet gives no excerpt that passes the checks, and Busoni is
+  left out of the period table because his music straddles two periods. So
+  that period comes up in about one Grade 5 style question in twenty.
 - **Baroque marks.** Few Mutopia Baroque sources mark dynamics or
   articulation. Those that do include Corelli's Op. 6 No. 8, Bach's violin
   concertos and cello suites, Vivaldi's RV 540 and Telemann's duets. Most

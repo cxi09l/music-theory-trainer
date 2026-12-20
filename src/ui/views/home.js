@@ -14,8 +14,8 @@ import mockView from "./mock.js";
 import excerpts from "../../content/aural/excerpts.js";
 
 function musicSources() {
-  return excerpts.SOURCES.map((s) => `<a href="${s.url}" target="_blank" rel="noopener">${s.name}</a>`
-    + `${s.by ? ` (${s.by})` : ""}, ${s.what}, ${s.licence}`).join("; ");
+  return excerpts.SOURCES.map((s) => `${excerpts.link(s.url, s.name)}${s.by ? ` (${s.by})` : ""}, ${s.what}, ${s.licence}`)
+    .join("; ");
 }
 
 function render(main, ctx) {
@@ -98,7 +98,7 @@ function render(main, ctx) {
             <details class="project-note">
               <summary>About this project</summary>
               <p>Motif is an independent hobby project. It is not affiliated with an exam board, has not been checked by a teacher, and should not replace an official syllabus or published study materials.</p>
-              <p>The real music in listening questions comes from openly licensed editions and analyses made by volunteers: ${musicSources()}. Each excerpt names its source after you answer. Full details are in the project&rsquo;s <a href="https://github.com/pinin4fjords/music-theory-trainer/blob/main/THIRD_PARTY_NOTICES.md" target="_blank" rel="noopener">third-party notices</a>.</p>
+              <p>The real music in listening questions comes from openly licensed editions and analyses made by volunteers: ${musicSources()}. Each excerpt names its source after you answer. Full details are in the project&rsquo;s ${excerpts.link("https://github.com/pinin4fjords/music-theory-trainer/blob/main/THIRD_PARTY_NOTICES.md", "third-party notices")}.</p>
             </details>
           </div>
           <div class="card start-card">

@@ -19,6 +19,7 @@ build.py --corpora DIR expects the dump in DIR/mutopia.
 """
 
 import argparse
+import functools
 import json
 import os
 import re
@@ -54,7 +55,7 @@ COMPOSERS = {
     "PachelbelJ": ("Johann Pachelbel", 1653, 1706, r"\bpachelbel\b"),
 }
 
-DYNAMICS = {"ppp", "pp", "p", "mp", "mf", "f", "ff", "fff", "sf", "sfz", "fp", "rfz"}
+DYNAMICS = set(rules.LEVELS) | rules.MID_LEVELS | {"sf", "sfz", "fp", "rfz"}
 STACCATO = {"staccato", "staccatissimo"}
 
 
@@ -238,12 +239,13 @@ FIXES = [
 def modernise(folder, convert):
     """Brings every LilyPond file under folder up to date, in place."""
     for dirpath, _, files in os.walk(folder):
-        for f in files:
-            if not f.endswith((".ly", ".ily", ".lyi")):
-                continue
-            subprocess.run(
-                [convert, "-e", "-q", f], cwd=dirpath, capture_output=True, check=False
-            )
+        lys = [f for f in files if f.endswith((".ly", ".ily", ".lyi"))]
+        if not lys:
+            continue
+        subprocess.run(
+            [convert, "-e", "-q", *lys], cwd=dirpath, capture_output=True, check=False
+        )
+        for f in lys:
             path = os.path.join(dirpath, f)
             with open(path, encoding="utf-8", errors="surrogateescape") as fh:
                 text = fh.read()
@@ -253,58 +255,76 @@ def modernise(folder, convert):
                 fh.write(text)
 
 
-def dump_one(task):
-    """Runs LilyPond with ly_events.ly over one listed source, on an
-    up-to-date copy of its folder. A source LilyPond reports any error in is
+def dump_folder(task):
+    """Runs LilyPond with ly_events.ly over the listed sources of one folder,
+    on an up-to-date copy of it. A source LilyPond reports any error in is
     left out, since its recovery can drop or misread notes."""
-    src, lilypond, target, item = task
-    folder = os.path.dirname(os.path.join(src, item["ly"]))
+    folder, lilypond, targets = task
+    results = []
     with tempfile.TemporaryDirectory() as tmp:
         work = os.path.join(tmp, "src")
         shutil.copytree(folder, work)
         modernise(work, os.path.join(os.path.dirname(lilypond), "convert-ly"))
-        run = subprocess.run(
-            [
-                lilypond,
-                f"-dinclude-settings={os.path.join(HERE, 'ly_events.ly')}",
-                "-dno-print-pages",
-                "-dbackend=null",
-                "-o",
-                os.path.join(tmp, "out"),
-                os.path.basename(item["ly"]),
-            ],
-            cwd=work,
-            capture_output=True,
-            text=True,
-            check=False,
-        )
-        made = os.path.join(tmp, "out.events")
-        errors = [l for l in run.stderr.splitlines() if "error:" in l]
-        if (
-            run.returncode == 0
-            and not errors
-            and os.path.exists(made)
-            and os.path.getsize(made) > 0
-        ):
-            shutil.move(made, target)
-            return item["ly"], "ok"
-    return item["ly"], "left out: " + (
-        errors[0] if errors else f"exit {run.returncode}"
-    )
+        for main, target in targets:
+            out = os.path.join(tmp, "out")
+            run = subprocess.run(
+                [
+                    lilypond,
+                    f"-dinclude-settings={os.path.join(HERE, 'ly_events.ly')}",
+                    "-dno-print-pages",
+                    "-dbackend=null",
+                    "-o",
+                    out,
+                    main,
+                ],
+                cwd=work,
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+            made = out + ".events"
+            errors = [line for line in run.stderr.splitlines() if "error:" in line]
+            if (
+                run.returncode == 0
+                and not errors
+                and os.path.exists(made)
+                and os.path.getsize(made) > 0
+            ):
+                shutil.move(made, target)
+                results.append((main, "ok"))
+            else:
+                if os.path.exists(made):
+                    os.remove(made)
+                results.append(
+                    (
+                        main,
+                        "left out: "
+                        + (errors[0] if errors else f"exit {run.returncode}"),
+                    )
+                )
+    return folder, results
 
 
 def dump(src, lilypond, out, items, workers):
     from multiprocessing import Pool
 
     os.makedirs(out, exist_ok=True)
+    by_folder = defaultdict(list)
+    for item in items:
+        target = os.path.join(out, events_name(item))
+        if not os.path.exists(target):
+            path = os.path.join(src, item["ly"])
+            by_folder[os.path.dirname(path)].append((os.path.basename(path), target))
     tasks = [
-        (src, lilypond, os.path.join(out, events_name(item)), item)
-        for item in items
-        if not os.path.exists(os.path.join(out, events_name(item)))
+        (folder, lilypond, targets) for folder, targets in sorted(by_folder.items())
     ]
     with Pool(workers) as pool:
-        for i, (ly, status) in enumerate(pool.imap_unordered(dump_one, tasks)):
-            print(f"{i + 1}/{len(tasks)} {ly}: {status}", file=sys.stderr)
+        for i, (folder, results) in enumerate(pool.imap_unordered(dump_folder, tasks)):
+            for main, status in results:
+                print(
+                    f"{i + 1}/{len(tasks)} {os.path.relpath(folder, src)}/{main}: {status}",
+                    file=sys.stderr,
+                )
 
 
 # --- Reading a dump ----------------------------------------------------------------
@@ -316,7 +336,8 @@ def ql(x):
 
 
 def movements(path):
-    """The .events file split by score: (header piece text, [rows])."""
+    """The .events file split by score: (heading, [rows]). A heading that is
+    only a movement number counts as none."""
     headers, scores = [], []
     with open(path, encoding="utf-8", errors="replace") as f:
         for line in f:
@@ -331,6 +352,7 @@ def movements(path):
                 scores[-1].append(row)
     if len(headers) != len(scores):
         headers = [""] * len(scores)
+    headers = ["" if re.fullmatch(r"[\d.\s]*", h) else h for h in headers]
     return list(zip(headers, scores))
 
 
@@ -354,17 +376,24 @@ def bar_starts(samples, end):
     return out
 
 
-def read(path, meta):
+def read(path, movement):
     """build.py's Piece fields for one movement of a dump."""
-    piece_text, rows = movements(path)[meta["movement"]]
+    heading, rows = movements(path)[movement]
     notes = defaultdict(list)  # voice -> [start, length, midi, staff]
     ties = defaultdict(set)
     slurs = defaultdict(lambda: defaultdict(int))  # voice -> moment -> starts-ends
     slur_touch = defaultdict(set)
     scripts = defaultdict(set)
-    dyns, hairpins, texts, bpm, ts, keys, bars = [], [], [], [], [], [], []
+    keys = defaultdict(list)  # staff -> [(moment, sharps)]
+    dyns, hairpins, texts, bpm, ts, bars = [], [], [], [], [], []
     open_pins = {}
     staff_order = []
+
+    def close_pin(voice, at):
+        if voice in open_pins:
+            start, kind = open_pins.pop(voice)
+            hairpins.append((start, at, kind))
+
     for row in rows:
         at, staff, voice, kind, args = Fraction(row[0]), row[1], row[2], row[3], row[4:]
         if kind == "note":
@@ -380,34 +409,27 @@ def read(path, meta):
             scripts[voice].add((at, args[0]))
         elif kind == "dynamic" and args[0] in DYNAMICS:
             dyns.append((at, args[0]))
-            if voice in open_pins:
-                start, pin = open_pins.pop(voice)
-                hairpins.append((start, at, pin))
+            close_pin(voice, at)
         elif kind in ("cresc", "decresc"):
-            if voice in open_pins:
-                start, pin = open_pins.pop(voice)
-                hairpins.append((start, at, pin))
+            close_pin(voice, at)
             if args[0] == "-1":
                 open_pins[voice] = (at, "cresc" if kind == "cresc" else "dim")
-        elif kind == "text" and args and args[0].strip():
-            texts.append((at, args[0].strip()))
-        elif kind == "tempo":
-            if args and args[0].strip():
+        elif kind in ("text", "tempo"):
+            if args[0].strip():
                 texts.append((at, args[0].strip()))
-            if len(args) > 1 and args[1]:
+            if kind == "tempo" and args[1]:
                 bpm.append((at, float(args[1])))
-        elif kind == "key" and (not staff_order or staff == staff_order[0]):
-            keys.append((at, int(args[0])))
+        elif kind == "key":
+            keys[staff].append((at, int(args[0])))
         elif kind == "bar":
-            sig = args[2] if len(args) > 2 else ""
             bars.append((at, Fraction(args[1]), Fraction(args[3])))
-            if sig and (not ts or ts[-1][1] != sig):
-                ts.append((at, sig))
+            if args[2] and (not ts or ts[-1][1] != args[2]):
+                ts.append((at, args[2]))
     if not staff_order:
         raise ValueError("no notes")
     end = max(n[0] + n[1] for v in notes.values() for n in v)
-    for voice, start in open_pins.items():
-        hairpins.append((start[0], end, start[1]))
+    for voice in list(open_pins):
+        close_pin(voice, end)
 
     # Ties: a tied note runs on into the next note of its pitch in its voice.
     merged = []
@@ -444,13 +466,10 @@ def read(path, meta):
     keep, seen = [], set()
     for s in staff_order:
         sig = tuple(sorted(by_staff[s]))
-        if sig in seen:
-            continue
-        seen.add(sig)
-        keep.append(s)
-    roles = {}
-    for i, s in enumerate(keep):
-        roles[s] = "melody" if i == 0 else "bass" if i == len(keep) - 1 else "inner"
+        if sig not in seen:
+            seen.add(sig)
+            keep.append(s)
+    roles = dict(zip(keep, rules.roles(len(keep))))
     events = sorted(
         (ql(n[0]), ql(n[1]), n[2], roles[n[3]])
         for _, n in merged
@@ -459,21 +478,18 @@ def read(path, meta):
 
     # The melody staff's slurs and staccatos, as build.py's markings() reads them.
     slurred, staccato = set(), set()
-    melody_voices = {v for v, n in merged if n[3] == keep[0]}
-    for voice in melody_voices:
-        onsets = sorted({n[0] for v, n in merged if v == voice})
-        moments = sorted(set(onsets) | set(slurs[voice]))
+    for voice in {v for v, n in merged if n[3] == keep[0]}:
+        onsets = {n[0] for v, n in merged if v == voice}
         open_slurs = 0
-        onset_set = set(onsets)
-        for m in moments:
-            if m in onset_set and (m in slur_touch[voice] or open_slurs > 0):
+        for m in sorted(onsets | set(slurs[voice])):
+            if m in onsets and (m in slur_touch[voice] or open_slurs > 0):
                 slurred.add(ql(m))
             open_slurs = max(0, open_slurs + slurs[voice].get(m, 0))
-        for m, kind in scripts[voice]:
-            if kind in STACCATO and m in onset_set:
-                staccato.add(ql(m))
-    if piece_text:
-        texts.append((Fraction(0), piece_text))
+        staccato |= {
+            ql(m) for m, kind in scripts[voice] if kind in STACCATO and m in onsets
+        }
+    if heading:
+        texts.append((Fraction(0), heading))
 
     spans = {n: (ql(s), ql(length)) for n, (s, length) in bar_starts(bars, end).items()}
     return {
@@ -489,7 +505,7 @@ def read(path, meta):
             "staccato": staccato,
         },
         "ts": [(ql(a), sig) for a, sig in ts],
-        "ks": [(ql(a), k) for a, k in keys],
+        "ks": [(ql(a), k) for a, k in keys[keep[0]]],
     }
 
 
@@ -509,19 +525,18 @@ ARRANGED = re.compile(r"sax|guitar|cello|viola|trumpet", re.IGNORECASE)
 def jobs(folder, listing=LISTING):
     """One scan job per movement of every dumped source in the listing. When
     two sources give a movement of the same work, the original is kept: a
-    path without an arrangement word, then the full score over a part, then
+    path without an instrument word, then the full score over a part, then
     the shorter path."""
     if not os.path.isdir(folder) or not os.path.exists(listing):
         return []
     with open(listing, encoding="utf-8") as f:
         items = json.load(f)
-    items = [
-        (item, os.path.join(folder, events_name(item)))
-        for item in items
-        if item["licence"] == "CC0-1.0"
-        and os.path.exists(os.path.join(folder, events_name(item)))
-    ]
-    items.sort(
+    found = []
+    for item in items:
+        path = os.path.join(folder, events_name(item))
+        if item["licence"] == "CC0-1.0" and os.path.exists(path):
+            found.append((item, path))
+    found.sort(
         key=lambda it: (
             bool(ARRANGED.search(it[0]["ly"])),
             -staves(it[1]),
@@ -530,11 +545,16 @@ def jobs(folder, listing=LISTING):
         )
     )
     out, seen = [], set()
-    for item, path in items:
+    for item, path in found:
         parts = movements(path)
-        for k, (piece_text, _) in enumerate(parts):
-            heading = "" if re.fullmatch(r"[\d.\s]*", piece_text) else piece_text
-            label = heading or (f"movement {k + 1}" if len(parts) > 1 else "")
+        headings = [h for h, _ in parts]
+        for k, heading in enumerate(headings):
+            if not heading:
+                label = f"movement {k + 1}" if len(parts) > 1 else ""
+            elif headings.count(heading) > 1:
+                label = f"{heading} (movement {k + 1})"
+            else:
+                label = heading
             work = item["work"] + (f": {label}" if label else "")
             if (item["composer"], work) in seen:
                 continue
@@ -543,18 +563,16 @@ def jobs(folder, listing=LISTING):
                 (
                     path,
                     {
-                        "format": "lilypond",
-                        "movement": k,
+                        "read": functools.partial(read, movement=k),
                         "corpus": "mutopia",
                         "corpusName": "Mutopia Project",
                         "file": item["source"],
+                        "url": item["source"],
                         "composer": item["composer"],
                         "born": item["born"],
                         "died": item["died"],
                         "work": work,
-                        "slug": re.sub(
-                            r"[^a-z0-9]+", "-", f"{label} {item['work']}".lower()
-                        ).strip("-"),
+                        "idName": f"{label} {item['work']}",
                         "publicDomain": f"composer died {item['died']}",
                         "licence": item["licence"],
                         "period": {

@@ -40,6 +40,8 @@ const SOURCES = [
   { name: "Mutopia Project", url: "https://www.mutopiaproject.org/", licence: "CC0 1.0", what: "Baroque pieces" },
   { name: "When in Rome", by: "Mark Gotham et al.", url: "https://github.com/MarkGotham/When-in-Rome", licence: "CC BY-SA 4.0", what: "harmonic analyses of the songs, for the cadence, key and modulation questions" },
 ];
+
+const link = (url, text) => `<a href="${url}" target="_blank" rel="noopener">${text}</a>`;
 const VOICES = ["melody", "inner", "bass"];
 const PACK = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz-_";
 
@@ -91,6 +93,6 @@ function score(ex) {
   return { beatsPerBar: ex.beatsPerBar, beatUnit: ex.beatUnit, tempo: ex.tempo, events: events(ex) };
 }
 
-const api = { TPQ, SOURCES, load, settled, version, matching, events, score };
+const api = { TPQ, SOURCES, link, load, settled, version, matching, events, score };
 
 export default api;
