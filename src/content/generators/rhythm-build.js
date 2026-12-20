@@ -11,13 +11,12 @@
  */
 import M from "../../music.js";
 import RM from "../../rhythm-model.js";
-import audio from "../../audio.js";
 import curriculum from "../../core/curriculum-manifest.js";
 import buildTasks from "../build-tasks.js";
 import helpers from "../helpers.js";
 
 const { pick, staffBlock } = helpers;
-const { rhythmBuildQ, pickInScope } = buildTasks;
+const { rhythmBuildQ, pickInScope, playRhythm } = buildTasks;
 const SCOPE = curriculum.WRITTEN_SCOPE;
 
 // A pattern is a list of [duration, dots?, rest?]. BEAT_PATTERNS fill one
@@ -150,7 +149,7 @@ function rhythmAudio(flat, tuplets) {
   const spans = RM.spans({ events: flat.events, tuplets: tuplets || [] });
   const notes = flat.events.map((e) => (e.rest ? null : e.note));
   const beats = spans.map(([a, b]) => (b - a) / RM.TICKS_PER_CROTCHET);
-  return () => audio.sequenceRhythm(notes, beats);
+  return playRhythm(notes, beats);
 }
 
 // --- Add the bar lines ----------------------------------------------------

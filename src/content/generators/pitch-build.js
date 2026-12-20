@@ -18,7 +18,7 @@ import notationData from "../data/notation.js";
 import notationGen from "./notation.js";
 
 const { pick, staffBlock, keyName, aOrAn, cap, stepInKey, keyPitches, keyWalk } = helpers;
-const { buildQ, pickGradeKey, pickInScope, scopeChords } = buildTasks;
+const { buildQ, pickGradeKey, pickInScope, scopeChords, playRhythm } = buildTasks;
 const { composeBar, flatten } = rhythmBuild;
 const { ENHARM, LEDGER_NOTES, READ_RANGES } = notationData;
 const { ledgerPlace, ledgerExplanation, BLACK_KEY_SKIPS, G5_TRANSPOSERS } = notationGen;
@@ -102,7 +102,7 @@ function melodySpec(clef, sig, melody, notes) {
 
 function rhythmAudio(melody, notes) {
   const beats = melody.flat.events.map((e) => RM.valueTicks(e.duration, e.dots) / RM.TICKS_PER_CROTCHET);
-  return () => audio.sequenceRhythm(notes, beats);
+  return playRhythm(notes, beats);
 }
 
 // The editor for writing `target` under the melody's rhythm.

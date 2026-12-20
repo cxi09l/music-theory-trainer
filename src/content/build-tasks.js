@@ -38,6 +38,24 @@ function inRange(n, range) {
   return midi >= range.minMidi && midi <= range.maxMidi;
 }
 
+// Seconds per crotchet for playing a written rhythm back to someone following
+// it on the page: crotchet = 120, slowed so the passage lasts minTotalSec and
+// its shortest note minNoteSec, but never slower than crotchet = 60.
+const PLAYBACK = { beatSec: 0.5, minTotalSec: 4, minNoteSec: 0.2, maxBeatSec: 1 };
+
+function readableBeatSec(beats) {
+  const total = beats.reduce((t, b) => t + b, 0);
+  const shortest = Math.min(...beats);
+  const wanted = Math.max(PLAYBACK.beatSec, PLAYBACK.minTotalSec / total, PLAYBACK.minNoteSec / shortest);
+  return Math.min(wanted, PLAYBACK.maxBeatSec);
+}
+
+// `beats` are note lengths in crotchets; a null note is a rest.
+function playRhythm(notes, beats) {
+  const beatSec = readableBeatSec(beats);
+  return () => audio.sequenceRhythm(notes, beats, beatSec);
+}
+
 // The question around a build task. Everything in `spec` but the question's
 // own fields goes to the task, and so on to the staff editor. A task with a
 // `check` spec is graded by src/staff-check.js when submitted; one without
@@ -239,7 +257,7 @@ function buildDominantSeventhQuestion(rng, keys) {
   });
 }
 
-const api = { EDITOR_RANGE, inRange, buildQ, rhythmBuildQ, buildNoteQuestion, keyLabel, gradeKeys, pickScopeKey, pickInScope, pickGradeKey, pickGradeMinor, scopeChords, KEY_FORMS, buildTonicTriadQuestion,
+const api = { EDITOR_RANGE, inRange, readableBeatSec, playRhythm, buildQ, rhythmBuildQ, buildNoteQuestion, keyLabel, gradeKeys, pickScopeKey, pickInScope, pickGradeKey, pickGradeMinor, scopeChords, KEY_FORMS, buildTonicTriadQuestion,
   intervalAboveTonic, buildIntervalAboveQuestion, buildIntervalQ, buildHarmonicSeventhQuestion,
   buildDominantSeventhQuestion };
 

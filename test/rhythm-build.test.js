@@ -2,6 +2,7 @@ import { describe, it, expect } from "vitest";
 import RM from "../src/rhythm-model.js";
 import SC from "../src/staff-check.js";
 import RB from "../src/content/generators/rhythm-build.js";
+import BT from "../src/content/build-tasks.js";
 
 import { families } from "./choice-checks.js";
 import { staffSpecsIn } from "./staff-specs.js";
@@ -127,5 +128,26 @@ describe("fill the gap with one note", () => {
       ? ["demisemiquaver", "demisemiquaver rest", "dotted semiquaver"]
       : ["double-dotted quaver", "double-dotted crotchet", "double-dotted minim", "double-dotted semibreve", "breve"];
     expect([...seen].sort()).toEqual(expected.sort());
+  });
+});
+
+describe("content - written-rhythm playback speed", () => {
+  const { readableBeatSec } = BT;
+
+  it("plays at crotchet = 120 when the passage is long enough and not too fast", () => {
+    expect(readableBeatSec([1, 1, 1, 1, 1, 1, 1, 1])).toBe(0.5);
+  });
+
+  it("slows a short passage to last at least four seconds", () => {
+    expect(readableBeatSec([1, 1, 1, 0.5, 0.5, 1, 1, 1])).toBeCloseTo(4 / 7);
+  });
+
+  it("slows semiquavers so no note is shorter than 0.2 seconds", () => {
+    expect(readableBeatSec(Array(32).fill(0.25))).toBeCloseTo(0.8);
+  });
+
+  it("never goes slower than crotchet = 60", () => {
+    expect(readableBeatSec([1, 1])).toBe(1);
+    expect(readableBeatSec(Array(64).fill(0.125))).toBe(1);
   });
 });
