@@ -462,8 +462,9 @@ function create(options) {
   function nudgeActive(dir) {
     if (!active) { moveActive(0); if (!active) return; }
     if (isSign(active)) { moveSign(dir); return; }
-    let next = stepNote(columns[active.col][active.note], dir, keySignature);
-    while (occupied(active.col, M.diatonic(next), active.note)) next = stepNote(next, dir, keySignature);
+    let next = columns[active.col][active.note];
+    do next = stepNote(next, dir, keySignature);
+    while (occupied(active.col, M.diatonic(next), active.note));
     setActiveNote(next);
   }
 
