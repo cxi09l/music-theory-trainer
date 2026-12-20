@@ -28,6 +28,16 @@ function sungLines(question) {
   return [task.targets.map((target) => target.midi)];
 }
 
+// The key a sung question is in, read from the key chord its lead plays.
+const MAJOR_ACCIDENTALS = { 0: 0, 7: 1, 2: 2, 9: 3, 4: 4, 11: 5, 6: 6, 1: 5, 5: 1, 10: 2, 3: 3, 8: 4 };
+const pcOf = (midi) => ((midi % 12) + 12) % 12;
+function keyOfLead(question) {
+  const [root, third] = question.lead.chord;
+  const mode = third - root === 3 ? "minor" : "major";
+  const tonic = pcOf(root);
+  return { tonic, mode, accidentals: MAJOR_ACCIDENTALS[mode === "minor" ? (tonic + 3) % 12 : tonic] };
+}
+
 describe("listening tasks match the practical specification", () => {
   it("lists every aural question family exactly once", () => {
     const listed = LISTENING.map((task) => task.id);
@@ -47,6 +57,30 @@ describe("listening tasks match the practical specification", () => {
     if (params.maxRange) {
       questions.forEach((q) => sungLines(q).forEach((line) =>
         expect(Math.max(...line) - Math.min(...line), line.join(" ")).toBeLessThanOrEqual(params.maxRange)));
+    }
+    if (params.modes) {
+      expect(new Set(questions.map((q) => keyOfLead(q).mode))).toEqual(new Set(params.modes));
+    }
+    if (params.maxAccidentals != null) {
+      questions.forEach((q) => expect(keyOfLead(q).accidentals).toBeLessThanOrEqual(params.maxAccidentals));
+    }
+    if (params.startsOnTonic || params.endsOnTonic) {
+      questions.forEach((q) => {
+        const { tonic } = keyOfLead(q);
+        const line = sungLines(q)[0];
+        if (params.startsOnTonic) expect(pcOf(line[0])).toBe(tonic);
+        if (params.endsOnTonic) expect(pcOf(line[line.length - 1])).toBe(tonic);
+      });
+    }
+    if (params.maxInterval) {
+      questions.forEach((q) => {
+        const { tonic } = keyOfLead(q);
+        sungLines(q).forEach((line) => line.slice(1).forEach((note, i) => {
+          const rise = note - line[i];
+          const fourthToTonic = params.risingFourthToTonic && rise === 5 && pcOf(note) === tonic;
+          if (!fourthToTonic) expect(Math.abs(rise), line.join(" ")).toBeLessThanOrEqual(params.maxInterval);
+        }));
+      });
     }
     if (params.metres) {
       expect(new Set(questions.map((q) => q.micTask.metre))).toEqual(new Set(params.metres));

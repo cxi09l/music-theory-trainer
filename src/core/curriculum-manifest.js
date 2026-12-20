@@ -1251,7 +1251,12 @@ const WRITTEN_SCOPE = writtenScope({
 //   phrases   number of echo phrases sung in one task
 //   notes     number of notes in a sung sequence
 //   maxRange  widest span, in semitones, of any sung line
-//   metres    the clap-back metres, all of which must occur
+//   metres    the clap-back or sight-singing metres, all of which must occur
+//   modes     the key modes, all of which must occur
+//   maxAccidentals  most sharps or flats in the key
+//   startsOnTonic / endsOnTonic  the first sung line begins / ends on the tonic
+//   maxInterval  widest step, in semitones, between adjacent sung notes
+//   risingFourthToTonic  also allows a rising perfect 4th onto the tonic
 //   answers   the permitted answers, all of which must occur; each choice is
 //             compared lower-cased, without markup, parentheses or a leading
 //             "modulates to the"
@@ -1264,6 +1269,9 @@ const TWO_THREE = ["2", "3"];
 const TWO_THREE_FOUR = ["2", "3", "4"];
 const SIMPLE_CLAP = ["2/4", "3/4", "4/4"];
 const OCTAVE = 12;
+const MAJOR = ["major"];
+const MAJOR_FROM_TONIC = { modes: MAJOR, startsOnTonic: true };
+const THIRD = 4;
 
 function listening(id, test, params = {}) {
   return Object.freeze({ id, grade: Number(test.split("/")[0]), test, params: Object.freeze(params) });
@@ -1272,19 +1280,19 @@ function listening(id, test, params = {}) {
 const LISTENING = Object.freeze([
   listening("aural-rhythm.pulse.perform.g0", "0/A"),
   listening("aural-rhythm.echo.perform.g0", "0/B"),
-  listening("aural-pitch.echo.perform.g0", "0/C", { phrases: 2, maxRange: 4 }),
+  listening("aural-pitch.echo.perform.g0", "0/C", { phrases: 2, maxRange: 4, ...MAJOR_FROM_TONIC }),
   listening("aural-features.identify.g0", "0/D", { answers: ["loud", "quiet", "smooth", "detached"] }),
 
   listening("aural-rhythm.pulse.perform.g1", "1/A"),
   listening("aural-rhythm.metre.identify.g1", "1/A", { answers: TWO_THREE }),
-  listening("aural-pitch.echo.perform.g1", "1/B", { phrases: 3, maxRange: 4 }),
+  listening("aural-pitch.echo.perform.g1", "1/B", { phrases: 3, maxRange: 4, ...MAJOR_FROM_TONIC }),
   listening("aural-pitch.change-location.g1", "1/C", { answers: ["at the beginning", "at the end"] }),
   listening("aural-features.dynamics.g1", "1/D", { answers: DYNAMICS }),
   listening("aural-features.articulation.g1", "1/D", { answers: ARTICULATION }),
 
   listening("aural-rhythm.pulse.perform.g2", "2/A"),
   listening("aural-rhythm.metre.identify.g2", "2/A", { answers: TWO_THREE }),
-  listening("aural-pitch.echo.perform.g2", "2/B", { phrases: 3, maxRange: 7 }),
+  listening("aural-pitch.echo.perform.g2", "2/B", { phrases: 3, maxRange: 7, ...MAJOR_FROM_TONIC }),
   listening("aural-pitch.change-type.g2", "2/C", { answers: ["a pitch change", "a rhythm change"] }),
   listening("aural-features.dynamics.g2", "2/D", { answers: DYNAMICS }),
   listening("aural-features.articulation.g2", "2/D", { answers: ARTICULATION }),
@@ -1292,15 +1300,16 @@ const LISTENING = Object.freeze([
 
   listening("aural-rhythm.pulse.perform.g3", "3/A"),
   listening("aural-rhythm.metre.identify.g3", "3/A", { answers: TWO_THREE_FOUR }),
-  listening("aural-pitch.echo.perform.g3", "3/B", { phrases: 3, maxRange: OCTAVE }),
+  listening("aural-pitch.echo.perform.g3", "3/B", { phrases: 3, maxRange: OCTAVE, modes: TONALITY }),
   listening("aural-pitch.change-type.g3", "3/C", { answers: ["a pitch change", "a rhythm change"] }),
   listening("aural-features.dynamics.g3", "3/D", { answers: DYNAMICS }),
   listening("aural-features.articulation.g3", "3/D", { answers: ARTICULATION }),
   listening("aural-features.tempo.g3", "3/D", { answers: TEMPO }),
   listening("aural-features.tonality.g3", "3/D", { answers: TONALITY }),
 
-  listening("aural-pitch.memory.perform.g4", "4/A", { maxRange: OCTAVE }),
-  listening("aural-pitch.sight-sing.perform.g4", "4/B", { notes: 5, maxRange: 7 }),
+  listening("aural-pitch.memory.perform.g4", "4/A", { maxRange: OCTAVE, modes: TONALITY, maxAccidentals: 3 }),
+  listening("aural-pitch.sight-sing.perform.g4", "4/B", { notes: 5, maxRange: 7, modes: MAJOR, maxAccidentals: 1,
+    startsOnTonic: true, endsOnTonic: true, maxInterval: THIRD }),
   listening("aural-features.dynamics.g4", "4/C", { answers: DYNAMICS }),
   listening("aural-features.articulation.g4", "4/C", { answers: ARTICULATION }),
   listening("aural-features.tempo.g4", "4/C", { answers: TEMPO }),
@@ -1309,8 +1318,9 @@ const LISTENING = Object.freeze([
   listening("aural-rhythm.clap-metre.perform.g4", "4/C", { metres: SIMPLE_CLAP }),
   listening("aural-rhythm.metre.identify.g4", "4/C", { answers: TWO_THREE_FOUR }),
 
-  listening("aural-pitch.memory.perform.g5", "5/A", { maxRange: OCTAVE }),
-  listening("aural-pitch.sight-sing.perform.g5", "5/B", { notes: 6, maxRange: OCTAVE }),
+  listening("aural-pitch.memory.perform.g5", "5/A", { maxRange: OCTAVE, modes: TONALITY, maxAccidentals: 3 }),
+  listening("aural-pitch.sight-sing.perform.g5", "5/B", { notes: 6, maxRange: OCTAVE, modes: MAJOR, maxAccidentals: 2,
+    startsOnTonic: true, endsOnTonic: true, maxInterval: THIRD, risingFourthToTonic: true }),
   listening("aural-features.dynamics.g5", "5/C", { answers: DYNAMICS }),
   listening("aural-features.articulation.g5", "5/C", { answers: ARTICULATION }),
   listening("aural-features.tempo.g5", "5/C", { answers: TEMPO }),
@@ -1321,7 +1331,7 @@ const LISTENING = Object.freeze([
   listening("aural-rhythm.metre.identify.g5", "5/C", { answers: TWO_THREE_FOUR }),
 
   listening("aural-pitch.echo-upper.perform.g6", "6/A", { maxRange: OCTAVE }),
-  listening("aural-pitch.sight-sing.perform.g6", "6/B", { maxRange: OCTAVE }),
+  listening("aural-pitch.sight-sing.perform.g6", "6/B", { maxRange: OCTAVE, modes: TONALITY, maxAccidentals: 3, metres: SIMPLE_CLAP }),
   listening("aural-harmony.cadence.identify.g6", "6/C", { answers: ["perfect cadence", "imperfect cadence"] }),
   listening("aural-features.texture.g6", "6/D"),
   listening("aural-features.structure.g6", "6/D"),
@@ -1335,7 +1345,7 @@ const LISTENING = Object.freeze([
   listening("aural-rhythm.metre.identify.g6", "6/D", { answers: TWO_THREE_FOUR }),
 
   listening("aural-pitch.echo-lower.perform.g7", "7/A", { maxRange: OCTAVE }),
-  listening("aural-pitch.sight-sing-upper.perform.g7", "7/B", { maxRange: OCTAVE }),
+  listening("aural-pitch.sight-sing-upper.perform.g7", "7/B", { maxRange: OCTAVE, modes: TONALITY, maxAccidentals: 4, metres: SIMPLE_CLAP }),
   listening("aural-harmony.cadence.identify.g7", "7/C", { answers: ["perfect cadence", "imperfect cadence", "interrupted cadence"] }),
   listening("aural-harmony.cadence-chords.g7", "7/C", { chords: ["I", "IV", "V", "V7", "VI"] }),
   listening("aural-harmony.modulation.g7", "7/C", { answers: ["dominant", "subdominant", "relative minor"] }),
@@ -1353,7 +1363,7 @@ const LISTENING = Object.freeze([
   listening("aural-pitch.echo-lowest.perform.g8", "8/A", { maxRange: OCTAVE }),
   listening("aural-harmony.cadence.identify.g8", "8/A", { answers: ["perfect cadence", "imperfect cadence", "interrupted cadence", "plagal cadence"] }),
   listening("aural-harmony.cadential-progression.g8", "8/A", { chords: ["Ia", "Ib", "Ic", "IIa", "IIb", "IVa", "Va", "Vb", "Vc", "V7a", "VIa"] }),
-  listening("aural-pitch.sight-sing-lower.perform.g8", "8/B", { maxRange: OCTAVE }),
+  listening("aural-pitch.sight-sing-lower.perform.g8", "8/B", { maxRange: OCTAVE, modes: TONALITY, maxAccidentals: 4, metres: SIMPLE_CLAP }),
   listening("aural-harmony.modulation.g8", "8/C", { answers: ["dominant", "subdominant", "relative minor", "relative major"] }),
   listening("aural-features.describe-multiple.g8", "8/D"),
 ]);

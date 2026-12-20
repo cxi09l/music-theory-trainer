@@ -6,50 +6,48 @@
 // Per-grade melody specs (see content/aural/melody-engine.js). These encode the exam-board
 // constraints for each task so echo/memory/spot-change stimuli are generated
 // fresh each time instead of being drawn from a memorisable fixed bank.
-const SIGHT_SING_78 = {
+
+// Keys with up to three sharps or flats.
+const MAJOR_KEYS_3 = ["C", "G", "D", "A", "F", "Bb", "Eb"];
+const MINOR_KEYS_3 = ["A", "E", "B", "F#", "D", "G", "C"];
+
+// Grade 6-8 sight-singing is counted in and accompanied, so it is a metred
+// melody: four bars in a simple metre, rhythm drawn from the phrase engine.
+const SIGHT_SING_METRED = { metres: ["2/4", "3/4", "4/4"], bars: 4, startsOn: "free", endsOn: "free" };
+const SIGHT_SING_78 = Object.assign({
   keys: ["C", "G", "D", "A", "E", "F", "Bb", "Eb", "Ab"],
   minorKeys: ["A", "E", "B", "F#", "C#", "D", "G", "C", "F"],
   mode: "either",
   range: { above: 4, below: 3 },
-  bars: 1,
-  beatsPerBar: 6,
-  rhythmPalette: [[1, 1, 1, 1, 1, 1]],
   maxLeap: 3,
-  startsOn: "free",
-  endsOn: "free",
-};
+}, SIGHT_SING_METRED);
 
 // Grades 7-8 ask for closer tuning than the sing grader's default, in
 // semitones either side of the target.
 const SING_TOLERANCE_ADVANCED = 0.4;
 
 const MELODY_SPECS = {
-  g1Echo: { keys: ["C"], mode: "major", range: { above: 2, below: 0 }, bars: 2, beatsPerBar: 2, rhythmPalette: [[1, 1], [2]], maxLeap: 2, startsOn: ["tonic", "mediant"], endsOn: "free" },
-  g2Echo: { keys: ["C", "G", "F"], mode: "major", range: { above: 4, below: 0 }, bars: 2, beatsPerBar: 2, rhythmPalette: [[1, 1], [2]], maxLeap: 2, startsOn: "tonic", endsOn: "free" },
-  g3Echo: { keys: ["C", "G", "F"], mode: "either", range: { above: 4, below: 3 }, bars: 2, beatsPerBar: 2, rhythmPalette: [[1, 1], [2], [0.5, 0.5, 1]], maxLeap: 2, startsOn: "tonic", endsOn: "free" },
-  memory: { keys: ["C", "G", "D", "A", "F", "Bb", "Eb"], minorKeys: ["A", "E", "B", "F#", "D", "G", "C"], mode: "either", range: { above: 4, below: 3 }, bars: 2, beatsPerBar: 3, rhythmPalette: [[1, 1, 1], [2, 1], [1, 2]], maxLeap: 2, startsOn: "tonic", endsOn: "tonic" },
-  g1Change: { keys: ["C"], mode: "major", range: { above: 4, below: 0 }, bars: 2, beatsPerBar: 2, rhythmPalette: [[1, 1], [2]], maxLeap: 2, startsOn: "tonic", endsOn: "free" },
-  g3Change: { keys: ["C", "G", "F"], mode: "either", range: { above: 4, below: 3 }, bars: 4, beatsPerBar: 2, rhythmPalette: [[1, 1], [2], [0.5, 0.5, 1]], maxLeap: 2, startsOn: "tonic", endsOn: "free" },
-  // Grade 4 and 5 use tonic and interval rules. Grade 6 uses major and minor
-  // keys, free endpoints and a full-octave melodic range.
+  g1Echo: { keys: MAJOR_KEYS_3, mode: "major", range: { above: 2, below: 0 }, bars: 2, beatsPerBar: 2, rhythmPalette: [[1, 1], [2]], maxLeap: 2, startsOn: ["tonic", "mediant"], endsOn: "free" },
+  g2Echo: { keys: MAJOR_KEYS_3, mode: "major", range: { above: 4, below: 0 }, bars: 2, beatsPerBar: 2, rhythmPalette: [[1, 1], [2]], maxLeap: 2, startsOn: "tonic", endsOn: "free" },
+  g3Echo: { keys: MAJOR_KEYS_3, minorKeys: MINOR_KEYS_3, mode: "either", range: { above: 4, below: 3 }, bars: 2, beatsPerBar: 2, rhythmPalette: [[1, 1], [2], [0.5, 0.5, 1]], maxLeap: 4, startsOn: "tonic", endsOn: "free" },
+  memory: { keys: MAJOR_KEYS_3, minorKeys: MINOR_KEYS_3, mode: "either", range: { above: 4, below: 3 }, bars: 2, beatsPerBar: 3, rhythmPalette: [[1, 1, 1], [2, 1], [1, 2]], maxLeap: 4, startsOn: ["tonic", "mediant", "dominant"], endsOn: "tonic" },
+  g1Change: { keys: MAJOR_KEYS_3, mode: "major", range: { above: 4, below: 0 }, bars: 2, beatsPerBar: 2, rhythmPalette: [[1, 1], [2]], maxLeap: 2, startsOn: "tonic", endsOn: "free" },
+  g3Change: { keys: MAJOR_KEYS_3, minorKeys: MINOR_KEYS_3, mode: "either", range: { above: 4, below: 3 }, bars: 4, beatsPerBar: 2, rhythmPalette: [[1, 1], [2], [0.5, 0.5, 1]], maxLeap: 2, startsOn: "tonic", endsOn: "free" },
+  // Grade 4 and 5 sight-singing is in free time, so one even bar stands for
+  // the notes; the leap is Grade 5's single exception to its 3rd limit.
   g4SightSing: { keys: ["C", "F", "G"], mode: "major", range: { above: 2, below: 2 }, bars: 1, beatsPerBar: 5, rhythmPalette: [[1, 1, 1, 1, 1]], maxLeap: 2, startsOn: "tonic", endsOn: "tonic" },
-  g5SightSing: { keys: ["C", "F", "G", "D", "Bb"], mode: "major", range: { above: 4, below: 3 }, bars: 1, beatsPerBar: 6, rhythmPalette: [[1, 1, 1, 1, 1, 1]], maxLeap: 1, startsOn: "tonic", endsOn: "tonic", leap: { from: -3, to: 0, chance: 0.5 } },
-  g6SightSing: {
-    keys: ["C", "G", "D", "A", "F", "Bb", "Eb"],
-    minorKeys: ["A", "E", "B", "F#", "D", "G", "C"],
+  g5SightSing: { keys: ["C", "F", "G", "D", "Bb"], mode: "major", range: { above: 4, below: 3 }, bars: 1, beatsPerBar: 6, rhythmPalette: [[1, 1, 1, 1, 1, 1]], maxLeap: 2, startsOn: "tonic", endsOn: "tonic", leap: { from: -3, to: 0, chance: 0.5 } },
+  g6SightSing: Object.assign({
+    keys: MAJOR_KEYS_3,
+    minorKeys: MINOR_KEYS_3,
     mode: "either",
     range: { above: 4, below: 3 },
-    bars: 1,
-    beatsPerBar: 7,
-    rhythmPalette: [[1, 1, 1, 1, 1, 1, 1]],
     maxLeap: 3,
-    startsOn: "free",
-    endsOn: "free",
-  },
+  }, SIGHT_SING_METRED),
   g7SightSing: SIGHT_SING_78,
   g8SightSing: SIGHT_SING_78,
   // Initial Grade echo: a single-bar tonic-mediant phrase, the simplest possible.
-  initEcho: { keys: ["C"], mode: "major", range: { above: 2, below: 0 }, bars: 1, beatsPerBar: 4, rhythmPalette: [[1, 1, 1, 1], [2, 1, 1]], maxLeap: 2, startsOn: ["tonic", "mediant"], endsOn: "free" },
+  initEcho: { keys: MAJOR_KEYS_3, mode: "major", range: { above: 2, below: 0 }, bars: 1, beatsPerBar: 4, rhythmPalette: [[1, 1, 1, 1], [2, 1, 1]], maxLeap: 2, startsOn: ["tonic", "mediant"], endsOn: "free" },
 };
 
 // --- Musical constants ---------------------------------------------------

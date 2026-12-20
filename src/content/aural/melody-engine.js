@@ -23,8 +23,12 @@
  *     range: { above: 2, below: 0 },    // scale degrees relative to the tonic
  *     bars: 2, beatsPerBar: 4,
  *     rhythmPalette: [[1,1,1,1], [2,1,1]], // per-bar duration patterns (beats)
- *     maxLeap: 2,                       // largest jump, in scale degrees
- *     startsOn: "tonic" | "mediant" | "dominant" | ["tonic","mediant"],
+ *     rhythms: [[1, 0.5, 0.5], [2]],    // optional: the rhythm bar by bar,
+ *                                        // in place of rhythmPalette
+ *     maxLeap: 2,                       // largest jump, in scale degrees;
+ *                                        // smaller leaps are likelier, and
+ *                                        // none is a tritone
+ *     startsOn: "tonic" | "mediant" | "dominant" | "free" | ["tonic","mediant"],
  *     endsOn: "tonic" | "free",
  *     leap: { from: -3, to: 0, chance: 0.5 }, // optional: the ONE exception to
  *                                        // maxLeap allowed - a jump straight
@@ -55,6 +59,12 @@ function degreeSemitone(deg, mode) {
 }
 
 function clamp(x, lo, hi) { return Math.max(lo, Math.min(hi, x)); }
+
+const LEAP_SIZES = [2, 3, 4, 5, 6, 7];
+
+function isTritone(a, b, mode) {
+  return Math.abs(degreeSemitone(b, mode) - degreeSemitone(a, mode)) % 12 === 6;
+}
 
 function startDegree(startsOn, rng, min, max) {
   const choice = Array.isArray(startsOn) ? rng.pick(startsOn) : (startsOn || "tonic");
@@ -105,7 +115,7 @@ function walkDegrees(rng, n, spec, mode) {
       move = -Math.sign(lastMove); // step back after a leap
     } else {
       const canLeap = maxLeap >= 2 && rng.bool(0.25);
-      const size = canLeap ? rng.int(2, maxLeap) : 1;
+      const size = canLeap ? rng.pickWeighted(LEAP_SIZES.slice(0, maxLeap - 1), (s) => 1 / (s - 1)) : 1;
       move = (rng.bool() ? 1 : -1) * size;
     }
     let next = clamp(prev + move, min, max);
@@ -121,14 +131,19 @@ function walkDegrees(rng, n, spec, mode) {
       if (next > bound) next = bound;
       else if (next < -bound) next = -bound;
     }
+    // A step toward the tonic never forms a tritone, and keeps the tonic
+    // reachable whenever the bound above did.
+    if (isTritone(prev, next, mode)) next = prev - Math.sign(prev);
     degs.push(next);
   }
   return degs;
 }
 
-// Pick a rhythm: one per-bar pattern per bar, concatenated. When no palette is
-// given, fall back to an isochronous bar of crotchets.
+// Pick a rhythm: the spec's own bar-by-bar rhythms, or one per-bar pattern per
+// bar, concatenated. When neither is given, fall back to an isochronous bar of
+// crotchets.
 function chooseRhythm(rng, spec) {
+  if (spec.rhythms) return spec.rhythms.flat();
   const bars = spec.bars || 1;
   const beatsPerBar = spec.beatsPerBar || 4;
   const palette = (spec.rhythmPalette && spec.rhythmPalette.length)
@@ -165,7 +180,7 @@ function generateMelody(rng, spec) {
   return {
     key: key, mode: mode, tonicMidi: tonicMidi,
     notes: notes, durations: durations, degrees: degrees,
-    bars: spec.bars || 1, beatsPerBar: spec.beatsPerBar || 4,
+    bars: spec.rhythms ? spec.rhythms.length : (spec.bars || 1), beatsPerBar: spec.beatsPerBar || 4,
   };
 }
 

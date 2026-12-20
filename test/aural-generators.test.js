@@ -1,6 +1,11 @@
 import { describe, it, expect } from "vitest";
+import auralData from "../src/content/aural/data.js";
+import phraseEngine from "../src/content/aural/phrase-engine.js";
+import auralHelpers from "../src/content/aural/helpers.js";
 
 const { auralGen, rng, music: M } = globalThis.MTT;
+const { MELODY_SPECS } = auralData;
+const { melodicFaults, METRES } = phraseEngine;
 
 // Pitch-class membership of a key's scale, for asserting generated notes stay
 // in key. Built from the spelled scale, independently of the generator's tables.
@@ -97,42 +102,9 @@ describe("aural melody generator - spec conformance", () => {
 
 describe("aural sight-sing melody generator - spec conformance", () => {
   const UPPER_GRADE_SPECS = {
-    "g6-sight": {
-      keys: ["C", "G", "D", "A", "F", "Bb", "Eb"],
-      minorKeys: ["A", "E", "B", "F#", "D", "G", "C"],
-      mode: "either",
-      range: { above: 4, below: 3 },
-      bars: 1,
-      beatsPerBar: 7,
-      rhythmPalette: [[1, 1, 1, 1, 1, 1, 1]],
-      maxLeap: 3,
-      startsOn: "free",
-      endsOn: "free",
-    },
-    "g7-sight": {
-      keys: ["C", "G", "D", "A", "E", "F", "Bb", "Eb", "Ab"],
-      minorKeys: ["A", "E", "B", "F#", "C#", "D", "G", "C", "F"],
-      mode: "either",
-      range: { above: 4, below: 3 },
-      bars: 1,
-      beatsPerBar: 6,
-      rhythmPalette: [[1, 1, 1, 1, 1, 1]],
-      maxLeap: 3,
-      startsOn: "free",
-      endsOn: "free",
-    },
-    "g8-sight": {
-      keys: ["C", "G", "D", "A", "E", "F", "Bb", "Eb", "Ab"],
-      minorKeys: ["A", "E", "B", "F#", "C#", "D", "G", "C", "F"],
-      mode: "either",
-      range: { above: 4, below: 3 },
-      bars: 1,
-      beatsPerBar: 6,
-      rhythmPalette: [[1, 1, 1, 1, 1, 1]],
-      maxLeap: 3,
-      startsOn: "free",
-      endsOn: "free",
-    },
+    "g6-sight": MELODY_SPECS.g6SightSing,
+    "g7-sight": MELODY_SPECS.g7SightSing,
+    "g8-sight": MELODY_SPECS.g8SightSing,
   };
   const SIGHT_ACCIDENTAL_LIMIT = { "g6-sight": 3, "g7-sight": 4, "g8-sight": 4 };
 
@@ -144,7 +116,7 @@ describe("aural sight-sing melody generator - spec conformance", () => {
       let sawNonTonicEnd = false;
       let sawLargerInterval = false;
       for (let i = 0; i < 500; i++) {
-        const m = auralGen.generateMelody(r, spec);
+        const m = auralHelpers.metredMelody(r, spec);
 
         const keyPool = m.mode === "minor" ? spec.minorKeys : spec.keys;
         expect(keyPool).toContain(m.key);
@@ -180,18 +152,7 @@ describe("aural companion-line (counterpoint) generator", () => {
   // harmonised by generateCompanion below; the counterpoint must hold for each.
   const COMPANION_SPECS = {
     "g3-echo": SPECS["g3-echo"],
-    "g78-sight": {
-      keys: ["C", "G", "D", "A", "E", "F", "Bb", "Eb", "Ab"],
-      minorKeys: ["A", "E", "B", "F#", "C#", "D", "G", "C", "F"],
-      mode: "either",
-      range: { above: 4, below: 3 },
-      bars: 1,
-      beatsPerBar: 6,
-      rhythmPalette: [[1, 1, 1, 1, 1, 1]],
-      maxLeap: 3,
-      startsOn: "free",
-      endsOn: "free",
-    },
+    "g78-sight": MELODY_SPECS.g7SightSing,
   };
 
   for (const [id, spec] of Object.entries(COMPANION_SPECS)) {
@@ -269,5 +230,60 @@ describe("aural spot-the-change generator", () => {
       expect(c.position).toBe(c.index < n / 2 ? "beginning" : "end");
     }
     expect([...lengths].sort()).toEqual([2, 3, 4]);
+  });
+});
+
+describe("per-grade melody specs", () => {
+  const SAMPLES = 400;
+  const sample = (id) => {
+    const spec = MELODY_SPECS[id];
+    const r = rng.create("grade-spec-" + id);
+    const make = spec.metres ? auralHelpers.metredMelody : auralGen.generateMelody;
+    return Array.from({ length: SAMPLES }, () => make(r, spec));
+  };
+  const leaps = (m) => m.degrees.slice(1).map((d, i) => d - m.degrees[i]);
+
+  it.each(Object.keys(MELODY_SPECS))("%s: no augmented or diminished melodic interval", (id) => {
+    sample(id).forEach((m) => expect(melodicFaults(m.notes, M.pitchClass(m.key), m.mode)).toEqual([]));
+  });
+
+  it("echo phrases from Initial Grade to Grade 2 are drawn from several major keys", () => {
+    ["initEcho", "g1Echo", "g2Echo"].forEach((id) => {
+      expect(new Set(sample(id).map((m) => m.key)).size, id).toBeGreaterThan(3);
+    });
+  });
+
+  it("Grade 3 echoes and memory melodies leap beyond a 3rd, weighted towards smaller leaps", () => {
+    ["g3Echo", "memory"].forEach((id) => {
+      const sizes = sample(id).flatMap(leaps).map(Math.abs);
+      const count = (n) => sizes.filter((s) => s === n).length;
+      expect(Math.max(...sizes), id).toBe(MELODY_SPECS[id].maxLeap);
+      expect(count(2), id).toBeGreaterThan(count(3));
+      expect(count(3), id).toBeGreaterThan(count(4));
+    });
+  });
+
+  it("memory melodies start on the tonic, mediant or dominant", () => {
+    const starts = new Set(sample("memory").map((m) => m.degrees[0]));
+    expect(starts).toEqual(new Set([0, 2, 4]));
+  });
+
+  it("Grade 5 sight-singing moves by steps and 3rds, plus the rising dominant-to-tonic 4th", () => {
+    const moves = sample("g5SightSing").flatMap((m) => m.degrees.slice(1).map((d, i) => [m.degrees[i], d]));
+    moves.forEach(([a, b]) => expect(Math.abs(b - a) <= 2 || (a === -3 && b === 0), `${a} -> ${b}`).toBe(true));
+    expect(moves.some(([a, b]) => Math.abs(b - a) === 2)).toBe(true);
+    expect(moves.some(([a, b]) => a === -3 && b === 0)).toBe(true);
+  });
+
+  it.each(["g6SightSing", "g7SightSing", "g8SightSing"])("%s: four bars of a simple metre with mixed note values", (id) => {
+    const spec = MELODY_SPECS[id];
+    const melodies = sample(id);
+    expect(new Set(melodies.map((m) => m.metre))).toEqual(new Set(spec.metres));
+    melodies.forEach((m) => {
+      const total = m.durations.reduce((s, d) => s + d, 0);
+      expect(total).toBeCloseTo(spec.bars * METRES[m.metre].beatsPerBar, 6);
+      expect(m.bars).toBe(spec.bars);
+    });
+    expect(melodies.filter((m) => new Set(m.durations).size > 1).length).toBe(SAMPLES);
   });
 });

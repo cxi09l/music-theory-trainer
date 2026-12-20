@@ -10,6 +10,7 @@ import notation from "../../notation.js";
 import audioEngine from "../../audio.js";
 import audioPiano from "../../audio-piano.js";
 import melodyEngine from "./melody-engine.js";
+import phraseEngine from "./phrase-engine.js";
 import auralData from "./data.js";
 
 const { BEAT_NAMES, MULTI_BEAT } = auralData;
@@ -35,6 +36,15 @@ function later(fn, ms) {
 }
 
 function auralGen() { return melodyEngine; }
+
+// A melody for a spec with `metres`: one metre is chosen and the rhythm drawn
+// bar by bar from the phrase engine's tune rhythms.
+function metredMelody(rng, spec) {
+  const metre = rng.pick(spec.metres);
+  const rhythms = phraseEngine.barRhythms(rng, metre, spec.bars);
+  const { beatsPerBar } = phraseEngine.METRES[metre];
+  return Object.assign(melodyEngine.generateMelody(rng, Object.assign({}, spec, { rhythms, beatsPerBar })), { metre });
+}
 
 // Notation helpers — render a treble-clef staff snippet inline in a prompt.
 function sequenceStaff(notes) {
@@ -63,12 +73,34 @@ function spellMelody(melody) {
   });
 }
 
+// Written value of a duration in crotchet beats.
+const NOTE_VALUE = { 0.5: { duration: "8" }, 1: { duration: "q" }, 1.5: { duration: "q", dots: 1 },
+  2: { duration: "h" }, 3: { duration: "h", dots: 1 }, 4: { duration: "w" } };
+
+// The rhythm of a metred melody written out: each note's value, a bar line
+// after each bar but the last, and quaver pairs beamed within their beat.
+function writtenRhythm(melody, notes) {
+  const barLen = melody.beatsPerBar;
+  const barlines = [];
+  const beams = [];
+  let at = 0;
+  const written = notes.map(function (note, i) {
+    const d = melody.durations[i];
+    if (d === 0.5 && Number.isInteger(at) && melody.durations[i + 1] === 0.5) beams.push([i, i + 1]);
+    at += d;
+    if (i < notes.length - 1 && at % barLen === 0) barlines.push(i);
+    return Object.assign({}, note, NOTE_VALUE[d]);
+  });
+  return { notes: written, timeSignature: melody.metre, barlines, beams, endBar: "final" };
+}
+
 function sightSingNotation(melody) {
-  return {
+  const notes = spellMelody(melody);
+  return Object.assign({
     clefs: ["treble", "bass"],
-    notes: spellMelody(melody),
+    notes: notes,
     keySignature: music.keySignature(melody.key, melody.mode),
-  };
+  }, melody.metre ? writtenRhythm(melody, notes) : null);
 }
 
 // The tonic chord of a melody's key in root position, as MIDI numbers, with
@@ -186,7 +218,7 @@ function playParts(lines, durations) {
   };
 }
 
-const api = { auralAudio: audio, later, auralGen, sequenceStaff, midiStaff, spellMelody,
+const api = { auralAudio: audio, later, auralGen, metredMelody, sequenceStaff, midiStaff, spellMelody,
   sightSingNotation, keyModeLabel, tonicChordOf, leadFor, auralChoices: choices, makeSequenceTargets, melodyUsesFlats,
   patternGlyphs, patternLabel, rhythmAccents,
   compoundRhythmAccents, echoRespondMs, buildClapMicTask, playParts };
