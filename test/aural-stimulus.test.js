@@ -1,5 +1,6 @@
 import { describe, it, expect } from "vitest";
 import excerpts from "../src/content/aural/excerpts.js";
+import featuresGen from "../src/content/aural/generators/features.js";
 
 const { content, rng } = globalThis.MTT;
 
@@ -76,8 +77,43 @@ describe("aural stimulus quality (issue #6) - character / structure / describe-f
       });
       sources.add(q.meta.stimulus.source);
     }
-    ["dynamics", "articulation", "tempo", "tonality", "character", "style", "texture"].forEach((f) => expect(seen).toContain(f));
+    ["dynamics", "articulation", "tempo", "tonality", "character", "style", "texture", "structure"].forEach((f) => expect(seen).toContain(f));
     expect(sources.size).toBe(2);
+  });
+
+  it("describe-features: centres every piece on the specification's examples, offered first", () => {
+    const { focus, minFocus } = featuresGen.OPEN_DESCRIBE[8];
+    const focusSeen = new Set();
+    for (const q of sample("g8-aural-features", 200)) {
+      const ids = q.describe.categories.map((c) => c.id);
+      const inFocus = ids.filter((id) => focus.includes(id));
+      expect(inFocus.length, ids.join(" ")).toBeGreaterThanOrEqual(minFocus);
+      expect(ids.slice(0, inFocus.length)).toEqual(inFocus);
+      inFocus.forEach((id) => focusSeen.add(id));
+    }
+    expect(focusSeen).toEqual(new Set(focus));
+  });
+
+  it("describe-features: builds generated pieces only from features one piece can carry together", () => {
+    featuresGen.OPEN_DESCRIBE[8].generated.forEach((set) => set.forEach((a, i) => set.slice(i + 1).forEach((b) =>
+      expect(featuresGen.clash(a, b), `${a} with ${b}`).toBe(false))));
+  });
+});
+
+describe("aural dynamics questions ask what each grade's specification names", () => {
+  const ANSWERS = { level: ["Loud (forte)", "Quiet (piano)"], manner: ["Sudden", "Gradual"],
+    direction: ["Getting louder (crescendo)", "Getting quieter (diminuendo)"] };
+  it.each([0, 1, 2, 3, 4, 5, 6, 7, 8])("Grade %i", (grade) => {
+    const asks = featuresGen.DYNAMICS_ASKS[grade];
+    const r = rng.create(`dynamics-${grade}`);
+    const offered = new Set();
+    for (let i = 0; i < 120; i++) featuresGen.dynamicsQuestion(grade)(r).choices.forEach((c) => offered.add(c));
+    expect(offered).toEqual(new Set(asks.flatMap((a) => ANSWERS[a])));
+  });
+
+  it("limits the Initial Grade to loud or quiet, and Grades 1-3 to loud or quiet or a sudden or gradual change", () => {
+    expect(featuresGen.DYNAMICS_ASKS[0]).toEqual(["level"]);
+    [1, 2, 3].forEach((g) => expect(featuresGen.DYNAMICS_ASKS[g]).toEqual(["level", "manner"]));
   });
 });
 

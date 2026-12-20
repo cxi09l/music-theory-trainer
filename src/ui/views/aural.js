@@ -11,7 +11,7 @@ function render(main, ctx, arg) {
       <div class="view aural-view">
         <header class="page-heading">
           <p class="eyebrow">Listening curriculum</p>
-          <h1 tabindex="-1">Aural Training</h1>
+          <h1 tabindex="-1">Aural</h1>
           <p>Practise the listening and singing tasks used in practical exams, separately from written theory.</p>
         </header>
       </div>`);
@@ -21,8 +21,8 @@ function render(main, ctx, arg) {
     view.appendChild(C.el(`<p class="muted">Aural exercises aren't available right now. Try reloading the page.</p>`));
     return;
   }
-  const sim = C.el(`<div class="card aural-test-entry"><h2 class="card-title">Aural test simulation</h2>`
-    + `<p>Training here takes one skill at a time. The simulation gives a grade's tests in order, with the exam's limits on hearings and attempts, and an estimated mark at the end.</p></div>`);
+  const sim = C.el(`<div class="card aural-test-entry"><h2 class="card-title">Aural tests</h2>`
+    + `<p>Practice here takes one skill at a time. Aural tests, under Exams, give a grade's tests in order, with the exam's limits on hearings and attempts, and an estimated mark at the end.</p></div>`);
   const saved = auralTestView.savedSitting(ctx);
   if (saved) sim.appendChild(auralTestView.resumePanel(ctx, saved, () => ctx.router.navigate("aural-test", { resume: true })));
   sim.appendChild(C.button("Sit the aural tests", () => ctx.router.navigate("aural-test")));

@@ -64,7 +64,7 @@ const METRE_OPTIONS_G7 = [
   { label: "Two time (2/4)", metre: "2/4" },
   { label: "Three time (3/4)", metre: "3/4" },
   { label: "Four time (4/4)", metre: "4/4" },
-  { label: "Compound time (6/8)", metre: "6/8" },
+  { label: "6/8 time", metre: "6/8" },
 ];
 function g7TimeSigQuestion(rng) {
   const { stage, stim, metre, bpm } = metreStimulus(rng, 7, METRE_OPTIONS_G7.map((o) => o.metre));

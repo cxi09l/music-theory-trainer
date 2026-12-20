@@ -1,6 +1,12 @@
 // Shared jsdom scaffolding for tests that boot the whole app.
+import fs from "node:fs";
+import path from "node:path";
 
 const { app, midiInput } = globalThis.MTT;
+
+const html = fs.readFileSync(path.join(__dirname, "..", "index.html"), "utf8");
+/** The real page's <body> markup (scripts set through innerHTML do not run). */
+export const pageBody = html.slice(html.indexOf("<body>") + "<body>".length, html.indexOf("</body>"));
 
 export function scaffold() {
   document.body.innerHTML = `
@@ -30,8 +36,9 @@ export async function connectedPiano() {
   return { midi, press };
 }
 
-export function bootApp({ seed, midi, sound, state, now } = {}) {
-  scaffold();
+export function bootApp({ seed, midi, sound, state, now, body } = {}) {
+  if (body) document.body.innerHTML = body;
+  else scaffold();
   localStorage.removeItem(globalThis.MTT.quizResume.KEY);
   localStorage.removeItem(globalThis.MTT.quizResume.MOCK_KEY);
   localStorage.removeItem(globalThis.MTT.quizResume.AURAL_TEST_KEY);

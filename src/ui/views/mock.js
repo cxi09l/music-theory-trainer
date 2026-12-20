@@ -10,11 +10,8 @@
  * when the time runs out. Nothing is marked until then; the result is stored
  * with store.recordMock and reviewed question by question.
  *
- * A staff answer, once submitted, is not reopened in the editor: the editor
- * cannot be seeded with all a built answer may hold, such as a written key
- * signature or inserted notes. Coming back shows the question as answered,
- * with a fresh staff on request; the saved answer stands until a new one is
- * submitted.
+ * A staff answer is kept from its first edit, as a tapped choice is, and
+ * opens again in the editor as it was left.
  *
  * The sitting is saved after every change under its own resume key, with the
  * answers, the flags and the screen, so a reload carries on where it was.
@@ -36,8 +33,11 @@ const isValidSitting = (s) => !!(s && Number.isFinite(s.seed) && Number.isIntege
   && Number.isInteger(s.total) && Number.isInteger(s.at) && s.at >= 0
   && Array.isArray(s.responses) && Array.isArray(s.flags));
 
+// A staff answer's `staff` is checked by the editor that takes it up.
 const restored = (r) => (r && Array.isArray(r.picks) && Number.isInteger(r.earned)
-  ? { picks: r.picks.map((x) => (typeof x === "string" ? x : null)), earned: r.earned } : null);
+  ? Object.assign({ picks: r.picks.map((x) => (typeof x === "string" ? x : null)), earned: r.earned },
+    r.staff && typeof r.staff === "object" ? { staff: r.staff } : {})
+  : null);
 
 const deadlineOf = (sitting) => (sitting.limitMin ? sitting.startedAt + sitting.limitMin * 60000 : null);
 
@@ -97,7 +97,7 @@ function render(main, ctx, arg) {
       <div class="view mock-view">
         <header class="page-heading">
           <p class="eyebrow">Exam practice</p>
-          <h1 tabindex="-1">Mock paper</h1>
+          <h1 tabindex="-1">Mock papers</h1>
           <p>One sitting of a grade's written theory, set out and marked the way the online exam is.</p>
         </header>
         <div class="mock-compare">
@@ -106,7 +106,7 @@ function render(main, ctx, arg) {
             <li>"I don't know" shows you how.</li>
             <li>Every answer shapes what comes up next.</li>
           </ul></div>
-          <div class="card mock-compare-mock"><h2 class="card-title">Mock paper</h2><ul>
+          <div class="card mock-compare-mock"><h2 class="card-title">Mock papers</h2><ul>
             <li>Nothing is marked until you hand the paper in.</li>
             <li>Move back and forth, change any answer, and flag questions to come back to.</li>
             <li>Timed to the exam's limit, unless you choose untimed.</li>
@@ -126,6 +126,7 @@ function render(main, ctx, arg) {
         <div id="mock-history"></div>
       </div>`);
 
+    view.prepend(C.button("← Exams", () => ctx.router.navigate("exams"), { className: "ghost back-link", ariaLabel: "Back to Exams" }));
     const gradeRow = view.querySelector(".mock-grades");
     const limitRow = view.querySelector(".mock-limits");
     const size = view.querySelector(".mock-paper-size");
@@ -239,18 +240,18 @@ function render(main, ctx, arg) {
       review(ctx.store.get().mocks[0] || rec, p, true);
     }
 
-    function go(next, opts) {
+    function go(next) {
       if (timeUp()) { handIn(true); return; }
       at = next;
       if (at < overviewAt) lastScreen = at;
       save();
-      paint(opts);
+      paint();
     }
 
-    function paint(opts) {
+    function paint() {
       leaveScreen();
       if (timeUp()) { handIn(true); return; }
-      const shown = at < overviewAt ? screen(screens[at], opts || {}) : overview();
+      const shown = at < overviewAt ? screen(screens[at]) : overview();
       leave = shown.cleanup;
       C.clear(main);
       main.appendChild(shown.view);
@@ -292,26 +293,19 @@ function render(main, ctx, arg) {
       return modes.numberKeys(buttons, select);
     }
 
-    function buildArea(box, s, item, fresh) {
-      const answered = !!responses[s.item];
-      if (answered && !fresh) {
-        const note = C.el(`<div class="why-box mock-staff-saved" role="note">`
-          + `<p>Your answer on the staff is saved. Starting again opens a fresh staff; the saved answer stands until you submit a new one.</p></div>`);
-        const row = C.el(`<div class="button-row"></div>`);
-        row.appendChild(C.button("Start this answer again", () => paint({ fresh: true }), { className: "ghost" }));
-        row.appendChild(C.button("Clear answer", () => { responses[s.item] = null; save(); paint(); }, { className: "ghost" }));
-        note.appendChild(row);
-        box.appendChild(note);
-        return null;
-      }
-      if (answered) box.appendChild(C.el(`<p class="muted mock-staff-saved">Your saved answer stands until you submit a new one.</p>`));
-      return modes.byId("build").render(box, item.q, C, ctx, (correct) => {
-        responses[s.item] = mock.respondStaff(correct);
-        go(at + 1);
-      }, null, { quiet: true });
+    function buildArea(box, s, item) {
+      const r = responses[s.item];
+      const stopBuild = modes.byId("build").render(box, item.q, C, ctx, (correct, _, staff) => {
+        responses[s.item] = mock.respondStaff(correct, staff);
+        save();
+      }, null, { quiet: true, restore: r && r.staff });
+      const row = C.el(`<div class="mock-actions"></div>`);
+      row.appendChild(C.button("Clear answer", () => { responses[s.item] = null; save(); paint(); }, { className: "ghost" }));
+      box.appendChild(row);
+      return stopBuild;
     }
 
-    function screen(s, opts) {
+    function screen(s) {
       const item = p.items[s.item];
       const q = item.q;
       const label = screenLabel(s, p.items.length);
@@ -340,7 +334,7 @@ function render(main, ctx, arg) {
         stopAnswer = choiceArea(group, s, part.choices);
         if (s.part > 0) focus = ask;
       } else if (q.buildTask) {
-        stopAnswer = buildArea(box, s, item, opts.fresh);
+        stopAnswer = buildArea(box, s, item);
       } else {
         stopAnswer = choiceArea(box, s, q.choices);
       }
@@ -533,6 +527,14 @@ function percent(rec) {
   return rec.marks ? Math.round(100 * rec.earned / rec.marks) : 0;
 }
 
+/** "Grade 4: 72%, Merit" for the newest finished paper, or null before the first. */
+function lastResult(ctx) {
+  const rec = ctx.store.get().mocks[0];
+  if (!rec) return null;
+  const band = mock.isBanded(rec) ? `, ${mock.bandOf(rec.grade, rec.earned).name}` : "";
+  return `Grade ${rec.grade}: ${percent(rec)}%${band}`;
+}
+
 /** A panel offering to carry on the saved sitting `saved`. */
 function resumePanel(ctx, saved, onResume) {
   const C = ctx.C;
@@ -553,6 +555,6 @@ function savedSitting(ctx) {
   return isValidSitting(saved) && saved.corpus === ctx.excerpts.version() ? saved : null;
 }
 
-const api = { render, resumePanel, savedSitting };
+const api = { render, resumePanel, savedSitting, lastResult };
 
 export default api;

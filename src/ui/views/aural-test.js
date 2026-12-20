@@ -1,7 +1,7 @@
 /* ui/views/aural-test.js - a grade's aural tests sat as a practical exam
  * gives them.
  *
- * The landing page sets the simulation apart from training, picks the grade,
+ * The landing page sets the tests apart from Aural practice, picks the grade,
  * lists that grade's tests and lists past results. A sitting shows the tests
  * from content/aural/exam.js one part at a time, in order and with no way
  * back, as an examiner gives them. Each part's music plays only as often as
@@ -90,21 +90,21 @@ function render(main, ctx, arg) {
       <div class="view aural-test-view">
         <header class="page-heading">
           <p class="eyebrow">Exam practice</p>
-          <h1 tabindex="-1">Aural test</h1>
+          <h1 tabindex="-1">Aural tests</h1>
           <p>A grade's aural tests in the order and form a practical exam gives them, marked at the end.</p>
         </header>
         <div class="mock-compare">
-          <div class="card"><h2 class="card-title">Training</h2><ul>
+          <div class="card"><h2 class="card-title">Aural practice</h2><ul>
             <li>One skill at a time, as often as you like.</li>
             <li>Replay the music and retry as much as you want.</li>
             <li>Each answer is marked and explained straight away, and shapes what comes up next.</li>
           </ul></div>
-          <div class="card mock-compare-mock"><h2 class="card-title">Simulation</h2><ul>
+          <div class="card mock-compare-mock"><h2 class="card-title">Aural tests</h2><ul>
             <li>Every test for the grade, in order, with no going back.</li>
             <li>The music plays only as often as the exam allows. A further hearing or attempt, where the exam allows one, is yours to ask for and is noted.</li>
             <li>Singing and clapping are taken once, without showing how they went.</li>
             <li>An estimated mark out of ${auralTest.TOTAL_MARKS} at the end, with the exam's result bands.</li>
-            <li>The result is kept on its own and never changes your training.</li>
+            <li>The result is kept on its own and never changes your Aural practice.</li>
           </ul></div>
         </div>
         <div id="aural-test-resume"></div>
@@ -118,6 +118,7 @@ function render(main, ctx, arg) {
         <div id="aural-test-history"></div>
       </div>`);
 
+    view.prepend(C.button("← Exams", () => ctx.router.navigate("exams"), { className: "ghost back-link", ariaLabel: "Back to Exams" }));
     const gradeRow = view.querySelector(".mock-grades");
     const rules = view.querySelector(".aural-test-rules");
     grades.forEach((g) => {
@@ -429,7 +430,7 @@ function render(main, ctx, arg) {
         <div class="finish-score"><b>${rec.mark}</b><span>/ ${auralTest.TOTAL_MARKS}</span></div>
         <h1 tabindex="-1" class="mock-review-title">${C.gradeLabel(rec.grade)} aural: ${band.name}</h1>
         ${bands}
-        <p class="muted mock-review-note">An estimate only: examiners mark the aural tests as a whole, and a further hearing or attempt may lower the mark. Each test counts equally here. This result is kept apart from your training.</p>
+        <p class="muted mock-review-note">An estimate only: examiners mark the aural tests as a whole, and a further hearing or attempt may lower the mark. Each test counts equally here. This result is kept apart from your Aural practice.</p>
       </div>`));
 
     const cats = C.el(`<div class="card"><h2 class="card-title">By kind of task</h2><div class="breakdown"></div></div>`);
@@ -445,7 +446,7 @@ function render(main, ctx, arg) {
 
     const row = C.el(`<div class="button-row"></div>`);
     row.appendChild(C.button("Aural tests", landing));
-    row.appendChild(C.button("Aural training", () => ctx.router.navigate("aural"), { className: "ghost" }));
+    row.appendChild(C.button("Aural practice", () => ctx.router.navigate("aural"), { className: "ghost" }));
     view.appendChild(row);
     show(view);
     if (justFinished) C.announce(`Tests finished. Estimated mark ${rec.mark} out of ${auralTest.TOTAL_MARKS}: ${band.name}.`, true);
@@ -488,12 +489,19 @@ function resumePanel(ctx, saved, onResume) {
   return panel;
 }
 
+/** "Grade 4: 14/18, Merit" for the newest finished sitting, or null before the first. */
+function lastResult(ctx) {
+  const C = ctx.C;
+  const rec = ctx.store.get().auralTests[0];
+  return rec ? `${C.gradeLabel(rec.grade)}: ${rec.mark}/${auralTest.TOTAL_MARKS}, ${rec.band}` : null;
+}
+
 /** The saved sitting, or null when there is none worth carrying on. */
 function savedSitting(ctx) {
   const saved = ctx.auralTestResume.load(ctx.resumeStore, ctx.now());
   return isValidSitting(saved, ctx.content.auralExam) && saved.corpus === ctx.excerpts.version() ? saved : null;
 }
 
-const api = { render, resumePanel, savedSitting };
+const api = { render, resumePanel, savedSitting, lastResult };
 
 export default api;
