@@ -204,8 +204,30 @@ python scripts/crosscheck_music21.py theory.json
 
 music21 is only a test-time oracle and never ships with the app.
 
+## Browser tests
+
+The Vitest suite runs in Node and jsdom, which have no Web Audio, microphone,
+layout or service worker. `e2e/` holds Playwright tests that run the served app
+in headless Chromium, so the real sampled piano, audio scheduling,
+microphone worklet, VexFlow layout and offline cache are exercised. CI runs them
+in their own job.
+
+```bash
+npx playwright install chromium   # once
+npm run test:e2e
+```
+
+Audio is real and only recorded: `window.__e2e.audio` reports how many sources
+were started and how many are still sounding or scheduled to. The microphone
+and Web MIDI are replaced at the API boundary (`e2e/boundary.js`), because CI
+has neither: `__e2e.mic.sing(hz)` and `__e2e.mic.silence()` drive the stream
+`getUserMedia` returns, `__e2e.mic.mode` makes it fail as a denied or missing
+microphone does, and `__e2e.midi.press(note)` plays the one MIDI input. GitHub
+calls are answered by `page.route`, never sent. No browser permission is
+granted; the only launch flag lets sound start before a click.
+
 ## Pull requests
 
-- `npm run check` must pass (CI runs the same).
+- `npm run check` and `npm run test:e2e` must pass (CI runs both).
 - Keep PRs focused and the change complete.
 - Match the surrounding code style; comments explain *why*, not *what*.

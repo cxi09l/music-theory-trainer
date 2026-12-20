@@ -53,7 +53,7 @@ export default [
     },
   },
   {
-    files: ["test/**/*.js", "scripts/**/*.mjs", "*.config.js"],
+    files: ["test/**/*.js", "e2e/**/*.js", "scripts/**/*.mjs", "*.config.js"],
     languageOptions: {
       ecmaVersion: 2022,
       sourceType: "module",
