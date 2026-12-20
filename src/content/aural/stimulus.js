@@ -151,7 +151,9 @@ function credit(stimulus) {
   const analysis = p.analysis ? excerpts.SOURCES.find((s) => p.analysis.startsWith(s.name)) : null;
   return `<p class="muted excerpt-credit">${ex.composer} (${ex.lifespan}): ${ex.work}. `
     + `<span class="excerpt-source">From the ${edition}`
-    + (analysis ? `; harmonic analysis from ${excerpts.link(analysis.url, analysis.name)} (${analysis.by}), ${analysis.licence}` : "")
+    + (analysis
+      ? `; harmonic analysis ${p.analyst ? `by ${p.analyst}, ` : ""}from ${excerpts.link(analysis.url, analysis.name)} (${analysis.by}), ${analysis.licence}`
+      : "")
     + `.</span></p>`;
 }
 

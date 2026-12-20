@@ -16,6 +16,23 @@
   the shares add up to the total: an unanswered question earns nothing, and
   a set of echoes left part-way keeps the credit for the phrases you sang.
 
+- Twentieth-century music in the style question comes from 46 excerpts of
+  Janáček's and Bartók's string quartets, Lili Boulanger's songs and
+  Ravel's quartet, instead of three overlapping extracts of the Ravel, so
+  it can't be recognised by memory. Excerpts also come from every
+  movement of each string quartet, not just the first.
+- Cadence questions on real music include Haydn's Op. 20 quartets,
+  analysed by Néstor Nápoles López, which adds interrupted cadences.
+
+
+- Exams and Progress are tabs of their own. Exams gathers Mock papers and
+  Aural tests with each one's latest result and any sitting left unfinished,
+  and both pages lead back to it. The settings menu now holds settings only,
+  with Your data at its foot; the level chip is gone, since Progress shows the
+  estimated level. An "auto" marker beside the grade shows while the grade
+  adjusts automatically, and opens that setting. Home replaces its links to
+  other tabs with prompts for a mock paper and the aural tests, showing the
+  latest results, and offers the placement check under the start button.
 - Aural melodies follow the practical specification more closely. Grade 6
   to 8 sight-singing is now a four-bar melody in 2/4, 3/4 or 4/4 with mixed
   note values, written with its time signature and bar lines, counted in
