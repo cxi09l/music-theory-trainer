@@ -126,8 +126,9 @@ const TOPICS = Object.freeze({
   cadence: { parts: ["cadence"], families: ["harmony.cadence.identify", "harmony.cadence.choose-chords"] },
   "clef-rewrite": {
     parts: ["same-sound", "octave"],
-    families: ["notation.rewrite.clef.g4", "notation.rewrite.clef.g5", "notation.clefs.octave-rewrite"],
+    families: ["notation.rewrite.same-pitch.g2", "notation.rewrite.clef.g4", "notation.rewrite.clef.g5", "notation.clefs.octave-rewrite"],
   },
+  barlines: { parts: [], families: ["rhythm.barlines.g3", "rhythm.upbeat.barlines.g3"] },
   instrument: {
     parts: ["instrument"],
     families: ["terminology.instruments.passage", "terminology.instruments.percussion", "terminology.instruments-voices"],

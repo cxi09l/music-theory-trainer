@@ -5,8 +5,8 @@
  * `marks.boundaries[i]` and `marks.signs[i]` say what is wrong at that event,
  * gap or key-signature sign, for the editor's setMarks().
  *
- * Rhythm checks ("barlines", "bar-total", "gap", "beams", "tuplets") live
- * in rhythm-model.js. The pitch checks here:
+ * Rhythm checks ("barlines", "bar-total", "gap", "whole-bar-rest", "beams",
+ * "tuplets") live in rhythm-model.js. The pitch checks here:
  *   "notes"      { target }        each event's note, in order, exactly
  *   "chord"      { target }        one chord: the target's notes from the
  *                                   bottom up, in any octave

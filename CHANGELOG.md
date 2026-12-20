@@ -6,6 +6,24 @@
   wide (phones, small tablets in portrait) the sections sit in the bottom tab
   bar, and on phones up to 460px wide the settings button shows its gear alone.
 
+- Three written-theory drills fill gaps in Grades 1 to 3. Grade 1 practises
+  the semibreve rest as a whole bar's silence in 2/4, 3/4 and 4/4, both
+  choosing it and writing it on the staff. Grade 2 rewrites a short melody at
+  the same pitch between treble and bass clefs, within two ledger lines.
+  Grade 3 works with melodies that open with an upbeat: adding the bar lines
+  after the given first one, and completing the shortened last bar.
+
+- Cadence questions on real music keep to the chords the exam uses: root
+  position at Grades 6 and 7, and the Grade 8 chord list at Grade 8.
+- The Grade 7 mock's cadence test can play a real cadence, then the two
+  chords that closed it.
+- The pulse test at Initial to Grade 3 is sometimes tapped along to real
+  music, as in the exam, held to a steady, tappable beat.
+- A real passage in a minor key that moves to the dominant major counts as
+  modulating to the dominant, as the exam allows.
+- A real-music answer is only asked about once it can be heard in at least
+  three different pieces, so it can't be answered by recognising one piece.
+
 - Every term in the written theory specification's term lists is now
   drilled at its grade, Grades 1 to 8. Grades 1 to 5 gain decrescendo,
   al fine, col, vivo, poco a poco, ma and non troppo as separate words, sf
