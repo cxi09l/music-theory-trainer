@@ -490,7 +490,7 @@ main { max-width: var(--maxw); margin: 0 auto; padding: clamp(18px, 3.5vw, 40px)
 /* Interactive staff editor (src/staff-editor.js). */
 .staff-editor { margin: 8px 0; }
 .staff-editor-help { font-size: .84rem; margin: 0 0 4px; }
-.staff-editor-stage { margin: 6px 0; cursor: crosshair; }
+.staff-editor-stage { margin: 6px 0 0; cursor: crosshair; }
 /* Each editable notehead (with its accidental) is a focusable group; its glyphs
    fill with currentColor, so colouring the group colours the note. */
 .staff .note-slot { cursor: pointer; color: var(--ink); outline: none; }
@@ -509,7 +509,7 @@ main { max-width: var(--maxw); margin: 0 auto; padding: clamp(18px, 3.5vw, 40px)
 .staff-editor.locked .staff-editor-controls, .staff-editor.locked .staff-editor-help { display: none; }
 .staff-editor-btn:disabled { opacity: .45; cursor: default; }
 
-.staff-editor-controls { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 6px; }
+.staff-editor-controls { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 2px; }
 .staff-editor-btn {
   min-width: 44px; min-height: 44px; padding: 7px 11px; border: 1px solid var(--line-strong);
   background: var(--paper); color: var(--ink); border-radius: var(--radius-sm);
@@ -520,7 +520,7 @@ main { max-width: var(--maxw); margin: 0 auto; padding: clamp(18px, 3.5vw, 40px)
 .staff-editor-btn:active { filter: brightness(1.05); }
 
 .build-panel { margin-top: 12px; }
-.build-actions { margin-top: 12px; display: flex; gap: 10px; flex-wrap: wrap; }
+.build-actions { margin-top: 8px; display: flex; gap: 10px; flex-wrap: wrap; }
 .grade-suggestion > p { margin: 4px 0 14px; }
 .grade-suggestion > p:only-child { margin: 0; }
 .grade-suggestion-actions { display: flex; gap: 10px; flex-wrap: wrap; }
