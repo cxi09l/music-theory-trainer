@@ -561,6 +561,30 @@ describe("staffEditor - key signatures", () => {
     expect(ed.getModel().signature).toEqual([note("C", -1, 5)]);
   });
 
+  it("moves the selected sign earlier or later with Shift+arrows and the buttons", () => {
+    const ed = sigEditor();
+    const btn = (label) => ed.el.querySelector(`.staff-editor-btn[aria-label="${label}"]`);
+    key(ed.el.querySelector(".staff"), "#");
+    key(signs(ed)[0], "b");
+    key(signs(ed)[1], "ArrowLeft", { shiftKey: true });
+    expect(ed.getModel().signature).toEqual([note("B", -1, 4), note("B", 1, 4)]);
+    expect(document.activeElement).toBe(signs(ed)[0]);
+    key(signs(ed)[0], "ArrowLeft", { shiftKey: true });
+    expect(ed.getModel().signature).toEqual([note("B", -1, 4), note("B", 1, 4)]);
+    btn("Move the sign later in the key signature").click();
+    expect(ed.getModel().signature).toEqual([note("B", 1, 4), note("B", -1, 4)]);
+    expect(signs(ed)[1].classList.contains("active")).toBe(true);
+  });
+
+  it("adds a new sign straight after the selected one", () => {
+    const ed = sigEditor();
+    key(ed.el.querySelector(".staff"), "#");
+    key(signs(ed)[0], "#");
+    key(signs(ed)[0], "b");
+    expect(ed.getModel().signature).toEqual([note("B", 1, 4), note("B", -1, 4), note("B", 1, 4)]);
+    expect(document.activeElement).toBe(signs(ed)[1]);
+  });
+
   it("stops at seven signs", () => {
     const ed = sigEditor();
     for (let i = 0; i < 9; i++) key(ed.el.querySelector(".staff"), "#");
