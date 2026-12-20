@@ -135,9 +135,9 @@ describe("aural test blueprint", () => {
     }));
   });
 
-  // A sitting at Grade 4 or 5 has a single features test, so the variety of
-  // real pieces it can play depends on how many scores give both features
-  // and a clap-back extract (scripts/excerpts TEST_PIECES).
+  // Each grade's features test needs real pieces that answer several features
+  // at once (scripts/excerpts: TEST_PIECES from Grade 4, which also need a
+  // clap-back extract from the same score, and RICH for Grade 8).
   it.each([[4, 12, 2], [5, 25, 3], [8, 30, 2]])("Grade %i's describing parts play at least %i different real pieces, from %i periods",
     (grade, minPieces, minPeriods) => {
       const files = new Set();

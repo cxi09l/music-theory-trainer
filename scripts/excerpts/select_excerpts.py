@@ -22,23 +22,27 @@ def fact_key(ex, use):
     return v
 
 
-def round_robin(groups, quota, take):
-    """Calls take(item) on items from `groups` (answer -> items, each list
-    already in preference order), one answer at a time in turn, until `quota`
-    items have been taken or none are left. take() returns whether it took
-    the item."""
+def file_of(ex):
+    return ex["provenance"]["file"]
+
+
+def round_robin(groups, quota, take, key):
+    """Offers items from `groups` (answer -> items) to take(), one answer at a
+    time in turn, until `quota` have been taken or none are left. Each queue
+    is re-sorted by `key` before it is drawn from, since take() changes the
+    counts the key reads. take() returns whether it took the item."""
     queues = {a: list(v) for a, v in groups.items()}
     taken = 0
     while taken < quota and any(queues.values()):
         for answer in sorted(queues):
             queue = queues[answer]
+            queue.sort(key=key)
             while queue:
                 if take(queue.pop(0)):
                     taken += 1
                     break
             if taken >= quota:
                 break
-    return taken
 
 
 class Selector:
@@ -48,21 +52,18 @@ class Selector:
         self.rich = rich
         self.candidates = []
 
-    def offer(self, ex):
-        self.candidates.append(ex)
-
     def choose_all(self, excerpts):
         self.candidates = sorted(excerpts, key=lambda ex: ex["id"])
         return self.chosen()
 
     def whole_pieces(self, picked):
-        """For each use in test_pieces, pieces that give both an excerpt
-        answering it and a partner and a clap-back extract: the pair is
-        taken, round-robin across the use's answers and then across
-        composers, one use per piece."""
+        """For each use in test_pieces, up to `quota` scores, each giving an
+        excerpt that answers the use and one of its partners, plus a
+        clap-back extract. Balanced across the use's answers and then across
+        composers; a score serves one use only."""
         by_file = defaultdict(list)
         for ex in self.candidates:
-            by_file[ex["provenance"]["file"]].append(ex)
+            by_file[file_of(ex)].append(ex)
         claps = {
             f: [
                 ex
@@ -75,9 +76,21 @@ class Selector:
         }
         used_files = set()
         per_composer = Counter()
+
+        def take(ex):
+            f = file_of(ex)
+            if f in used_files:
+                return False
+            clap = next((c for c in claps[f] if c is ex), claps[f][0])
+            used_files.add(f)
+            per_composer[ex["composer"]] += 1
+            picked[ex["id"]] = ex
+            picked[clap["id"]] = clap
+            return True
+
         for use, (quota, partners) in self.test_pieces.items():
             groups = defaultdict(list)
-            for f, items in sorted(by_file.items()):
+            for f, items in by_file.items():
                 if not claps[f]:
                     continue
                 for ex in items:
@@ -88,85 +101,70 @@ class Selector:
                         and any(rules.SURE[p](facts) for p in partners)
                     ):
                         groups[str(fact_key(ex, use))].append(ex)
-            for answer in groups:
-                groups[answer].sort(
-                    key=lambda ex: (per_composer[ex["composer"]], ex["id"])
-                )
-
-            def take(ex):
-                f = ex["provenance"]["file"]
-                if f in used_files:
-                    return False
-                own = [c for c in claps[f] if c["id"] == ex["id"]]
-                clap = own[0] if own else claps[f][0]
-                used_files.add(f)
-                per_composer[ex["composer"]] += 1
-                picked[ex["id"]] = ex
-                picked[clap["id"]] = clap
-                return True
-
-            round_robin(groups, quota, take)
+            round_robin(
+                groups,
+                quota,
+                take,
+                key=lambda ex: (per_composer[ex["composer"]], ex["id"]),
+            )
 
     def rich_excerpts(self, picked):
-        """Excerpts answering at least rules.RICH_FEATURES features surely,
-        one per piece, round-robin across composers."""
+        """Up to `rich` excerpts answering at least rules.RICH_FEATURES
+        features surely, one per score, round-robin across composers and the
+        richest first."""
+        width = {}
         groups = defaultdict(list)
-        for ex in sorted(
-            self.candidates, key=lambda ex: (-len(rules.sure_features(ex)), ex["id"])
-        ):
-            if len(rules.sure_features(ex)) >= rules.RICH_FEATURES:
+        for ex in self.candidates:
+            n = len(rules.sure_features(ex))
+            if n >= rules.RICH_FEATURES:
+                width[ex["id"]] = n
                 groups[ex["composer"]].append(ex)
         files = set()
 
         def take(ex):
-            if ex["provenance"]["file"] in files:
+            if file_of(ex) in files:
                 return False
-            files.add(ex["provenance"]["file"])
+            files.add(file_of(ex))
             picked[ex["id"]] = ex
             return True
 
-        round_robin(groups, self.rich, take)
+        round_robin(
+            groups, self.rich, take, key=lambda ex: (-width[ex["id"]], ex["id"])
+        )
+
+    def fill(self, use, quota, picked):
+        """Up to `quota` excerpts for `use`, round-robin across answers and
+        then across composers, at most rules.PER_PIECE from one piece."""
+        by_answer = defaultdict(list)
+        for ex in self.candidates:
+            if use in ex["facts"]:
+                by_answer[str(fact_key(ex, use))].append(ex)
+        per_piece = Counter()
+        per_composer = Counter()
+        seen_ids = set()
+
+        def take(ex):
+            if per_piece[file_of(ex)] >= rules.PER_PIECE or ex["id"] in seen_ids:
+                return False
+            seen_ids.add(ex["id"])
+            picked[ex["id"]] = ex
+            per_piece[file_of(ex)] += 1
+            per_composer[ex["composer"]] += 1
+            return True
+
+        round_robin(
+            by_answer,
+            quota,
+            take,
+            key=lambda ex: (per_composer[ex["composer"]], per_piece[file_of(ex)]),
+        )
 
     def chosen(self):
-        """Whole test pieces and rich excerpts first, then, for each use,
-        excerpts round-robin across answers and then across composers, at most
-        rules.PER_PIECE from one piece, until the quota is met. An excerpt
-        chosen for one use keeps its other facts."""
+        """Whole test pieces and rich excerpts first, then each use's quota.
+        An excerpt chosen for one use keeps its other facts."""
         picked = {}
         self.whole_pieces(picked)
         self.rich_excerpts(picked)
         for use, quota in self.quotas.items():
-            pool = [ex for ex in self.candidates if use in ex["facts"]]
-            by_answer = defaultdict(list)
-            for ex in pool:
-                by_answer[str(fact_key(ex, use))].append(ex)
-            per_piece = Counter()
-            per_composer = Counter()
-            taken = 0
-            queues = {a: list(v) for a, v in by_answer.items()}
-            seen_ids = set()
-            while taken < quota and any(queues.values()):
-                for answer in sorted(queues):
-                    queue = queues[answer]
-                    queue.sort(
-                        key=lambda ex: (
-                            per_composer[ex["composer"]],
-                            per_piece[ex["provenance"]["file"]],
-                        )
-                    )
-                    while queue:
-                        ex = queue.pop(0)
-                        if (
-                            per_piece[ex["provenance"]["file"]] >= rules.PER_PIECE
-                            or ex["id"] in seen_ids
-                        ):
-                            continue
-                        seen_ids.add(ex["id"])
-                        picked[ex["id"]] = ex
-                        per_piece[ex["provenance"]["file"]] += 1
-                        per_composer[ex["composer"]] += 1
-                        taken += 1
-                        break
-                    if taken >= quota:
-                        break
+            self.fill(use, quota, picked)
         return sorted(picked.values(), key=lambda ex: ex["id"])

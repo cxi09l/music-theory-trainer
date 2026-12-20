@@ -934,8 +934,14 @@ def has_character_heading(path):
     with zipfile.ZipFile(path) as z:
         for name in z.namelist():
             if name.endswith(".xml") and not name.startswith("META-INF"):
-                xml = z.read(name).decode("utf-8", "ignore")
-                words = " ".join(re.findall(r"<words[^>]*>([^<]*)</words>", xml))
+                xml = z.read(name)
+                if b"<words" not in xml:
+                    continue
+                words = " ".join(
+                    re.findall(
+                        r"<words[^>]*>([^<]*)</words>", xml.decode("utf-8", "ignore")
+                    )
+                )
                 if rules.character_fact(words):
                     return True
     return False
@@ -945,9 +951,9 @@ def scan_whole(job):
     """Pieces worth scanning beyond the per-composer sample: those from a
     period the corpora hold little of, and those with a character heading."""
     period = job[1].get("period")
-    return (
-        period and period["name"] in rules.SCAN_ALL_PERIODS
-    ) or has_character_heading(job[0])
+    if period and period["name"] in rules.SCAN_ALL_PERIODS:
+        return True
+    return has_character_heading(job[0])
 
 
 def sample_by_composer(jobs, per_composer, keep):
@@ -958,8 +964,9 @@ def sample_by_composer(jobs, per_composer, keep):
         by[job[1]["composer"]].append(job)
     out = []
     for composer, items in sorted(by.items()):
-        kept = [j for j in items if keep(j)]
-        rest = [j for j in items if not keep(j)]
+        kept, rest = [], []
+        for j in items:
+            (kept if keep(j) else rest).append(j)
         step = max(1, len(rest) // per_composer) if rest else 1
         out += kept + rest[::step][:per_composer]
     return out
@@ -968,14 +975,23 @@ def sample_by_composer(jobs, per_composer, keep):
 def build(corpora, limit, analysed_only=False, workers=1, candidates=None):
     from select_excerpts import Selector
 
-    if candidates and os.path.exists(candidates):
-        with open(candidates, encoding="utf-8") as f:
-            plain, analysed = json.load(f)
+    scope = {"limit": limit, "analysedOnly": analysed_only}
+    cached = None
+    if candidates:
+        try:
+            with open(candidates, encoding="utf-8") as f:
+                cached = json.load(f)
+        except FileNotFoundError:
+            pass
+    if cached and cached["scope"] != scope:
+        sys.exit(f"{candidates} was scanned with {cached['scope']}, not {scope}")
+    if cached:
+        plain, analysed = cached["plain"], cached["analysed"]
     else:
         plain, analysed = scan_all(corpora, limit, analysed_only, workers)
         if candidates:
             with open(candidates, "w", encoding="utf-8") as f:
-                json.dump([plain, analysed], f)
+                json.dump({"scope": scope, "plain": plain, "analysed": analysed}, f)
     unique = lambda items: list({ex["id"]: ex for ex in items}.values())
     return Selector(rules.QUOTAS, rules.TEST_PIECES, rules.RICH).choose_all(
         unique(plain)

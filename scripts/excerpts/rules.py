@@ -287,7 +287,7 @@ def relation(k1, m1, k2, m2):
 CLAP_VALUES = {0.5, 1.0, 1.5, 2.0}
 
 
-def rhythm_variants(bar):
+def _rhythm_variants(bar):
     """The one-step changes to a bar's rhythm that make the wrong answers of a
     clap-back question (rhythm.js rhythmVariants)."""
     out = []
@@ -307,7 +307,7 @@ def clappable(clap):
     at least two wrong answers to offer (rhythm.js clappable)."""
     bars = clap["bars"]
     return all(d in CLAP_VALUES for bar in bars for d in bar) and (
-        sum(len(rhythm_variants(list(bar))) for bar in bars) >= 2
+        sum(len(_rhythm_variants(list(bar))) for bar in bars) >= 2
     )
 
 
@@ -356,8 +356,8 @@ ANALYSED_QUOTAS = {"cadence": 120, "modulation": 50, "tonality": 60}
 # asks about two features of one piece and then has the candidate clap back
 # an extract of it (exam.js featurePiece). Each entry takes up to `quota`
 # pieces with an excerpt in simple time that answers the feature and one of
-# its `partners`, and a clap-back extract from the same score. The partners
-# are the features each grade pairs with it.
+# the `partners` a grade pairs with it, and a clap-back extract from the same
+# score.
 TEST_METRES = {"2/4", "3/4", "4/4"}
 TEST_PIECES = {
     "character": (30, ["dynamics", "articulation", "tempoChange"]),
@@ -373,6 +373,7 @@ SCAN_ALL_PERIODS = {"Classical", "Twentieth century"}
 # test that asks the candidate to describe a piece's features.
 RICH = 40
 RICH_FEATURES = 4
+
 PER_PIECE = 2
 SONGS_PER_COMPOSER = 3
 QUARTETS_PER_COMPOSER = 2
