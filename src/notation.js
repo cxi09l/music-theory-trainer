@@ -546,7 +546,7 @@ function buildStave(VF, spec) {
   (spec.tuplets || []).forEach(([a, b, occupied]) => {
     extras.push(new VF.Tuplet(notes[0].slice(a, b + 1), occupied ? { notesOccupied: occupied } : undefined));
   });
-  (spec.beams || []).forEach(([a, b]) => extras.push(new VF.Beam(notes[0].slice(a, b + 1))));
+  (spec.beams || []).forEach(([a, b]) => extras.push(new VF.Beam(notes[0].slice(a, b + 1), columns.length === 1)));
   columns.forEach((cols, v) => cols.forEach((col, c) => {
     if (!col[0].tieToNext || !notes[v][c + 1]) return;
     const count = Math.min(col.length, columns[v][c + 1].length);

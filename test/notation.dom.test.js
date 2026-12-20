@@ -145,6 +145,20 @@ describe("notation - drawing", () => {
     expect(count(".vf-stavenote")).toBe(4);
   });
 
+  it("points every stem of a beamed group the same way when the group straddles the middle line", () => {
+    const semi = (letter, octave) => timed(letter, 0, octave, { duration: "16" });
+    const { host } = draw({
+      clef: "treble", timeSignature: "2/4", beams: [[0, 3]],
+      notes: [semi("C", 5), semi("B", 4), semi("A", 4), semi("G", 4)],
+    });
+    const ways = [...host.querySelectorAll(".vf-stem path")].map((p) => {
+      const [, y1, y2] = /M[\d.]+ ([\d.]+)L[\d.]+ ([\d.]+)/.exec(p.getAttribute("d")).map(Number);
+      return Math.sign(y2 - y1);
+    });
+    expect(ways).toHaveLength(4);
+    expect(new Set(ways).size).toBe(1);
+  });
+
   it("draws ties, tuplets and bar lines", () => {
     const { count } = draw({
       clef: "treble", timeSignature: "2/4", tuplets: [[0, 2]], beams: [[0, 2]], barlines: [3],
