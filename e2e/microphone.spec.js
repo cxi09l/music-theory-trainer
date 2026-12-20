@@ -18,7 +18,7 @@ test.describe("microphone failures", () => {
     await page.getByRole("button", { name: "Start the tests" }).click();
     await expect(page.locator("#main .aural-test-mic")).toContainText("No microphone was found");
     await page.getByRole("button", { name: "Start without the microphone" }).click();
-    await expect(page.getByRole("heading", { name: "Sing the melody back" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Sing or play the melody back" })).toBeVisible();
     await expect(page.getByRole("button", { name: /Hear & respond/ })).toHaveCount(0);
     expect((await audioState(page)).starts).toBe(0);
     expect((await mic(page)).liveTracks).toBe(0);

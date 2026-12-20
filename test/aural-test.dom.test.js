@@ -113,7 +113,7 @@ describe("DOM - aural test simulation", () => {
     });
     boot(withGrade(5));
     inst.router.navigate("aural-test");
-    expect(main().textContent).toMatch(/Sing the melody back \(played twice, played again for a second attempt if needed\)/);
+    expect(main().textContent).toMatch(/Sing or play the melody back \(played twice, played again for a second attempt if needed\)/);
     boot(withGrade(1));
     start();
     toTask(/^Answer questions on two features$/);
@@ -130,7 +130,7 @@ describe("DOM - aural test simulation", () => {
     expect(heading()).toBe("Aural test");
     expect(main().textContent).toMatch(/No microphone was found/);
     button(/^Start without the microphone$/).click();
-    expect(heading()).toBe("Sing the melody back");
+    expect(heading()).toBe("Sing or play the melody back");
     expect(saved().mic).toBe(false);
     expect(buttonByText(/Hear & respond/)).toBeUndefined();
     expect(main().querySelector(".aural-test-self").open).toBe(true);
@@ -145,11 +145,11 @@ describe("DOM - aural test simulation", () => {
     inst.router.navigate("aural-test");
     button(/^Start the tests$/).click();
     await settle();
-    expect(heading()).toBe("Sing the melody back");
+    expect(heading()).toBe("Sing or play the melody back");
     expect(saved().mic).toBe(true);
     expect(playBtn()).toBeUndefined();
     expect(main().querySelectorAll(".mic-start-btn")).toHaveLength(1);
-    expect(main().textContent).toMatch(/The music plays when you start your answer, then the microphone listens/);
+    expect(main().textContent).toMatch(/The music plays when you start your answer, then your answer is taken/);
 
     audioInput.probe.mockImplementation(async () => new DOMException("No", "NotAllowedError"));
     button(/Hear & respond/).click();
@@ -313,7 +313,7 @@ describe("DOM - aural test simulation", () => {
   it("offers a second attempt at a sung answer, once", () => {
     boot(Object.assign({}, START, { settings: Object.assign({}, START.settings, { grade: 4 }) }));
     start();
-    expect(heading()).toBe("Sing the melody back");
+    expect(heading()).toBe("Sing or play the melody back");
     main().querySelector(".aural-test-self .choice").click();
     expect(main().textContent).toMatch(/Answer recorded/);
     button(/^Ask for a second attempt$/).click();

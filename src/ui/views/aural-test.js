@@ -172,8 +172,8 @@ function render(main, ctx, arg) {
     const micNote = view.querySelector(".aural-test-mic");
     const startRow = view.querySelector(".start-action");
     micNote.textContent = audioInput.isAvailable()
-      ? "Singing and clapping use the microphone, which is checked before the tests start. Without it, you report how each went yourself."
-      : "This browser gives no access to a microphone, so you report how your singing and clapping went yourself.";
+      ? "Singing and clapping use the microphone, which is checked before the tests start. From Grade 4, test A can be played back on the piano instead of sung. Otherwise, without a microphone, you report how each went yourself."
+      : "This browser gives no access to a microphone. From Grade 4, test A can be played back on the piano instead of sung; otherwise you report how your singing and clapping went yourself.";
     const begin = (mic) => { slot.clear(ctx.resumeStore); start(grade, ctx.seed, mic); };
     const startBtn = C.button("Start the tests", async () => {
       if (!audioInput.isAvailable()) { begin(false); return; }
@@ -343,7 +343,7 @@ function render(main, ctx, arg) {
       }, { className: "ghost" }) : null;
       function paintHearings() {
         const n = left();
-        if (answerPlays) hearingsEl.textContent = n ? "The music plays when you start your answer, then the microphone listens." : "No playings left.";
+        if (answerPlays) hearingsEl.textContent = n ? "The music plays when you start your answer, then your answer is taken." : "No playings left.";
         else hearingsEl.textContent = n ? `${n} ${n === 1 ? "playing" : "playings"} left.` : "No playings left.";
         playBtn.disabled = n < each;
         if (againBtn) againBtn.hidden = used.again || n > 0;

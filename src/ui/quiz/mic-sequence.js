@@ -2,7 +2,9 @@
  *
  * Answers a q.micTask question (type "sequence", and any micTask type no other
  * mode claims) by singing a phrase into the microphone, scored by pitch
- * detection. A connected or on-screen piano offers an unscored practice take.
+ * detection. A connected or on-screen piano offers an unscored practice take,
+ * or, where micTask.mayPlay says the exam lets the phrase be played back, a
+ * piano take scored the same way as a sung one.
  *
  * Registers answer mode "sequence" in ui/quiz/answer-modes.js; ui/views/quiz.js
  * imports this file so the registration runs.
@@ -61,11 +63,13 @@ const PARTIAL_SCORE_MIN = 0.3;
 // task.targets = [{midi, name, staffHtml}, ...]
 //
 // opts.quiet (exam conditions) records the first take without showing it,
-// and leaves out the piano practice step. opts.noMic does without the
-// microphone; opts.onMicError takes a microphone failure (takes.micFirst).
+// and leaves out the piano practice step (but not a piano answer).
+// opts.noMic does without the microphone; opts.onMicError takes a
+// microphone failure (takes.micFirst).
 function renderMicSequence(view, q, C, ctx, onResult, lockPlayback, opts) {
   const quiet = !!(opts && opts.quiet);
   const task = q.micTask;
+  const mayPlay = !!task.mayPlay;
   const targets = task.targets;
   const N = targets.length;
   const hasAutoPlay = !!(task.autoPlayAndRespondMs && q.audio);
@@ -81,6 +85,7 @@ function renderMicSequence(view, q, C, ctx, onResult, lockPlayback, opts) {
   let hasSang = false;
   let silenceCount = 0;
   let readings = [];
+  let startBtn = null;
 
   const panel = C.el(`<div class="mic-panel mic-sequence-panel"></div>`);
   const meter = C.pitchMeter("–", { levelOnly: true });
@@ -134,7 +139,8 @@ function renderMicSequence(view, q, C, ctx, onResult, lockPlayback, opts) {
     startBtn.classList.remove("mic-singing");
     startBtn.textContent = "🎤 Done";
     statusEl.textContent = "";
-    showResult(SG.segment(readings, N, { hopMs: POLL_MS, minClarity: MIN_CLARITY }));
+    const seg = SG.segment(readings, N, { hopMs: POLL_MS, minClarity: MIN_CLARITY });
+    showResult(seg.notes, seg.notes ? null : NO_TAKE_TEXT[seg.reason], false);
   }
 
   function noteLabel(midi) {
@@ -173,21 +179,33 @@ function renderMicSequence(view, q, C, ctx, onResult, lockPlayback, opts) {
     return html + `</div>`;
   }
 
-  // Playing the phrase on the piano is a practice step only: aural exams ask
-  // for it to be sung, so a piano take is shown but never scored.
+  // Where the exam lets the phrase be played back, a piano take answers the
+  // question; otherwise playing it is a practice step only, shown but never
+  // scored.
   const piano = pianoInput(ctx, C, keyboardRange(targets.map(function (t) { return t.midi; })));
   let cancelPiano = null;
-  function pianoPracticeEl() {
+  // Where the exam lets the phrase be played back, the examiner names the key
+  // and the first note.
+  const PIANO_TEXT = mayPlay ? {
+    note: `You may play it back on the piano instead of singing, as the exam allows.${task.key ? ` It is in ${task.key} and starts on ${targets[0].pitchName}.` : ""}`,
+    hear: "🎹 Hear & play it back",
+    noMic: "Microphone not available, so play it on the piano or report how it went below.",
+  } : {
+    note: "Practice step: find the phrase on the piano, then sing it. Only singing is scored, as in the exam.",
+    hear: "🎹 Hear & find it on the piano",
+    noMic: "Microphone not available — use self-report below.",
+  };
+  function pianoEl() {
     const box = C.el(`<div class="piano-practice"></div>`);
-    box.appendChild(C.el(`<p class="muted piano-practice-note">Practice step: find the phrase on the piano, then sing it. Only singing is scored, as in the exam.</p>`));
+    box.appendChild(C.el(`<p class="muted piano-practice-note">${PIANO_TEXT.note}</p>`));
     const status = C.el(`<p class="mic-status" aria-live="polite" aria-atomic="true"></p>`);
-    const result = C.el(`<div class="mic-seq-result piano-practice-result"></div>`);
-    result.hidden = true;
-    const label = hasAutoPlay ? "🎹 Hear & find it on the piano" : "🎹 Play it on the piano";
+    const result = mayPlay ? null : C.el(`<div class="mic-seq-result piano-practice-result" hidden></div>`);
+    const label = hasAutoPlay ? PIANO_TEXT.hear : "🎹 Play it on the piano";
     const btn = take.pianoButton = C.button(label, async function () {
       if (cancelPiano) cancelPiano();
       btn.disabled = true;
-      result.hidden = true;
+      if (result) result.hidden = true;
+      else clearResult();
       let leadMs = 0;
       if (hasAutoPlay) {
         if (!(await soundReady(ctx, status))) { btn.disabled = false; return; }
@@ -205,11 +223,11 @@ function renderMicSequence(view, q, C, ctx, onResult, lockPlayback, opts) {
           btn.disabled = false;
           status.textContent = "";
           const played = take.notes.length ? take.notes : null;
-          const g = SG.grade(played, {
-            midis: targets.map(function (t) { return t.midi; }),
-            durations: task.durations,
-            tolerance: 0,
-          }, { passFraction: PASS_FRACTION });
+          if (mayPlay) {
+            showResult(played, played ? null : "No notes played.", true);
+            return;
+          }
+          const g = gradeTake(played);
           let html = compareHTML("You played", played, g, "No notes played.");
           if (played) html += `<p class="seq-feedback">${g.feedback}</p>`;
           html += `<p class="muted" style="font-size:.8em;margin:.3em 0 0">Practice only. Now sing it to score the question.</p>`;
@@ -221,26 +239,35 @@ function renderMicSequence(view, q, C, ctx, onResult, lockPlayback, opts) {
     box.appendChild(btn);
     box.appendChild(piano.host);
     box.appendChild(status);
-    box.appendChild(result);
+    if (result) box.appendChild(result);
     return box;
   }
-  if (!quiet) panel.appendChild(pianoPracticeEl());
+  if (mayPlay || !quiet) panel.appendChild(pianoEl());
 
   function teardown() {
     take.teardown();
     if (cancelPiano) cancelPiano();
   }
 
-  function showResult(seg) {
-    const detected = seg.notes;
-    const g = SG.grade(detected, {
+  function gradeTake(notes) {
+    return SG.grade(notes, {
       midis: targets.map(function (t) { return t.midi; }),
       durations: task.durations,
       tolerance: tolerance,
     }, { passFraction: PASS_FRACTION });
+  }
 
-    const noTakeText = detected ? null : NO_TAKE_TEXT[seg.reason];
-    let html = compareHTML("You sang", detected, g, noTakeText);
+  // A take not yet scored leaves its result and buttons behind; a new take
+  // clears them.
+  function clearResult() {
+    resultEl.hidden = true;
+    const row = panel.querySelector(".seq-btn-row");
+    if (row) row.remove();
+  }
+
+  function showResult(detected, noTakeText, played) {
+    const g = gradeTake(detected);
+    let html = compareHTML(played ? "You played" : "You sang", detected, g, noTakeText);
 
     // Plain-text score summary, reused both in the panel and (on a wrong
     // result) in the question's reveal feedback.
@@ -255,9 +282,9 @@ function renderMicSequence(view, q, C, ctx, onResult, lockPlayback, opts) {
       else if (g.combined > PARTIAL_SCORE_MIN) cls = "part";
       html += `<p class="seq-score ${cls}">${summaryParts.join(" · ")}</p>`;
       html += `<p class="seq-feedback">${g.feedback}</p>`;
-      const tolText = `within ${Math.round(tolerance * 100)} cents`;
+      const tolText = played ? "" : ` within ${Math.round(tolerance * 100)} cents,`;
       const rhythmText = g.rhythm ? "; rhythm judged relative to your own tempo" : "";
-      html += `<p class="muted" style="font-size:.8em;margin:.3em 0 0">Pitch graded ${tolText}, in any octave${rhythmText}.</p>`;
+      html += `<p class="muted" style="font-size:.8em;margin:.3em 0 0">Pitch graded${tolText} in any octave${rhythmText}.</p>`;
     }
 
     // Graded credit: near-success earns the same "correct" the mastery model
@@ -267,7 +294,8 @@ function renderMicSequence(view, q, C, ctx, onResult, lockPlayback, opts) {
     let scoreDetail = null;
     if (!pass) scoreDetail = detected ? summaryParts.join(", ") + ". " + g.feedback : noTakeText;
     if (quiet) {
-      take.stop();
+      teardown();
+      if (take.pianoButton) take.pianoButton.disabled = true;
       recordQuietly(resultEl, startBtn, () => onResult(verdict(q, pass), scoreDetail || summaryParts.join(", "), g.quality));
       return;
     }
@@ -275,7 +303,7 @@ function renderMicSequence(view, q, C, ctx, onResult, lockPlayback, opts) {
     resultEl.hidden = false;
     const actRow = retryRow();
     actRow.appendChild(C.button("Score it", function () {
-      take.stop();
+      teardown();
       // Report the actual match result, not an automatic "correct" — the reveal
       // step compares this against q.answer to grade the question. On a wrong
       // result also pass the component scores so the reveal can explain
@@ -295,6 +323,7 @@ function renderMicSequence(view, q, C, ctx, onResult, lockPlayback, opts) {
       take.finished = false;
       silenceCount = 0;
       listening = false;
+      if (!startBtn) return;
       startBtn.disabled = false;
       lockClefChoice(false);
       startBtn.textContent = hasAutoPlay ? "▶ Hear & respond" : "🎤 Sing again";
@@ -314,12 +343,13 @@ function renderMicSequence(view, q, C, ctx, onResult, lockPlayback, opts) {
   }
 
   if (micOff(opts)) {
-    panel.appendChild(C.el(`<p class="muted" style="font-size:.9em">Microphone not available — use self-report below.</p>`));
+    panel.appendChild(C.el(`<p class="muted" style="font-size:.9em">${PIANO_TEXT.noMic}</p>`));
+    panel.appendChild(resultEl);
     view.appendChild(panel);
     return teardown;
   }
 
-  const startBtn = document.createElement("button");
+  startBtn = document.createElement("button");
   startBtn.className = "btn mic-start-btn";
   startBtn.type = "button";
   startBtn.textContent = hasAutoPlay ? "▶ Hear & respond" : "🎤 Start singing";
@@ -376,6 +406,7 @@ function renderMicSequence(view, q, C, ctx, onResult, lockPlayback, opts) {
 
   startBtn.addEventListener("click", async function () {
     startBtn.disabled = true;
+    clearResult();
     lockClefChoice(true);
     take.lock(true);
     if (cancelPiano) { cancelPiano(); cancelPiano = null; }
