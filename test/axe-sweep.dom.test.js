@@ -53,7 +53,7 @@ const writtenTopics = content.grades.flatMap((g) => g.topics);
 const auralTopics = content.auralGrades.flatMap((g) => g.topics);
 
 const routes = [
-  ...["home", "learn", "aural", "explore", "play", "progress", "placement", "reference", "data"].map((name) => [name]),
+  ...["home", "learn", "aural", "exams", "explore", "play", "progress", "placement", "reference", "data"].map((name) => [name]),
   ...writtenTopics.map((t) => ["learn", t.id]),
   ...auralTopics.map((t) => ["aural", t.id]),
   ...content.explainers.map((e) => ["explore", e.id]),

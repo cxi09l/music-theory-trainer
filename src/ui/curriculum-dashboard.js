@@ -176,6 +176,7 @@ function render(root, options) {
           <span><b>Lesson</b> explanation</span>
           <span><b>Practice</b> immediate feedback</span>
           <span><b>Lab</b> hands-on experiment</span>
+          <span><b>Exams</b> mock papers and aural tests under exam conditions, in the Exams tab</span>
         </div>
       </div>`);
   root.appendChild(dashboard);
