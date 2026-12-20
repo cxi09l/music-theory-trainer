@@ -11,13 +11,12 @@
  */
 import M from "../../music.js";
 import RM from "../../rhythm-model.js";
-import audio from "../../audio.js";
 import curriculum from "../../core/curriculum-manifest.js";
 import buildTasks from "../build-tasks.js";
 import helpers from "../helpers.js";
 
 const { pick, staffBlock } = helpers;
-const { rhythmBuildQ, pickInScope } = buildTasks;
+const { rhythmBuildQ, pickInScope, rhythmAudio } = buildTasks;
 const SCOPE = curriculum.WRITTEN_SCOPE;
 
 // A pattern is a list of [duration, dots?, rest?]. BEAT_PATTERNS fill one
@@ -144,13 +143,6 @@ function staffOf(sig, flat, extra) {
     notes: flat.events.map((e) => Object.assign({}, e.note, { duration: e.duration, dots: e.dots, rest: e.rest })),
     barlines: flat.barlines, beams: flat.beams,
   }, extra || {});
-}
-
-function rhythmAudio(flat, tuplets) {
-  const spans = RM.spans({ events: flat.events, tuplets: tuplets || [] });
-  const notes = flat.events.map((e) => (e.rest ? null : e.note));
-  const beats = spans.map(([a, b]) => (b - a) / RM.TICKS_PER_CROTCHET);
-  return () => audio.sequenceRhythm(notes, beats);
 }
 
 // --- Add the bar lines ----------------------------------------------------
@@ -402,7 +394,7 @@ function tupletBuildQuestion(rng, kindName) {
     answerText: `${target.length} ${kind.name}${target.length === 1 ? "" : "s"}`,
     explanation: `A ${unit} beat normally holds ${kind.occupied} ${RM.VALUE_NAME[kind.value]}s. A ${kind.name} fits ${what}, so a beat of ${kind.notes} needs its number.`
       + staffBlock(staffOf(sig, flat, { tuplets: target })),
-    audio: rhythmAudio(flat, target),
+    audio: rhythmAudio(flat, { tuplets: target }),
   });
 }
 

@@ -6,6 +6,7 @@
  * trick mic tasks use); the real grading is q.buildTask.target + spelling.
  */
 import M from "../music.js";
+import RM from "../rhythm-model.js";
 import audio from "../audio.js";
 import curriculum from "../core/curriculum-manifest.js";
 import helpers from "./helpers.js";
@@ -36,6 +37,24 @@ function seedNote(target, steps, range) {
 function inRange(n, range) {
   const midi = M.spelledToMidi(n);
   return midi >= range.minMidi && midi <= range.maxMidi;
+}
+
+// Seconds per crotchet: crotchet = 120 by default, never slower than crotchet = 60.
+const PLAYBACK = { beatSec: 0.5, minTotalSec: 4, minNoteSec: 0.2, maxBeatSec: 1 };
+
+function readableBeatSec(beats) {
+  const total = beats.reduce((t, b) => t + b, 0);
+  const shortest = Math.min(...beats);
+  const wanted = Math.max(PLAYBACK.beatSec, PLAYBACK.minTotalSec / total, PLAYBACK.minNoteSec / shortest);
+  return Math.min(wanted, PLAYBACK.maxBeatSec);
+}
+
+// A question's audio for a written rhythm. `notes` defaults to the events' own
+// pitches; give it to sound other pitches under the same rhythm.
+function rhythmAudio(flat, { tuplets = [], notes = flat.events.map((e) => (e.rest ? null : e.note)) } = {}) {
+  const beats = RM.spans({ events: flat.events, tuplets }).map(([a, b]) => (b - a) / RM.TICKS_PER_CROTCHET);
+  const beatSec = readableBeatSec(beats);
+  return () => audio.sequenceRhythm(notes, beats, beatSec);
 }
 
 // The question around a build task. Everything in `spec` but the question's
@@ -239,7 +258,7 @@ function buildDominantSeventhQuestion(rng, keys) {
   });
 }
 
-const api = { EDITOR_RANGE, inRange, buildQ, rhythmBuildQ, buildNoteQuestion, keyLabel, gradeKeys, pickScopeKey, pickInScope, pickGradeKey, pickGradeMinor, scopeChords, KEY_FORMS, buildTonicTriadQuestion,
+const api = { EDITOR_RANGE, inRange, readableBeatSec, rhythmAudio, buildQ, rhythmBuildQ, buildNoteQuestion, keyLabel, gradeKeys, pickScopeKey, pickInScope, pickGradeKey, pickGradeMinor, scopeChords, KEY_FORMS, buildTonicTriadQuestion,
   intervalAboveTonic, buildIntervalAboveQuestion, buildIntervalQ, buildHarmonicSeventhQuestion,
   buildDominantSeventhQuestion };
 
