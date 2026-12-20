@@ -88,17 +88,18 @@ function result(marks, message) {
 // --- Bar lines -------------------------------------------------------------
 
 // Where bar lines belong: after every event that ends a full bar, but not
-// after the last event.
-function expectedBarlines(model) {
+// after the last event. Music that opens with an upbeat of `upbeat` ticks
+// counts its bars from the end of the upbeat.
+function expectedBarlines(model, upbeat = 0) {
   const { bar } = metre(model.timeSignature);
   const s = spans(model);
   const out = [];
-  s.forEach(([, end], i) => { if (i < s.length - 1 && end % bar === 0) out.push(i); });
+  s.forEach(([, end], i) => { if (i < s.length - 1 && (end - upbeat) % bar === 0) out.push(i); });
   return out;
 }
 
-function checkBarlines(model) {
-  const want = new Set(expectedBarlines(model));
+function checkBarlines(model, upbeat = 0) {
+  const want = new Set(expectedBarlines(model, upbeat));
   const have = new Set(model.barlines || []);
   const marks = { columns: {}, boundaries: {} };
   have.forEach((i) => { if (!want.has(i)) marks.boundaries[i] = "this bar line is in the wrong place"; });
@@ -114,29 +115,35 @@ function checkBarlines(model) {
 // --- Bar totals ------------------------------------------------------------
 
 // Every bar, split at the model's own bar lines, holds exactly one bar of the
-// time signature. Over-long bars mark the events that spill past the end.
-function checkBarTotals(model) {
+// time signature. With an upbeat of `upbeat` ticks the first bar holds just
+// the upbeat and the last bar the rest of a bar, so the two make one whole
+// bar between them. Over-long bars mark the events that spill past the end.
+function checkBarTotals(model, upbeat = 0) {
   const { bar } = metre(model.timeSignature);
   const s = spans(model);
   const cuts = [...(model.barlines || [])].sort((a, b) => a - b).concat([s.length - 1]);
   const marks = { columns: {}, boundaries: {} };
   const notes = [];
   let first = 0;
-  cuts.forEach((last) => {
+  cuts.forEach((last, k) => {
     if (last < first) return;
     const start = s[first][0];
     const total = s[last][1] - start;
-    if (total > bar) {
+    const lastBar = k === cuts.length - 1;
+    const want = !upbeat ? bar : k === 0 ? upbeat : lastBar ? bar - upbeat : bar;
+    const which = upbeat && lastBar ? "the last bar" : "a bar";
+    if (total > want) {
       for (let i = first; i <= last; i++) {
-        if (s[i][1] - start > bar) marks.columns[i] = "this goes past the end of the bar";
+        if (s[i][1] - start > want) marks.columns[i] = "this goes past the end of the bar";
       }
-      notes.push(`a bar is ${describeTicks(total - bar)} too long`);
-    } else if (total < bar) {
-      marks.columns[last] = `the bar is ${describeTicks(bar - total)} short`;
-      notes.push(`a bar is ${describeTicks(bar - total)} short`);
+      notes.push(`${which} is ${describeTicks(total - want)} too long`);
+    } else if (total < want) {
+      marks.columns[last] = `the bar is ${describeTicks(want - total)} short`;
+      notes.push(`${which} is ${describeTicks(want - total)} short`);
     }
     first = last + 1;
   });
+  if (upbeat && notes.length) notes.push("the upbeat and the last bar together make one whole bar");
   return result(marks, notes.length ? cap(notes.join("; ")) + "." : "");
 }
 
@@ -149,6 +156,16 @@ function checkGap(model, col) {
   const marks = { columns: {}, boundaries: {} };
   if (over) marks.columns[col] = `the bar is ${describeTicks(Math.abs(over))} ${over > 0 ? "too long" : "short"}`;
   return result(marks, over ? cap(marks.columns[col]) + "." : "");
+}
+
+// A bar of silence takes a semibreve rest whatever the time signature, so
+// the event at `col` is graded by its sign, not by how long it lasts.
+function checkWholeBarRest(model, col) {
+  const ev = model.events[col];
+  const marks = { columns: {}, boundaries: {} };
+  if (!ev.rest) marks.columns[col] = "this bar is silent, so it takes a rest";
+  else if (ev.duration !== "w" || ev.dots) marks.columns[col] = "a whole bar of silence takes a semibreve rest in any time signature";
+  return result(marks, cap(marks.columns[col] || "") + ".");
 }
 
 // --- Beaming ---------------------------------------------------------------
@@ -261,8 +278,9 @@ function checkTuplets(model, target) {
 
 // Dispatches a build task's `rhythm` spec ({ check, ... }) against a model.
 function check(spec, model) {
-  if (spec.check === "barlines") return checkBarlines(model);
-  if (spec.check === "bar-total") return checkBarTotals(model);
+  if (spec.check === "barlines") return checkBarlines(model, spec.upbeat);
+  if (spec.check === "bar-total") return checkBarTotals(model, spec.upbeat);
+  if (spec.check === "whole-bar-rest") return checkWholeBarRest(model, spec.col);
   if (spec.check === "gap") return checkGap(model, spec.col);
   if (spec.check === "beams") return checkBeams(model);
   if (spec.check === "tuplets") return checkTuplets(model, spec.tuplets);
@@ -270,8 +288,8 @@ function check(spec, model) {
 }
 
 const api = {
-  TICKS_PER_CROTCHET, VALUE_NAME, valueTicks, valueName, beamable, spans, metre, totalTicks,
-  expectedBarlines, checkBarlines, checkBarTotals, checkGap, checkBeams, checkTuplets, check, unitLayouts,
+  TICKS_PER_CROTCHET, VALUE_NAME, valueTicks, valueName, describeTicks, beamable, spans, metre, totalTicks,
+  expectedBarlines, checkBarlines, checkBarTotals, checkGap, checkWholeBarRest, checkBeams, checkTuplets, check, unitLayouts,
 };
 
 export default api;
