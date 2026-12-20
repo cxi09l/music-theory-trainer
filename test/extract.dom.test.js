@@ -89,7 +89,7 @@ describe("DOM - extract sets", () => {
 
   it("lets the session helpers run a whole session of sets", () => {
     finishSession();
-    expect(main().textContent).toMatch(/Nice work/);
+    expect(main().querySelector(".finish-card")).toBeTruthy();
     expect(buttonByText(/Practise again/)).toBeTruthy();
   });
 });
