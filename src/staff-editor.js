@@ -3,7 +3,8 @@
  * Draws through notation.js's render (VexFlow) and turns every selectable
  * notehead (or rest) into a focusable `.note-slot` so a learner can CONSTRUCT
  * an answer on the staff rather than pick from a list:
- *   - Up / Down           shift the focused note by one staff step (pitch)
+ *   - Up / Down           shift the focused note by one staff step (pitch),
+ *                         passing over steps other notes of its chord hold
  *   - Shift + Up / Down   raise / lower its accidental (sharps & flats)
  *   - Left / Right        move between selectable notes
  *   - click               select a note; in a resizable editor, click an empty
@@ -461,7 +462,9 @@ function create(options) {
   function nudgeActive(dir) {
     if (!active) { moveActive(0); if (!active) return; }
     if (isSign(active)) { moveSign(dir); return; }
-    setActiveNote(stepNote(columns[active.col][active.note], dir, keySignature));
+    let next = stepNote(columns[active.col][active.note], dir, keySignature);
+    while (occupied(active.col, M.diatonic(next), active.note)) next = stepNote(next, dir, keySignature);
+    setActiveNote(next);
   }
 
   function noteActive() { return allowAccidentals && !!active && !isSign(active); }

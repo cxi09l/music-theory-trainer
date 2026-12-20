@@ -144,6 +144,33 @@ describe("staffEditor - interactive editing", () => {
   });
 });
 
+describe("staffEditor - stepping within a chord", () => {
+  const E4 = note("E", 0, 4), G4 = note("G", 0, 4);
+  const slot = (ed, i) => ed.el.querySelector(`.note-slot[data-note="${i}"]`);
+  const labels = (ed) => [...ed.el.querySelectorAll(".note-slot")].map((s) => s.getAttribute("aria-label"));
+
+  it("passes a note through the others in its column", () => {
+    const ed = SE.create({ clef: "treble", columns: [[C4, E4, G4]], editableCols: [0], range: trebleRange });
+    document.body.appendChild(ed.el);
+    key(slot(ed, 0), "ArrowUp");
+    key(slot(ed, 0), "ArrowUp");
+    expect(labels(ed)).toEqual(["F4", "E4", "G4"]);
+    key(slot(ed, 0), "ArrowUp");
+    expect(labels(ed)).toEqual(["A4", "E4", "G4"]);
+    key(slot(ed, 0), "ArrowDown");
+    expect(labels(ed)).toEqual(["F4", "E4", "G4"]);
+    ed.el.remove();
+  });
+
+  it("stays put when the only free step past its neighbours is out of range", () => {
+    const ed = SE.create({ clef: "treble", columns: [[C4, note("D", 0, 4)]], editableCols: [0], range: trebleRange });
+    document.body.appendChild(ed.el);
+    key(slot(ed, 1), "ArrowDown");
+    expect(labels(ed)).toEqual(["C4", "D4"]);
+    ed.el.remove();
+  });
+});
+
 describe("staffEditor - adding and removing notes", () => {
   const E4 = note("E", 0, 4), G4 = note("G", 0, 4);
   let ed, onChange;
@@ -202,13 +229,13 @@ describe("staffEditor - adding and removing notes", () => {
     expect(names()).toEqual(["C4"]);
   });
 
-  it("refuses to move a note onto a line or space another note in the column holds", () => {
+  it("never lets two notes in a column share a line or space", () => {
     mount({ columns: [[C4, note("D", 0, 4)]] });
     ed.focusFirst();
     key(document.activeElement, "ArrowUp");
-    expect(names()).toEqual(["C4", "D4"]);
+    expect(names()).toEqual(["E4", "D4"]);
     key(document.activeElement, "ArrowUp", { shiftKey: true });
-    expect(names()).toEqual(["C#4", "D4"]);
+    expect(names()).toEqual(["E#4", "D4"]);
   });
 
   it("adds a note where the staff is clicked, and selects one that is already there", () => {
