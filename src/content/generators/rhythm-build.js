@@ -17,6 +17,7 @@ import helpers from "../helpers.js";
 
 const { pick, staffBlock } = helpers;
 const { rhythmBuildQ, pickInScope, rhythmAudio } = buildTasks;
+const { describeTicks } = RM;
 const SCOPE = curriculum.WRITTEN_SCOPE;
 
 // A pattern is a list of [duration, dots?, rest?]. BEAT_PATTERNS fill one
@@ -45,6 +46,13 @@ const UNIT_NAME = { 1: "crotchet", 2: "minim", 0.5: "quaver", 1.5: "dotted crotc
 function beatName(sig) {
   const m = RM.metre(sig);
   return UNIT_NAME[m.beat / RM.TICKS_PER_CROTCHET];
+}
+
+// "3 crotchet beats": a bar's beats, or `count` of them.
+function beatWords(sig, count) {
+  const m = RM.metre(sig);
+  const n = count === undefined ? m.bar / m.beat : count;
+  return `${n} ${beatName(sig)} beat${n === 1 ? "" : "s"}`;
 }
 
 const isIrregular = (sig) => /^(5|7)\/8$/.test(sig);
@@ -147,28 +155,30 @@ function staffOf(sig, flat, extra) {
 
 // --- Add the bar lines ----------------------------------------------------
 
+// The bar-line task on a composed melody; `spec` adds the question's words,
+// its check and any bar lines already given.
+function barlinesTask(sig, flat, spec) {
+  return rhythmBuildQ(Object.assign({
+    timeSignature: sig,
+    ...editorFields(flat.events),
+    editableCols: [],
+    beams: flat.beams,
+    tools: ["barline"],
+    audio: rhythmAudio(flat),
+  }, spec, { explanation: spec.explanation + staffBlock(staffOf(sig, flat)) }));
+}
+
 function barlinesQuestion(rng, grade, sigs) {
   const sig = pick(rng, sigs || SCOPE[grade].timeSignatures);
   const pitch = pitchWalk(rng);
   const barCount = grade <= 2 ? 3 : 4;
   const bars = Array.from({ length: barCount }, () => composeBar(rng, sig, pitch));
-  const flat = flatten(bars);
-  const m = RM.metre(sig);
-  const beats = m.bar / m.beat;
-  return rhythmBuildQ({
+  return barlinesTask(sig, flatten(bars), {
     prompt: `Add the <b>bar lines</b> to this melody in <b>${sig}</b>. Select a note and add a bar line after it.`,
     a11yText: `Add the bar lines to this melody in ${sig}. Select a note and add a bar line after it.`,
-    timeSignature: sig,
-    ...editorFields(flat.events),
-    editableCols: [],
-    beams: flat.beams,
-    barlines: [],
-    tools: ["barline"],
     check: { check: "barlines" },
-    answerText: `a bar line after every ${beats} ${beatName(sig)} beat${beats === 1 ? "" : "s"}`,
-    explanation: `<b>${sig}</b> has ${beats} ${beatName(sig)} beat${beats === 1 ? "" : "s"} in a bar, so a bar line follows each group of notes that adds up to that.`
-      + staffBlock(staffOf(sig, flat)),
-    audio: rhythmAudio(flat),
+    answerText: `a bar line after every ${beatWords(sig)}`,
+    explanation: `<b>${sig}</b> has ${beatWords(sig)} in a bar, so a bar line follows each group of notes that adds up to that.`,
   });
 }
 
@@ -212,36 +222,174 @@ function gradeBeamingQuestion(rng, grade) {
 
 const COMPLETE_DURATIONS = ["w", "h", "q", "8", "16"];
 
+const ticksOf = (groups) => RM.totalTicks({ events: groups.flat() });
+
+// The task of finishing the last bar of `bars` after its first `keep`
+// groups: the written notes and one note of the wrong value to start from.
+// `spec` adds the question's words and its check.
+function completeTask(sig, bars, keep, pitch, spec) {
+  const last = bars[bars.length - 1];
+  const shown = flatten(bars.slice(0, -1).concat([last.slice(0, keep)]));
+  const gapTicks = ticksOf(last.slice(keep));
+  const start = shown.events.concat([{ note: pitch(), duration: gapTicks === RM.valueTicks("q", 0) ? "8" : "q", dots: 0, rest: false }]);
+  const full = flatten(bars);
+  return rhythmBuildQ(Object.assign({
+    timeSignature: sig,
+    ...editorFields(start),
+    editableCols: [start.length - 1],
+    beams: shown.beams,
+    barlines: full.barlines,
+    tools: ["duration", "dot", "rest", "insert"],
+    durations: COMPLETE_DURATIONS,
+    audio: rhythmAudio(full),
+  }, spec, { explanation: spec.explanation + staffBlock(staffOf(sig, full)) }));
+}
+
 function completeBarQuestion(rng) {
   const sig = pick(rng, SCOPE[1].timeSignatures);
   const pitch = pitchWalk(rng);
   const groups = composeBar(rng, sig, pitch, { rests: false });
   if (groups.length < 2) return completeBarQuestion(rng);
   const keep = rng.int(1, groups.length - 1);
-  const written = groups.slice(0, keep).flat();
   const missing = groups.slice(keep).flat();
   const m = RM.metre(sig);
-  const gapTicks = missing.reduce((t, e) => t + RM.valueTicks(e.duration, e.dots), 0);
-  const placeholderValue = gapTicks === RM.valueTicks("q", 0) ? "8" : "q";
-  const placeholder = { note: pitch(), duration: placeholderValue, dots: 0, rest: false };
-  const start = written.concat([placeholder]);
-  const full = flatten([groups]);
+  const gapTicks = ticksOf([missing]);
   const beats = (t) => t / RM.TICKS_PER_CROTCHET;
-  return rhythmBuildQ({
+  return completeTask(sig, [groups], keep, pitch, {
     prompt: `Complete this bar of <b>${sig}</b> by adding notes or rests after the written ones. Change the value of the last note, and add more notes if you need them.`,
     a11yText: `Complete this bar of ${sig} by adding notes or rests after the written ones. Change the value of the last note, and add more if needed.`,
-    timeSignature: sig,
-    ...editorFields(start),
-    editableCols: [start.length - 1],
-    beams: flatten([groups.slice(0, keep)]).beams,
-    barlines: [],
-    tools: ["duration", "dot", "rest", "insert"],
-    durations: COMPLETE_DURATIONS,
     check: { check: "bar-total" },
     answerText: `${beats(gapTicks)} crotchet beat${beats(gapTicks) === 1 ? "" : "s"} more, for example ${missing.map(RM.valueName).join(", ")}`,
-    explanation: `<b>${sig}</b> holds ${beats(m.bar)} crotchet beats. The written notes fill ${beats(m.bar - gapTicks)}, so ${beats(gapTicks)} more ${beats(gapTicks) === 1 ? "is" : "are"} needed. One way:`
-      + staffBlock(staffOf(sig, full)),
-    audio: rhythmAudio(full),
+    explanation: `<b>${sig}</b> holds ${beats(m.bar)} crotchet beats. The written notes fill ${beats(m.bar - gapTicks)}, so ${beats(gapTicks)} more ${beats(gapTicks) === 1 ? "is" : "are"} needed. One way:`,
+  });
+}
+
+// --- Upbeats ---------------------------------------------------------------
+
+const sounded = (unit) => BEAT_PATTERNS[unit].filter((p) => !p.some((n) => n[2]));
+
+// The single value lasting `ticks`.
+function valueOf(ticks) {
+  const value = RM.valueOfTicks(ticks);
+  if (!value) throw new Error("No single value lasts " + ticks + " ticks");
+  return value;
+}
+
+// The notes before the first strong beat: the closing beats of a bar, or in
+// compound time a single quaver leading into the first beat.
+function composeUpbeat(rng, sig, pitch) {
+  const m = RM.metre(sig);
+  if (m.compound && rng.bool()) return [toBeats([["8"]], pitch)];
+  const count = rng.int(1, m.bar / m.beat - 1);
+  return Array.from({ length: count }, () => toBeats(pick(rng, sounded(beatName(sig))), pitch));
+}
+
+// The closing bar: what the upbeat leaves of a bar, so that the two make one
+// whole bar. It ends on a held note.
+function composeEnding(rng, sig, pitch, upbeat) {
+  const m = RM.metre(sig);
+  const unit = beatName(sig);
+  const left = m.bar - upbeat;
+  const beats = Math.floor(left / m.beat);
+  const part = left - beats * m.beat;
+  const groups = Array.from({ length: beats - 1 }, () => toBeats(pick(rng, sounded(unit)), pitch));
+  if (!part) return groups.concat([toBeats(BEAT_PATTERNS[unit][0], pitch)]);
+  const held = valueOf(part);
+  return groups.concat([toBeats(pick(rng, sounded(unit)), pitch), toBeats([[held.duration, held.dots]], pitch)]);
+}
+
+// An upbeat, `fullBars` complete bars and the closing bar, in a metre of
+// Grade 3, weighted toward the compound metres it adds.
+function upbeatMelody(rng, fullBars) {
+  const sig = pickInScope(rng, 3, "timeSignatures");
+  const pitch = pitchWalk(rng);
+  const upbeat = composeUpbeat(rng, sig, pitch);
+  const ticks = ticksOf(upbeat);
+  const middle = Array.from({ length: fullBars }, () => composeBar(rng, sig, pitch));
+  return { sig, pitch, ticks, bars: [upbeat, ...middle, composeEnding(rng, sig, pitch, ticks)] };
+}
+
+function upbeatWords(sig, ticks) {
+  const beats = ticks / RM.metre(sig).beat;
+  return Number.isInteger(beats) ? beatWords(sig, beats) : describeTicks(ticks);
+}
+
+const UPBEAT_WHY = "Bar lines mark the strong beats, not where the music happens to start, so notes before the first strong beat stand on their own as an incomplete bar.";
+
+function upbeatBarlinesQuestion(rng) {
+  const { sig, ticks, bars } = upbeatMelody(rng, 3);
+  const flat = flatten(bars);
+  return barlinesTask(sig, flat, {
+    prompt: `This melody in <b>${sig}</b> begins with an <b>upbeat</b>, and its first bar line is given. Add the other <b>bar lines</b>. Select a note and add a bar line after it.`,
+    a11yText: `This melody in ${sig} begins with an upbeat, and its first bar line is given. Add the other bar lines. Select a note and add a bar line after it.`,
+    barlines: [flat.barlines[0]],
+    check: { check: "barlines", upbeat: ticks },
+    answerText: `a bar line after every ${beatWords(sig)}, counted from the first bar line`,
+    explanation: `${UPBEAT_WHY} Here the upbeat lasts ${upbeatWords(sig, ticks)}. From the first bar line on, each bar of <b>${sig}</b> holds ${beatWords(sig)}. The last bar is left short by the length of the upbeat, so the two together make one whole bar.`,
+  });
+}
+
+// The closing bar of an upbeat melody to finish: as long as a bar less the
+// upbeat. Some or none of its notes are written.
+function upbeatCompleteQuestion(rng) {
+  const { sig, ticks, bars, pitch } = upbeatMelody(rng, 1);
+  const ending = bars[bars.length - 1];
+  const keep = rng.int(0, ending.length - 1);
+  const gapTicks = ticksOf(ending.slice(keep));
+  const closing = RM.metre(sig).bar - ticks;
+  return completeTask(sig, bars, keep, pitch, {
+    prompt: `This melody in <b>${sig}</b> begins with an <b>upbeat</b>. Complete the <b>last bar</b> by adding notes or rests after the written ones. Change the value of the last note, and add more notes if you need them.`,
+    a11yText: `This melody in ${sig} begins with an upbeat. Complete the last bar by adding notes or rests after the written ones. Change the value of the last note, and add more if needed.`,
+    check: { check: "bar-total", upbeat: ticks },
+    answerText: `${describeTicks(gapTicks)} more, for example ${ending.slice(keep).flat().map(RM.valueName).join(", ")}`,
+    explanation: `${UPBEAT_WHY} The upbeat lasts ${upbeatWords(sig, ticks)}, so the last bar holds the rest of a bar of <b>${sig}</b>, ${describeTicks(closing)}, and the two make one whole bar between them. `
+      + (keep ? `The written notes fill ${describeTicks(closing - gapTicks)} of it, leaving ${describeTicks(gapTicks)}. ` : "")
+      + "One way:",
+  });
+}
+
+// --- Whole-bar rests --------------------------------------------------------
+
+// A whole-bar rest sounds for its bar, not for a semibreve.
+function barSounding(flat, sig) {
+  const bar = valueOf(RM.metre(sig).bar);
+  return { events: flat.events.map((e) => (e.wholeBar ? Object.assign({}, e, bar) : e)) };
+}
+
+// A few bars with one silent bar, which holds a semibreve rest. Never the
+// first bar, so the melody has started before the silence.
+function wholeBarRestMelody(rng, sig, barCount) {
+  const pitch = pitchWalk(rng);
+  const silent = rng.int(1, barCount - 1);
+  const bars = Array.from({ length: barCount }, (_, i) => (i === silent
+    ? [[{ note: pitch(), duration: "w", dots: 0, rest: true, wholeBar: true }]]
+    : composeBar(rng, sig, pitch, { rests: false })));
+  const flat = flatten(bars);
+  return { flat, silent, col: flat.events.findIndex((e) => e.wholeBar), audio: rhythmAudio(barSounding(flat, sig)) };
+}
+
+const WHOLE_BAR_REST_WHY = "One sign that always means a whole bar's silence is quicker to read than rests that add up to the bar, so a silent bar takes a semibreve rest in any time signature, even where the bar is shorter than a semibreve.";
+
+function wholeBarRestBuildQuestion(rng) {
+  const sig = pick(rng, SCOPE[1].timeSignatures);
+  const { flat, silent, col, audio } = wholeBarRestMelody(rng, sig, 3);
+  const start = flat.events.map((e, i) => (i === col ? Object.assign({}, e, { duration: pick(rng, ["h", "q"]) }) : e));
+  const beats = RM.metre(sig).bar / RM.TICKS_PER_CROTCHET;
+  return rhythmBuildQ({
+    prompt: `Bar ${silent + 1} of this melody in <b>${sig}</b> is silent. Give the selected rest the value that shows a whole bar of silence.`,
+    a11yText: `Bar ${silent + 1} of this melody in ${sig} is silent. Give the selected rest the value that shows a whole bar of silence.`,
+    timeSignature: sig,
+    ...editorFields(start),
+    editableCols: [col],
+    beams: flat.beams,
+    barlines: flat.barlines,
+    tools: ["duration"],
+    durations: ["w", "h", "q", "8"],
+    check: { check: "whole-bar-rest", col },
+    answerText: "a semibreve rest",
+    explanation: `${WHOLE_BAR_REST_WHY} Here it lasts the ${beats} crotchet beats of a bar of ${sig}.`
+      + staffBlock(staffOf(sig, flat)),
+    audio,
   });
 }
 
@@ -400,7 +548,8 @@ function tupletBuildQuestion(rng, kindName) {
 
 const api = {
   BEAT_PATTERNS, TUPLET_KINDS, composeBar, flatten, barlinesQuestion, beamingQuestion, gradeBeamingQuestion,
-  completeBarQuestion, tupletBuildQuestion, fillGapQuestion,
+  completeBarQuestion, tupletBuildQuestion, fillGapQuestion, upbeatBarlinesQuestion, upbeatCompleteQuestion,
+  wholeBarRestMelody, wholeBarRestBuildQuestion, WHOLE_BAR_REST_WHY, staffOf,
 };
 
 export default api;

@@ -44,7 +44,8 @@ import extractGenerators from "./generators/extract.js";
 const { Q, QM, andList } = helpers;
 const { buildNoteQuestion, buildTonicTriadQuestion, buildIntervalAboveQuestion,
   buildHarmonicSeventhQuestion, buildDominantSeventhQuestion } = buildTasks;
-const { barlinesQuestion, beamingQuestion, gradeBeamingQuestion, completeBarQuestion, tupletBuildQuestion, fillGapQuestion } = rhythmBuild;
+const { barlinesQuestion, beamingQuestion, gradeBeamingQuestion, completeBarQuestion, tupletBuildQuestion, fillGapQuestion,
+  upbeatBarlinesQuestion, upbeatCompleteQuestion, wholeBarRestBuildQuestion } = rhythmBuild;
 const { keySignatureBuildQuestion, rewriteMelodyQuestion, transposeMelodyQuestion, scaleBuildQuestion,
   triadBuildQuestion, enharmonicBuildQuestion, ledgerBuildQuestion, accidentalBuildQuestion, chromaticBuildQuestion } = pitchBuild;
 const SCOPE = curriculum.WRITTEN_SCOPE;
@@ -53,7 +54,7 @@ const { TERMS, LANG_NAME } = termsData;
 const { readNotesQuestion, ledgerReadQuestion, accidentalReadQuestion, altoClefQuestion, enharmonicQuestion, octaveTransposeQuestion,
   fourClefQuestion, clefRewriteQuestion, transposeInstrumentQuestion,
   transposeIntervalQuestion } = notationGenerators;
-const { VALUE_PAIRS_DEMI, noteValueQuestion, timeClassifyQuestion, dottedPairQuestion,
+const { VALUE_PAIRS_DEMI, wholeBarRestQuestion, noteValueQuestion, timeClassifyQuestion, dottedPairQuestion,
   dottedValueQuestion, tupletQuestion, breveValueQuestion, simpleTimeQuestion,
   barCompletionQuestion, irregularTimeQuestion, irregularDivisionQuestion } = rhythmGenerators;
 const { keySignatureQuestion, degreeNumberQuestion, relativeKeyQuestion, melodicMinorQuestion,
@@ -153,6 +154,15 @@ const grades = [
         ], (rng) => rng.int(0, 4)),
       },
       {
+        id: "g1-whole-bar-rest", title: "The whole-bar rest",
+        why: "A bar where nothing sounds is common, and spelling it out with rests that add up to the bar would make the player do sums for nothing. One sign that always means 'this whole bar is silent' is read at a glance, so the semibreve rest does that job in every time signature.",
+        what: "<p>A <b>semibreve rest</b> hangs from the fourth line of the staff. On its own in a bar it means <b>the whole bar is silent</b>, however long the bar is: two crotchet beats in 2/4, three in 3/4, four in 4/4. It is written in the middle of the bar.</p><p>A silence that fills only part of a bar is written with ordinary rests that add up to it, beat by beat.</p>",
+        questions: QM([
+          Q("rhythm.whole-bar-rest.g1", "Recognise the whole-bar rest", "rhythm", "recognise", 1, wholeBarRestQuestion),
+          Q("rhythm.whole-bar-rest.construct.g1", "Write a whole-bar rest", "rhythm", "construct", 1, wholeBarRestBuildQuestion),
+        ], [60, 40]),
+      },
+      {
         id: "g1-triad", title: "The tonic triad",
         why: "Stack a 3rd and a 5th on the key note and you have the tonic triad, the principal point of rest in common-practice tonal music. It is one historically important way to organise harmony, not a physical template for every chord or musical tradition.",
         history: "<i>Triad</i> is from Latin <i>trias</i>, 'a group of three'. The German theorist Johannes Lippius is credited with the term <i>trias harmonica</i>, 'harmonic triad', in 1612.",
@@ -227,6 +237,12 @@ const grades = [
         ], [60, 40]),
       },
       {
+        id: "g2-same-pitch", title: "Same pitch, treble & bass",
+        why: "The treble and bass staves are two views of one run of pitches, and they overlap around middle C. A note there can be written on either staff and sounds exactly the same: only the line or space that shows it changes.",
+        what: "<p>Work from <b>middle C</b>: one ledger line below the treble staff, one ledger line above the bass staff. A note keeps its distance from middle C in either clef, so the D just above middle C sits just under the treble staff, and just above the first ledger line over the bass staff. The letter name and any sharp or flat stay the same.</p><p>Because the staves overlap only around middle C, these rewrites stay near it: from the A on the second ledger line below the treble staff up to the E on the second ledger line above the bass.</p>",
+        questions: Q("notation.rewrite.same-pitch.g2", "Rewrite a melody at the same pitch in the other clef", "notation", "transcribe", 2, (rng) => rewriteMelodyQuestion(rng, 2)),
+      },
+      {
         id: "g2-triad", title: "Tonic triads, major & minor",
         why: "Lower the 3rd of a major triad by a semitone and you have a minor triad: the root and 5th stay put and only the 3rd changes. That one note is the whole difference between the two chords.",
         history: "<i>Major</i> and <i>minor</i> are Latin for 'greater' and 'lesser': the major 3rd is the larger of the two 3rds.",
@@ -288,6 +304,15 @@ const grades = [
           Q("rhythm.barlines.g3", "Add bar lines in compound time", "rhythm", "construct", 3, (rng) => barlinesQuestion(rng, 3, SCOPE[3].added.timeSignatures)),
           Q("rhythm.beaming.g3", "Beam notes by the beat in compound time", "rhythm", "construct", 3, (rng) => beamingQuestion(rng, 3, SCOPE[3].added.timeSignatures)),
         ], (rng) => rng.int(0, 2)),
+      },
+      {
+        id: "g3-upbeat", title: "Music that starts with an upbeat",
+        why: "Plenty of melodies begin on a weak beat that leans into a strong one, much as many spoken phrases open with an unstressed word before the first stress. Bar lines mark the strong beats, not where the music happens to start, so the notes before the first strong beat make an incomplete opening bar.",
+        what: "<p>An <b>upbeat</b> (also called an <b>anacrusis</b>) is a note or group of notes before the first strong beat. It stands before the first bar line, in a bar shorter than the time signature gives. Count the bars from that first bar line: every full bar after it holds exactly what the time signature says.</p><p>The <b>last bar</b> is usually shortened by the length of the upbeat, so that the upbeat and the last bar add up to one whole bar. A melody in 3/4 that opens with a one-beat upbeat usually ends with a two-beat bar.</p>",
+        questions: QM([
+          Q("rhythm.upbeat.barlines.g3", "Add bar lines to a melody that starts with an upbeat", "rhythm", "construct", 3, upbeatBarlinesQuestion),
+          Q("rhythm.upbeat.complete.g3", "Complete the last bar of a melody that starts with an upbeat", "rhythm", "construct", 3, upbeatCompleteQuestion),
+        ], [50, 50]),
       },
       {
         id: "g3-quality", title: "Interval quality", domain: "Physics",
@@ -580,6 +605,12 @@ const grades = [
         questions: Q("harmony.modulation.principles", "Analyse closely related modulations", "harmony", "calculate", 6, modulationQuestion),
       },
       {
+        id: "g6-terms", title: "Terms in three languages",
+        why: "A direction is often a phrase rather than a single word, and the small words decide what it means: <i>sans</i>, <i>nicht</i> or <i>non</i> turns an instruction round, and <i>très</i>, <i>etwas</i> or <i>tanto</i> sets how far to go.",
+        what: "<p>More Italian words of character and pace, and the short French and German words that build longer directions: with and without, very and rather, a and not. Read a phrase one word at a time: <i>nicht zu schnell</i> is 'not too fast', <i>très doux</i> 'very sweetly'.</p>" + gradeVocabulary(6),
+        questions: termsAndSigns(6),
+      },
+      {
         id: "g6-harmony-write", title: "Harmonising a melody",
         why: "Choosing chords for a melody puts the separate rules together: each chord must contain the melody note, the progression must lead convincingly to the cadence, and every part must move smoothly. There are many good answers, which is why it is practised as writing rather than as a single-answer drill.",
         history: "Four-part writing for soprano, alto, tenor and bass is the texture of the Lutheran chorale, and Bach's chorale harmonisations have long been the standard model for it.",
@@ -614,6 +645,12 @@ const grades = [
         ], (rng) => rng.bool() ? 0 : 1),
       },
       {
+        id: "g7-terms", title: "More terms in three languages",
+        why: "Ensemble music needs directions about how the players fit together as well as how each part sounds: who follows whom, which version to play, and whether the beat keeps its speed when the metre changes.",
+        what: "<p>Italian words for working with other players and reading a part (<i>colla parte</i>, <i>ossia</i>, <i>l'istesso tempo</i>, <i>segue</i>), French directions that change the speed, and German words of feeling and tone. Several are abbreviations of words met earlier, such as <i>legg.</i> and <i>marc.</i></p>" + gradeVocabulary(7),
+        questions: termsAndSigns(7),
+      },
+      {
         id: "g7-composition", title: "Figured bass & melody writing",
         why: "Realising a figured bass turns the figures into four moving parts, and continuing a melody calls on phrase shape and cadence. Both have many good answers, so they are learned by writing, not by single-answer drills.",
         what: "<p>These are writing tasks: realise a more complex figured bass in four-part harmony, and compose or continue a melodic line with stylistic awareness. The chord-recognition and figured-bass drills here build the toolkit; guided writing practice is coming next.</p>",
@@ -638,6 +675,12 @@ const grades = [
         history: "Walter Piston popularised the term 'secondary dominant' in his 1941 textbook <i>Harmony</i>. Hugo Riemann's earlier German term, <i>Zwischendominante</i> ('in-between dominant'), is still used in German.",
         what: "<p>A <b>secondary dominant</b> is the dominant 7th (or triad) of a chord other than I, written V/x, or V7/x with the 7th. V/V resolves to V, V/ii to ii, and so on - a momentary 'mini-key' within the prevailing key. To label one, find its root: it lies a perfect 5th above the chord it resolves to, and its 3rd is usually a note outside the key.</p>",
         questions: Q("harmony.secondary-dominants", "Identify secondary dominants", "harmony", "calculate", 8, secondaryDominantQuestion),
+      },
+      {
+        id: "g8-terms", title: "Advanced terms in three languages",
+        why: "Late Romantic and early twentieth-century scores ask for fine shades of speed and character, so they need many words for pressing on, holding back and fading, each with a slightly different colour.",
+        what: "<p>Italian words for urging the speed on (<i>incalzando</i>, <i>precipitando</i>, <i>stretto</i>) or fading the sound (<i>mancando</i>, <i>estinto</i>), French and German comparatives and adverbs such as <i>peu à peu</i>, <i>schneller</i> and <i>ruhiger</i>, and <i>loco</i>, which cancels an octave sign.</p>" + gradeVocabulary(8),
+        questions: termsAndSigns(8),
       },
       {
         id: "g8-composition", title: "Stylistic composition & analysis",
