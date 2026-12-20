@@ -7,14 +7,18 @@
   lists every question you missed, with its staff, your answer (your own
   staff for a written one), the correct answer and the explanation. Recent
   misses on Progress draw the staves too.
+
 - Checking an answer scrolls only as far as the feedback, keeping your staff
   below the header, and each new question opens at the top with the counter
   in view. Once answered, a staff's controls and the on-screen piano are put
   away and Check answer greys out.
+
 - On a staff with a fixed number of notes, clicking or tapping a line or
   space moves the selected note there, in the key.
+
 - A misplaced or missing bar line is shaded on the staff, and a beam is
   drawn broken at a bar line placed inside it.
+
 - Smaller fixes: the header hides the grade picker until you have chosen a
   grade; the settings button is labelled; the save-status line on Home wraps
   instead of being cut off; the placement check says roughly how many
@@ -23,6 +27,14 @@
   "Needs work" list includes weak skills that are also due; the activity key
   no longer calls exam simulations "coming next"; and the "Beyond Grade 5"
   tag says what it means.
+
+- Test A from Grade 4 to Grade 8 (the melody from memory, and the upper,
+  lower or lowest part played back from two or three) can be played on the
+  piano instead of sung, as the exam allows. A MIDI keyboard or the
+  on-screen piano take is scored the same way as singing, in practice and in
+  the exam simulation, and names the key and first note as the examiner
+  would. Every other sung test, the Initial to Grade 3 echoes and all
+  sight-singing, is still sung only, with the piano as a practice step.
 
 - You can drill one skill on its own. A lesson page lists the skills it
   covers, each with its review status and a Drill button. Where the same
