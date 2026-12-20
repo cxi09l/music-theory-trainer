@@ -806,10 +806,10 @@ footer.note { text-align: center; color: var(--ink-faint); font-size: .82rem; pa
 }
 @media (hover: hover) { .icon-btn:hover { background: var(--hover); border-color: var(--line-strong); } }
 .icon-btn.labelled { width: auto; gap: 6px; padding: 0 12px 0 10px; font: inherit; font-size: .84rem; font-weight: 500; }
-/* On the narrowest phones, and where the tabs share the header bar, there is
+/* On narrow phones, and where the tabs share the header bar, there is
    no room for the word, so the gear alone shows and the word stays as its
    accessible name. */
-@media (max-width: 410px), (min-width: 801px) and (max-width: 1199px) {
+@media (max-width: 460px), (min-width: 801px) and (max-width: 1199px) {
   .icon-btn.labelled { width: 44px; padding: 0; }
   .icon-btn.labelled > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 }

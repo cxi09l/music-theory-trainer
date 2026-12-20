@@ -4,7 +4,7 @@
 
 - The header fits every screen width without scrolling sideways. Up to 800px
   wide (phones, small tablets in portrait) the sections sit in the bottom tab
-  bar, and on phones up to 410px wide the settings button shows its gear alone.
+  bar, and on phones up to 460px wide the settings button shows its gear alone.
 
 - Every term in the written theory specification's term lists is now
   drilled at its grade, Grades 1 to 8. Grades 1 to 5 gain decrescendo,
