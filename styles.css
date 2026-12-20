@@ -907,7 +907,6 @@ footer.note { text-align: center; color: var(--ink-faint); font-size: .82rem; pa
 .mock-next { margin-left: auto; }
 .mock-flag.on { border-color: var(--accent); background: var(--accent-soft); color: var(--accent-strong); }
 .mock-flag.on::before { content: "⚑ "; }
-.mock-staff-saved { margin-top: 14px; }
 .mock-jumps { display: grid; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: 8px; }
 .mock-jump {
   position: relative; display: flex; flex-direction: column; align-items: flex-start; gap: 2px;
