@@ -119,12 +119,7 @@ function render(main, ctx) {
       const a = w.accuracy == null ? "" : ` · ${pct(w.accuracy)}%`;
       chip.innerHTML = `${w.title} <span class="muted">(G${w.grade}${a})</span>`;
       chip.setAttribute("aria-label", `Practise ${w.title}, Grade ${w.grade}`);
-      chip.addEventListener("click", () => ctx.router.navigate("quiz", {
-        single: Object.assign({}, topic, {
-          scheduledObjectiveId: w.id,
-          scheduledObjective: (topic.objectives || []).find((objective) => objective.id === w.id),
-        }),
-      }));
+      chip.addEventListener("click", () => ctx.router.navigate("quiz", { single: ctx.session.objectiveUnit(topic, w.id) }));
       row.appendChild(chip);
     });
     fc.appendChild(row);
@@ -141,11 +136,10 @@ function render(main, ctx) {
             <p class="miss-answers">${p.rule}</p>
           </div>`);
       const topic = allTopics.find((t) => (t.objectives || []).some((o) => o.id === p.objectiveId));
-      if (topic) {
-        const objective = topic.objectives.find((o) => o.id === p.objectiveId);
-        row.appendChild(C.button(`Practise ${objective.title}`, () => ctx.router.navigate("quiz", {
-          single: Object.assign({}, topic, { scheduledObjectiveId: objective.id, scheduledObjective: objective }),
-        }), { className: "ghost" }));
+      const unit = topic && ctx.session.objectiveUnit(topic, p.objectiveId);
+      if (unit) {
+        row.appendChild(C.button(`Practise ${unit.scheduledObjective.title}`,
+          () => ctx.router.navigate("quiz", { single: unit }), { className: "ghost" }));
       }
       pc.appendChild(row);
     });
@@ -160,12 +154,19 @@ function render(main, ctx) {
     const mc = C.el(`<div class="card misses-card"><h2 class="card-title">Recent misses</h2><p class="muted" style="margin-top:0">Questions you got wrong recently - worth another look.</p></div>`);
     const list = C.el(`<div class="miss-list"></div>`);
     misses.forEach((m) => {
-      list.appendChild(C.el(`
+      const title = m.objectiveTitle || m.topicTitle;
+      const row = C.el(`
           <div class="miss-row">
-            <div class="miss-row-head"><span>Grade ${C.escapeHtml(m.grade)} · ${C.escapeHtml(m.objectiveTitle || m.topicTitle)}</span></div>
+            <div class="miss-row-head"><span>Grade ${C.escapeHtml(m.grade)} · ${C.escapeHtml(title)}</span></div>
             <p class="miss-prompt">${C.escapeHtml(m.prompt)}</p>
             <p class="miss-answers">You said: <b>${C.escapeHtml(m.yourAnswer)}</b> · Correct: <b>${C.escapeHtml(m.correctAnswer)}</b></p>
-          </div>`));
+          </div>`);
+      const unit = ctx.session.unitFor(ctx.content, m);
+      if (unit) {
+        row.appendChild(C.button("Drill", () => ctx.router.navigate("quiz", { single: unit }),
+          { className: "ghost", ariaLabel: `Drill ${title}` }));
+      }
+      list.appendChild(row);
     });
     mc.appendChild(list);
     view.appendChild(mc);

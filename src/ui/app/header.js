@@ -12,6 +12,14 @@ import quizResume from "../../core/quiz-resume.js";
 import content from "../../content/index.js";
 import session from "../../core/session.js";
 
+// WebKit on iOS and iPadOS can skip the click for a tap on plain content, so
+// an open menu closes on a pointerdown anywhere outside it and its toggle.
+function closeOnOutsidePress(doc, menu, toggle, close) {
+  doc.addEventListener("pointerdown", (e) => {
+    if (!menu.hidden && !menu.contains(e.target) && !toggle.contains(e.target)) close();
+  });
+}
+
 function create({ doc, store, router, navButtons, getResumeStore }) {
   const libraryToggle = doc.getElementById("library-toggle");
   const libraryMenu = doc.getElementById("library-menu");
@@ -44,9 +52,7 @@ function create({ doc, store, router, navButtons, getResumeStore }) {
       e.stopPropagation();
       setLibraryOpen(libraryMenu.hidden);
     });
-    doc.addEventListener("click", (e) => {
-      if (!libraryMenu.hidden && !libraryMenu.contains(e.target) && e.target !== libraryToggle) setLibraryOpen(false);
-    });
+    closeOnOutsidePress(doc, libraryMenu, libraryToggle, () => setLibraryOpen(false));
     doc.addEventListener("keydown", (e) => {
       if (e.key === "Escape" && !libraryMenu.hidden) {
         setLibraryOpen(false);
@@ -105,9 +111,7 @@ function create({ doc, store, router, navButtons, getResumeStore }) {
       e.stopPropagation();
       setOpen(settingsMenu.hidden);
     });
-    doc.addEventListener("click", (e) => {
-      if (!settingsMenu.hidden && !settingsMenu.contains(e.target) && e.target !== settingsToggle) setOpen(false);
-    });
+    closeOnOutsidePress(doc, settingsMenu, settingsToggle, () => setOpen(false));
     doc.addEventListener("keydown", (e) => {
       if (e.key === "Escape" && !settingsMenu.hidden) {
         setOpen(false);

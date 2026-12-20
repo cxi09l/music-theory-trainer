@@ -107,6 +107,12 @@ function forTopic(content, topicId) {
   return topic ? (topic.objectives || []).slice() : [];
 }
 
-const api = { STRANDS, TASK_KINDS, validQuestionMeta, validDefinition, define, tag, present, wrap, mix, attach, forTopic };
+// One skill taught at several grades has one objective per grade, with ids
+// that differ only in a trailing ".g<grade>".
+function stem(objectiveId) {
+  return objectiveId.replace(/\.g\d+$/, "");
+}
+
+const api = { STRANDS, stem, TASK_KINDS, validQuestionMeta, validDefinition, define, tag, present, wrap, mix, attach, forTopic };
 
 export default api;
