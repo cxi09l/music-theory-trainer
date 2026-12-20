@@ -17,10 +17,11 @@
  * Each excerpt carries:
  *   id, composer, lifespan, work
  *   metre, beatsPerBar, beatUnit, tempo: { marking, bpm }
- *   n:          its notes, four integers each: onset (as the gap in ticks
- *               since the previous note's onset), length in ticks, MIDI
- *               number and voice (0 melody, 1 inner, 2 bass); TPQ ticks to
- *               the quarter note
+ *   n:          its notes as a string of six characters each: three numbers
+ *               of two base-64 digits (PACK), namely the gap in ticks since
+ *               the previous note's onset, the length in ticks, and the MIDI
+ *               number plus 128 times the voice (0 melody, 1 inner, 2 bass);
+ *               TPQ ticks to the quarter note
  *   marks:      dynamics, hairpins and texts with tick positions
  *   facts:      what questions may ask about it, each checked against the
  *               notes by test/excerpts.test.js
@@ -31,6 +32,7 @@
 
 const TPQ = 48;
 const VOICES = ["melody", "inner", "bass"];
+const PACK = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz-_";
 
 let state = "pending";
 let all = [];
@@ -65,10 +67,12 @@ function matching(use, test) {
 // times in quarter notes.
 function events(ex) {
   const out = [];
+  const num = (i) => PACK.indexOf(ex.n[i]) * 64 + PACK.indexOf(ex.n[i + 1]);
   let at = 0;
-  for (let i = 0; i < ex.n.length; i += 4) {
-    at += ex.n[i];
-    out.push({ at: at / TPQ, beats: ex.n[i + 1] / TPQ, notes: [ex.n[i + 2]], voice: VOICES[ex.n[i + 3]] });
+  for (let i = 0; i < ex.n.length; i += 6) {
+    at += num(i);
+    const pitch = num(i + 4);
+    out.push({ at: at / TPQ, beats: num(i + 2) / TPQ, notes: [pitch % 128], voice: VOICES[pitch >> 7] });
   }
   return out;
 }
