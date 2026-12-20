@@ -161,8 +161,7 @@ function render(main, ctx) {
             <p class="miss-prompt">${C.escapeHtml(m.prompt)}</p>
             <p class="miss-answers">You said: <b>${C.escapeHtml(m.yourAnswer)}</b> · Correct: <b>${C.escapeHtml(m.correctAnswer)}</b></p>
           </div>`);
-      const topic = allTopics.find((t) => t.id === m.topicId);
-      const unit = topic && ctx.session.objectiveUnit(topic, m.objectiveId);
+      const unit = ctx.session.unitFor(ctx.content, m);
       if (unit) {
         row.appendChild(C.button("Drill", () => ctx.router.navigate("quiz", { single: unit }),
           { className: "ghost", ariaLabel: `Drill ${title}` }));

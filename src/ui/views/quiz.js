@@ -105,16 +105,7 @@ function isValidSnapshot(s) {
     && s.settings && typeof s.settings === "object");
 }
 
-function gradeName(grade) {
-  return grade === 0 ? "Initial Grade" : `Grade ${grade}`;
-}
-
 const LESSON_VIEW = { written: "learn", aural: "aural" };
-
-function restoreUnit(ctx, ref) {
-  const topic = ref && ctx.topics.find(ctx.content, ref.topicId, { quizable: true });
-  return topic && ref.objectiveId ? ctx.session.objectiveUnit(topic, ref.objectiveId) : topic;
-}
 
 // --- Main render ----------------------------------------------------------
 
@@ -128,7 +119,7 @@ function render(main, ctx, arg) {
   let single = null;
   const savedDrill = resuming && (saved.drill || (saved.singleId ? [{ topicId: saved.singleId }] : null));
   if (savedDrill) {
-    single = savedDrill.map((ref) => restoreUnit(ctx, ref));
+    single = savedDrill.map((ref) => ctx.session.unitFor(ctx.content, ref));
     if (single.some((unit) => !unit)) {
       // Content changed since the snapshot, so it can't be honoured.
       ctx.quizResume.clear(ctx.resumeStore);
@@ -232,6 +223,7 @@ function render(main, ctx, arg) {
   // never fires for a completed session's summary screen.
   let sessionLive = true;
   const tally = (resuming && saved.tally && typeof saved.tally === "object") ? Object.assign({}, saved.tally) : {};
+  const missed = (resuming && saved.missed && typeof saved.missed === "object") ? Object.assign({}, saved.missed) : {};
 
   // A small toast confirming the interrupted session is safe to resume -
   // shown on navigating away mid-quiz, since the resume mechanism (issue
@@ -267,7 +259,8 @@ function render(main, ctx, arg) {
       savedAt: ctx.now(),
       seed: rng.seed,
       corpus: ctx.excerpts.version(),
-      drill: single ? single.map((unit) => ({ topicId: unit.id, objectiveId: unit.scheduledObjectiveId || null })) : null,
+      drill: single ? single.map(ctx.session.unitRef) : null,
+      missed,
       settings: { grade: settings.grade, mode: settings.mode, sessionLength },
       srsMap: single ? null : srsSnapshot,
       stretch,
@@ -311,7 +304,7 @@ function render(main, ctx, arg) {
       `<div class="progress-row" role="img" aria-label="Question ${idx + 1} of ${session.length}">`
       + `<div class="progress-dots" aria-hidden="true">${dots}</div>`
       + `<span class="progress-count">${idx + 1} / ${session.length}</span></div>`));
-    view.appendChild(C.el(`<div class="topic-label">${gradeName(topic.grade)} · ${topic.title}`
+    view.appendChild(C.el(`<div class="topic-label">${C.gradeLabel(topic.grade)} · ${topic.title}`
       + `${isStretch ? ` <span class="stretch-tag">stretch</span>` : ""}</div>`));
 
     // First-ever exposure to this topic (no recorded attempts yet): a bare
@@ -443,12 +436,12 @@ function render(main, ctx, arg) {
         }
       }
 
-      const t = tally[topic.id] || (tally[topic.id] = { title: topic.title, grade: topic.grade, correct: 0, total: 0, missed: {} });
+      const t = tally[topic.id] || (tally[topic.id] = { title: topic.title, grade: topic.grade, correct: 0, total: 0 });
       t.total++;
       if (correct) t.correct++;
       else {
-        const missed = t.missed || (t.missed = {});
-        missed[q.meta.objectiveId] = (missed[q.meta.objectiveId] || 0) + 1;
+        const m = missed[q.meta.objectiveId] || (missed[q.meta.objectiveId] = { topicId: topic.id, count: 0 });
+        m.count++;
       }
       persistProgress(idx + 1);
 
@@ -523,18 +516,14 @@ function render(main, ctx, arg) {
       view.appendChild(card);
     }
 
-    const missedUnits = Object.keys(tally).flatMap((topicId) => {
-      const missed = tally[topicId].missed || {};
-      const pick = session.find((p) => p.topic.id === topicId);
-      return Object.keys(missed)
-        .map((objectiveId) => ({ unit: pick && ctx.session.objectiveUnit(pick.topic, objectiveId), count: missed[objectiveId] }))
-        .filter((m) => m.unit);
-    });
+    const missedUnits = Object.entries(missed)
+      .map(([objectiveId, m]) => ({ unit: ctx.session.unitFor(ctx.content, { topicId: m.topicId, objectiveId }), count: m.count }))
+      .filter((m) => m.unit);
     if (missedUnits.length) {
       const card = C.el(`<div class="card drill-again-card"><h2 class="card-title">Skills you missed</h2></div>`);
       missedUnits.forEach(({ unit, count }) => {
         const title = unit.scheduledObjective.title;
-        const row = C.el(`<div class="miss-row"><div class="miss-row-head"><span>${gradeName(unit.grade)} · ${C.escapeHtml(title)}</span>`
+        const row = C.el(`<div class="miss-row"><div class="miss-row-head"><span>${C.gradeLabel(unit.grade)} · ${C.escapeHtml(title)}</span>`
           + `<span class="muted">${count} missed</span></div></div>`);
         row.appendChild(C.button("Drill again", () => ctx.router.navigate("quiz", { single: unit }),
           { className: "ghost", ariaLabel: `Drill again: ${title}` }));

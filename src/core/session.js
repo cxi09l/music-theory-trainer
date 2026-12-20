@@ -19,6 +19,7 @@
 import topicsApi from "./topics.js";
 import validate from "./validate.js";
 import srs from "./srs.js";
+import objectivesApi from "./objectives.js";
 
 const SESSION_LEN = 10;
 
@@ -86,17 +87,22 @@ function objectiveUnit(topic, objectiveId) {
   return objective ? unitOf(topic, objective) : null;
 }
 
+/** A stored reference to a whole topic or one objective unit, as unitFor reads it back. */
+function unitRef(unit) {
+  return { topicId: unit.id, objectiveId: unit.scheduledObjectiveId || null };
+}
+
+/** The quizable topic, or objective unit, that `ref` names; null if content no longer has it. */
+function unitFor(content, ref) {
+  const topic = topicsApi.find(content, ref.topicId, { quizable: true });
+  return topic && ref.objectiveId ? objectiveUnit(topic, ref.objectiveId) : topic;
+}
+
 function scheduleUnits(topics) {
   return (topics || []).flatMap((topic) => {
     if (topic.scheduledObjectiveId || !Array.isArray(topic.objectives) || !topic.objectives.length) return [topic];
     return topic.objectives.map((objective) => unitOf(topic, objective));
   });
-}
-
-// One skill taught at several grades has one objective per grade, with ids
-// that differ only in a trailing ".g<grade>".
-function objectiveStem(objectiveId) {
-  return objectiveId.replace(/\.g\d+$/, "");
 }
 
 /**
@@ -105,13 +111,13 @@ function objectiveStem(objectiveId) {
  * every mixed session.
  */
 function gradeLadder(content, unit, maxGrade) {
-  const stem = objectiveStem(unit.scheduledObjectiveId);
+  const stem = objectivesApi.stem(unit.scheduledObjectiveId);
   const byId = new Map();
   topicsApi.list(content, { quizable: true })
     .filter((t) => t.grade > 0 && t.grade < unit.grade && t.grade <= maxGrade)
     .forEach((t) => (t.objectives || []).forEach((o) => {
       // Some objectives are shared by two topics; drill each once.
-      if (objectiveStem(o.id) === stem && !byId.has(o.id)) byId.set(o.id, unitOf(t, o));
+      if (objectivesApi.stem(o.id) === stem && !byId.has(o.id)) byId.set(o.id, unitOf(t, o));
     }));
   return [...byId.values(), unit];
 }
@@ -433,15 +439,15 @@ function build(opts) {
   return loadBalance(picks, srsMap).slice(0, length);
 }
 
-// A session drilling one topic or objective unit, or round-robin over several units.
+// A session drilling only `units` (topics or objective units), round-robin.
 function buildSingle(units, rng, length) {
-  return assemble([].concat(units), length || SESSION_LEN, rng);
+  return assemble(units, length || SESSION_LEN, rng);
 }
 
 const api = {
   SESSION_LEN, DOMAINS, DEFAULT_RECIPE, HIGH_EFFORT_MS,
   allTopics, quizableTopics, auralTopics, gradeTopics, domainTopics,
-  objectiveUnit, scheduleUnits, gradeLadder, drillLabel, cardKey, unitCard, answersOnStaff, alternateAnswerKinds,
+  objectiveUnit, unitRef, unitFor, scheduleUnits, gradeLadder, drillLabel, cardKey, unitCard, answersOnStaff, alternateAnswerKinds,
   orderPool, progressionOrder, assemble, build, buildByDomain,
   buildSingle, qSig, setWarn, isHighEffort, loadBalance,
 };

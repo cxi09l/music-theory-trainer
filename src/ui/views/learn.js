@@ -62,19 +62,20 @@ function skillsCard(ctx, t) {
   const C = ctx.C;
   const srsMap = ctx.store.srsMap();
   const now = ctx.now();
+  const grade = ctx.store.settings().grade;
   const card = C.el(`<section class="card skills-card"><h2 class="card-title">Skills in this topic</h2><ul class="skill-list"></ul></section>`);
   const list = card.querySelector("ul");
-  t.objectives.forEach((objective) => {
-    const unit = ctx.session.objectiveUnit(t, objective.id);
+  ctx.session.scheduleUnits([t]).forEach((unit) => {
+    const objective = unit.scheduledObjective;
     const status = ctx.analytics.objectiveStatus(srsMap, objective, now);
-    const row = C.el(`<li class="skill-row"><span class="skill-title"></span>`
+    const row = C.el(`<li class="miss-row skill-row"><span class="skill-title"></span>`
       + `<span class="pill curriculum-progress status-${status.status}">${status.label}</span>`
       + `<span class="skill-actions"></span></li>`);
     row.querySelector(".skill-title").textContent = objective.title;
     const actions = row.querySelector(".skill-actions");
     actions.appendChild(C.button("Drill", () => ctx.router.navigate("quiz", { single: unit }),
       { className: "ghost", ariaLabel: `Drill ${objective.title}` }));
-    const ladder = ctx.session.gradeLadder(ctx.content, unit, ctx.store.settings().grade);
+    const ladder = ctx.session.gradeLadder(ctx.content, unit, grade);
     if (ladder.length > 1) {
       actions.appendChild(C.button("Across grades", () => ctx.router.navigate("quiz", { single: ladder }),
         { className: "ghost", ariaLabel: `${ctx.session.drillLabel(ladder)}: drill across grades` }));

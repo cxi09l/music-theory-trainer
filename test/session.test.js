@@ -480,7 +480,7 @@ describe("session - spaced repetition across days", () => {
   it("a long single-topic sitting moves each objective up at most one box", () => {
     const topic = session.gradeTopics(content, 8).find((t) => t.grade === 8);
     const srsMap = {};
-    session.buildSingle(topic, rng.create("single"), 10).forEach(({ q }, i) => {
+    session.buildSingle([topic], rng.create("single"), 10).forEach(({ q }, i) => {
       const id = q.meta.objectiveId;
       srsMap[id] = srs.update(srsMap[id], { correct: true, responseMs: 4000, now: start + i * 60000 });
     });
@@ -503,7 +503,10 @@ describe("session - drilling one skill", () => {
     expect(unit.scheduledObjectiveId).toBe("rhythm.barlines.g3");
     expect(unit.scheduledObjective.title).toMatch(/bar lines/);
     expect(session.objectiveUnit(topicById("g3-compound"), "rhythm.barlines.g1")).toBeNull();
-    const qs = session.buildSingle(unit, rng.create("drill"), 6);
+    expect(session.unitFor(content, session.unitRef(unit)).scheduledObjectiveId).toBe("rhythm.barlines.g3");
+    expect(session.unitFor(content, session.unitRef(topicById("g3-compound"))).scheduledObjectiveId).toBeUndefined();
+    expect(session.unitFor(content, { topicId: "gone", objectiveId: null })).toBeNull();
+    const qs = session.buildSingle([unit], rng.create("drill"), 6);
     expect(qs.every(({ q }) => q.meta.objectiveId === "rhythm.barlines.g3")).toBe(true);
   });
 
