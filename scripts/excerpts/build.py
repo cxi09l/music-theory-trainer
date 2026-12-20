@@ -1,8 +1,9 @@
 """Cut short public-domain excerpts for the aural questions.
 
 Reads the OpenScore Lieder and String Quartet corpora (CC0 MusicXML), the
-When in Rome human Roman-numeral analyses of the Lieder (CC BY-SA 4.0) and a
-few Mutopia Project MIDI files (see mutopia.json), and writes:
+When in Rome human Roman-numeral analyses of the Lieder (CC BY-SA 4.0) and
+CC0 Baroque pieces from the Mutopia Project's LilyPond sources (read through
+LilyPond by mutopia.py; see mutopia.json), and writes:
 
   src/content/aural/excerpts-data.js      excerpts whose facts come from the
                                           scores alone (CC0 notes)
@@ -15,8 +16,8 @@ Usage:
 
 DIR holds clones of https://github.com/OpenScore/Lieder,
 https://github.com/OpenScore/StringQuartets and
-https://github.com/MarkGotham/When-in-Rome, plus mutopia/ with the MIDI files
-mutopia.json lists. Every fact written is re-checked against the notes by
+https://github.com/MarkGotham/When-in-Rome, plus mutopia/ with the .events
+files `mutopia.py dump` writes. Every fact written is re-checked against the notes by
 test/excerpts.test.js; this script only proposes them.
 """
 
@@ -205,19 +206,37 @@ def constant_between(changes, start, end):
     return not any(start + 1e-6 < at < end - 1e-6 for at, _ in changes)
 
 
+def read_score(path, meta):
+    """A Piece's fields from a score music21 reads."""
+    score = converter.parse(path)
+    roles = part_roles(score)
+    ts, ks = signatures(score)
+    return {
+        "roles": roles,
+        "spans": measure_spans(score.parts[0]),
+        "events": note_events(score, roles),
+        "marks": markings(score),
+        "ts": ts,
+        "ks": ks,
+    }
+
+
 class Piece:
     def __init__(self, path, meta):
+        import mutopia
+
         self.path = path
         self.meta = meta
-        self.score = converter.parse(path)
-        self.roles = part_roles(self.score)
-        self.spans = measure_spans(self.score.parts[0])
-        self.events = note_events(self.score, self.roles)
+        read = mutopia.read if meta.get("format") == "lilypond" else read_score
+        fields = read(path, meta)
+        self.roles = fields["roles"]
+        self.spans = fields["spans"]
+        self.events = fields["events"]
         self.onsets = [e[0] for e in self.events]
         self.melody = [e for e in self.events if e[3] == "melody"]
         self.melody_onsets = [e[0] for e in self.melody]
-        self.marks = markings(self.score)
-        self.ts, self.ks = signatures(self.score)
+        self.marks = fields["marks"]
+        self.ts, self.ks = fields["ts"], fields["ks"]
 
     def window(self, first, last):
         """(start, end) offsets of measures first..last, or None."""
@@ -775,8 +794,8 @@ def finish(ex, piece):
     meta = piece.meta
     ex["n"] = pack_notes(ex["n"])
     ex["id"] = (
-        f"{meta['corpus']}-{slug(meta['composer'])}-{slug(meta['work'])}-m{ex['first']}-{ex['last']}"
-        + (f"-{ex.pop('kind')}" if "kind" in ex else "")
+        f"{meta['corpus']}-{slug(meta['composer'])}-{meta.get('slug') or slug(meta['work'])}"
+        f"-m{ex['first']}-{ex['last']}" + (f"-{ex.pop('kind')}" if "kind" in ex else "")
     )
     ex["composer"] = meta["composer"]
     ex["lifespan"] = f"{meta['born']}-{meta['died']}"

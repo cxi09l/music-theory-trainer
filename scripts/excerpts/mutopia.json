@@ -1,12 +1,1252 @@
 [
  {
+  "ly": "ftp/BachJS/BWV1002/partita-1/partita-1-lys/1-cello.ly",
+  "composer": "Johann Sebastian Bach",
+  "born": 1685,
+  "died": 1750,
+  "work": "Partita I for Solo Violin, BWV 1002",
+  "licence": "CC0-1.0",
+  "source": "https://www.mutopiaproject.org/ftp/BachJS/BWV1002/partita-1/partita-1"
+ },
+ {
+  "ly": "ftp/BachJS/BWV1002/partita-1/partita-1-lys/1-viola.ly",
+  "composer": "Johann Sebastian Bach",
+  "born": 1685,
+  "died": 1750,
+  "work": "Partita I for Solo Violin, BWV 1002",
+  "licence": "CC0-1.0",
+  "source": "https://www.mutopiaproject.org/ftp/BachJS/BWV1002/partita-1/partita-1"
+ },
+ {
+  "ly": "ftp/BachJS/BWV1002/partita-1/partita-1-lys/1-violin.ly",
+  "composer": "Johann Sebastian Bach",
+  "born": 1685,
+  "died": 1750,
+  "work": "Partita I for Solo Violin, BWV 1002",
+  "licence": "CC0-1.0",
+  "source": "https://www.mutopiaproject.org/ftp/BachJS/BWV1002/partita-1/partita-1"
+ },
+ {
+  "ly": "ftp/BachJS/BWV1002/partita-1/partita-1-lys/2-cello.ly",
+  "composer": "Johann Sebastian Bach",
+  "born": 1685,
+  "died": 1750,
+  "work": "Partita I for Solo Violin, BWV 1002",
+  "licence": "CC0-1.0",
+  "source": "https://www.mutopiaproject.org/ftp/BachJS/BWV1002/partita-1/partita-1"
+ },
+ {
+  "ly": "ftp/BachJS/BWV1002/partita-1/partita-1-lys/2-viola.ly",
+  "composer": "Johann Sebastian Bach",
+  "born": 1685,
+  "died": 1750,
+  "work": "Partita I for Solo Violin, BWV 1002",
+  "licence": "CC0-1.0",
+  "source": "https://www.mutopiaproject.org/ftp/BachJS/BWV1002/partita-1/partita-1"
+ },
+ {
+  "ly": "ftp/BachJS/BWV1002/partita-1/partita-1-lys/2-violin.ly",
+  "composer": "Johann Sebastian Bach",
+  "born": 1685,
+  "died": 1750,
+  "work": "Partita I for Solo Violin, BWV 1002",
+  "licence": "CC0-1.0",
+  "source": "https://www.mutopiaproject.org/ftp/BachJS/BWV1002/partita-1/partita-1"
+ },
+ {
+  "ly": "ftp/BachJS/BWV1002/partita-1/partita-1-lys/3-cello.ly",
+  "composer": "Johann Sebastian Bach",
+  "born": 1685,
+  "died": 1750,
+  "work": "Partita I for Solo Violin, BWV 1002",
+  "licence": "CC0-1.0",
+  "source": "https://www.mutopiaproject.org/ftp/BachJS/BWV1002/partita-1/partita-1"
+ },
+ {
+  "ly": "ftp/BachJS/BWV1002/partita-1/partita-1-lys/3-viola.ly",
+  "composer": "Johann Sebastian Bach",
+  "born": 1685,
+  "died": 1750,
+  "work": "Partita I for Solo Violin, BWV 1002",
+  "licence": "CC0-1.0",
+  "source": "https://www.mutopiaproject.org/ftp/BachJS/BWV1002/partita-1/partita-1"
+ },
+ {
+  "ly": "ftp/BachJS/BWV1002/partita-1/partita-1-lys/3-violin.ly",
+  "composer": "Johann Sebastian Bach",
+  "born": 1685,
+  "died": 1750,
+  "work": "Partita I for Solo Violin, BWV 1002",
+  "licence": "CC0-1.0",
+  "source": "https://www.mutopiaproject.org/ftp/BachJS/BWV1002/partita-1/partita-1"
+ },
+ {
+  "ly": "ftp/BachJS/BWV1002/partita-1/partita-1-lys/4-cello.ly",
+  "composer": "Johann Sebastian Bach",
+  "born": 1685,
+  "died": 1750,
+  "work": "Partita I for Solo Violin, BWV 1002",
+  "licence": "CC0-1.0",
+  "source": "https://www.mutopiaproject.org/ftp/BachJS/BWV1002/partita-1/partita-1"
+ },
+ {
+  "ly": "ftp/BachJS/BWV1002/partita-1/partita-1-lys/4-viola.ly",
+  "composer": "Johann Sebastian Bach",
+  "born": 1685,
+  "died": 1750,
+  "work": "Partita I for Solo Violin, BWV 1002",
+  "licence": "CC0-1.0",
+  "source": "https://www.mutopiaproject.org/ftp/BachJS/BWV1002/partita-1/partita-1"
+ },
+ {
+  "ly": "ftp/BachJS/BWV1002/partita-1/partita-1-lys/4-violin.ly",
+  "composer": "Johann Sebastian Bach",
+  "born": 1685,
+  "died": 1750,
+  "work": "Partita I for Solo Violin, BWV 1002",
+  "licence": "CC0-1.0",
+  "source": "https://www.mutopiaproject.org/ftp/BachJS/BWV1002/partita-1/partita-1"
+ },
+ {
+  "ly": "ftp/BachJS/BWV1002/partita-1/partita-1-lys/5-cello.ly",
+  "composer": "Johann Sebastian Bach",
+  "born": 1685,
+  "died": 1750,
+  "work": "Partita I for Solo Violin, BWV 1002",
+  "licence": "CC0-1.0",
+  "source": "https://www.mutopiaproject.org/ftp/BachJS/BWV1002/partita-1/partita-1"
+ },
+ {
+  "ly": "ftp/BachJS/BWV1002/partita-1/partita-1-lys/5-viola.ly",
+  "composer": "Johann Sebastian Bach",
+  "born": 1685,
+  "died": 1750,
+  "work": "Partita I for Solo Violin, BWV 1002",
+  "licence": "CC0-1.0",
+  "source": "https://www.mutopiaproject.org/ftp/BachJS/BWV1002/partita-1/partita-1"
+ },
+ {
+  "ly": "ftp/BachJS/BWV1002/partita-1/partita-1-lys/5-violin.ly",
+  "composer": "Johann Sebastian Bach",
+  "born": 1685,
+  "died": 1750,
+  "work": "Partita I for Solo Violin, BWV 1002",
+  "licence": "CC0-1.0",
+  "source": "https://www.mutopiaproject.org/ftp/BachJS/BWV1002/partita-1/partita-1"
+ },
+ {
+  "ly": "ftp/BachJS/BWV1002/partita-1/partita-1-lys/6-cello.ly",
+  "composer": "Johann Sebastian Bach",
+  "born": 1685,
+  "died": 1750,
+  "work": "Partita I for Solo Violin, BWV 1002",
+  "licence": "CC0-1.0",
+  "source": "https://www.mutopiaproject.org/ftp/BachJS/BWV1002/partita-1/partita-1"
+ },
+ {
+  "ly": "ftp/BachJS/BWV1002/partita-1/partita-1-lys/6-viola.ly",
+  "composer": "Johann Sebastian Bach",
+  "born": 1685,
+  "died": 1750,
+  "work": "Partita I for Solo Violin, BWV 1002",
+  "licence": "CC0-1.0",
+  "source": "https://www.mutopiaproject.org/ftp/BachJS/BWV1002/partita-1/partita-1"
+ },
+ {
+  "ly": "ftp/BachJS/BWV1002/partita-1/partita-1-lys/6-violin.ly",
+  "composer": "Johann Sebastian Bach",
+  "born": 1685,
+  "died": 1750,
+  "work": "Partita I for Solo Violin, BWV 1002",
+  "licence": "CC0-1.0",
+  "source": "https://www.mutopiaproject.org/ftp/BachJS/BWV1002/partita-1/partita-1"
+ },
+ {
+  "ly": "ftp/BachJS/BWV1002/partita-1/partita-1-lys/7-cello.ly",
+  "composer": "Johann Sebastian Bach",
+  "born": 1685,
+  "died": 1750,
+  "work": "Partita I for Solo Violin, BWV 1002",
+  "licence": "CC0-1.0",
+  "source": "https://www.mutopiaproject.org/ftp/BachJS/BWV1002/partita-1/partita-1"
+ },
+ {
+  "ly": "ftp/BachJS/BWV1002/partita-1/partita-1-lys/7-viola.ly",
+  "composer": "Johann Sebastian Bach",
+  "born": 1685,
+  "died": 1750,
+  "work": "Partita I for Solo Violin, BWV 1002",
+  "licence": "CC0-1.0",
+  "source": "https://www.mutopiaproject.org/ftp/BachJS/BWV1002/partita-1/partita-1"
+ },
+ {
+  "ly": "ftp/BachJS/BWV1002/partita-1/partita-1-lys/7-violin.ly",
+  "composer": "Johann Sebastian Bach",
+  "born": 1685,
+  "died": 1750,
+  "work": "Partita I for Solo Violin, BWV 1002",
+  "licence": "CC0-1.0",
+  "source": "https://www.mutopiaproject.org/ftp/BachJS/BWV1002/partita-1/partita-1"
+ },
+ {
+  "ly": "ftp/BachJS/BWV1002/partita-1/partita-1-lys/8-cello.ly",
+  "composer": "Johann Sebastian Bach",
+  "born": 1685,
+  "died": 1750,
+  "work": "Partita I for Solo Violin, BWV 1002",
+  "licence": "CC0-1.0",
+  "source": "https://www.mutopiaproject.org/ftp/BachJS/BWV1002/partita-1/partita-1"
+ },
+ {
+  "ly": "ftp/BachJS/BWV1002/partita-1/partita-1-lys/8-viola.ly",
+  "composer": "Johann Sebastian Bach",
+  "born": 1685,
+  "died": 1750,
+  "work": "Partita I for Solo Violin, BWV 1002",
+  "licence": "CC0-1.0",
+  "source": "https://www.mutopiaproject.org/ftp/BachJS/BWV1002/partita-1/partita-1"
+ },
+ {
+  "ly": "ftp/BachJS/BWV1002/partita-1/partita-1-lys/8-violin.ly",
+  "composer": "Johann Sebastian Bach",
+  "born": 1685,
+  "died": 1750,
+  "work": "Partita I for Solo Violin, BWV 1002",
+  "licence": "CC0-1.0",
+  "source": "https://www.mutopiaproject.org/ftp/BachJS/BWV1002/partita-1/partita-1"
+ },
+ {
+  "ly": "ftp/BachJS/BWV1007/bwv1007/bwv1007-lys/bwv1007.ly",
+  "composer": "Johann Sebastian Bach",
+  "born": 1685,
+  "died": 1750,
+  "work": "Suite 1 for Cello Solo, BWV 1007",
+  "licence": "CC0-1.0",
+  "source": "https://www.mutopiaproject.org/ftp/BachJS/BWV1007/bwv1007/bwv1007"
+ },
+ {
+  "ly": "ftp/BachJS/BWV1009/cellosuite3/cellosuite3-lys/bwv1009-viola.ly",
+  "composer": "Johann Sebastian Bach",
+  "born": 1685,
+  "died": 1750,
+  "work": "Suite No. 3 in C Major",
+  "licence": "CC0-1.0",
+  "source": "https://www.mutopiaproject.org/ftp/BachJS/BWV1009/cellosuite3/cellosuite3"
+ },
+ {
+  "ly": "ftp/BachJS/BWV1009/cellosuite3/cellosuite3-lys/cellosuite3.ly",
+  "composer": "Johann Sebastian Bach",
+  "born": 1685,
+  "died": 1750,
+  "work": "Suite No. 3 in C Major",
+  "licence": "CC0-1.0",
+  "source": "https://www.mutopiaproject.org/ftp/BachJS/BWV1009/cellosuite3/cellosuite3"
+ },
+ {
+  "ly": "ftp/BachJS/BWV1010/bwv1010/bwv1010-lys/bwv1010.ly",
+  "composer": "Johann Sebastian Bach",
+  "born": 1685,
+  "died": 1750,
+  "work": "Suite 4 for Cello Solo, BWV 1010",
+  "licence": "CC0-1.0",
+  "source": "https://www.mutopiaproject.org/ftp/BachJS/BWV1010/bwv1010/bwv1010"
+ },
+ {
+  "ly": "ftp/BachJS/BWV1011/bwv1011/bwv1011-lys/bwv1011.ly",
+  "composer": "Johann Sebastian Bach",
+  "born": 1685,
+  "died": 1750,
+  "work": "Suite 5 for Cello Solo, BWV 1011",
+  "licence": "CC0-1.0",
+  "source": "https://www.mutopiaproject.org/ftp/BachJS/BWV1011/bwv1011/bwv1011"
+ },
+ {
+  "ly": "ftp/BachJS/BWV1013/bwv1013/bwv1013.ly",
+  "composer": "Johann Sebastian Bach",
+  "born": 1685,
+  "died": 1750,
+  "work": "Partita in a minor, BWV 1013",
+  "licence": "CC0-1.0",
+  "source": "https://www.mutopiaproject.org/ftp/BachJS/BWV1013/bwv1013"
+ },
+ {
+  "ly": "ftp/BachJS/BWV1017/bwv1017/bwv1017.ly",
+  "composer": "Johann Sebastian Bach",
+  "born": 1685,
+  "died": 1750,
+  "work": "Sonata for Violin and Clavier No.4, BWV 1017",
+  "licence": "CC0-1.0",
+  "source": "https://www.mutopiaproject.org/ftp/BachJS/BWV1017/bwv1017"
+ },
+ {
+  "ly": "ftp/BachJS/BWV1030/bwv1030/bwv1030-lys/flute_part.ly",
+  "composer": "Johann Sebastian Bach",
+  "born": 1685,
+  "died": 1750,
+  "work": "Sonata in B minor for flute and harpsichord",
+  "licence": "CC0-1.0",
+  "source": "https://www.mutopiaproject.org/ftp/BachJS/BWV1030/bwv1030/bwv1030"
+ },
+ {
+  "ly": "ftp/BachJS/BWV1030/bwv1030/bwv1030-lys/score.ly",
+  "composer": "Johann Sebastian Bach",
+  "born": 1685,
+  "died": 1750,
+  "work": "Sonata in B minor for flute and harpsichord",
+  "licence": "CC0-1.0",
+  "source": "https://www.mutopiaproject.org/ftp/BachJS/BWV1030/bwv1030/bwv1030"
+ },
+ {
+  "ly": "ftp/BachJS/BWV1031/bach_siciliano_bmv_1031/bach_siciliano_bmv_1031.ly",
+  "composer": "Johann Sebastian Bach",
+  "born": 1685,
+  "died": 1750,
+  "work": "Siciliano",
+  "licence": "CC0-1.0",
+  "source": "https://www.mutopiaproject.org/ftp/BachJS/BWV1031/bach_siciliano_bmv_1031"
+ },
+ {
+  "ly": "ftp/BachJS/BWV1042/concerto-in-e-major/concerto-in-e-major-lys/continuo.ly",
+  "composer": "Johann Sebastian Bach",
+  "born": 1685,
+  "died": 1750,
+  "work": "Concerto in E major for violin and strings, BWV 1042",
+  "licence": "CC0-1.0",
+  "source": "https://www.mutopiaproject.org/ftp/BachJS/BWV1042/concerto-in-e-major/concerto-in-e-major"
+ },
+ {
+  "ly": "ftp/BachJS/BWV1042/concerto-in-e-major/concerto-in-e-major-lys/score.ly",
+  "composer": "Johann Sebastian Bach",
+  "born": 1685,
+  "died": 1750,
+  "work": "Concerto in E major for violin and strings, BWV 1042",
+  "licence": "CC0-1.0",
+  "source": "https://www.mutopiaproject.org/ftp/BachJS/BWV1042/concerto-in-e-major/concerto-in-e-major"
+ },
+ {
+  "ly": "ftp/BachJS/BWV1042/concerto-in-e-major/concerto-in-e-major-lys/solo_violin.ly",
+  "composer": "Johann Sebastian Bach",
+  "born": 1685,
+  "died": 1750,
+  "work": "Concerto in E major for violin and strings, BWV 1042",
+  "licence": "CC0-1.0",
+  "source": "https://www.mutopiaproject.org/ftp/BachJS/BWV1042/concerto-in-e-major/concerto-in-e-major"
+ },
+ {
+  "ly": "ftp/BachJS/BWV1042/concerto-in-e-major/concerto-in-e-major-lys/viola.ly",
+  "composer": "Johann Sebastian Bach",
+  "born": 1685,
+  "died": 1750,
+  "work": "Concerto in E major for violin and strings, BWV 1042",
+  "licence": "CC0-1.0",
+  "source": "https://www.mutopiaproject.org/ftp/BachJS/BWV1042/concerto-in-e-major/concerto-in-e-major"
+ },
+ {
+  "ly": "ftp/BachJS/BWV1042/concerto-in-e-major/concerto-in-e-major-lys/violin1.ly",
+  "composer": "Johann Sebastian Bach",
+  "born": 1685,
+  "died": 1750,
+  "work": "Concerto in E major for violin and strings, BWV 1042",
+  "licence": "CC0-1.0",
+  "source": "https://www.mutopiaproject.org/ftp/BachJS/BWV1042/concerto-in-e-major/concerto-in-e-major"
+ },
+ {
+  "ly": "ftp/BachJS/BWV1042/concerto-in-e-major/concerto-in-e-major-lys/violin2.ly",
+  "composer": "Johann Sebastian Bach",
+  "born": 1685,
+  "died": 1750,
+  "work": "Concerto in E major for violin and strings, BWV 1042",
+  "licence": "CC0-1.0",
+  "source": "https://www.mutopiaproject.org/ftp/BachJS/BWV1042/concerto-in-e-major/concerto-in-e-major"
+ },
+ {
+  "ly": "ftp/BachJS/BWV1043/concerto-in-d-minor/concerto-in-d-minor-lys/continuo.ly",
+  "composer": "Johann Sebastian Bach",
+  "born": 1685,
+  "died": 1750,
+  "work": "Concerto in D minor for two violins and strings, BWV 1043",
+  "licence": "CC0-1.0",
+  "source": "https://www.mutopiaproject.org/ftp/BachJS/BWV1043/concerto-in-d-minor/concerto-in-d-minor"
+ },
+ {
+  "ly": "ftp/BachJS/BWV1043/concerto-in-d-minor/concerto-in-d-minor-lys/score.ly",
+  "composer": "Johann Sebastian Bach",
+  "born": 1685,
+  "died": 1750,
+  "work": "Concerto in D minor for two violins and strings, BWV 1043",
+  "licence": "CC0-1.0",
+  "source": "https://www.mutopiaproject.org/ftp/BachJS/BWV1043/concerto-in-d-minor/concerto-in-d-minor"
+ },
+ {
+  "ly": "ftp/BachJS/BWV1043/concerto-in-d-minor/concerto-in-d-minor-lys/solo_violin1.ly",
+  "composer": "Johann Sebastian Bach",
+  "born": 1685,
+  "died": 1750,
+  "work": "Concerto in D minor for two violins and strings, BWV 1043",
+  "licence": "CC0-1.0",
+  "source": "https://www.mutopiaproject.org/ftp/BachJS/BWV1043/concerto-in-d-minor/concerto-in-d-minor"
+ },
+ {
+  "ly": "ftp/BachJS/BWV1043/concerto-in-d-minor/concerto-in-d-minor-lys/solo_violin2.ly",
+  "composer": "Johann Sebastian Bach",
+  "born": 1685,
+  "died": 1750,
+  "work": "Concerto in D minor for two violins and strings, BWV 1043",
+  "licence": "CC0-1.0",
+  "source": "https://www.mutopiaproject.org/ftp/BachJS/BWV1043/concerto-in-d-minor/concerto-in-d-minor"
+ },
+ {
+  "ly": "ftp/BachJS/BWV1043/concerto-in-d-minor/concerto-in-d-minor-lys/viola.ly",
+  "composer": "Johann Sebastian Bach",
+  "born": 1685,
+  "died": 1750,
+  "work": "Concerto in D minor for two violins and strings, BWV 1043",
+  "licence": "CC0-1.0",
+  "source": "https://www.mutopiaproject.org/ftp/BachJS/BWV1043/concerto-in-d-minor/concerto-in-d-minor"
+ },
+ {
+  "ly": "ftp/BachJS/BWV1043/concerto-in-d-minor/concerto-in-d-minor-lys/violin1.ly",
+  "composer": "Johann Sebastian Bach",
+  "born": 1685,
+  "died": 1750,
+  "work": "Concerto in D minor for two violins and strings, BWV 1043",
+  "licence": "CC0-1.0",
+  "source": "https://www.mutopiaproject.org/ftp/BachJS/BWV1043/concerto-in-d-minor/concerto-in-d-minor"
+ },
+ {
+  "ly": "ftp/BachJS/BWV1043/concerto-in-d-minor/concerto-in-d-minor-lys/violin2.ly",
+  "composer": "Johann Sebastian Bach",
+  "born": 1685,
+  "died": 1750,
+  "work": "Concerto in D minor for two violins and strings, BWV 1043",
+  "licence": "CC0-1.0",
+  "source": "https://www.mutopiaproject.org/ftp/BachJS/BWV1043/concerto-in-d-minor/concerto-in-d-minor"
+ },
+ {
+  "ly": "ftp/BachJS/BWV1047/brandenburg_2/brandenburg_2-lys/flute.ly",
+  "composer": "Johann Sebastian Bach",
+  "born": 1685,
+  "died": 1750,
+  "work": "Brandenburg Concerto No. 2",
+  "licence": "CC0-1.0",
+  "source": "https://www.mutopiaproject.org/ftp/BachJS/BWV1047/brandenburg_2/brandenburg_2"
+ },
+ {
+  "ly": "ftp/BachJS/BWV1047/brandenburg_2/brandenburg_2-lys/oboe.ly",
+  "composer": "Johann Sebastian Bach",
+  "born": 1685,
+  "died": 1750,
+  "work": "Brandenburg Concerto No. 2",
+  "licence": "CC0-1.0",
+  "source": "https://www.mutopiaproject.org/ftp/BachJS/BWV1047/brandenburg_2/brandenburg_2"
+ },
+ {
+  "ly": "ftp/BachJS/BWV1047/brandenburg_2/brandenburg_2-lys/score.ly",
+  "composer": "Johann Sebastian Bach",
+  "born": 1685,
+  "died": 1750,
+  "work": "Brandenburg Concerto No. 2",
+  "licence": "CC0-1.0",
+  "source": "https://www.mutopiaproject.org/ftp/BachJS/BWV1047/brandenburg_2/brandenburg_2"
+ },
+ {
+  "ly": "ftp/BachJS/BWV1047/brandenburg_2/brandenburg_2-lys/tromba.ly",
+  "composer": "Johann Sebastian Bach",
+  "born": 1685,
+  "died": 1750,
+  "work": "Brandenburg Concerto No. 2",
+  "licence": "CC0-1.0",
+  "source": "https://www.mutopiaproject.org/ftp/BachJS/BWV1047/brandenburg_2/brandenburg_2"
+ },
+ {
+  "ly": "ftp/BachJS/BWV1047/brandenburg_2/brandenburg_2-lys/viola.ly",
+  "composer": "Johann Sebastian Bach",
+  "born": 1685,
+  "died": 1750,
+  "work": "Brandenburg Concerto No. 2",
+  "licence": "CC0-1.0",
+  "source": "https://www.mutopiaproject.org/ftp/BachJS/BWV1047/brandenburg_2/brandenburg_2"
+ },
+ {
+  "ly": "ftp/BachJS/BWV1047/brandenburg_2/brandenburg_2-lys/violino-1.ly",
+  "composer": "Johann Sebastian Bach",
+  "born": 1685,
+  "died": 1750,
+  "work": "Brandenburg Concerto No. 2",
+  "licence": "CC0-1.0",
+  "source": "https://www.mutopiaproject.org/ftp/BachJS/BWV1047/brandenburg_2/brandenburg_2"
+ },
+ {
+  "ly": "ftp/BachJS/BWV1047/brandenburg_2/brandenburg_2-lys/violino-2.ly",
+  "composer": "Johann Sebastian Bach",
+  "born": 1685,
+  "died": 1750,
+  "work": "Brandenburg Concerto No. 2",
+  "licence": "CC0-1.0",
+  "source": "https://www.mutopiaproject.org/ftp/BachJS/BWV1047/brandenburg_2/brandenburg_2"
+ },
+ {
+  "ly": "ftp/BachJS/BWV1047/brandenburg_2/brandenburg_2-lys/violino.ly",
+  "composer": "Johann Sebastian Bach",
+  "born": 1685,
+  "died": 1750,
+  "work": "Brandenburg Concerto No. 2",
+  "licence": "CC0-1.0",
+  "source": "https://www.mutopiaproject.org/ftp/BachJS/BWV1047/brandenburg_2/brandenburg_2"
+ },
+ {
+  "ly": "ftp/BachJS/BWV1047/brandenburg_2/brandenburg_2-lys/violoncello.ly",
+  "composer": "Johann Sebastian Bach",
+  "born": 1685,
+  "died": 1750,
+  "work": "Brandenburg Concerto No. 2",
+  "licence": "CC0-1.0",
+  "source": "https://www.mutopiaproject.org/ftp/BachJS/BWV1047/brandenburg_2/brandenburg_2"
+ },
+ {
+  "ly": "ftp/BachJS/BWV1047/brandenburg_2/brandenburg_2-lys/violone.ly",
+  "composer": "Johann Sebastian Bach",
+  "born": 1685,
+  "died": 1750,
+  "work": "Brandenburg Concerto No. 2",
+  "licence": "CC0-1.0",
+  "source": "https://www.mutopiaproject.org/ftp/BachJS/BWV1047/brandenburg_2/brandenburg_2"
+ },
+ {
+  "ly": "ftp/BachJS/BWV1050/brand5-3/brand5-3-lys/cello-score.ly",
+  "composer": "Johann Sebastian Bach",
+  "born": 1685,
+  "died": 1750,
+  "work": "Brandenburg Concerto No. 5 (3rd Movement: Allegro)",
+  "licence": "CC0-1.0",
+  "source": "https://www.mutopiaproject.org/ftp/BachJS/BWV1050/brand5-3/brand5-3"
+ },
+ {
+  "ly": "ftp/BachJS/BWV1050/brand5-3/brand5-3-lys/flute-score.ly",
+  "composer": "Johann Sebastian Bach",
+  "born": 1685,
+  "died": 1750,
+  "work": "Brandenburg Concerto No. 5 (3rd Movement: Allegro)",
+  "licence": "CC0-1.0",
+  "source": "https://www.mutopiaproject.org/ftp/BachJS/BWV1050/brand5-3/brand5-3"
+ },
+ {
+  "ly": "ftp/BachJS/BWV1050/brand5-3/brand5-3-lys/harpsichord-score.ly",
+  "composer": "Johann Sebastian Bach",
+  "born": 1685,
+  "died": 1750,
+  "work": "Brandenburg Concerto No. 5 (3rd Movement: Allegro)",
+  "licence": "CC0-1.0",
+  "source": "https://www.mutopiaproject.org/ftp/BachJS/BWV1050/brand5-3/brand5-3"
+ },
+ {
+  "ly": "ftp/BachJS/BWV1050/brand5-3/brand5-3-lys/score.ly",
+  "composer": "Johann Sebastian Bach",
+  "born": 1685,
+  "died": 1750,
+  "work": "Brandenburg Concerto No. 5 (3rd Movement: Allegro)",
+  "licence": "CC0-1.0",
+  "source": "https://www.mutopiaproject.org/ftp/BachJS/BWV1050/brand5-3/brand5-3"
+ },
+ {
+  "ly": "ftp/BachJS/BWV1050/brand5-3/brand5-3-lys/viola-score.ly",
+  "composer": "Johann Sebastian Bach",
+  "born": 1685,
+  "died": 1750,
+  "work": "Brandenburg Concerto No. 5 (3rd Movement: Allegro)",
+  "licence": "CC0-1.0",
+  "source": "https://www.mutopiaproject.org/ftp/BachJS/BWV1050/brand5-3/brand5-3"
+ },
+ {
+  "ly": "ftp/BachJS/BWV1050/brand5-3/brand5-3-lys/violin-score.ly",
+  "composer": "Johann Sebastian Bach",
+  "born": 1685,
+  "died": 1750,
+  "work": "Brandenburg Concerto No. 5 (3rd Movement: Allegro)",
+  "licence": "CC0-1.0",
+  "source": "https://www.mutopiaproject.org/ftp/BachJS/BWV1050/brand5-3/brand5-3"
+ },
+ {
+  "ly": "ftp/BachJS/BWV1050/brand5-3/brand5-3-lys/violinP-score.ly",
+  "composer": "Johann Sebastian Bach",
+  "born": 1685,
+  "died": 1750,
+  "work": "Brandenburg Concerto No. 5 (3rd Movement: Allegro)",
+  "licence": "CC0-1.0",
+  "source": "https://www.mutopiaproject.org/ftp/BachJS/BWV1050/brand5-3/brand5-3"
+ },
+ {
+  "ly": "ftp/BachJS/BWV1050/brand5-3/brand5-3-lys/violone-score.ly",
+  "composer": "Johann Sebastian Bach",
+  "born": 1685,
+  "died": 1750,
+  "work": "Brandenburg Concerto No. 5 (3rd Movement: Allegro)",
+  "licence": "CC0-1.0",
+  "source": "https://www.mutopiaproject.org/ftp/BachJS/BWV1050/brand5-3/brand5-3"
+ },
+ {
+  "ly": "ftp/BachJS/BWV1068/bach_air_bmv_1068/bach_air_bmv_1068.ly",
+  "composer": "Johann Sebastian Bach",
+  "born": 1685,
+  "died": 1750,
+  "work": "Air ('on the G string')",
+  "licence": "CC0-1.0",
+  "source": "https://www.mutopiaproject.org/ftp/BachJS/BWV1068/bach_air_bmv_1068"
+ },
+ {
+  "ly": "ftp/BachJS/BWV1079/ricercare/ricercare.ly",
+  "composer": "Johann Sebastian Bach",
+  "born": 1685,
+  "died": 1750,
+  "work": "Musicalisches Opfer, Ricercare, BWV 1079",
+  "licence": "CC0-1.0",
+  "source": "https://www.mutopiaproject.org/ftp/BachJS/BWV1079/ricercare"
+ },
+ {
+  "ly": "ftp/BachJS/BWV1079/ricercare6/ricercare6.ly",
+  "composer": "Johann Sebastian Bach",
+  "born": 1685,
+  "died": 1750,
+  "work": "Musikalisches Opfer, Ricercare a 6, BWV 1079",
+  "licence": "CC0-1.0",
+  "source": "https://www.mutopiaproject.org/ftp/BachJS/BWV1079/ricercare6"
+ },
+ {
+  "ly": "ftp/BachJS/BWV1080/contrapunctusI/contrapunctusI-lys/contrapunctusI.ly",
+  "composer": "Johann Sebastian Bach",
+  "born": 1685,
+  "died": 1750,
+  "work": "Die Kunst der Fuge, Contrapunctus I, BWV 1080",
+  "licence": "CC0-1.0",
+  "source": "https://www.mutopiaproject.org/ftp/BachJS/BWV1080/contrapunctusI/contrapunctusI"
+ },
+ {
+  "ly": "ftp/BachJS/BWV1080/contrapunctusII/contrapunctusII.ly",
+  "composer": "Johann Sebastian Bach",
+  "born": 1685,
+  "died": 1750,
+  "work": "Die Kunst der Fuge, Contrapunctus II, BWV 1080",
+  "licence": "CC0-1.0",
+  "source": "https://www.mutopiaproject.org/ftp/BachJS/BWV1080/contrapunctusII"
+ },
+ {
+  "ly": "ftp/BachJS/BWV1080/contrapunctusIII/contrapunctusIII.ly",
+  "composer": "Johann Sebastian Bach",
+  "born": 1685,
+  "died": 1750,
+  "work": "Die Kunst der Fuge, Contrapunctus III, BWV 1080",
+  "licence": "CC0-1.0",
+  "source": "https://www.mutopiaproject.org/ftp/BachJS/BWV1080/contrapunctusIII"
+ },
+ {
+  "ly": "ftp/BachJS/BWV1080/contrapunctusIV/contrapunctusIV.ly",
+  "composer": "Johann Sebastian Bach",
+  "born": 1685,
+  "died": 1750,
+  "work": "Die Kunst der Fuge, Contrapunctus IV, BWV 1080",
+  "licence": "CC0-1.0",
+  "source": "https://www.mutopiaproject.org/ftp/BachJS/BWV1080/contrapunctusIV"
+ },
+ {
+  "ly": "ftp/BachJS/BWV1080/contrapunctusIX/contrapunctusIX.ly",
+  "composer": "Johann Sebastian Bach",
+  "born": 1685,
+  "died": 1750,
+  "work": "Die Kunst der Fuge, Contrapunctus IX, BWV 1080",
+  "licence": "CC0-1.0",
+  "source": "https://www.mutopiaproject.org/ftp/BachJS/BWV1080/contrapunctusIX"
+ },
+ {
+  "ly": "ftp/BachJS/BWV1080/contrapunctusV/contrapunctusV.ly",
+  "composer": "Johann Sebastian Bach",
+  "born": 1685,
+  "died": 1750,
+  "work": "Die Kunst der Fuge, Contrapunctus V, BWV 1080",
+  "licence": "CC0-1.0",
+  "source": "https://www.mutopiaproject.org/ftp/BachJS/BWV1080/contrapunctusV"
+ },
+ {
+  "ly": "ftp/BachJS/BWV1080/contrapunctusVI/contrapunctusVI.ly",
+  "composer": "Johann Sebastian Bach",
+  "born": 1685,
+  "died": 1750,
+  "work": "Die Kunst der Fuge, Contrapunctus VI, BWV 1080",
+  "licence": "CC0-1.0",
+  "source": "https://www.mutopiaproject.org/ftp/BachJS/BWV1080/contrapunctusVI"
+ },
+ {
+  "ly": "ftp/BachJS/BWV1080/contrapunctusVII/contrapunctusVII.ly",
+  "composer": "Johann Sebastian Bach",
+  "born": 1685,
+  "died": 1750,
+  "work": "Die Kunst der Fuge, Contrapunctus VII, BWV 1080",
+  "licence": "CC0-1.0",
+  "source": "https://www.mutopiaproject.org/ftp/BachJS/BWV1080/contrapunctusVII"
+ },
+ {
+  "ly": "ftp/BachJS/BWV1080/contrapunctusVIII/contrapunctusVIII.ly",
+  "composer": "Johann Sebastian Bach",
+  "born": 1685,
+  "died": 1750,
+  "work": "Die Kunst der Fuge, Contrapunctus VIII, BWV 1080",
+  "licence": "CC0-1.0",
+  "source": "https://www.mutopiaproject.org/ftp/BachJS/BWV1080/contrapunctusVIII"
+ },
+ {
+  "ly": "ftp/BachJS/BWV1080/contrapunctusX/contrapunctusX.ly",
+  "composer": "Johann Sebastian Bach",
+  "born": 1685,
+  "died": 1750,
+  "work": "Die Kunst der Fuge, Contrapunctus X, BWV 1080",
+  "licence": "CC0-1.0",
+  "source": "https://www.mutopiaproject.org/ftp/BachJS/BWV1080/contrapunctusX"
+ },
+ {
+  "ly": "ftp/BachJS/BWV1080/contrapunctusXI/contrapunctusXI.ly",
+  "composer": "Johann Sebastian Bach",
+  "born": 1685,
+  "died": 1750,
+  "work": "Die Kunst der Fuge, Contrapunctus XI, BWV 1080",
+  "licence": "CC0-1.0",
+  "source": "https://www.mutopiaproject.org/ftp/BachJS/BWV1080/contrapunctusXI"
+ },
+ {
+  "ly": "ftp/BachJS/BWV1080/contrapunctusXII/contrapunctusXII.ly",
+  "composer": "Johann Sebastian Bach",
+  "born": 1685,
+  "died": 1750,
+  "work": "Die Kunst der Fuge, Contrapunctus XII - Canon alla Ottava, BWV 1080",
+  "licence": "CC0-1.0",
+  "source": "https://www.mutopiaproject.org/ftp/BachJS/BWV1080/contrapunctusXII"
+ },
+ {
+  "ly": "ftp/BachJS/BWV1080/contrapunctusXIII/contrapunctusXIII.ly",
+  "composer": "Johann Sebastian Bach",
+  "born": 1685,
+  "died": 1750,
+  "work": "Die Kunst der Fuge, Contrapunctus XIII - Canon alla Duodecima, BWV 1080",
+  "licence": "CC0-1.0",
+  "source": "https://www.mutopiaproject.org/ftp/BachJS/BWV1080/contrapunctusXIII"
+ },
+ {
+  "ly": "ftp/BachJS/BWV1080/contrapunctusXIV/contrapunctusXIV.ly",
+  "composer": "Johann Sebastian Bach",
+  "born": 1685,
+  "died": 1750,
+  "work": "Die Kunst der Fuge, Contrapunctus XIV - Canon alla Decima, BWV 1080",
+  "licence": "CC0-1.0",
+  "source": "https://www.mutopiaproject.org/ftp/BachJS/BWV1080/contrapunctusXIV"
+ },
+ {
+  "ly": "ftp/BachJS/BWV1080/contrapunctusXIX/contrapunctusXIX.ly",
+  "composer": "Johann Sebastian Bach",
+  "born": 1685,
+  "died": 1750,
+  "work": "Die Kunst der Fuge, Contrapunctus XIX, Fuga a 3 Soggetti, BWV 1080",
+  "licence": "CC0-1.0",
+  "source": "https://www.mutopiaproject.org/ftp/BachJS/BWV1080/contrapunctusXIX"
+ },
+ {
+  "ly": "ftp/BachJS/BWV1080/contrapunctusXV/contrapunctusXV.ly",
+  "composer": "Johann Sebastian Bach",
+  "born": 1685,
+  "died": 1750,
+  "work": "Die Kunst der Fuge, Contrapunctus XV - Canon per Augmentationem in Contrario Motu, BWV 1080",
+  "licence": "CC0-1.0",
+  "source": "https://www.mutopiaproject.org/ftp/BachJS/BWV1080/contrapunctusXV"
+ },
+ {
+  "ly": "ftp/BachJS/BWV1080/contrapunctusXVI/contrapunctusXVI-lys/score.ly",
+  "composer": "Johann Sebastian Bach",
+  "born": 1685,
+  "died": 1750,
+  "work": "Die Kunst der Fuge, Contrapunctus XVI a 3 (rectus, inversus), BWV 1080",
+  "licence": "CC0-1.0",
+  "source": "https://www.mutopiaproject.org/ftp/BachJS/BWV1080/contrapunctusXVI/contrapunctusXVI"
+ },
+ {
+  "ly": "ftp/BachJS/BWV1080/contrapunctusXVII/contrapunctusXVII-lys/score.ly",
+  "composer": "Johann Sebastian Bach",
+  "born": 1685,
+  "died": 1750,
+  "work": "Die Kunst der Fuge, Contrapunctus XVII - Fuga a 2 Clav. (rectus, inversus), BWV 1080",
+  "licence": "CC0-1.0",
+  "source": "https://www.mutopiaproject.org/ftp/BachJS/BWV1080/contrapunctusXVII/contrapunctusXVII"
+ },
+ {
+  "ly": "ftp/BachJS/BWV1080/contrapunctusXVIII/contrapunctusXVIII-lys/score.ly",
+  "composer": "Johann Sebastian Bach",
+  "born": 1685,
+  "died": 1750,
+  "work": "Die Kunst der Fuge, Contrapunctus XVIII a 4 (rectus, inversus), BWV 1080",
+  "licence": "CC0-1.0",
+  "source": "https://www.mutopiaproject.org/ftp/BachJS/BWV1080/contrapunctusXVIII/contrapunctusXVIII"
+ },
+ {
+  "ly": "ftp/BachJS/BWV1080/rectus/rectus.ly",
+  "composer": "Johann Sebastian Bach",
+  "born": 1685,
+  "died": 1750,
+  "work": "Contrapunctus XVI",
+  "licence": "CC0-1.0",
+  "source": "https://www.mutopiaproject.org/ftp/BachJS/BWV1080/rectus"
+ },
+ {
+  "ly": "ftp/BachJS/BWV1087/14-canons-bwv-1087/14-canons-bwv-1087-lys/14-canons-bwv-1087.ly",
+  "composer": "Johann Sebastian Bach",
+  "born": 1685,
+  "died": 1750,
+  "work": "14 Canons, BWV 1087",
+  "licence": "CC0-1.0",
+  "source": "https://www.mutopiaproject.org/ftp/BachJS/BWV1087/14-canons-bwv-1087/14-canons-bwv-1087"
+ },
+ {
+  "ly": "ftp/BachJS/BWV1087/14-canons-bwv-1087/14-canons-bwv-1087-lys/14-canons-bwv-1087_alto.ly",
+  "composer": "Johann Sebastian Bach",
+  "born": 1685,
+  "died": 1750,
+  "work": "14 Canons, BWV 1087",
+  "licence": "CC0-1.0",
+  "source": "https://www.mutopiaproject.org/ftp/BachJS/BWV1087/14-canons-bwv-1087/14-canons-bwv-1087"
+ },
+ {
+  "ly": "ftp/BachJS/BWV1087/14-canons-bwv-1087/14-canons-bwv-1087-lys/14-canons-bwv-1087_quartet.ly",
+  "composer": "Johann Sebastian Bach",
+  "born": 1685,
+  "died": 1750,
+  "work": "14 Canons, BWV 1087",
+  "licence": "CC0-1.0",
+  "source": "https://www.mutopiaproject.org/ftp/BachJS/BWV1087/14-canons-bwv-1087/14-canons-bwv-1087"
+ },
+ {
+  "ly": "ftp/BachJS/BWV208/Sheep/Sheep.ly",
+  "composer": "Johann Sebastian Bach",
+  "born": 1685,
+  "died": 1750,
+  "work": "Schafe Können Sicher Weiden (Sheep Will Safely Graze), BWV 208",
+  "licence": "CC0-1.0",
+  "source": "https://www.mutopiaproject.org/ftp/BachJS/BWV208/Sheep"
+ },
+ {
+  "ly": "ftp/BachJS/BWV230/bach_BWV_230_Lobet_den_Herrn_alle_Heiden/bach_BWV_230_Lobet_den_Herrn_alle_Heiden.ly",
+  "composer": "Johann Sebastian Bach",
+  "born": 1685,
+  "died": 1750,
+  "work": "Lobet den Herrn, alle Heiden (Psalm 117)",
+  "licence": "CC0-1.0",
+  "source": "https://www.mutopiaproject.org/ftp/BachJS/BWV230/bach_BWV_230_Lobet_den_Herrn_alle_Heiden"
+ },
+ {
+  "ly": "ftp/BachJS/BWV269/bwv_269/bwv_269.ly",
+  "composer": "Johann Sebastian Bach",
+  "born": 1685,
+  "died": 1750,
+  "work": "Aus meines Herzens Grunde (Chorale 1)",
+  "licence": "CC0-1.0",
+  "source": "https://www.mutopiaproject.org/ftp/BachJS/BWV269/bwv_269"
+ },
+ {
+  "ly": "ftp/BachJS/BWV347/bwv347/bwv347.ly",
+  "composer": "Johann Sebastian Bach",
+  "born": 1685,
+  "died": 1750,
+  "work": "Ich dank dir, lieber Herre",
+  "licence": "CC0-1.0",
+  "source": "https://www.mutopiaproject.org/ftp/BachJS/BWV347/bwv347"
+ },
+ {
+  "ly": "ftp/BachJS/BWV454/bwv_454/bwv_454.ly",
+  "composer": "Johann Sebastian Bach",
+  "born": 1685,
+  "died": 1750,
+  "work": "Ermuntre dich, mein schwacher Geist, Schmellis Gesangbuch, No. 16",
+  "licence": "CC0-1.0",
+  "source": "https://www.mutopiaproject.org/ftp/BachJS/BWV454/bwv_454"
+ },
+ {
+  "ly": "ftp/BachJS/BWV462/bwv_462/bwv_462.ly",
+  "composer": "Johann Sebastian Bach",
+  "born": 1685,
+  "died": 1750,
+  "work": "Gott, wie gross ist deine Güte, Schmellis Gesangbuch, No. 26",
+  "licence": "CC0-1.0",
+  "source": "https://www.mutopiaproject.org/ftp/BachJS/BWV462/bwv_462"
+ },
+ {
+  "ly": "ftp/BachJS/BWV528/SonataIV/SonataIV-lys/SonataIV.ly",
+  "composer": "Johann Sebastian Bach",
+  "born": 1685,
+  "died": 1750,
+  "work": "Trio Sonata IV in e minor, BWV 528",
+  "licence": "CC0-1.0",
+  "source": "https://www.mutopiaproject.org/ftp/BachJS/BWV528/SonataIV/SonataIV"
+ },
+ {
+  "ly": "ftp/BachJS/BWV529/bwv529/bwv529.ly",
+  "composer": "Johann Sebastian Bach",
+  "born": 1685,
+  "died": 1750,
+  "work": "Trio Sonata V in C major BWV 529",
+  "licence": "CC0-1.0",
+  "source": "https://www.mutopiaproject.org/ftp/BachJS/BWV529/bwv529"
+ },
+ {
+  "ly": "ftp/BachJS/BWV533/BWV533/BWV533.ly",
+  "composer": "Johann Sebastian Bach",
+  "born": 1685,
+  "died": 1750,
+  "work": "Prélude en mi mineur, BWV 533",
+  "licence": "CC0-1.0",
+  "source": "https://www.mutopiaproject.org/ftp/BachJS/BWV533/BWV533"
+ },
+ {
+  "ly": "ftp/BachJS/BWV542/bwv542/bwv542.ly",
+  "composer": "Johann Sebastian Bach",
+  "born": 1685,
+  "died": 1750,
+  "work": "Fantasia et Fuga in g",
+  "licence": "CC0-1.0",
+  "source": "https://www.mutopiaproject.org/ftp/BachJS/BWV542/bwv542"
+ },
+ {
+  "ly": "ftp/BachJS/BWV565/ToccataFugue/ToccataFugue.ly",
+  "composer": "Johann Sebastian Bach",
+  "born": 1685,
+  "died": 1750,
+  "work": "Toccata and Fugue in D Minor",
+  "licence": "CC0-1.0",
+  "source": "https://www.mutopiaproject.org/ftp/BachJS/BWV565/ToccataFugue"
+ },
+ {
+  "ly": "ftp/BachJS/BWV582/bwv582/bwv582.ly",
+  "composer": "Johann Sebastian Bach",
+  "born": 1685,
+  "died": 1750,
+  "work": "Passacaglia, BWV 582",
+  "licence": "CC0-1.0",
+  "source": "https://www.mutopiaproject.org/ftp/BachJS/BWV582/bwv582"
+ },
+ {
+  "ly": "ftp/BachJS/BWV599/bwv599/bwv599.ly",
+  "composer": "Johann Sebastian Bach",
+  "born": 1685,
+  "died": 1750,
+  "work": "Nun komm' der Heiden Heiland, BWV 599",
+  "licence": "CC0-1.0",
+  "source": "https://www.mutopiaproject.org/ftp/BachJS/BWV599/bwv599"
+ },
+ {
+  "ly": "ftp/BachJS/BWV600/bwv600/bwv600.ly",
+  "composer": "Johann Sebastian Bach",
+  "born": 1685,
+  "died": 1750,
+  "work": "Gott durch deine Güte, BWV 600",
+  "licence": "CC0-1.0",
+  "source": "https://www.mutopiaproject.org/ftp/BachJS/BWV600/bwv600"
+ },
+ {
+  "ly": "ftp/BachJS/BWV601/bwv601/bwv601.ly",
+  "composer": "Johann Sebastian Bach",
+  "born": 1685,
+  "died": 1750,
+  "work": "Herr Christ der ein'ge Gottes Sohn, BWV 601",
+  "licence": "CC0-1.0",
+  "source": "https://www.mutopiaproject.org/ftp/BachJS/BWV601/bwv601"
+ },
+ {
+  "ly": "ftp/BachJS/BWV602/bwv602/bwv602.ly",
+  "composer": "Johann Sebastian Bach",
+  "born": 1685,
+  "died": 1750,
+  "work": "Lob sey dem allmächtigen Gott, BWV 602",
+  "licence": "CC0-1.0",
+  "source": "https://www.mutopiaproject.org/ftp/BachJS/BWV602/bwv602"
+ },
+ {
+  "ly": "ftp/BachJS/BWV604/bwv604/bwv604.ly",
+  "composer": "Johann Sebastian Bach",
+  "born": 1685,
+  "died": 1750,
+  "work": "Gelobet seist Du, Jesu Christ, BWV 604",
+  "licence": "CC0-1.0",
+  "source": "https://www.mutopiaproject.org/ftp/BachJS/BWV604/bwv604"
+ },
+ {
+  "ly": "ftp/BachJS/BWV605/bwv605/bwv605.ly",
+  "composer": "Johann Sebastian Bach",
+  "born": 1685,
+  "died": 1750,
+  "work": "Der Tag der ist so freudenreich, BWV 605",
+  "licence": "CC0-1.0",
+  "source": "https://www.mutopiaproject.org/ftp/BachJS/BWV605/bwv605"
+ },
+ {
+  "ly": "ftp/BachJS/BWV606/bwv606/bwv606.ly",
+  "composer": "Johann Sebastian Bach",
+  "born": 1685,
+  "died": 1750,
+  "work": "Vom Himmel hoch, da komm' ich her, BWV 606",
+  "licence": "CC0-1.0",
+  "source": "https://www.mutopiaproject.org/ftp/BachJS/BWV606/bwv606"
+ },
+ {
+  "ly": "ftp/BachJS/BWV609/Lobt/Lobt.ly",
+  "composer": "Johann Sebastian Bach",
+  "born": 1685,
+  "died": 1750,
+  "work": "Lobt Gott, ihr Christen allzugleich, BWV 609",
+  "licence": "CC0-1.0",
+  "source": "https://www.mutopiaproject.org/ftp/BachJS/BWV609/Lobt"
+ },
+ {
+  "ly": "ftp/BachJS/BWV609/bwv609/bwv609.ly",
+  "composer": "Johann Sebastian Bach",
+  "born": 1685,
+  "died": 1750,
+  "work": "Lobt Gott, ihr Christen allzugleich, BWV 609",
+  "licence": "CC0-1.0",
+  "source": "https://www.mutopiaproject.org/ftp/BachJS/BWV609/bwv609"
+ },
+ {
+  "ly": "ftp/BachJS/BWV610/bwv610/bwv610.ly",
+  "composer": "Johann Sebastian Bach",
+  "born": 1685,
+  "died": 1750,
+  "work": "Jesu, meine Freude, BWV 610",
+  "licence": "CC0-1.0",
+  "source": "https://www.mutopiaproject.org/ftp/BachJS/BWV610/bwv610"
+ },
+ {
+  "ly": "ftp/BachJS/BWV618/bwv618/bwv618.ly",
+  "composer": "Johann Sebastian Bach",
+  "born": 1685,
+  "died": 1750,
+  "work": "O Lamm Gottes, unschuldig, BWV 618",
+  "licence": "CC0-1.0",
+  "source": "https://www.mutopiaproject.org/ftp/BachJS/BWV618/bwv618"
+ },
+ {
+  "ly": "ftp/BachJS/BWV619/bwv619/bwv619.ly",
+  "composer": "Johann Sebastian Bach",
+  "born": 1685,
+  "died": 1750,
+  "work": "Christe, du Lamm Gottes, BWV 619",
+  "licence": "CC0-1.0",
+  "source": "https://www.mutopiaproject.org/ftp/BachJS/BWV619/bwv619"
+ },
+ {
+  "ly": "ftp/BachJS/BWV622/OMenschMut/OMenschMut.ly",
+  "composer": "Johann Sebastian Bach",
+  "born": 1685,
+  "died": 1750,
+  "work": "O Mensch, bewein dein' Sünde gross, BWV 622",
+  "licence": "CC0-1.0",
+  "source": "https://www.mutopiaproject.org/ftp/BachJS/BWV622/OMenschMut"
+ },
+ {
+  "ly": "ftp/BachJS/BWV636/bwv636/bwv636.ly",
+  "composer": "Johann Sebastian Bach",
+  "born": 1685,
+  "died": 1750,
+  "work": "Vater unser im Himmelreich, BWV 636",
+  "licence": "CC0-1.0",
+  "source": "https://www.mutopiaproject.org/ftp/BachJS/BWV636/bwv636"
+ },
+ {
+  "ly": "ftp/BachJS/BWV643/bwv643/bwv643.ly",
+  "composer": "Johann Sebastian Bach",
+  "born": 1685,
+  "died": 1750,
+  "work": "Alle Menschen müssen sterben, BWV 643",
+  "licence": "CC0-1.0",
+  "source": "https://www.mutopiaproject.org/ftp/BachJS/BWV643/bwv643"
+ },
+ {
+  "ly": "ftp/BachJS/BWV646/Womut/Womut.ly",
+  "composer": "Johann Sebastian Bach",
+  "born": 1685,
+  "died": 1750,
+  "work": "Wo soll ich fliehen hin ?, BWV 646",
+  "licence": "CC0-1.0",
+  "source": "https://www.mutopiaproject.org/ftp/BachJS/BWV646/Womut"
+ },
+ {
+  "ly": "ftp/BachJS/BWV647/bwv647/bwv647.ly",
+  "composer": "Johann Sebastian Bach",
+  "born": 1685,
+  "died": 1750,
+  "work": "Wer nur den lieben Gott lässt walten, BWV 647",
+  "licence": "CC0-1.0",
+  "source": "https://www.mutopiaproject.org/ftp/BachJS/BWV647/bwv647"
+ },
+ {
+  "ly": "ftp/BachJS/BWV648/bwv648/bwv648.ly",
+  "composer": "Johann Sebastian Bach",
+  "born": 1685,
+  "died": 1750,
+  "work": "Meine Seele erhebt den Herren, BWV 648",
+  "licence": "CC0-1.0",
+  "source": "https://www.mutopiaproject.org/ftp/BachJS/BWV648/bwv648"
+ },
+ {
+  "ly": "ftp/BachJS/BWV649/bwv649/bwv649.ly",
+  "composer": "Johann Sebastian Bach",
+  "born": 1685,
+  "died": 1750,
+  "work": "Ach bleib bei uns, Herr Jesu Christ, BWV 649",
+  "licence": "CC0-1.0",
+  "source": "https://www.mutopiaproject.org/ftp/BachJS/BWV649/bwv649"
+ },
+ {
+  "ly": "ftp/BachJS/BWV650/bwv650/bwv650.ly",
+  "composer": "Johann Sebastian Bach",
+  "born": 1685,
+  "died": 1750,
+  "work": "Kommst du nun, Jesu, vom Himmel herunter, BWV 650",
+  "licence": "CC0-1.0",
+  "source": "https://www.mutopiaproject.org/ftp/BachJS/BWV650/bwv650"
+ },
+ {
+  "ly": "ftp/BachJS/BWV651/bwv651/bwv651.ly",
+  "composer": "Johann Sebastian Bach",
+  "born": 1685,
+  "died": 1750,
+  "work": "Fantasia super: Komm Heiliger Geist, Herre Gott",
+  "licence": "CC0-1.0",
+  "source": "https://www.mutopiaproject.org/ftp/BachJS/BWV651/bwv651"
+ },
+ {
+  "ly": "ftp/BachJS/BWV653/bwv653/bwv653.ly",
+  "composer": "Johann Sebastian Bach",
+  "born": 1685,
+  "died": 1750,
+  "work": "An Wasserflüssen Babylon, BWV 653",
+  "licence": "CC0-1.0",
+  "source": "https://www.mutopiaproject.org/ftp/BachJS/BWV653/bwv653"
+ },
+ {
+  "ly": "ftp/BachJS/BWV654/bwv654/bwv654.ly",
+  "composer": "Johann Sebastian Bach",
+  "born": 1685,
+  "died": 1750,
+  "work": "Schmücke dich, o liebe Seele, BWV 654",
+  "licence": "CC0-1.0",
+  "source": "https://www.mutopiaproject.org/ftp/BachJS/BWV654/bwv654"
+ },
+ {
+  "ly": "ftp/BachJS/BWV657/bwv657/bwv657.ly",
+  "composer": "Johann Sebastian Bach",
+  "born": 1685,
+  "died": 1750,
+  "work": "Nun danket alle Gott, BWV 657",
+  "licence": "CC0-1.0",
+  "source": "https://www.mutopiaproject.org/ftp/BachJS/BWV657/bwv657"
+ },
+ {
+  "ly": "ftp/BachJS/BWV687/bwv687/bwv687.ly",
+  "composer": "Johann Sebastian Bach",
+  "born": 1685,
+  "died": 1750,
+  "work": "Aus tiefer Noth schrei' ich zu dir., BWV 687",
+  "licence": "CC0-1.0",
+  "source": "https://www.mutopiaproject.org/ftp/BachJS/BWV687/bwv687"
+ },
+ {
+  "ly": "ftp/BachJS/BWV693/bwv693/bwv693.ly",
+  "composer": "Johann Sebastian Bach",
+  "born": 1685,
+  "died": 1750,
+  "work": "Ach Gott und Herr, BWV 693",
+  "licence": "CC0-1.0",
+  "source": "https://www.mutopiaproject.org/ftp/BachJS/BWV693/bwv693"
+ },
+ {
+  "ly": "ftp/BachJS/BWV720/bwv720/bwv720.ly",
+  "composer": "Johann Sebastian Bach",
+  "born": 1685,
+  "died": 1750,
+  "work": "Ein' feste Burg ist unser Gott, BWV 720",
+  "licence": "CC0-1.0",
+  "source": "https://www.mutopiaproject.org/ftp/BachJS/BWV720/bwv720"
+ },
+ {
+  "ly": "ftp/BachJS/BWV723/bwv723/bwv723.ly",
+  "composer": "Johann Sebastian Bach",
+  "born": 1685,
+  "died": 1750,
+  "work": "Gelobet seist du, Jesu Christ, BWV 723",
+  "licence": "CC0-1.0",
+  "source": "https://www.mutopiaproject.org/ftp/BachJS/BWV723/bwv723"
+ },
+ {
+  "ly": "ftp/BachJS/BWV724/bwv724/bwv724.ly",
+  "composer": "Johann Sebastian Bach",
+  "born": 1685,
+  "died": 1750,
+  "work": "Gottes Sohn ist kommen, BWV 724",
+  "licence": "CC0-1.0",
+  "source": "https://www.mutopiaproject.org/ftp/BachJS/BWV724/bwv724"
+ },
+ {
+  "ly": "ftp/BachJS/BWV727/bwv727/bwv727.ly",
+  "composer": "Johann Sebastian Bach",
+  "born": 1685,
+  "died": 1750,
+  "work": "Herzlich thut mich verlangen, BWV 727",
+  "licence": "CC0-1.0",
+  "source": "https://www.mutopiaproject.org/ftp/BachJS/BWV727/bwv727"
+ },
+ {
+  "ly": "ftp/BachJS/BWV734/bwv734/bwv734.ly",
+  "composer": "Johann Sebastian Bach",
+  "born": 1685,
+  "died": 1750,
+  "work": "Nun freut euch, lieben Christen g'mein, BWV 734",
+  "licence": "CC0-1.0",
+  "source": "https://www.mutopiaproject.org/ftp/BachJS/BWV734/bwv734"
+ },
+ {
+  "ly": "ftp/BachJS/BWV735/bwv735/bwv735.ly",
+  "composer": "Johann Sebastian Bach",
+  "born": 1685,
+  "died": 1750,
+  "work": "Valet will ich dir geben, BWV 735",
+  "licence": "CC0-1.0",
+  "source": "https://www.mutopiaproject.org/ftp/BachJS/BWV735/bwv735"
+ },
+ {
+  "ly": "ftp/BachJS/BWV751/bwv751/bwv751.ly",
+  "composer": "Johann Sebastian Bach",
+  "born": 1685,
+  "died": 1750,
+  "work": "In Dulci Jubilo, BWV 751",
+  "licence": "CC0-1.0",
+  "source": "https://www.mutopiaproject.org/ftp/BachJS/BWV751/bwv751"
+ },
+ {
+  "ly": "ftp/BachJS/BWV769/bwv769/bwv769-lys/bwv769-a4.ly",
+  "composer": "Johann Sebastian Bach",
+  "born": 1685,
+  "died": 1750,
+  "work": "Vom Himmel hoch, da komm ich her",
+  "licence": "CC0-1.0",
+  "source": "https://www.mutopiaproject.org/ftp/BachJS/BWV769/bwv769/bwv769"
+ },
+ {
+  "ly": "ftp/BachJS/BWV769/bwv769/bwv769-lys/bwv769-let.ly",
+  "composer": "Johann Sebastian Bach",
+  "born": 1685,
+  "died": 1750,
+  "work": "Vom Himmel hoch, da komm ich her",
+  "licence": "CC0-1.0",
+  "source": "https://www.mutopiaproject.org/ftp/BachJS/BWV769/bwv769/bwv769"
+ },
+ {
   "ly": "ftp/BachJS/BWV773/bach-invention-02/bach-invention-02.ly",
   "composer": "Johann Sebastian Bach",
   "born": 1685,
   "died": 1750,
-  "work": "Invention No. 2, BWV 773",
-  "midi": "bach-invention-02.mid",
-  "url": "https://www.mutopiaproject.org/ftp/BachJS/BWV773/bach-invention-02/bach-invention-02.mid",
+  "work": "Invention 2, BWV 773",
   "licence": "CC0-1.0",
   "source": "https://www.mutopiaproject.org/ftp/BachJS/BWV773/bach-invention-02"
  },
@@ -15,9 +1255,7 @@
   "composer": "Johann Sebastian Bach",
   "born": 1685,
   "died": 1750,
-  "work": "Invention No. 3, BWV 774",
-  "midi": "bach-invention-03.mid",
-  "url": "https://www.mutopiaproject.org/ftp/BachJS/BWV774/bach-invention-03/bach-invention-03.mid",
+  "work": "Invention 3, BWV 774",
   "licence": "CC0-1.0",
   "source": "https://www.mutopiaproject.org/ftp/BachJS/BWV774/bach-invention-03"
  },
@@ -26,9 +1264,7 @@
   "composer": "Johann Sebastian Bach",
   "born": 1685,
   "died": 1750,
-  "work": "Invention No. 4, BWV 775",
-  "midi": "bach-invention-04.mid",
-  "url": "https://www.mutopiaproject.org/ftp/BachJS/BWV775/bach-invention-04/bach-invention-04.mid",
+  "work": "Invention 4, BWV 775",
   "licence": "CC0-1.0",
   "source": "https://www.mutopiaproject.org/ftp/BachJS/BWV775/bach-invention-04"
  },
@@ -37,9 +1273,7 @@
   "composer": "Johann Sebastian Bach",
   "born": 1685,
   "died": 1750,
-  "work": "Invention No. 5, BWV 776",
-  "midi": "bach-invention-05.mid",
-  "url": "https://www.mutopiaproject.org/ftp/BachJS/BWV776/bach-invention-05/bach-invention-05.mid",
+  "work": "Invention 5, BWV 776",
   "licence": "CC0-1.0",
   "source": "https://www.mutopiaproject.org/ftp/BachJS/BWV776/bach-invention-05"
  },
@@ -48,9 +1282,7 @@
   "composer": "Johann Sebastian Bach",
   "born": 1685,
   "died": 1750,
-  "work": "Invention No. 7, BWV 778",
-  "midi": "bach-invention-07.mid",
-  "url": "https://www.mutopiaproject.org/ftp/BachJS/BWV778/bach-invention-07/bach-invention-07.mid",
+  "work": "Invention 7, BWV 778",
   "licence": "CC0-1.0",
   "source": "https://www.mutopiaproject.org/ftp/BachJS/BWV778/bach-invention-07"
  },
@@ -59,9 +1291,7 @@
   "composer": "Johann Sebastian Bach",
   "born": 1685,
   "died": 1750,
-  "work": "Invention No. 8, BWV 779",
-  "midi": "bach-invention-08.mid",
-  "url": "https://www.mutopiaproject.org/ftp/BachJS/BWV779/bach-invention-08/bach-invention-08.mid",
+  "work": "Invention 8, BWV 779",
   "licence": "CC0-1.0",
   "source": "https://www.mutopiaproject.org/ftp/BachJS/BWV779/bach-invention-08"
  },
@@ -70,9 +1300,7 @@
   "composer": "Johann Sebastian Bach",
   "born": 1685,
   "died": 1750,
-  "work": "Invention No. 10, BWV 781",
-  "midi": "bach-invention-10.mid",
-  "url": "https://www.mutopiaproject.org/ftp/BachJS/BWV781/bach-invention-10/bach-invention-10.mid",
+  "work": "Invention 10, BWV 781",
   "licence": "CC0-1.0",
   "source": "https://www.mutopiaproject.org/ftp/BachJS/BWV781/bach-invention-10"
  },
@@ -81,9 +1309,7 @@
   "composer": "Johann Sebastian Bach",
   "born": 1685,
   "died": 1750,
-  "work": "Invention No. 11, BWV 782",
-  "midi": "bach-invention-11.mid",
-  "url": "https://www.mutopiaproject.org/ftp/BachJS/BWV782/bach-invention-11/bach-invention-11.mid",
+  "work": "Invention 11, BWV 782",
   "licence": "CC0-1.0",
   "source": "https://www.mutopiaproject.org/ftp/BachJS/BWV782/bach-invention-11"
  },
@@ -92,9 +1318,7 @@
   "composer": "Johann Sebastian Bach",
   "born": 1685,
   "died": 1750,
-  "work": "Invention No. 13, BWV 784",
-  "midi": "bach-invention-13.mid",
-  "url": "https://www.mutopiaproject.org/ftp/BachJS/BWV784/bach-invention-13/bach-invention-13.mid",
+  "work": "Invention 13, BWV 784",
   "licence": "CC0-1.0",
   "source": "https://www.mutopiaproject.org/ftp/BachJS/BWV784/bach-invention-13"
  },
@@ -103,9 +1327,7 @@
   "composer": "Johann Sebastian Bach",
   "born": 1685,
   "died": 1750,
-  "work": "Invention No. 14, BWV 785",
-  "midi": "bach-invention-14.mid",
-  "url": "https://www.mutopiaproject.org/ftp/BachJS/BWV785/bach-invention-14/bach-invention-14.mid",
+  "work": "Invention 14, BWV 785",
   "licence": "CC0-1.0",
   "source": "https://www.mutopiaproject.org/ftp/BachJS/BWV785/bach-invention-14"
  },
@@ -114,11 +1336,972 @@
   "composer": "Johann Sebastian Bach",
   "born": 1685,
   "died": 1750,
-  "work": "Invention No. 15, BWV 786",
-  "midi": "bach-invention-15.mid",
-  "url": "https://www.mutopiaproject.org/ftp/BachJS/BWV786/bach-invention-15/bach-invention-15.mid",
+  "work": "Invention 15, BWV 786",
   "licence": "CC0-1.0",
   "source": "https://www.mutopiaproject.org/ftp/BachJS/BWV786/bach-invention-15"
+ },
+ {
+  "ly": "ftp/BachJS/BWV787/bwv787/bwv787.ly",
+  "composer": "Johann Sebastian Bach",
+  "born": 1685,
+  "died": 1750,
+  "work": "Sinfonia 1, BWV 787",
+  "licence": "CC0-1.0",
+  "source": "https://www.mutopiaproject.org/ftp/BachJS/BWV787/bwv787"
+ },
+ {
+  "ly": "ftp/BachJS/BWV788/bwv788/bwv788.ly",
+  "composer": "Johann Sebastian Bach",
+  "born": 1685,
+  "died": 1750,
+  "work": "Sinfonia 2, BWV 788",
+  "licence": "CC0-1.0",
+  "source": "https://www.mutopiaproject.org/ftp/BachJS/BWV788/bwv788"
+ },
+ {
+  "ly": "ftp/BachJS/BWV789/bwv789/bwv789.ly",
+  "composer": "Johann Sebastian Bach",
+  "born": 1685,
+  "died": 1750,
+  "work": "Sinfonia 3, BWV 789",
+  "licence": "CC0-1.0",
+  "source": "https://www.mutopiaproject.org/ftp/BachJS/BWV789/bwv789"
+ },
+ {
+  "ly": "ftp/BachJS/BWV790/bwv790/bwv790.ly",
+  "composer": "Johann Sebastian Bach",
+  "born": 1685,
+  "died": 1750,
+  "work": "Sinfonia 4, BWV 790",
+  "licence": "CC0-1.0",
+  "source": "https://www.mutopiaproject.org/ftp/BachJS/BWV790/bwv790"
+ },
+ {
+  "ly": "ftp/BachJS/BWV791/bwv791/bwv791.ly",
+  "composer": "Johann Sebastian Bach",
+  "born": 1685,
+  "died": 1750,
+  "work": "Sinfonia 5, BWV 791",
+  "licence": "CC0-1.0",
+  "source": "https://www.mutopiaproject.org/ftp/BachJS/BWV791/bwv791"
+ },
+ {
+  "ly": "ftp/BachJS/BWV792/bwv792/bwv792.ly",
+  "composer": "Johann Sebastian Bach",
+  "born": 1685,
+  "died": 1750,
+  "work": "Sinfonia 6, BWV 792",
+  "licence": "CC0-1.0",
+  "source": "https://www.mutopiaproject.org/ftp/BachJS/BWV792/bwv792"
+ },
+ {
+  "ly": "ftp/BachJS/BWV793/bwv793/bwv793.ly",
+  "composer": "Johann Sebastian Bach",
+  "born": 1685,
+  "died": 1750,
+  "work": "Sinfonia 7, BWV 793",
+  "licence": "CC0-1.0",
+  "source": "https://www.mutopiaproject.org/ftp/BachJS/BWV793/bwv793"
+ },
+ {
+  "ly": "ftp/BachJS/BWV794/bwv794/bwv794.ly",
+  "composer": "Johann Sebastian Bach",
+  "born": 1685,
+  "died": 1750,
+  "work": "Sinfonia 8, BWV 794",
+  "licence": "CC0-1.0",
+  "source": "https://www.mutopiaproject.org/ftp/BachJS/BWV794/bwv794"
+ },
+ {
+  "ly": "ftp/BachJS/BWV795/bwv795/bwv795.ly",
+  "composer": "Johann Sebastian Bach",
+  "born": 1685,
+  "died": 1750,
+  "work": "Sinfonia 9, BWV 795",
+  "licence": "CC0-1.0",
+  "source": "https://www.mutopiaproject.org/ftp/BachJS/BWV795/bwv795"
+ },
+ {
+  "ly": "ftp/BachJS/BWV796/bwv796/bwv796.ly",
+  "composer": "Johann Sebastian Bach",
+  "born": 1685,
+  "died": 1750,
+  "work": "Sinfonia 10, BWV 796",
+  "licence": "CC0-1.0",
+  "source": "https://www.mutopiaproject.org/ftp/BachJS/BWV796/bwv796"
+ },
+ {
+  "ly": "ftp/BachJS/BWV797/bwv797/bwv797.ly",
+  "composer": "Johann Sebastian Bach",
+  "born": 1685,
+  "died": 1750,
+  "work": "Sinfonia 11, BWV 797",
+  "licence": "CC0-1.0",
+  "source": "https://www.mutopiaproject.org/ftp/BachJS/BWV797/bwv797"
+ },
+ {
+  "ly": "ftp/BachJS/BWV798/bwv798/bwv798.ly",
+  "composer": "Johann Sebastian Bach",
+  "born": 1685,
+  "died": 1750,
+  "work": "Sinfonia 12, BWV 798",
+  "licence": "CC0-1.0",
+  "source": "https://www.mutopiaproject.org/ftp/BachJS/BWV798/bwv798"
+ },
+ {
+  "ly": "ftp/BachJS/BWV799/bwv799/bwv799.ly",
+  "composer": "Johann Sebastian Bach",
+  "born": 1685,
+  "died": 1750,
+  "work": "Sinfonia 13, BWV 799",
+  "licence": "CC0-1.0",
+  "source": "https://www.mutopiaproject.org/ftp/BachJS/BWV799/bwv799"
+ },
+ {
+  "ly": "ftp/BachJS/BWV800/bwv800/bwv800.ly",
+  "composer": "Johann Sebastian Bach",
+  "born": 1685,
+  "died": 1750,
+  "work": "Sinfonia 14, BWV 800",
+  "licence": "CC0-1.0",
+  "source": "https://www.mutopiaproject.org/ftp/BachJS/BWV800/bwv800"
+ },
+ {
+  "ly": "ftp/BachJS/BWV801/bwv801/bwv801.ly",
+  "composer": "Johann Sebastian Bach",
+  "born": 1685,
+  "died": 1750,
+  "work": "Sinfonia 15, BWV 801",
+  "licence": "CC0-1.0",
+  "source": "https://www.mutopiaproject.org/ftp/BachJS/BWV801/bwv801"
+ },
+ {
+  "ly": "ftp/BachJS/BWV803/duetto/duetto.ly",
+  "composer": "Johann Sebastian Bach",
+  "born": 1685,
+  "died": 1750,
+  "work": "Duetto II (from the Clavierübung Part III), BWV 803",
+  "licence": "CC0-1.0",
+  "source": "https://www.mutopiaproject.org/ftp/BachJS/BWV803/duetto"
+ },
+ {
+  "ly": "ftp/BachJS/BWV804/Bach-Duet3/Bach-Duet3.ly",
+  "composer": "Johann Sebastian Bach",
+  "born": 1685,
+  "died": 1750,
+  "work": "Duetto III",
+  "licence": "CC0-1.0",
+  "source": "https://www.mutopiaproject.org/ftp/BachJS/BWV804/Bach-Duet3"
+ },
+ {
+  "ly": "ftp/BachJS/BWV805/Bach-Duet4/Bach-Duet4.ly",
+  "composer": "Johann Sebastian Bach",
+  "born": 1685,
+  "died": 1750,
+  "work": "Duetto IV",
+  "licence": "CC0-1.0",
+  "source": "https://www.mutopiaproject.org/ftp/BachJS/BWV805/Bach-Duet4"
+ },
+ {
+  "ly": "ftp/BachJS/BWV806/bach-english-suite-1-bourree-1/bach-english-suite-1-bourree-1.ly",
+  "composer": "Johann Sebastian Bach",
+  "born": 1685,
+  "died": 1750,
+  "work": "English Suite I: Bourree I, BWV 806",
+  "licence": "CC0-1.0",
+  "source": "https://www.mutopiaproject.org/ftp/BachJS/BWV806/bach-english-suite-1-bourree-1"
+ },
+ {
+  "ly": "ftp/BachJS/BWV806/bach-english-suite-1-bourree-2/bach-english-suite-1-bourree-2.ly",
+  "composer": "Johann Sebastian Bach",
+  "born": 1685,
+  "died": 1750,
+  "work": "English Suite I: Bourree II, BWV 806",
+  "licence": "CC0-1.0",
+  "source": "https://www.mutopiaproject.org/ftp/BachJS/BWV806/bach-english-suite-1-bourree-2"
+ },
+ {
+  "ly": "ftp/BachJS/BWV807/bach-english-suite-2-bourree-1/bach-english-suite-2-bourree-1.ly",
+  "composer": "Johann Sebastian Bach",
+  "born": 1685,
+  "died": 1750,
+  "work": "English Suite II: Bourree I, BWV 807",
+  "licence": "CC0-1.0",
+  "source": "https://www.mutopiaproject.org/ftp/BachJS/BWV807/bach-english-suite-2-bourree-1"
+ },
+ {
+  "ly": "ftp/BachJS/BWV807/bach-english-suite-2-bourree-2/bach-english-suite-2-bourree-2.ly",
+  "composer": "Johann Sebastian Bach",
+  "born": 1685,
+  "died": 1750,
+  "work": "English Suite II: Bourree II, BWV 807",
+  "licence": "CC0-1.0",
+  "source": "https://www.mutopiaproject.org/ftp/BachJS/BWV807/bach-english-suite-2-bourree-2"
+ },
+ {
+  "ly": "ftp/BachJS/BWV807/bach-english-suite-2-prelude/bach-english-suite-2-prelude.ly",
+  "composer": "Johann Sebastian Bach",
+  "born": 1685,
+  "died": 1750,
+  "work": "English Suite II: Gigue, BWV 807",
+  "licence": "CC0-1.0",
+  "source": "https://www.mutopiaproject.org/ftp/BachJS/BWV807/bach-english-suite-2-prelude"
+ },
+ {
+  "ly": "ftp/BachJS/BWV816/french-suite-5/french-suite-5-lys/french-suite-5-allemande.ly",
+  "composer": "Johann Sebastian Bach",
+  "born": 1685,
+  "died": 1750,
+  "work": "French Suite no. 5 in G major, BWV 816",
+  "licence": "CC0-1.0",
+  "source": "https://www.mutopiaproject.org/ftp/BachJS/BWV816/french-suite-5/french-suite-5"
+ },
+ {
+  "ly": "ftp/BachJS/BWV816/french-suite-5/french-suite-5-lys/french-suite-5-bourree.ly",
+  "composer": "Johann Sebastian Bach",
+  "born": 1685,
+  "died": 1750,
+  "work": "French Suite no. 5 in G major, BWV 816",
+  "licence": "CC0-1.0",
+  "source": "https://www.mutopiaproject.org/ftp/BachJS/BWV816/french-suite-5/french-suite-5"
+ },
+ {
+  "ly": "ftp/BachJS/BWV816/french-suite-5/french-suite-5-lys/french-suite-5-courante.ly",
+  "composer": "Johann Sebastian Bach",
+  "born": 1685,
+  "died": 1750,
+  "work": "French Suite no. 5 in G major, BWV 816",
+  "licence": "CC0-1.0",
+  "source": "https://www.mutopiaproject.org/ftp/BachJS/BWV816/french-suite-5/french-suite-5"
+ },
+ {
+  "ly": "ftp/BachJS/BWV816/french-suite-5/french-suite-5-lys/french-suite-5-gavotte.ly",
+  "composer": "Johann Sebastian Bach",
+  "born": 1685,
+  "died": 1750,
+  "work": "French Suite no. 5 in G major, BWV 816",
+  "licence": "CC0-1.0",
+  "source": "https://www.mutopiaproject.org/ftp/BachJS/BWV816/french-suite-5/french-suite-5"
+ },
+ {
+  "ly": "ftp/BachJS/BWV816/french-suite-5/french-suite-5-lys/french-suite-5-gigue.ly",
+  "composer": "Johann Sebastian Bach",
+  "born": 1685,
+  "died": 1750,
+  "work": "French Suite no. 5 in G major, BWV 816",
+  "licence": "CC0-1.0",
+  "source": "https://www.mutopiaproject.org/ftp/BachJS/BWV816/french-suite-5/french-suite-5"
+ },
+ {
+  "ly": "ftp/BachJS/BWV816/french-suite-5/french-suite-5-lys/french-suite-5-loure.ly",
+  "composer": "Johann Sebastian Bach",
+  "born": 1685,
+  "died": 1750,
+  "work": "French Suite no. 5 in G major, BWV 816",
+  "licence": "CC0-1.0",
+  "source": "https://www.mutopiaproject.org/ftp/BachJS/BWV816/french-suite-5/french-suite-5"
+ },
+ {
+  "ly": "ftp/BachJS/BWV816/french-suite-5/french-suite-5-lys/french-suite-5-sarabande.ly",
+  "composer": "Johann Sebastian Bach",
+  "born": 1685,
+  "died": 1750,
+  "work": "French Suite no. 5 in G major, BWV 816",
+  "licence": "CC0-1.0",
+  "source": "https://www.mutopiaproject.org/ftp/BachJS/BWV816/french-suite-5/french-suite-5"
+ },
+ {
+  "ly": "ftp/BachJS/BWV826/2-Partita/2-Partita-lys/20hub.ly",
+  "composer": "Johann Sebastian Bach",
+  "born": 1685,
+  "died": 1750,
+  "work": "Six Partitas (Clavierubung part I): No. 2, BWV 826",
+  "licence": "CC0-1.0",
+  "source": "https://www.mutopiaproject.org/ftp/BachJS/BWV826/2-Partita/2-Partita"
+ },
+ {
+  "ly": "ftp/BachJS/BWV827/BWV-827/BWV-827-lys/BWV-827-movement-1.ly",
+  "composer": "Johann Sebastian Bach",
+  "born": 1685,
+  "died": 1750,
+  "work": "Keyboard partita in A minor, BWV 827",
+  "licence": "CC0-1.0",
+  "source": "https://www.mutopiaproject.org/ftp/BachJS/BWV827/BWV-827/BWV-827"
+ },
+ {
+  "ly": "ftp/BachJS/BWV827/BWV-827/BWV-827-lys/BWV-827-movement-2.ly",
+  "composer": "Johann Sebastian Bach",
+  "born": 1685,
+  "died": 1750,
+  "work": "Keyboard partita in A minor, BWV 827",
+  "licence": "CC0-1.0",
+  "source": "https://www.mutopiaproject.org/ftp/BachJS/BWV827/BWV-827/BWV-827"
+ },
+ {
+  "ly": "ftp/BachJS/BWV827/BWV-827/BWV-827-lys/BWV-827-movement-3.ly",
+  "composer": "Johann Sebastian Bach",
+  "born": 1685,
+  "died": 1750,
+  "work": "Keyboard partita in A minor, BWV 827",
+  "licence": "CC0-1.0",
+  "source": "https://www.mutopiaproject.org/ftp/BachJS/BWV827/BWV-827/BWV-827"
+ },
+ {
+  "ly": "ftp/BachJS/BWV827/BWV-827/BWV-827-lys/BWV-827-movement-4.ly",
+  "composer": "Johann Sebastian Bach",
+  "born": 1685,
+  "died": 1750,
+  "work": "Keyboard partita in A minor, BWV 827",
+  "licence": "CC0-1.0",
+  "source": "https://www.mutopiaproject.org/ftp/BachJS/BWV827/BWV-827/BWV-827"
+ },
+ {
+  "ly": "ftp/BachJS/BWV827/BWV-827/BWV-827-lys/BWV-827-movement-5.ly",
+  "composer": "Johann Sebastian Bach",
+  "born": 1685,
+  "died": 1750,
+  "work": "Keyboard partita in A minor, BWV 827",
+  "licence": "CC0-1.0",
+  "source": "https://www.mutopiaproject.org/ftp/BachJS/BWV827/BWV-827/BWV-827"
+ },
+ {
+  "ly": "ftp/BachJS/BWV827/BWV-827/BWV-827-lys/BWV-827-movement-6.ly",
+  "composer": "Johann Sebastian Bach",
+  "born": 1685,
+  "died": 1750,
+  "work": "Keyboard partita in A minor, BWV 827",
+  "licence": "CC0-1.0",
+  "source": "https://www.mutopiaproject.org/ftp/BachJS/BWV827/BWV-827/BWV-827"
+ },
+ {
+  "ly": "ftp/BachJS/BWV827/BWV-827/BWV-827-lys/BWV-827.ly",
+  "composer": "Johann Sebastian Bach",
+  "born": 1685,
+  "died": 1750,
+  "work": "Keyboard partita in A minor, BWV 827",
+  "licence": "CC0-1.0",
+  "source": "https://www.mutopiaproject.org/ftp/BachJS/BWV827/BWV-827/BWV-827"
+ },
+ {
+  "ly": "ftp/BachJS/BWV830/BWV-830/BWV-830-lys/BWV-830-movement-1.ly",
+  "composer": "Johann Sebastian Bach",
+  "born": 1685,
+  "died": 1750,
+  "work": "Keyboard partita in E minor, BWV 830",
+  "licence": "CC0-1.0",
+  "source": "https://www.mutopiaproject.org/ftp/BachJS/BWV830/BWV-830/BWV-830"
+ },
+ {
+  "ly": "ftp/BachJS/BWV830/BWV-830/BWV-830-lys/BWV-830-movement-2.ly",
+  "composer": "Johann Sebastian Bach",
+  "born": 1685,
+  "died": 1750,
+  "work": "Keyboard partita in E minor, BWV 830",
+  "licence": "CC0-1.0",
+  "source": "https://www.mutopiaproject.org/ftp/BachJS/BWV830/BWV-830/BWV-830"
+ },
+ {
+  "ly": "ftp/BachJS/BWV830/BWV-830/BWV-830-lys/BWV-830-movement-3.ly",
+  "composer": "Johann Sebastian Bach",
+  "born": 1685,
+  "died": 1750,
+  "work": "Keyboard partita in E minor, BWV 830",
+  "licence": "CC0-1.0",
+  "source": "https://www.mutopiaproject.org/ftp/BachJS/BWV830/BWV-830/BWV-830"
+ },
+ {
+  "ly": "ftp/BachJS/BWV830/BWV-830/BWV-830-lys/BWV-830-movement-4.ly",
+  "composer": "Johann Sebastian Bach",
+  "born": 1685,
+  "died": 1750,
+  "work": "Keyboard partita in E minor, BWV 830",
+  "licence": "CC0-1.0",
+  "source": "https://www.mutopiaproject.org/ftp/BachJS/BWV830/BWV-830/BWV-830"
+ },
+ {
+  "ly": "ftp/BachJS/BWV830/BWV-830/BWV-830-lys/BWV-830-movement-5.ly",
+  "composer": "Johann Sebastian Bach",
+  "born": 1685,
+  "died": 1750,
+  "work": "Keyboard partita in E minor, BWV 830",
+  "licence": "CC0-1.0",
+  "source": "https://www.mutopiaproject.org/ftp/BachJS/BWV830/BWV-830/BWV-830"
+ },
+ {
+  "ly": "ftp/BachJS/BWV830/BWV-830/BWV-830-lys/BWV-830-movement-6.ly",
+  "composer": "Johann Sebastian Bach",
+  "born": 1685,
+  "died": 1750,
+  "work": "Keyboard partita in E minor, BWV 830",
+  "licence": "CC0-1.0",
+  "source": "https://www.mutopiaproject.org/ftp/BachJS/BWV830/BWV-830/BWV-830"
+ },
+ {
+  "ly": "ftp/BachJS/BWV830/BWV-830/BWV-830-lys/BWV-830.ly",
+  "composer": "Johann Sebastian Bach",
+  "born": 1685,
+  "died": 1750,
+  "work": "Keyboard partita in E minor, BWV 830",
+  "licence": "CC0-1.0",
+  "source": "https://www.mutopiaproject.org/ftp/BachJS/BWV830/BWV-830/BWV-830"
+ },
+ {
+  "ly": "ftp/BachJS/BWV846/wtk1-fugue1/wtk1-fugue1.ly",
+  "composer": "Johann Sebastian Bach",
+  "born": 1685,
+  "died": 1750,
+  "work": "Das Wohltemperierte Clavier I, Fuga I, BWV 846, Fuga à 4",
+  "licence": "CC0-1.0",
+  "source": "https://www.mutopiaproject.org/ftp/BachJS/BWV846/wtk1-fugue1"
+ },
+ {
+  "ly": "ftp/BachJS/BWV846/wtk1-prelude1/wtk1-prelude1.ly",
+  "composer": "Johann Sebastian Bach",
+  "born": 1685,
+  "died": 1750,
+  "work": "Das Wohltemperierte Clavier I, Praeludium I, BWV 846",
+  "licence": "CC0-1.0",
+  "source": "https://www.mutopiaproject.org/ftp/BachJS/BWV846/wtk1-prelude1"
+ },
+ {
+  "ly": "ftp/BachJS/BWV846/wtk1-prelude1-guitar-duo/wtk1-prelude1-guitar-duo.ly",
+  "composer": "Johann Sebastian Bach",
+  "born": 1685,
+  "died": 1750,
+  "work": "Das Wohltemperierte Klavier I, Praeludium I, BWV 846",
+  "licence": "CC0-1.0",
+  "source": "https://www.mutopiaproject.org/ftp/BachJS/BWV846/wtk1-prelude1-guitar-duo"
+ },
+ {
+  "ly": "ftp/BachJS/BWV847/bwv847a/bwv847a.ly",
+  "composer": "Johann Sebastian Bach",
+  "born": 1685,
+  "died": 1750,
+  "work": "Das Wohltemperierte Clavier I, Praeludium II, BWV 847",
+  "licence": "CC0-1.0",
+  "source": "https://www.mutopiaproject.org/ftp/BachJS/BWV847/bwv847a"
+ },
+ {
+  "ly": "ftp/BachJS/BWV848/bwv848a/bwv848a.ly",
+  "composer": "Johann Sebastian Bach",
+  "born": 1685,
+  "died": 1750,
+  "work": "Das Wohltemperierte Clavier I, Praeludium III, BWV 848",
+  "licence": "CC0-1.0",
+  "source": "https://www.mutopiaproject.org/ftp/BachJS/BWV848/bwv848a"
+ },
+ {
+  "ly": "ftp/BachJS/BWV848/bwv848b/bwv848b.ly",
+  "composer": "Johann Sebastian Bach",
+  "born": 1685,
+  "died": 1750,
+  "work": "Das Wohltemperierte Clavier I, Fuga III, BWV 848",
+  "licence": "CC0-1.0",
+  "source": "https://www.mutopiaproject.org/ftp/BachJS/BWV848/bwv848b"
+ },
+ {
+  "ly": "ftp/BachJS/BWV849/bwv849a/bwv849a.ly",
+  "composer": "Johann Sebastian Bach",
+  "born": 1685,
+  "died": 1750,
+  "work": "Das Wohltemperierte Clavier I, Praeludium IV, BWV 849",
+  "licence": "CC0-1.0",
+  "source": "https://www.mutopiaproject.org/ftp/BachJS/BWV849/bwv849a"
+ },
+ {
+  "ly": "ftp/BachJS/BWV849/bwv849b/bwv849b.ly",
+  "composer": "Johann Sebastian Bach",
+  "born": 1685,
+  "died": 1750,
+  "work": "Das Wohltemperierte Clavier I, Fuga IV, BWV 849",
+  "licence": "CC0-1.0",
+  "source": "https://www.mutopiaproject.org/ftp/BachJS/BWV849/bwv849b"
+ },
+ {
+  "ly": "ftp/BachJS/BWV850/bwv850a/bwv850a-lys/bwv850a.ly",
+  "composer": "Johann Sebastian Bach",
+  "born": 1685,
+  "died": 1750,
+  "work": "Das Wohltemperierte Clavier I, Praeludium V, BWV 850",
+  "licence": "CC0-1.0",
+  "source": "https://www.mutopiaproject.org/ftp/BachJS/BWV850/bwv850a/bwv850a"
+ },
+ {
+  "ly": "ftp/BachJS/BWV851/bwv851_fugue06/bwv851_fugue06.ly",
+  "composer": "Johann Sebastian Bach",
+  "born": 1685,
+  "died": 1750,
+  "work": "Das Wohltemperierte Clavier I, Fuga VI",
+  "licence": "CC0-1.0",
+  "source": "https://www.mutopiaproject.org/ftp/BachJS/BWV851/bwv851_fugue06"
+ },
+ {
+  "ly": "ftp/BachJS/BWV851/bwv851a/bwv851a.ly",
+  "composer": "Johann Sebastian Bach",
+  "born": 1685,
+  "died": 1750,
+  "work": "Das Wohltemperierte Clavier I, Praeludium VI, BWV 851",
+  "licence": "CC0-1.0",
+  "source": "https://www.mutopiaproject.org/ftp/BachJS/BWV851/bwv851a"
+ },
+ {
+  "ly": "ftp/BachJS/BWV853/bwv853a/bwv853a.ly",
+  "composer": "Johann Sebastian Bach",
+  "born": 1685,
+  "died": 1750,
+  "work": "Das Wohltemperierte Clavier I, Praeludium VIII, BWV 853",
+  "licence": "CC0-1.0",
+  "source": "https://www.mutopiaproject.org/ftp/BachJS/BWV853/bwv853a"
+ },
+ {
+  "ly": "ftp/BachJS/BWV853/bwv853b/bwv853b.ly",
+  "composer": "Johann Sebastian Bach",
+  "born": 1685,
+  "died": 1750,
+  "work": "Das Wohltemperierte Clavier I, Fuga VIII, BWV 853",
+  "licence": "CC0-1.0",
+  "source": "https://www.mutopiaproject.org/ftp/BachJS/BWV853/bwv853b"
+ },
+ {
+  "ly": "ftp/BachJS/BWV854/BWV854_Praeludium_IX_rh/BWV854_Praeludium_IX_rh.ly",
+  "composer": "Johann Sebastian Bach",
+  "born": 1685,
+  "died": 1750,
+  "work": "Praeludium IX, BWV 854",
+  "licence": "CC0-1.0",
+  "source": "https://www.mutopiaproject.org/ftp/BachJS/BWV854/BWV854_Praeludium_IX_rh"
+ },
+ {
+  "ly": "ftp/BachJS/BWV855/bwv855a/bwv855a.ly",
+  "composer": "Johann Sebastian Bach",
+  "born": 1685,
+  "died": 1750,
+  "work": "Das Wohltemperierte Clavier I, Praeludium X, BWV 855",
+  "licence": "CC0-1.0",
+  "source": "https://www.mutopiaproject.org/ftp/BachJS/BWV855/bwv855a"
+ },
+ {
+  "ly": "ftp/BachJS/BWV855/bwv855b/bwv855b.ly",
+  "composer": "Johann Sebastian Bach",
+  "born": 1685,
+  "died": 1750,
+  "work": "Das Wohltemperierte Clavier I, Fuga X, BWV 855",
+  "licence": "CC0-1.0",
+  "source": "https://www.mutopiaproject.org/ftp/BachJS/BWV855/bwv855b"
+ },
+ {
+  "ly": "ftp/BachJS/BWV856/BWV856_Fugue11/BWV856_Fugue11.ly",
+  "composer": "Johann Sebastian Bach",
+  "born": 1685,
+  "died": 1750,
+  "work": "Das Wohltemperierte Clavier I, Fuga XI",
+  "licence": "CC0-1.0",
+  "source": "https://www.mutopiaproject.org/ftp/BachJS/BWV856/BWV856_Fugue11"
+ },
+ {
+  "ly": "ftp/BachJS/BWV856/BWV856_Praeludium11/BWV856_Praeludium11.ly",
+  "composer": "Johann Sebastian Bach",
+  "born": 1685,
+  "died": 1750,
+  "work": "Das Wohltemperierte Clavier I, Praeludium XI",
+  "licence": "CC0-1.0",
+  "source": "https://www.mutopiaproject.org/ftp/BachJS/BWV856/BWV856_Praeludium11"
+ },
+ {
+  "ly": "ftp/BachJS/BWV860/BWV860_Fuga15/BWV860_Fuga15.ly",
+  "composer": "Johann Sebastian Bach",
+  "born": 1685,
+  "died": 1750,
+  "work": "Fuga 15 - BWV 860",
+  "licence": "CC0-1.0",
+  "source": "https://www.mutopiaproject.org/ftp/BachJS/BWV860/BWV860_Fuga15"
+ },
+ {
+  "ly": "ftp/BachJS/BWV860/BWV860_Praeludium15/BWV860_Praeludium15.ly",
+  "composer": "Johann Sebastian Bach",
+  "born": 1685,
+  "died": 1750,
+  "work": "Praeludium 15 - BWV 860",
+  "licence": "CC0-1.0",
+  "source": "https://www.mutopiaproject.org/ftp/BachJS/BWV860/BWV860_Praeludium15"
+ },
+ {
+  "ly": "ftp/BachJS/BWV861/BWV861_Fuga16/BWV861_Fuga16.ly",
+  "composer": "Johann Sebastian Bach",
+  "born": 1685,
+  "died": 1750,
+  "work": "Das Wohltemperierte Clavier I, Fuga XVI",
+  "licence": "CC0-1.0",
+  "source": "https://www.mutopiaproject.org/ftp/BachJS/BWV861/BWV861_Fuga16"
+ },
+ {
+  "ly": "ftp/BachJS/BWV861/BWV861_Praeludium16/BWV861_Praeludium16.ly",
+  "composer": "Johann Sebastian Bach",
+  "born": 1685,
+  "died": 1750,
+  "work": "Das Wohltemperierte Clavier I, Praeludium XVI",
+  "licence": "CC0-1.0",
+  "source": "https://www.mutopiaproject.org/ftp/BachJS/BWV861/BWV861_Praeludium16"
+ },
+ {
+  "ly": "ftp/BachJS/BWV862/bach-fugue17/bach-fugue17.ly",
+  "composer": "Johann Sebastian Bach",
+  "born": 1685,
+  "died": 1750,
+  "work": "Das Wohltemperierte Clavier I, Fuga XVII",
+  "licence": "CC0-1.0",
+  "source": "https://www.mutopiaproject.org/ftp/BachJS/BWV862/bach-fugue17"
+ },
+ {
+  "ly": "ftp/BachJS/BWV862/bach-prelude17/bach-prelude17.ly",
+  "composer": "Johann Sebastian Bach",
+  "born": 1685,
+  "died": 1750,
+  "work": "Das Wohltemperierte Clavier I, Praeludium XVII",
+  "licence": "CC0-1.0",
+  "source": "https://www.mutopiaproject.org/ftp/BachJS/BWV862/bach-prelude17"
+ },
+ {
+  "ly": "ftp/BachJS/BWV865/BWV865_Fuga20/BWV865_Fuga20.ly",
+  "composer": "Johann Sebastian Bach",
+  "born": 1685,
+  "died": 1750,
+  "work": "Das Wohltemperierte Clavier I, Fuga XX",
+  "licence": "CC0-1.0",
+  "source": "https://www.mutopiaproject.org/ftp/BachJS/BWV865/BWV865_Fuga20"
+ },
+ {
+  "ly": "ftp/BachJS/BWV865/BWV865_Praeludium20/BWV865_Praeludium20.ly",
+  "composer": "Johann Sebastian Bach",
+  "born": 1685,
+  "died": 1750,
+  "work": "Das Wohltemperierte Clavier I, Praeludium XX",
+  "licence": "CC0-1.0",
+  "source": "https://www.mutopiaproject.org/ftp/BachJS/BWV865/BWV865_Praeludium20"
+ },
+ {
+  "ly": "ftp/BachJS/BWV869/bwv869b/bwv869b-lys/bwv869b.ly",
+  "composer": "Johann Sebastian Bach",
+  "born": 1685,
+  "died": 1750,
+  "work": "Das Wohltemperierte Clavier I, Fuga XXIV, BWV 869",
+  "licence": "CC0-1.0",
+  "source": "https://www.mutopiaproject.org/ftp/BachJS/BWV869/bwv869b/bwv869b"
+ },
+ {
+  "ly": "ftp/BachJS/BWV870/wtk2fuga1/wtk2fuga1.ly",
+  "composer": "Johann Sebastian Bach",
+  "born": 1685,
+  "died": 1750,
+  "work": "Das Wohltemperierte Clavier II, Fuga I, BWV 870 -- Fuga",
+  "licence": "CC0-1.0",
+  "source": "https://www.mutopiaproject.org/ftp/BachJS/BWV870/wtk2fuga1"
+ },
+ {
+  "ly": "ftp/BachJS/BWV870/wtk2prelude1/wtk2prelude1.ly",
+  "composer": "Johann Sebastian Bach",
+  "born": 1685,
+  "died": 1750,
+  "work": "Das Wohltemperierte Clavier II, Praeludium I, BWV 870-Praeludium",
+  "licence": "CC0-1.0",
+  "source": "https://www.mutopiaproject.org/ftp/BachJS/BWV870/wtk2prelude1"
+ },
+ {
+  "ly": "ftp/BachJS/BWV871/wtk2-fugue2/wtk2-fugue2.ly",
+  "composer": "Johann Sebastian Bach",
+  "born": 1685,
+  "died": 1750,
+  "work": "Das Wohltemperierte Clavier II, Fuga II, BWV 871 -- Fuga",
+  "licence": "CC0-1.0",
+  "source": "https://www.mutopiaproject.org/ftp/BachJS/BWV871/wtk2-fugue2"
+ },
+ {
+  "ly": "ftp/BachJS/BWV871/wtk2-prelude2/wtk2-prelude2.ly",
+  "composer": "Johann Sebastian Bach",
+  "born": 1685,
+  "died": 1750,
+  "work": "Das Wohltemperierte Clavier II, Praeludium II, BWV 871-Praeludium",
+  "licence": "CC0-1.0",
+  "source": "https://www.mutopiaproject.org/ftp/BachJS/BWV871/wtk2-prelude2"
+ },
+ {
+  "ly": "ftp/BachJS/BWV875/bwv875a/bwv875a.ly",
+  "composer": "Johann Sebastian Bach",
+  "born": 1685,
+  "died": 1750,
+  "work": "Das Wohltemperierte Clavier II, Praeludium VI, BWV 875",
+  "licence": "CC0-1.0",
+  "source": "https://www.mutopiaproject.org/ftp/BachJS/BWV875/bwv875a"
+ },
+ {
+  "ly": "ftp/BachJS/BWV895/bwv895/bwv895-lys/bwv895.ly",
+  "composer": "Johann Sebastian Bach",
+  "born": 1685,
+  "died": 1750,
+  "work": "Preludio con Fuga",
+  "licence": "CC0-1.0",
+  "source": "https://www.mutopiaproject.org/ftp/BachJS/BWV895/bwv895/bwv895"
+ },
+ {
+  "ly": "ftp/BachJS/BWV903/bwv903fan/bwv903fan.ly",
+  "composer": "Johann Sebastian Bach",
+  "born": 1685,
+  "died": 1750,
+  "work": "Chromatic Fantasy and Fugue, BWV 903 (Fantasy)",
+  "licence": "CC0-1.0",
+  "source": "https://www.mutopiaproject.org/ftp/BachJS/BWV903/bwv903fan"
+ },
+ {
+  "ly": "ftp/BachJS/BWV903/bwv903fug/bwv903fug.ly",
+  "composer": "Johann Sebastian Bach",
+  "born": 1685,
+  "died": 1750,
+  "work": "Chromatic Fantasy and Fugue, BWV 903 (Fugue)",
+  "licence": "CC0-1.0",
+  "source": "https://www.mutopiaproject.org/ftp/BachJS/BWV903/bwv903fug"
+ },
+ {
+  "ly": "ftp/BachJS/BWV910/bwv910/bwv910.ly",
+  "composer": "Johann Sebastian Bach",
+  "born": 1685,
+  "died": 1750,
+  "work": "Toccata in f sharp minor, BWV 910",
+  "licence": "CC0-1.0",
+  "source": "https://www.mutopiaproject.org/ftp/BachJS/BWV910/bwv910"
+ },
+ {
+  "ly": "ftp/BachJS/BWV926/bach-praeludium-02/bach-praeludium-02.ly",
+  "composer": "Johann Sebastian Bach",
+  "born": 1685,
+  "died": 1750,
+  "work": "Praeludium 2, BWV 926",
+  "licence": "CC0-1.0",
+  "source": "https://www.mutopiaproject.org/ftp/BachJS/BWV926/bach-praeludium-02"
+ },
+ {
+  "ly": "ftp/BachJS/BWV928/bach-praeludium-10/bach-praeludium-10.ly",
+  "composer": "Johann Sebastian Bach",
+  "born": 1685,
+  "died": 1750,
+  "work": "Praeludium 10, BWV 928",
+  "licence": "CC0-1.0",
+  "source": "https://www.mutopiaproject.org/ftp/BachJS/BWV928/bach-praeludium-10"
+ },
+ {
+  "ly": "ftp/BachJS/BWV928/prelude_9/prelude_9.ly",
+  "composer": "Johann Sebastian Bach",
+  "born": 1685,
+  "died": 1750,
+  "work": "Petite Prélude No. 9, BWV 928",
+  "licence": "CC0-1.0",
+  "source": "https://www.mutopiaproject.org/ftp/BachJS/BWV928/prelude_9"
+ },
+ {
+  "ly": "ftp/BachJS/BWV952/fugue-c-major/fugue-c-major.ly",
+  "composer": "Johann Sebastian Bach",
+  "born": 1685,
+  "died": 1750,
+  "work": "Fugue in C major",
+  "licence": "CC0-1.0",
+  "source": "https://www.mutopiaproject.org/ftp/BachJS/BWV952/fugue-c-major"
+ },
+ {
+  "ly": "ftp/BachJS/BWV994/bach-applicatio/bach-applicatio.ly",
+  "composer": "Johann Sebastian Bach",
+  "born": 1685,
+  "died": 1750,
+  "work": "Applicatio, BWV 994",
+  "licence": "CC0-1.0",
+  "source": "https://www.mutopiaproject.org/ftp/BachJS/BWV994/bach-applicatio"
+ },
+ {
+  "ly": "ftp/BachJS/BWV996/bourree/bourree.ly",
+  "composer": "Johann Sebastian Bach",
+  "born": 1685,
+  "died": 1750,
+  "work": "Bourrée in E Minor, BWV996",
+  "licence": "CC0-1.0",
+  "source": "https://www.mutopiaproject.org/ftp/BachJS/BWV996/bourree"
+ },
+ {
+  "ly": "ftp/BachJS/BWV997/Bach_Preludio_BWV997/Bach_Preludio_BWV997.ly",
+  "composer": "Johann Sebastian Bach",
+  "born": 1685,
+  "died": 1750,
+  "work": "Prelude to Suite in C Major, BWV 997",
+  "licence": "CC0-1.0",
+  "source": "https://www.mutopiaproject.org/ftp/BachJS/BWV997/Bach_Preludio_BWV997"
+ },
+ {
+  "ly": "ftp/BachJS/BWV997/bwv997-01prelude/bwv997-01prelude.ly",
+  "composer": "Johann Sebastian Bach",
+  "born": 1685,
+  "died": 1750,
+  "work": "Lute Suite BWV 997: 1. Prelude",
+  "licence": "CC0-1.0",
+  "source": "https://www.mutopiaproject.org/ftp/BachJS/BWV997/bwv997-01prelude"
+ },
+ {
+  "ly": "ftp/BachJS/BWV997/bwv997-02fuga/bwv997-02fuga.ly",
+  "composer": "Johann Sebastian Bach",
+  "born": 1685,
+  "died": 1750,
+  "work": "Lute Suite BWV 997: 2. Fuga",
+  "licence": "CC0-1.0",
+  "source": "https://www.mutopiaproject.org/ftp/BachJS/BWV997/bwv997-02fuga"
+ },
+ {
+  "ly": "ftp/BachJS/BWV997/bwv997-03sarabande/bwv997-03sarabande.ly",
+  "composer": "Johann Sebastian Bach",
+  "born": 1685,
+  "died": 1750,
+  "work": "Lute Suite BWV 997: 3. Sarabande",
+  "licence": "CC0-1.0",
+  "source": "https://www.mutopiaproject.org/ftp/BachJS/BWV997/bwv997-03sarabande"
+ },
+ {
+  "ly": "ftp/BachJS/BWV997/bwv997-04gigue/bwv997-04gigue.ly",
+  "composer": "Johann Sebastian Bach",
+  "born": 1685,
+  "died": 1750,
+  "work": "Lute Suite BWV 997: 4. Gigue",
+  "licence": "CC0-1.0",
+  "source": "https://www.mutopiaproject.org/ftp/BachJS/BWV997/bwv997-04gigue"
+ },
+ {
+  "ly": "ftp/BachJS/BWV997/bwv997-05double/bwv997-05double.ly",
+  "composer": "Johann Sebastian Bach",
+  "born": 1685,
+  "died": 1750,
+  "work": "Lute Suite BWV 997: 5. Double",
+  "licence": "CC0-1.0",
+  "source": "https://www.mutopiaproject.org/ftp/BachJS/BWV997/bwv997-05double"
+ },
+ {
+  "ly": "ftp/BachJS/BWV999/Bach_Prelude_BWV999/Bach_Prelude_BWV999.ly",
+  "composer": "Johann Sebastian Bach",
+  "born": 1685,
+  "died": 1750,
+  "work": "Prelude in D Minor, BWV 999",
+  "licence": "CC0-1.0",
+  "source": "https://www.mutopiaproject.org/ftp/BachJS/BWV999/Bach_Prelude_BWV999"
+ },
+ {
+  "ly": "ftp/BachJS/O_Haupt_voll_Blut/O_Haupt_voll_Blut.ly",
+  "composer": "Johann Sebastian Bach",
+  "born": 1685,
+  "died": 1750,
+  "work": "Matthäus Passion, Choral 'O Haupt voll Blut und Wunde'",
+  "licence": "CC0-1.0",
+  "source": "https://www.mutopiaproject.org/ftp/BachJS/O_Haupt_voll_Blut"
+ },
+ {
+  "ly": "ftp/BuxtehudeD/Wv185/BuxWv185/BuxWv185.ly",
+  "composer": "Dieterich Buxtehude",
+  "born": 1637,
+  "died": 1707,
+  "work": "Erhalt uns, Herr, bei deinem Wort, BuxWV 185",
+  "licence": "CC0-1.0",
+  "source": "https://www.mutopiaproject.org/ftp/BuxtehudeD/Wv185/BuxWv185"
+ },
+ {
+  "ly": "ftp/BuxtehudeD/Wv208/buxtehude_Wv208_nun_bitten_wir/buxtehude_Wv208_nun_bitten_wir.ly",
+  "composer": "Dieterich Buxtehude",
+  "born": 1637,
+  "died": 1707,
+  "work": "Nun bitten wir den heiligen Geist",
+  "licence": "CC0-1.0",
+  "source": "https://www.mutopiaproject.org/ftp/BuxtehudeD/Wv208/buxtehude_Wv208_nun_bitten_wir"
+ },
+ {
+  "ly": "ftp/BuxtehudeD/Wv209/buxtehude_Wv209_nun_bitten_wir/buxtehude_Wv209_nun_bitten_wir.ly",
+  "composer": "Dieterich Buxtehude",
+  "born": 1637,
+  "died": 1707,
+  "work": "Nun bitten wir den heiligen Geist",
+  "licence": "CC0-1.0",
+  "source": "https://www.mutopiaproject.org/ftp/BuxtehudeD/Wv209/buxtehude_Wv209_nun_bitten_wir"
+ },
+ {
+  "ly": "ftp/BuxtehudeD/Wx155/BuxWv155/BuxWv155.ly",
+  "composer": "Dieterich Buxtehude",
+  "born": 1637,
+  "died": 1707,
+  "work": "Toccata",
+  "licence": "CC0-1.0",
+  "source": "https://www.mutopiaproject.org/ftp/BuxtehudeD/Wx155/BuxWv155"
+ },
+ {
+  "ly": "ftp/CorelliA/O6/nr8-quartet/nr8-quartet-lys/cello.ly",
+  "composer": "Arcangelo Corelli",
+  "born": 1653,
+  "died": 1713,
+  "work": "Concerto grosso op.6 no.8 Christmas concerto",
+  "licence": "CC0-1.0",
+  "source": "https://www.mutopiaproject.org/ftp/CorelliA/O6/nr8-quartet/nr8-quartet"
+ },
+ {
+  "ly": "ftp/CorelliA/O6/nr8-quartet/nr8-quartet-lys/score.ly",
+  "composer": "Arcangelo Corelli",
+  "born": 1653,
+  "died": 1713,
+  "work": "Concerto grosso op.6 no.8 Christmas concerto",
+  "licence": "CC0-1.0",
+  "source": "https://www.mutopiaproject.org/ftp/CorelliA/O6/nr8-quartet/nr8-quartet"
+ },
+ {
+  "ly": "ftp/CorelliA/O6/nr8-quartet/nr8-quartet-lys/soundch.ly",
+  "composer": "Arcangelo Corelli",
+  "born": 1653,
+  "died": 1713,
+  "work": "Concerto grosso op.6 no.8 Christmas concerto",
+  "licence": "CC0-1.0",
+  "source": "https://www.mutopiaproject.org/ftp/CorelliA/O6/nr8-quartet/nr8-quartet"
+ },
+ {
+  "ly": "ftp/CorelliA/O6/nr8-quartet/nr8-quartet-lys/viola.ly",
+  "composer": "Arcangelo Corelli",
+  "born": 1653,
+  "died": 1713,
+  "work": "Concerto grosso op.6 no.8 Christmas concerto",
+  "licence": "CC0-1.0",
+  "source": "https://www.mutopiaproject.org/ftp/CorelliA/O6/nr8-quartet/nr8-quartet"
+ },
+ {
+  "ly": "ftp/CorelliA/O6/nr8-quartet/nr8-quartet-lys/violin1.ly",
+  "composer": "Arcangelo Corelli",
+  "born": 1653,
+  "died": 1713,
+  "work": "Concerto grosso op.6 no.8 Christmas concerto",
+  "licence": "CC0-1.0",
+  "source": "https://www.mutopiaproject.org/ftp/CorelliA/O6/nr8-quartet/nr8-quartet"
+ },
+ {
+  "ly": "ftp/CorelliA/O6/nr8-quartet/nr8-quartet-lys/violin2.ly",
+  "composer": "Arcangelo Corelli",
+  "born": 1653,
+  "died": 1713,
+  "work": "Concerto grosso op.6 no.8 Christmas concerto",
+  "licence": "CC0-1.0",
+  "source": "https://www.mutopiaproject.org/ftp/CorelliA/O6/nr8-quartet/nr8-quartet"
+ },
+ {
+  "ly": "ftp/HandelGF/Aylesford/01-overture/01-overture.ly",
+  "composer": "George Frideric Handel",
+  "born": 1685,
+  "died": 1759,
+  "work": "Ouvertüre (Aylesford Pieces)",
+  "licence": "CC0-1.0",
+  "source": "https://www.mutopiaproject.org/ftp/HandelGF/Aylesford/01-overture"
+ },
+ {
+  "ly": "ftp/HandelGF/Aylesford/02-entree/02-entree.ly",
+  "composer": "George Frideric Handel",
+  "born": 1685,
+  "died": 1759,
+  "work": "Entrée (Aylesford Pieces)",
+  "licence": "CC0-1.0",
+  "source": "https://www.mutopiaproject.org/ftp/HandelGF/Aylesford/02-entree"
  },
  {
   "ly": "ftp/HandelGF/Aylesford/03-gavotte/03-gavotte.ly",
@@ -126,10 +2309,26 @@
   "born": 1685,
   "died": 1759,
   "work": "Gavotte (Aylesford Pieces)",
-  "midi": "03-gavotte.mid",
-  "url": "https://www.mutopiaproject.org/ftp/HandelGF/Aylesford/03-gavotte/03-gavotte.mid",
   "licence": "CC0-1.0",
   "source": "https://www.mutopiaproject.org/ftp/HandelGF/Aylesford/03-gavotte"
+ },
+ {
+  "ly": "ftp/HandelGF/Aylesford/04-toccata/04-toccata.ly",
+  "composer": "George Frideric Handel",
+  "born": 1685,
+  "died": 1759,
+  "work": "Toccata (Aylesford Pieces)",
+  "licence": "CC0-1.0",
+  "source": "https://www.mutopiaproject.org/ftp/HandelGF/Aylesford/04-toccata"
+ },
+ {
+  "ly": "ftp/HandelGF/Aylesford/05-fuga/05-fuga.ly",
+  "composer": "George Frideric Handel",
+  "born": 1685,
+  "died": 1759,
+  "work": "Fuga (Aylesford Pieces)",
+  "licence": "CC0-1.0",
+  "source": "https://www.mutopiaproject.org/ftp/HandelGF/Aylesford/05-fuga"
  },
  {
   "ly": "ftp/HandelGF/Aylesford/06-impertinence/06-impertinence.ly",
@@ -137,10 +2336,26 @@
   "born": 1685,
   "died": 1759,
   "work": "Impertinence (Aylesford Pieces)",
-  "midi": "06-impertinence.mid",
-  "url": "https://www.mutopiaproject.org/ftp/HandelGF/Aylesford/06-impertinence/06-impertinence.mid",
   "licence": "CC0-1.0",
   "source": "https://www.mutopiaproject.org/ftp/HandelGF/Aylesford/06-impertinence"
+ },
+ {
+  "ly": "ftp/HandelGF/Aylesford/07-concerto/07-concerto.ly",
+  "composer": "George Frideric Handel",
+  "born": 1685,
+  "died": 1759,
+  "work": "Concerto (Aylesford Pieces)",
+  "licence": "CC0-1.0",
+  "source": "https://www.mutopiaproject.org/ftp/HandelGF/Aylesford/07-concerto"
+ },
+ {
+  "ly": "ftp/HandelGF/Aylesford/08-preludio/08-preludio.ly",
+  "composer": "George Frideric Handel",
+  "born": 1685,
+  "died": 1759,
+  "work": "Preludio (Aylesford Pieces)",
+  "licence": "CC0-1.0",
+  "source": "https://www.mutopiaproject.org/ftp/HandelGF/Aylesford/08-preludio"
  },
  {
   "ly": "ftp/HandelGF/Aylesford/09-menueti/09-menueti.ly",
@@ -148,10 +2363,17 @@
   "born": 1685,
   "died": 1759,
   "work": "Menuet I (Aylesford Pieces)",
-  "midi": "09-menueti.mid",
-  "url": "https://www.mutopiaproject.org/ftp/HandelGF/Aylesford/09-menueti/09-menueti.mid",
   "licence": "CC0-1.0",
   "source": "https://www.mutopiaproject.org/ftp/HandelGF/Aylesford/09-menueti"
+ },
+ {
+  "ly": "ftp/HandelGF/Aylesford/10-menuetii/10-menuetii.ly",
+  "composer": "George Frideric Handel",
+  "born": 1685,
+  "died": 1759,
+  "work": "Menuet II (Trio) (Aylesford Pieces)",
+  "licence": "CC0-1.0",
+  "source": "https://www.mutopiaproject.org/ftp/HandelGF/Aylesford/10-menuetii"
  },
  {
   "ly": "ftp/HandelGF/Aylesford/11-allegro/11-allegro.ly",
@@ -159,8 +2381,6 @@
   "born": 1685,
   "died": 1759,
   "work": "Allegro (Aylesford Pieces)",
-  "midi": "11-allegro.mid",
-  "url": "https://www.mutopiaproject.org/ftp/HandelGF/Aylesford/11-allegro/11-allegro.mid",
   "licence": "CC0-1.0",
   "source": "https://www.mutopiaproject.org/ftp/HandelGF/Aylesford/11-allegro"
  },
@@ -170,8 +2390,6 @@
   "born": 1685,
   "died": 1759,
   "work": "Menuet (Aylesford Pieces)",
-  "midi": "12-menuet.mid",
-  "url": "https://www.mutopiaproject.org/ftp/HandelGF/Aylesford/12-menuet/12-menuet.mid",
   "licence": "CC0-1.0",
   "source": "https://www.mutopiaproject.org/ftp/HandelGF/Aylesford/12-menuet"
  },
@@ -181,10 +2399,35 @@
   "born": 1685,
   "died": 1759,
   "work": "Air (Aylesford Pieces)",
-  "midi": "13-air.mid",
-  "url": "https://www.mutopiaproject.org/ftp/HandelGF/Aylesford/13-air/13-air.mid",
   "licence": "CC0-1.0",
   "source": "https://www.mutopiaproject.org/ftp/HandelGF/Aylesford/13-air"
+ },
+ {
+  "ly": "ftp/HandelGF/Aylesford/14-menueti/14-menueti.ly",
+  "composer": "George Frideric Handel",
+  "born": 1685,
+  "died": 1759,
+  "work": "Menuet I (Aylesford Pieces)",
+  "licence": "CC0-1.0",
+  "source": "https://www.mutopiaproject.org/ftp/HandelGF/Aylesford/14-menueti"
+ },
+ {
+  "ly": "ftp/HandelGF/Aylesford/15-menuetii/15-menuetii.ly",
+  "composer": "George Frideric Handel",
+  "born": 1685,
+  "died": 1759,
+  "work": "Menuet II (Trio) (Aylesford Pieces)",
+  "licence": "CC0-1.0",
+  "source": "https://www.mutopiaproject.org/ftp/HandelGF/Aylesford/15-menuetii"
+ },
+ {
+  "ly": "ftp/HandelGF/Aylesford/16-airmitvar/16-airmitvar.ly",
+  "composer": "George Frideric Handel",
+  "born": 1685,
+  "died": 1759,
+  "work": "Air (Aylesford Pieces)",
+  "licence": "CC0-1.0",
+  "source": "https://www.mutopiaproject.org/ftp/HandelGF/Aylesford/16-airmitvar"
  },
  {
   "ly": "ftp/HandelGF/Aylesford/17-allemande/17-allemande.ly",
@@ -192,8 +2435,6 @@
   "born": 1685,
   "died": 1759,
   "work": "Allemande (Aylesford Pieces)",
-  "midi": "17-allemande.mid",
-  "url": "https://www.mutopiaproject.org/ftp/HandelGF/Aylesford/17-allemande/17-allemande.mid",
   "licence": "CC0-1.0",
   "source": "https://www.mutopiaproject.org/ftp/HandelGF/Aylesford/17-allemande"
  },
@@ -202,11 +2443,18 @@
   "composer": "George Frideric Handel",
   "born": 1685,
   "died": 1759,
-  "work": "Passepied (Aylesford Pieces)",
-  "midi": "18-passepied.mid",
-  "url": "https://www.mutopiaproject.org/ftp/HandelGF/Aylesford/18-passepied/18-passepied.mid",
+  "work": "Passepied (et Menuet) (Aylesford Pieces)",
   "licence": "CC0-1.0",
   "source": "https://www.mutopiaproject.org/ftp/HandelGF/Aylesford/18-passepied"
+ },
+ {
+  "ly": "ftp/HandelGF/Aylesford/19-menuet/19-menuet.ly",
+  "composer": "George Frideric Handel",
+  "born": 1685,
+  "died": 1759,
+  "work": "Menuet (Trio) (Aylesford Pieces)",
+  "licence": "CC0-1.0",
+  "source": "https://www.mutopiaproject.org/ftp/HandelGF/Aylesford/19-menuet"
  },
  {
   "ly": "ftp/HandelGF/Aylesford/20-sonatina/20-sonatina.ly",
@@ -214,42 +2462,196 @@
   "born": 1685,
   "died": 1759,
   "work": "Sonatina (Aylesford Pieces)",
-  "midi": "20-sonatina.mid",
-  "url": "https://www.mutopiaproject.org/ftp/HandelGF/Aylesford/20-sonatina/20-sonatina.mid",
   "licence": "CC0-1.0",
   "source": "https://www.mutopiaproject.org/ftp/HandelGF/Aylesford/20-sonatina"
  },
  {
-  "ly": "ftp/HandelGF/Aylesford/02-entree/02-entree.ly",
+  "ly": "ftp/HandelGF/BWV351/LaRej/LaRej.ly",
   "composer": "George Frideric Handel",
   "born": 1685,
   "died": 1759,
-  "work": "Entrée (Aylesford Pieces)",
-  "midi": "02-entree.mid",
-  "url": "https://www.mutopiaproject.org/ftp/HandelGF/Aylesford/02-entree/02-entree.mid",
+  "work": "La Réjouissance des Feux d'Artifice Royaux (Royal Fireworks)",
   "licence": "CC0-1.0",
-  "source": "https://www.mutopiaproject.org/ftp/HandelGF/Aylesford/02-entree"
+  "source": "https://www.mutopiaproject.org/ftp/HandelGF/BWV351/LaRej"
+ },
+ {
+  "ly": "ftp/HandelGF/HWV40/SignorSignorLasciateFarAMe/SignorSignorLasciateFarAMe.ly",
+  "composer": "George Frideric Handel",
+  "born": 1685,
+  "died": 1759,
+  "work": "Signor, Signor, lasciate far a me (Serse)",
+  "licence": "CC0-1.0",
+  "source": "https://www.mutopiaproject.org/ftp/HandelGF/HWV40/SignorSignorLasciateFarAMe"
  },
  {
   "ly": "ftp/HandelGF/HWV585/sonatina-in-b-flat-major/sonatina-in-b-flat-major.ly",
   "composer": "George Frideric Handel",
   "born": 1685,
   "died": 1759,
-  "work": "Sonatina in B flat major, HWV 585",
-  "midi": "sonatina-in-b-flat-major.mid",
-  "url": "https://www.mutopiaproject.org/ftp/HandelGF/HWV585/sonatina-in-b-flat-major/sonatina-in-b-flat-major.mid",
+  "work": "Sonatina in B-flat Major, HWV 585",
   "licence": "CC0-1.0",
   "source": "https://www.mutopiaproject.org/ftp/HandelGF/HWV585/sonatina-in-b-flat-major"
  },
  {
-  "ly": "ftp/ScarlattiD/K11/sonatensatz/sonatensatz.ly",
+  "ly": "ftp/PurcellH/FairestIsle/FairestIsle.ly",
+  "composer": "Henry Purcell",
+  "born": 1659,
+  "died": 1695,
+  "work": "Fairest Isle",
+  "licence": "CC0-1.0",
+  "source": "https://www.mutopiaproject.org/ftp/PurcellH/FairestIsle"
+ },
+ {
+  "ly": "ftp/PurcellH/Z628/WhatPowerArtThou/WhatPowerArtThou.ly",
+  "composer": "Henry Purcell",
+  "born": 1659,
+  "died": 1695,
+  "work": "What power art thou (King Arthur)",
+  "licence": "CC0-1.0",
+  "source": "https://www.mutopiaproject.org/ftp/PurcellH/Z628/WhatPowerArtThou"
+ },
+ {
+  "ly": "ftp/RameauJP/plaintes/plaintes.ly",
+  "composer": "Jean-Philippe Rameau",
+  "born": 1683,
+  "died": 1764,
+  "work": "Les Tendres Plaintes",
+  "licence": "CC0-1.0",
+  "source": "https://www.mutopiaproject.org/ftp/RameauJP/plaintes"
+ },
+ {
+  "ly": "ftp/RameauJP/sauvages/sauvages.ly",
+  "composer": "Jean-Philippe Rameau",
+  "born": 1683,
+  "died": 1764,
+  "work": "Les Sauvages",
+  "licence": "CC0-1.0",
+  "source": "https://www.mutopiaproject.org/ftp/RameauJP/sauvages"
+ },
+ {
+  "ly": "ftp/RameauJP/tambourin/tambourin.ly",
+  "composer": "Jean-Philippe Rameau",
+  "born": 1683,
+  "died": 1764,
+  "work": "Tambourin",
+  "licence": "CC0-1.0",
+  "source": "https://www.mutopiaproject.org/ftp/RameauJP/tambourin"
+ },
+ {
+  "ly": "ftp/ScarlattiD/ds_sonate_c/ds_sonate_c.ly",
   "composer": "Domenico Scarlatti",
   "born": 1685,
   "died": 1757,
-  "work": "Sonatensatz, K. 11",
-  "midi": "sonatensatz.mid",
-  "url": "https://www.mutopiaproject.org/ftp/ScarlattiD/K11/sonatensatz/sonatensatz.mid",
+  "work": "Sonata in C major",
   "licence": "CC0-1.0",
-  "source": "https://www.mutopiaproject.org/ftp/ScarlattiD/K11/sonatensatz"
+  "source": "https://www.mutopiaproject.org/ftp/ScarlattiD/ds_sonate_c"
+ },
+ {
+  "ly": "ftp/TelemannGP/Sonata_1/Sonata_1.ly",
+  "composer": "Georg Philipp Telemann",
+  "born": 1681,
+  "died": 1767,
+  "work": "Sonatas for two recorders",
+  "licence": "CC0-1.0",
+  "source": "https://www.mutopiaproject.org/ftp/TelemannGP/Sonata_1"
+ },
+ {
+  "ly": "ftp/TelemannGP/TWV40/Duett-Telemann/Duett-Telemann-lys/Duett-Telemann.ly",
+  "composer": "Georg Philipp Telemann",
+  "born": 1681,
+  "died": 1767,
+  "work": "Duett - (TWV 40:107)",
+  "licence": "CC0-1.0",
+  "source": "https://www.mutopiaproject.org/ftp/TelemannGP/TWV40/Duett-Telemann/Duett-Telemann"
+ },
+ {
+  "ly": "ftp/TelemannGP/TelemannGP-canons-sonate1/TelemannGP-canons-sonate1.ly",
+  "composer": "Georg Philipp Telemann",
+  "born": 1681,
+  "died": 1767,
+  "work": "Première sonate en duo",
+  "licence": "CC0-1.0",
+  "source": "https://www.mutopiaproject.org/ftp/TelemannGP/TelemannGP-canons-sonate1"
+ },
+ {
+  "ly": "ftp/TelemannGP/TelemannGP-canons-sonate2/TelemannGP-canons-sonate2.ly",
+  "composer": "Georg Philipp Telemann",
+  "born": 1681,
+  "died": 1767,
+  "work": "Seconde sonate en duo",
+  "licence": "CC0-1.0",
+  "source": "https://www.mutopiaproject.org/ftp/TelemannGP/TelemannGP-canons-sonate2"
+ },
+ {
+  "ly": "ftp/VivaldiA/rv540/rv540-lys/amore.ly",
+  "composer": "Antonio Vivaldi",
+  "born": 1678,
+  "died": 1741,
+  "work": "Concerto con Viola d'amore e Leuto e con tutti gl'Istromenti sordini, RV 540",
+  "licence": "CC0-1.0",
+  "source": "https://www.mutopiaproject.org/ftp/VivaldiA/rv540/rv540"
+ },
+ {
+  "ly": "ftp/VivaldiA/rv540/rv540-lys/basso.ly",
+  "composer": "Antonio Vivaldi",
+  "born": 1678,
+  "died": 1741,
+  "work": "Concerto con Viola d'amore e Leuto e con tutti gl'Istromenti sordini, RV 540",
+  "licence": "CC0-1.0",
+  "source": "https://www.mutopiaproject.org/ftp/VivaldiA/rv540/rv540"
+ },
+ {
+  "ly": "ftp/VivaldiA/rv540/rv540-lys/cello.ly",
+  "composer": "Antonio Vivaldi",
+  "born": 1678,
+  "died": 1741,
+  "work": "Concerto con Viola d'amore e Leuto e con tutti gl'Istromenti sordini, RV 540",
+  "licence": "CC0-1.0",
+  "source": "https://www.mutopiaproject.org/ftp/VivaldiA/rv540/rv540"
+ },
+ {
+  "ly": "ftp/VivaldiA/rv540/rv540-lys/lute.ly",
+  "composer": "Antonio Vivaldi",
+  "born": 1678,
+  "died": 1741,
+  "work": "Concerto con Viola d'amore e Leuto e con tutti gl'Istromenti sordini, RV 540",
+  "licence": "CC0-1.0",
+  "source": "https://www.mutopiaproject.org/ftp/VivaldiA/rv540/rv540"
+ },
+ {
+  "ly": "ftp/VivaldiA/rv540/rv540-lys/score.ly",
+  "composer": "Antonio Vivaldi",
+  "born": 1678,
+  "died": 1741,
+  "work": "Concerto con Viola d'amore e Leuto e con tutti gl'Istromenti sordini, RV 540",
+  "licence": "CC0-1.0",
+  "source": "https://www.mutopiaproject.org/ftp/VivaldiA/rv540/rv540"
+ },
+ {
+  "ly": "ftp/VivaldiA/rv540/rv540-lys/vla.ly",
+  "composer": "Antonio Vivaldi",
+  "born": 1678,
+  "died": 1741,
+  "work": "Concerto con Viola d'amore e Leuto e con tutti gl'Istromenti sordini, RV 540",
+  "licence": "CC0-1.0",
+  "source": "https://www.mutopiaproject.org/ftp/VivaldiA/rv540/rv540"
+ },
+ {
+  "ly": "ftp/VivaldiA/rv540/rv540-lys/vln1.ly",
+  "composer": "Antonio Vivaldi",
+  "born": 1678,
+  "died": 1741,
+  "work": "Concerto con Viola d'amore e Leuto e con tutti gl'Istromenti sordini, RV 540",
+  "licence": "CC0-1.0",
+  "source": "https://www.mutopiaproject.org/ftp/VivaldiA/rv540/rv540"
+ },
+ {
+  "ly": "ftp/VivaldiA/rv540/rv540-lys/vln2.ly",
+  "composer": "Antonio Vivaldi",
+  "born": 1678,
+  "died": 1741,
+  "work": "Concerto con Viola d'amore e Leuto e con tutti gl'Istromenti sordini, RV 540",
+  "licence": "CC0-1.0",
+  "source": "https://www.mutopiaproject.org/ftp/VivaldiA/rv540/rv540"
  }
 ]
