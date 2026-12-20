@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Writing a scale and building a chord take fewer key presses. In a scale,
+  every note after the first starts on its own letter, so only the sharps
+  and flats are left to add. A tonic triad starts on the key note's letter
+  and a dominant 7th on a single note, with + stacking each 3rd above.
+
 - More aural questions play real music (#236). Structure questions (Grades
   6-7) can play a real passage whose melody makes an AB, ABA or AABA form.
   Tonality questions, and every feature pair the exam tests ask about one

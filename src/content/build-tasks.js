@@ -164,15 +164,15 @@ function pickGradeKey(rng, grade, keep = () => true) {
 const pickGradeMinor = (rng, grade) => pickGradeKey(rng, grade, ({ mode }) => mode === "minor").key;
 
 // "Build the tonic triad of <key> major" - three notes, any octave/voicing,
-// spelt correctly (a set: root, 3rd, 5th).
+// spelt correctly (a set: root, 3rd, 5th). Only the root's letter is given:
+// pre-placing all three would start many keys already solved.
 function buildTonicTriadQuestion(rng, grade) {
   const { key, mode, label } = pickGradeKey(rng, grade);
   const target = M.triad(key, mode, 1);
-  const start = M.chordTriad(M.spelled("C", 0, 4), "major");
   return buildQ({
-    prompt: `Build the <b>tonic triad</b> of <b>${label}</b> - the key note with a 3rd and a 5th stacked above it.`,
-    a11yText: `Build the tonic triad of ${label}. Three noteheads are stacked in one column; move each with the arrows to make the root, third and fifth.`,
-    columns: [start],
+    prompt: `Build the <b>tonic triad</b> of <b>${label}</b> - the key note with a 3rd and a 5th stacked above it. The key note's letter is given: press <b>+</b> to stack each 3rd, then add any sharps or flats.`,
+    a11yText: `Build the tonic triad of ${label}. The key note's letter is given without an accidental; press plus to stack each third above it, then add any sharps or flats with Shift and the arrows.`,
+    columns: [[diatonicShift(target[0], 0)]],
     resizable: true,
     editableCols: [0],
     target,
@@ -248,11 +248,10 @@ function buildDominantSeventhQuestion(rng, keys) {
   const dom = M.triad(key, "major", 5);
   const seventh = M.transpose(dom[0], 7, "minor");
   const target = [dom[0], dom[1], dom[2], seventh];
-  const start = [M.spelled("C", 0, 4), M.spelled("E", 0, 4), M.spelled("G", 0, 4), M.spelled("B", 0, 4)];
   return buildQ({
-    prompt: `Build the <b>dominant seventh (V7)</b> of <b>${key} major</b> - the triad on the 5th degree with a minor 7th added on top.`,
-    a11yText: `Build the dominant seventh chord of ${key} major. Four noteheads are stacked in one column; move each to make the dominant triad plus its seventh.`,
-    columns: [start],
+    prompt: `Build the <b>dominant seventh (V7)</b> of <b>${key} major</b> - the triad on the 5th degree with a minor 7th added on top. Move the note to the root, press <b>+</b> to stack each 3rd, then add any sharps or flats.`,
+    a11yText: `Build the dominant seventh chord of ${key} major. Move the given note to the root, press plus to stack each third above it, then add any sharps or flats with Shift and the arrows.`,
+    columns: [[M.spelled("C", 0, 4)]],
     editableCols: [0],
     resizable: true,
     target,
