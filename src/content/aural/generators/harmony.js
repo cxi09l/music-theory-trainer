@@ -133,7 +133,8 @@ function cadencesIn(key, mode) {
 // Whether a real cadence keeps to the chords the exam allows: root position
 // at Grades 6 and 7; at Grade 8, the chord tokens of the listening manifest
 // ("IIb", "V7a"). Positions come from each chord's sounding bass.
-const G8_CHORDS = new Set(curriculum.LISTENING.find((t) => t.id === "aural-harmony.cadential-progression.g8").params.chords);
+const G8_PARAMS = /** @type {{ chords: string[] }} */ (curriculum.LISTENING.find((t) => t.id === "aural-harmony.cadential-progression.g8").params);
+const G8_CHORDS = new Set(G8_PARAMS.chords);
 const DEGREE_NUMERAL = ["I", "II", "III", "IV", "V", "VI", "VII"];
 // A real cadence from `pool`, each cadence type equally likely.
 function realCadence(rng, pool) {
