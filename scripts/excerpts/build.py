@@ -29,12 +29,12 @@ import json
 import os
 import re
 import sys
-import zipfile
 import xml.etree.ElementTree as ET
+import zipfile
 from collections import defaultdict
 
 import music21 as m21
-from music21 import converter, dynamics, musicxml, expressions, pitch, roman, spanner, tempo
+from music21 import converter, dynamics, expressions, pitch, roman, spanner, tempo
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -85,7 +85,10 @@ def movement_spans(part):
             bars.append((m.number, q(m.offset), q(m.duration.quarterLength), movement))
     tables = [{} for _ in range(movement + 1)]
     for i, (number, start, written, k) in enumerate(bars):
-        tables[k][number] = (start, q(bars[i + 1][1] - start) if i + 1 < len(bars) else written)
+        tables[k][number] = (
+            start,
+            q(bars[i + 1][1] - start) if i + 1 < len(bars) else written,
+        )
     return tables
 
 
@@ -201,48 +204,91 @@ def constant_between(changes, start, end):
     return not any(start + 1e-6 < at < end - 1e-6 for at, _ in changes)
 
 
-def without_unnamed_metronomes(path):
-    """The score's MusicXML minus each metronome mark with an empty beat
-    unit, which music21 cannot read, and the playback tempo derived from it.
-    The tempo word stays."""
+def score_xml(path):
+    """The score document inside a compressed MusicXML file."""
     with zipfile.ZipFile(path) as z:
-        name = next(n for n in z.namelist() if n.endswith((".xml", ".musicxml")) and not n.startswith("META-INF"))
-        root = ET.fromstring(z.read(name))
+        return z.read(
+            next(
+                n
+                for n in z.namelist()
+                if n.endswith((".xml", ".musicxml")) and not n.startswith("META-INF")
+            )
+        )
+
+
+def without_unnamed_metronomes(xml):
+    """The MusicXML minus each metronome mark with an empty beat unit, which
+    music21 cannot read, and the playback tempo derived from it. The tempo
+    word stays."""
+    root = ET.fromstring(xml)
     for measure in root.iter("measure"):
         for direction in measure.findall("direction"):
-            unnamed = [
-                (kind, m)
-                for kind in direction.findall("direction-type")
-                for m in kind.findall("metronome")
-                if any(not (b.text or "").strip() for b in m.iter("beat-unit"))
-            ]
-            if not unnamed:
-                continue
-            for kind, m in unnamed:
-                kind.remove(m)
+            removed = False
+            for kind in direction.findall("direction-type"):
+                for m in kind.findall("metronome"):
+                    if any(not (b.text or "").strip() for b in m.iter("beat-unit")):
+                        kind.remove(m)
+                        removed = True
                 if not len(kind):
                     direction.remove(kind)
-            for sound in direction.findall("sound"):
-                sound.attrib.pop("tempo", None)
+            if removed:
+                for sound in direction.findall("sound"):
+                    sound.attrib.pop("tempo", None)
             if not direction.findall("direction-type"):
                 measure.remove(direction)
     return ET.tostring(root, encoding="unicode")
 
 
+def within(changes, start, end, carry=False):
+    """The (offset, ...) entries from start up to end; with `carry`, the one
+    in force at start is restamped there."""
+    out = [c for c in changes if start - 1e-6 <= c[0] < end - 1e-6]
+    before = [c for c in changes if c[0] < start - 1e-6]
+    if carry and before and not (out and abs(out[0][0] - start) < 1e-6):
+        out.insert(0, (start, *before[-1][1:]))
+    return out
+
+
 def read_score(path):
-    """A Piece's fields for each movement of a score music21 reads."""
-    try:
-        score = converter.parse(path)
-    except musicxml.xmlToM21.MusicXMLImportException:
-        score = converter.parse(without_unnamed_metronomes(path), format="musicxml")
+    """A Piece's fields for each movement of a score music21 reads. Each
+    movement keeps only its own notes and marks, so a lookup of what was in
+    force before a point never reaches into the previous movement."""
+    score = converter.parse(
+        without_unnamed_metronomes(score_xml(path)), format="musicxml"
+    )
     counts = [len(part.recurse().notes) for part in score.parts]
     for part, count in zip(list(score.parts), counts):
         if count < max(counts) / 100:  # a divisi or ossia staff, not a voice
             score.remove(part)
     roles = part_roles(score)
     ts, ks = signatures(score)
-    whole = {"roles": roles, "events": note_events(score, roles), "marks": markings(score), "ts": ts, "ks": ks}
-    return [dict(whole, spans=spans) for spans in movement_spans(score.parts[0])]
+    events, marks = note_events(score, roles), markings(score)
+    out = []
+    for spans in movement_spans(score.parts[0]):
+        start = min(s for s, _ in spans.values())
+        end = max(s + length for s, length in spans.values())
+        out.append(
+            {
+                "roles": roles,
+                "spans": spans,
+                "events": within(events, start, end),
+                "marks": {
+                    **{
+                        k: within(v, start, end)
+                        for k, v in marks.items()
+                        if isinstance(v, list)
+                    },
+                    **{
+                        k: {at for at in v if start - 1e-6 <= at < end - 1e-6}
+                        for k, v in marks.items()
+                        if isinstance(v, set)
+                    },
+                },
+                "ts": within(ts, start, end, carry=True),
+                "ks": within(ks, start, end, carry=True),
+            }
+        )
+    return out
 
 
 class Piece:
@@ -824,8 +870,8 @@ def finish(ex, piece):
     }
     if meta.get("url"):
         ex["provenance"]["url"] = meta["url"]
-    if meta.get("analysis"):
-        ex["provenance"]["analysis"] = meta["analysis"]
+    if meta.get("analyses"):
+        ex["provenance"]["analysis"] = WHEN_IN_ROME
     if meta.get("analyst"):
         ex["provenance"]["analyst"] = meta["analyst"]
     return ex
@@ -871,7 +917,6 @@ def lieder_pieces(root, wir_root, analysed_only):
                 "publicDomain": f"composer died {c['died']}",
                 "period": rules.period_of(parts[0]),
                 "analyses": {1: analysed[rel]} if rel in analysed else {},
-                "analysis": WHEN_IN_ROME if rel in analysed else None,
             },
         )
 
@@ -912,7 +957,9 @@ def quartet_pieces(root, wir_root=None):
         if not c or not rules.public_domain(c["died"], parts[0], pretty(parts[1])):
             continue
         opus = re.search(r"Op\.(\d+)_No\.(\d+)", parts[1])
-        found, analyst = analyses.get((parts[0], f"Op{opus[1]}", opus[2]), ({}, None)) if opus else ({}, None)
+        found, analyst = (
+            opus and analyses.get((parts[0], f"Op{opus[1]}", opus[2]))
+        ) or ({}, None)
         yield (
             os.path.join(dirpath, mxl[0]),
             {
@@ -927,7 +974,6 @@ def quartet_pieces(root, wir_root=None):
                 + rules.publication_note(parts[0], pretty(parts[1])),
                 "period": rules.period_of(parts[0]),
                 "analyses": found,
-                "analysis": WHEN_IN_ROME if found else None,
                 "analyst": analyst,
             },
         )
@@ -981,16 +1027,24 @@ def scan(job):
         return [], []
     plain, analysed = [], []
     for k, fields in enumerate(movements, 1):
-        if len(movements) > 1:
-            meta_k = dict(meta, work=f"{meta['work']}: movement {k}", idName=meta["work"] + (f" m{k}" if k > 1 else ""))
-        else:
-            meta_k = meta
+        meta_k = (
+            meta
+            if len(movements) == 1
+            else dict(
+                meta,
+                work=f"{meta['work']}: movement {k}",
+                idName=meta["work"] + (f" m{k}" if k > 1 else ""),
+            )
+        )
         piece = Piece(path, meta_k, fields)
         analysis = meta.get("analyses", {}).get(k)
         if analysis:
             try:
                 rns = load_analysis(analysis)
-                analysed += [finish(ex, piece) for ex in analysed_excerpts(piece, rns, phrase_ends(analysis))]
+                analysed += [
+                    finish(ex, piece)
+                    for ex in analysed_excerpts(piece, rns, phrase_ends(analysis))
+                ]
             except Exception as err:
                 print("skip analysis", analysis, err, file=sys.stderr)
         for length in (4, 8):
@@ -1004,20 +1058,13 @@ def scan(job):
 def has_character_heading(path):
     """Whether any text direction in a compressed MusicXML score names a
     character, read without parsing the score."""
-    with zipfile.ZipFile(path) as z:
-        for name in z.namelist():
-            if name.endswith(".xml") and not name.startswith("META-INF"):
-                xml = z.read(name)
-                if b"<words" not in xml:
-                    continue
-                words = " ".join(
-                    re.findall(
-                        r"<words[^>]*>([^<]*)</words>", xml.decode("utf-8", "ignore")
-                    )
-                )
-                if rules.character_fact(words):
-                    return True
-    return False
+    xml = score_xml(path)
+    if b"<words" not in xml:
+        return False
+    words = " ".join(
+        re.findall(r"<words[^>]*>([^<]*)</words>", xml.decode("utf-8", "ignore"))
+    )
+    return bool(rules.character_fact(words))
 
 
 def scan_whole(job):
