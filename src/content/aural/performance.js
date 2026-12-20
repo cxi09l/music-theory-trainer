@@ -11,12 +11,13 @@
  * of each note that sounds. A performance sets
  *
  *   tempo:        { bpm, change: "steady" | "accel" | "rit", amount, from }
- *   dynamics:     { level, change: "steady" | "cresc" | "dim", to, from }
+ *   dynamics:     { level, change: "steady" | "cresc" | "dim" | "sudden", to, from }
  *   articulation: "legato" | "detached" | "staccato"
  *   transpose:    semitones
  *
  * Loudness levels run 0-1. A change starts at fraction `from` of the score
- * (default 0) and runs to its end. Every performance also gives the bar's
+ * (default 0) and runs to its end; a sudden change jumps to `to` at the bar
+ * line nearest that point, never the first. Every performance also gives the bar's
  * strong beats their accent and keeps accompanying voices under the melody,
  * as a player would, so metre and texture come from the playing and not from
  * a click.
@@ -37,9 +38,11 @@ function end(events) {
 // Loudness weight of a note starting `at` beats in: the downbeat strongest,
 // the middle of a four-beat or compound bar next, the other beats lighter,
 // and notes between beats lighter still.
+const barLength = (score) => score.beatsPerBar * (score.beatUnit || 1);
+
 function metricWeight(at, score) {
   const unit = score.beatUnit || 1;
-  const barLen = score.beatsPerBar * unit;
+  const barLen = barLength(score);
   const inBar = ((at % barLen) + barLen) % barLen;
   const eps = 1e-6;
   if (inBar < eps) return 1.0;
@@ -85,8 +88,13 @@ function dynamicCurve(score, dynamics) {
   const level = levelOf(d.level, LEVEL.mf);
   const change = d.change || "steady";
   if (change === "steady") return () => level;
-  const to = levelOf(d.to, change === "cresc" ? LEVEL.ff : LEVEL.pp);
+  const to = levelOf(d.to, change === "dim" ? LEVEL.pp : LEVEL.ff);
   const start = (d.from || 0) * total;
+  if (change === "sudden") {
+    const barLen = barLength(score);
+    const at = Math.max(barLen, Math.round(start / barLen) * barLen);
+    return (b) => (b < at - 1e-6 ? level : to);
+  }
   return function (b) {
     if (b <= start) return level;
     const x = Math.min(1, (b - start) / Math.max(total - start, 1e-6));

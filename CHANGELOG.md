@@ -9,6 +9,15 @@
   Grade 3 works with melodies that open with an upbeat: adding the bar lines
   after the given first one, and completing the shortened last bar.
 
+- Aural dynamics questions at Grades 1-3 ask whether a change in loudness is
+  sudden or gradual, as the specification describes, alongside loud or
+  quiet; the Initial Grade keeps to loud or quiet. From Grade 4, sudden
+  changes join crescendo and diminuendo among the answers. The Grade 8
+  description test now plays pieces whose texture, structure, character or
+  style and period can be described, at least two of them per piece, and
+  lists those first. The Grade 7 time question offers "6/8 time", and the
+  Initial Grade echo-singing notes say the examiner plays the phrases.
+
 - In a mock paper, work on the staff is kept as soon as you make a change,
   just as a tapped choice is. Moving to another question, opening the
   overview or reloading the page no longer loses it: coming back reopens
