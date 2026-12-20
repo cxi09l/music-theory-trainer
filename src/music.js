@@ -249,6 +249,14 @@ function scale(tonic, type, octave = 4) {
   return out;
 }
 
+// One octave in the order it is written. "melodicMinor" raises its 6th and
+// 7th only going up; coming down it is the natural minor.
+function scaleInDirection(tonic, type, descending, octave = 4) {
+  const form = type === "melodicMinor" ? (descending ? "naturalMinor" : "melodicMinorAsc") : type;
+  const notes = scale(tonic, form, octave);
+  return descending ? notes.reverse() : notes;
+}
+
 // A key's scale: minor keys use the harmonic form, whose raised 7th is the
 // leading note.
 function keyScale(tonic, mode, octave) {
@@ -501,7 +509,7 @@ const api = {
   spelled, spelledToMidi, spelledName, spelledNoteName, sameSpelling, spellingsOf, ACCIDENTAL_WORD, prettyAccidentals, spokenAccidentals, parseSpelled, sameSound,
   diatonic, fromDiatonic, letterInClef,
   keySignature, sigCount, keyUsesFlats, keyAccidental, relativeMajorOf, relativeMinorOf,
-  scale, keyScale, interval, intervalQuality, intervalSemitones, invertInterval, semitoneCount,
+  scale, scaleInDirection, keyScale, interval, intervalQuality, intervalSemitones, invertInterval, semitoneCount,
   simpleNumber, ordinal, aOrAn, andList, transpose, chordTriad, triad, seventh, triadQuality, byPitch, degreeName,
   ROMAN_NUMERALS, romanNumeral, romanDegree, parseOrdinal, parseIntervalName,
 };

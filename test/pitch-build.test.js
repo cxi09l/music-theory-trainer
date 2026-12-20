@@ -9,7 +9,7 @@ import { staffSpecsIn } from "./staff-specs.js";
 const { rng, validate, content, music: M, curriculum } = globalThis.MTT;
 const SAMPLES = 80;
 const IDS = [
-  "keys.scale.construct.major.g1", "keys.scale.construct.harmonic-minor.g2",
+  "keys.scale.construct.major.g1", "keys.scale.construct.harmonic-minor.g2", "keys.scale.construct.minor.g3",
   "keys.signature.construct.g3", "keys.signature.construct.g4", "keys.signature.construct.g5",
   "notation.rewrite.same-pitch.g2", "notation.rewrite.octave.g3", "notation.rewrite.clef.g4", "notation.rewrite.clef.g5",
   "notation.transpose.melody", "notation.enharmonic.construct",

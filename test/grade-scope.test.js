@@ -81,7 +81,7 @@ const WEIGHTED = [
   ["keys.signature.construct.g5", "keys"],
   ["keys.scale-degree.names", "keys"],
   ["keys.scale.construct.harmonic-minor.g2", "keys"],
-  ["keys.minor-scale.construct-leading-note", "keys"],
+  ["keys.scale.construct.minor.g3", "keys"],
   ["keys.minor-scale.melodic-descending", "keys"],
   ["keys.minor-scale.forms", "keys"],
   ["intervals.number.g2", "keys"],

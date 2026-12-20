@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- Grade 3 asks you to write whole minor scales. The question that showed
+  a natural minor scale and told you to raise its 7th is gone: it named the
+  note to change and which way, so it tested nothing. In its place you write
+  one octave of a harmonic or melodic minor scale, ascending or descending,
+  with accidentals and no hint about which notes change. Melodic minor
+  descending is the natural minor, so remembering to drop the raised 6th
+  and 7th is part of the task.
+
 - Written extract sets sometimes print real music (#204). About three in
   ten melody sets at Grades 1-4, and some Grade 5 piano sets, show eight
   bars of a real song or string quartet instead of a composed phrase. The

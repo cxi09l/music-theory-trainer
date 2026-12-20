@@ -245,7 +245,7 @@ const WHOLE_SCOPE_DRILLS = [
   ["rhythm.time-signature.simple.g2", "timeSignatures"],
   ["keys.signature.major.g3", "majorKeys"],
   ["keys.signature.minor.g3", "minorKeys"],
-  ["keys.minor-scale.construct-leading-note", "minorKeys"],
+  ["keys.scale.construct.minor.g3", "minorKeys"],
   ["keys.minor-scale.melodic-descending", "minorKeys"],
   ["keys.minor-scale.forms", "minorKeys"],
   ["intervals.quality.identify.g3", "majorKeys"],

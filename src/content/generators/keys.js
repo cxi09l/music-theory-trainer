@@ -128,7 +128,7 @@ const MELODIC_FORMS = {
 function melodicMinorQuestion(rng) {
   const root = keyName(pickGradeMinor(rng, 3));
   const up = rng.bool();
-  const notes = up ? M.scale(root, "melodicMinorAsc") : M.scale(root, "naturalMinor").slice().reverse();
+  const notes = M.scaleInDirection(root, "melodicMinor", !up);
   const dir = up ? "ascending" : "descending";
   const spec = { clef: "treble", notes };
   const correct = up ? MELODIC_FORMS.raised : MELODIC_FORMS.natural;

@@ -16,7 +16,7 @@ import auralExam from "./aural/exam.js";
 
 const { pick, choices, staffBlock } = helpers;
 const { buildNoteQuestion, buildTonicTriadQuestion, buildIntervalAboveQuestion,
-  buildHarmonicSeventhQuestion, buildDominantSeventhQuestion } = buildTasks;
+  buildDominantSeventhQuestion } = buildTasks;
 const { TERMS } = termsData;
 const { SIGNS } = signsData;
 const { synonyms } = terminologyGenerators;
@@ -31,7 +31,7 @@ const api = {
   helpers: {
     choices, pick, staffBlock,
     buildNoteQuestion, buildTonicTriadQuestion, buildIntervalAboveQuestion,
-    buildHarmonicSeventhQuestion, buildDominantSeventhQuestion,
+    buildDominantSeventhQuestion,
     terms: Object.freeze(TERMS), signs: Object.freeze(SIGNS), synonyms,
   },
   auralGrades,

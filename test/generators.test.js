@@ -120,7 +120,7 @@ describe("content generators - property/smoke tests", () => {
     const r = rng.create("mm-desc");
     let found = false;
     for (let i = 0; i < 60; i++) {
-      const q = topic.questions(r);
+      const q = topic.questions.forObjective("keys.minor-scale.melodic-descending", r);
       if (/descending/i.test(q.prompt)) {
         found = true;
         expect(q.answer).toMatch(/natural minor/);
