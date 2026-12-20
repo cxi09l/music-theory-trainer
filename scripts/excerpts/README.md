@@ -57,12 +57,20 @@ page's "About this project" note lists the sources.
   O'Neill ABC collections, Chorale-Corpus, ASAP, the Josquin Research Project.
 - **The Session:** its licence bans processing by language models.
 - **CPDL:** its licence is copyleft over any derived work.
-- **PDMX** (public-domain MuseScore uploads, CC BY 4.0 as a dataset): about
-  1,300 Baroque scores, many with marks. But each score's licence is only
-  what its uploader declared, and some may copy modern editions. Kept as a
-  fallback.
-- **Optical music recognition of public-domain scans:** being spiked in
-  issue #218.
+- **PDMX** (public-domain MuseScore uploads, CC BY 4.0 as a dataset): each
+  score's licence is only what its uploader declared, and marked uploads
+  often carry editorial marks from unnamed modern editions. Even after
+  strict filtering by composer, licence, title words and upload
+  description, about half of a random sample of the Baroque and
+  twentieth-century survivors were arrangements, single parts, doubtful
+  works or late publications. Usable only as a hand-picked list of scores,
+  checked one by one.
+- **Optical music recognition of public-domain scans** (issue #218): no-go
+  for a pipeline. homr reads solo lines and letter dynamics well, but misses
+  *cresc.*, *rit.*, tempo and character words; IMSLP scans can only be
+  fetched by hand; and every excerpt needs checking by a person. A scanned
+  edition also qualifies only if its editors and revisers, not just its
+  composer, died by 1955, since editorial marks are the editor's own work.
 
 ## Why Mutopia goes through LilyPond
 
