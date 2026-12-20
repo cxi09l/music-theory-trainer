@@ -123,7 +123,9 @@ A_TEMPO = re.compile(r"\b(a tempo|tempo i|tempo primo)\b", re.IGNORECASE)
 
 def dynamics_fact(marks, length):
     """A loudness fact for an excerpt: a steady p or f with nothing changing
-    it, or one crescendo or diminuendo from a marked level."""
+    it; one crescendo or diminuendo from a marked level; or a sudden change,
+    one new level mark of the other kind (p to f or f to p, subito or not)
+    with nothing gradual leading to it, far enough in to hear both sides."""
     inside = [(a, v) for a, v in marks["dynamics"] if a > 1e-6]
     at_start = [v for a, v in marks["dynamics"] if a <= 1e-6]
     level = at_start[-1] if at_start else marks["before"]
@@ -133,6 +135,11 @@ def dynamics_fact(marks, length):
         return None
     if not inside and not hairpins and not texts:
         return {"level": LEVELS[level]}
+    if not hairpins and not texts and len(inside) == 1:
+        a, to = inside[0]
+        if to in LEVELS and LEVELS[to] != LEVELS[level] and length / 4 <= a <= length * 3 / 4:
+            return {"level": LEVELS[level], "change": "sudden", "to": LEVELS[to], "from": round(a / length, 3)}
+        return None
     changes = [(a, b, k) for a, b, k in hairpins]
     for a, t in texts:
         changes.append(
@@ -354,7 +361,7 @@ SURE = {
     "dynamics": lambda f: (
         "dynamics" in f
         and (
-            f["dynamics"].get("change") in ("cresc", "dim")
+            f["dynamics"].get("change") in ("cresc", "dim", "sudden")
             or (
                 f["dynamics"].get("level") in ("p", "f")
                 and not f["dynamics"].get("change")

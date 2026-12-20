@@ -3,6 +3,7 @@ import excerpts from "../src/content/aural/excerpts.js";
 import stimulus from "../src/content/aural/stimulus.js";
 import harmony from "../src/content/aural/generators/harmony.js";
 import rhythm from "../src/content/aural/generators/rhythm.js";
+import features from "../src/content/aural/generators/features.js";
 
 const { rng } = globalThis.MTT;
 
@@ -72,5 +73,21 @@ describe("choosing an excerpt by its answer", () => {
     ];
     const r = rng.create("by-piece");
     for (let i = 0; i < 200; i++) expect(stimulus.pickByAnswer(r, pool, (e) => e.answer).answer).not.toBe("one piece");
+  });
+});
+
+describe("sudden and gradual changes of loudness", () => {
+  it("are asked of real music, answered by the excerpt's marks", () => {
+    const r = rng.create("manner-real");
+    const answers = { Sudden: 0, Gradual: 0 };
+    for (let i = 0; i < 400; i++) {
+      const q = features.dynamicsQuestion(2)(r);
+      if (q.meta.stimulus.source !== "excerpt" || !/sudden/.test(q.prompt)) continue;
+      const d = excerpts.matching("dynamics").find((e) => e.id === q.meta.stimulus.excerptId).facts.dynamics;
+      expect(q.answer).toBe(d.change === "sudden" ? "Sudden" : "Gradual");
+      answers[q.answer] += 1;
+    }
+    expect(answers.Sudden).toBeGreaterThan(5);
+    expect(answers.Gradual).toBeGreaterThan(5);
   });
 });
