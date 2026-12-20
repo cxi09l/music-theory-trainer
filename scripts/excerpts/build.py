@@ -27,6 +27,7 @@ import json
 import os
 import re
 import sys
+import zipfile
 from collections import defaultdict
 
 import music21 as m21
@@ -927,6 +928,34 @@ def scan(job):
     return plain, analysed
 
 
+def has_character_heading(path):
+    """Whether any text direction in a compressed MusicXML score names a
+    character, read without parsing the score."""
+    with zipfile.ZipFile(path) as z:
+        for name in z.namelist():
+            if name.endswith(".xml") and not name.startswith("META-INF"):
+                xml = z.read(name)
+                if b"<words" not in xml:
+                    continue
+                words = " ".join(
+                    re.findall(
+                        r"<words[^>]*>([^<]*)</words>", xml.decode("utf-8", "ignore")
+                    )
+                )
+                if rules.character_fact(words):
+                    return True
+    return False
+
+
+def scan_whole(job):
+    """Pieces worth scanning beyond the per-composer sample: those from a
+    period the corpora hold little of, and those with a character heading."""
+    period = job[1].get("period")
+    if period and period["name"] in rules.SCAN_ALL_PERIODS:
+        return True
+    return has_character_heading(job[0])
+
+
 def sample_by_composer(jobs, per_composer, keep):
     """At most `per_composer` pieces from each composer, spread through
     their output, plus every piece `keep` accepts."""
@@ -935,27 +964,56 @@ def sample_by_composer(jobs, per_composer, keep):
         by[job[1]["composer"]].append(job)
     out = []
     for composer, items in sorted(by.items()):
-        kept = [j for j in items if keep(j)]
-        rest = [j for j in items if not keep(j)]
+        kept, rest = [], []
+        for j in items:
+            (kept if keep(j) else rest).append(j)
         step = max(1, len(rest) // per_composer) if rest else 1
         out += kept + rest[::step][:per_composer]
     return out
 
 
-def build(corpora, limit, analysed_only=False, workers=1):
-    from multiprocessing import Pool
-
+def build(corpora, limit, analysed_only=False, workers=1, candidates=None):
     from select_excerpts import Selector
+
+    scope = {"limit": limit, "analysedOnly": analysed_only}
+    cached = None
+    if candidates:
+        try:
+            with open(candidates, encoding="utf-8") as f:
+                cached = json.load(f)
+        except FileNotFoundError:
+            pass
+    if cached and cached["scope"] != scope:
+        sys.exit(f"{candidates} was scanned with {cached['scope']}, not {scope}")
+    if cached:
+        plain, analysed = cached["plain"], cached["analysed"]
+    else:
+        plain, analysed = scan_all(corpora, limit, analysed_only, workers)
+        if candidates:
+            with open(candidates, "w", encoding="utf-8") as f:
+                json.dump({"scope": scope, "plain": plain, "analysed": analysed}, f)
+    unique = lambda items: list({ex["id"]: ex for ex in items}.values())
+    return Selector(rules.QUOTAS, rules.TEST_PIECES, rules.RICH).choose_all(
+        unique(plain)
+    ), Selector(rules.ANALYSED_QUOTAS).choose_all(unique(analysed))
+
+
+def scan_all(corpora, limit, analysed_only, workers):
+    """Every candidate excerpt in the corpora: (score excerpts, analysed
+    excerpts)."""
+    from multiprocessing import Pool
 
     lieder = os.path.join(corpora, "Lieder")
     wir = os.path.join(corpora, "When-in-Rome")
     quartets = os.path.join(corpora, "StringQuartets")
     songs = list(lieder_pieces(lieder, wir, analysed_only))
     songs = sample_by_composer(
-        songs, rules.SONGS_PER_COMPOSER, lambda j: j[1].get("analysisPath")
+        songs,
+        rules.SONGS_PER_COMPOSER,
+        lambda j: j[1].get("analysisPath") or scan_whole(j),
     )
     works = sample_by_composer(
-        list(quartet_pieces(quartets)), rules.QUARTETS_PER_COMPOSER, lambda j: False
+        list(quartet_pieces(quartets)), rules.QUARTETS_PER_COMPOSER, scan_whole
     )
     if limit:
         songs, works = songs[:limit], works[:limit]
@@ -975,10 +1033,7 @@ def build(corpora, limit, analysed_only=False, workers=1):
             analysed += a
             if i % 25 == 0:
                 print(f"{i + 1}/{len(jobs)} pieces", file=sys.stderr)
-    unique = lambda items: list({ex["id"]: ex for ex in items}.values())
-    return Selector(rules.QUOTAS).choose_all(unique(plain)), Selector(
-        rules.ANALYSED_QUOTAS
-    ).choose_all(unique(analysed))
+    return plain, analysed
 
 
 def write(path, header, excerpts):
@@ -1011,8 +1066,15 @@ def main():
         help="scan only the analysed songs (for trial runs)",
     )
     ap.add_argument("--workers", type=int, default=os.cpu_count() or 1)
+    ap.add_argument(
+        "--candidates",
+        help="a JSON file of scanned candidates: read if it exists, else written"
+        " after scanning (to retune the selection without scanning again)",
+    )
     args = ap.parse_args()
-    plain, analysed = build(args.corpora, args.limit, args.analysed_only, args.workers)
+    plain, analysed = build(
+        args.corpora, args.limit, args.analysed_only, args.workers, args.candidates
+    )
     write(
         os.path.join(args.out, "excerpts-data.js"),
         "/* content/aural/excerpts-data.js - generated by scripts/excerpts/build.py; do not edit by hand.\n"
