@@ -102,6 +102,43 @@ function sightSingNotation(melody) {
   }, melody.metre ? writtenRhythm(melody, notes) : null);
 }
 
+// A low voice reads sight-singing in bass clef and sings it an octave below
+// the treble-clef line.
+const OCTAVES_BELOW_TREBLE = { treble: 0, bass: 1 };
+
+// A sight-singing line in each clef it may be read in, with that reading's
+// written notes and sung targets. ui/quiz/mic-sequence.js sets `clef` when the
+// learner chooses; inRegister() moves the music played around the line into
+// the singer's register.
+function clefReadings(melody, useFlats) {
+  const written = sightSingNotation(melody);
+  const byClef = {};
+  written.clefs.forEach(function (clef) {
+    const down = OCTAVES_BELOW_TREBLE[clef];
+    const notes = down
+      ? written.notes.map((note) => Object.assign({}, note, music.transpose(note, 1 + 7 * down, "perfect", -1)))
+      : written.notes;
+    byClef[clef] = { notes, targets: makeSequenceTargets(notes.map(music.spelledToMidi), useFlats, notes) };
+  });
+  const reading = {
+    written,
+    byClef,
+    clef: written.clefs[0],
+    inRegister: (midi) => midi - 12 * OCTAVES_BELOW_TREBLE[reading.clef],
+  };
+  return reading;
+}
+
+// A lead (see leadFor) that sounds in the register of the chosen reading.
+function readingLead(lead, reading) {
+  return {
+    beats: lead.beats,
+    beatSec: lead.beatSec,
+    get chord() { return lead.chord.map(reading.inRegister); },
+    get note() { return reading.inRegister(lead.note); },
+  };
+}
+
 // The tonic chord of a melody's key in root position, as MIDI numbers, with
 // its root at the melody's tonic.
 function tonicChordOf(melody) {
@@ -219,7 +256,7 @@ function playParts(lines, durations) {
 }
 
 const api = { auralAudio: audio, later, auralGen, metredMelody, sequenceStaff, midiStaff, spellMelody,
-  sightSingNotation, keyModeLabel, tonicChordOf, leadFor, auralChoices: choices, makeSequenceTargets, melodyUsesFlats,
+  clefReadings, readingLead, keyModeLabel, tonicChordOf, leadFor, auralChoices: choices, makeSequenceTargets, melodyUsesFlats,
   patternGlyphs, patternLabel, rhythmAccents,
   compoundRhythmAccents, echoRespondMs, buildClapMicTask, playParts };
 

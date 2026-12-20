@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
-import { answerCurrent, buttonByText, finishSession } from "./app-harness.js";
+import { answerCurrent, buttonByText, finishSession, openQuestion } from "./app-harness.js";
 
 const { app } = globalThis.MTT;
 
@@ -957,6 +957,12 @@ function auralTopicById(id) {
 }
 
 describe("DOM - Grades 6-8 sight-singing clef choice", () => {
+  const M = globalThis.MTT.music;
+  const octaveLower = (names) => names.replace(/-?\d+/g, (o) => String(Number(o) - 1));
+  const shownNotes = () => JSON.parse(document.querySelector(".clef-picker .staff").getAttribute("data-staff")).notes;
+  const pickClef = (clef) => document.querySelector(`.clef-picker button[data-clef="${clef}"]`).click();
+  const open = (topicId, q) => openQuestion(instance, topicId, () => q);
+
   for (const accidentalType of ["flat", "sharp"]) {
     it(`renders the same ${accidentalType}-key phrase correctly in treble and bass clef`, () => {
       const topic = auralTopicById("g7-aural-sight-sing");
@@ -964,8 +970,8 @@ describe("DOM - Grades 6-8 sight-singing clef choice", () => {
       let fixed = null;
       for (let i = 0; i < 1000 && !fixed; i++) {
         const q = topic.questions(r);
-        const sig = q.micTask.notation.keySignature;
-        const hasWrittenAccidental = q.micTask.notation.notes.some((note) => note.accidental !== 0);
+        const sig = q.micTask.reading.written.keySignature;
+        const hasWrittenAccidental = q.micTask.reading.written.notes.some((note) => note.accidental !== 0);
         if (sig.type === accidentalType && sig.count !== 0 && hasWrittenAccidental) fixed = q;
       }
       expect(fixed).toBeTruthy();
@@ -987,7 +993,7 @@ describe("DOM - Grades 6-8 sight-singing clef choice", () => {
 
       expect(trebleLabel).toMatch(/^Treble clef/);
       expect(bassLabel).toMatch(/^Bass clef/);
-      expect(bassLabel.split(". Notes: ")[1]).toBe(trebleLabel.split(". Notes: ")[1]);
+      expect(bassLabel.split(". Notes: ")[1]).toBe(octaveLower(trebleLabel.split(". Notes: ")[1]));
       const expectedNames = fixed.micTask.targets.map((target) => target.name).join(" ");
       if (accidentalType === "flat") {
         expect(expectedNames).toContain("♭");
@@ -998,6 +1004,101 @@ describe("DOM - Grades 6-8 sight-singing clef choice", () => {
       }
     });
   }
+
+  for (const topicId of ["g6-aural-sight-sing", "g7-aural-sight-sing", "g8-aural-sight-sing"]) {
+    it(`${topicId}: bass clef shows the line an octave lower, on the bass staff`, () => {
+      const topic = auralTopicById(topicId);
+      const r = globalThis.MTT.rng.create(`bass-register-${topicId}`);
+      // Two ledger lines above the bass staff (E4) and the space above them.
+      const bassCeiling = M.diatonic(M.spelled("F", 0, 4));
+      const bassFloor = M.diatonic(M.spelled("G", 0, 2)) - 5;
+      let highestTreble = -Infinity;
+      for (let i = 0; i < 200; i++) {
+        const { treble, bass } = topic.questions(r).micTask.reading.byClef;
+        bass.notes.forEach((note, n) => {
+          expect(M.spelledToMidi(note)).toBe(M.spelledToMidi(treble.notes[n]) - 12);
+          expect(M.diatonic(note)).toBeLessThanOrEqual(bassCeiling);
+          expect(M.diatonic(note)).toBeGreaterThanOrEqual(bassFloor);
+        });
+        highestTreble = Math.max(highestTreble, ...treble.notes.map(M.diatonic));
+      }
+      // The same notes drawn unmoved in bass clef would sit far above it.
+      expect(highestTreble).toBeGreaterThanOrEqual(bassCeiling + 7);
+
+      const q = open(topicId, topic.questions(r));
+      expect(shownNotes()).toEqual(q.micTask.reading.byClef.treble.notes);
+      pickClef("bass");
+      expect(shownNotes()).toEqual(q.micTask.reading.byClef.bass.notes);
+    });
+  }
+
+  it("plays the key chord, starting note and accompaniment in the chosen register", () => {
+    const q = open("g7-aural-sight-sing", auralTopicById("g7-aural-sight-sing").questions(globalThis.MTT.rng.create("bass-register-sound")));
+    const trebleLead = { chord: q.lead.chord, note: q.lead.note };
+    const heard = () => {
+      const a = globalThis.MTT.audio;
+      const played = [];
+      const spies = [
+        vi.spyOn(a, "note").mockImplementation((midi) => { played.push(midi); }),
+        vi.spyOn(a, "sequenceRhythm").mockImplementation((notes) => { played.push(...notes); }),
+        vi.spyOn(a, "after").mockImplementation((fn) => { fn(); }),
+      ];
+      try { q.audio(); } finally { spies.forEach((s) => s.mockRestore()); }
+      return played;
+    };
+    const trebleSound = heard();
+    expect(trebleLead.note).toBe(q.micTask.targets[0].midi);
+
+    pickClef("bass");
+    expect(q.lead.note).toBe(trebleLead.note - 12);
+    expect(q.lead.chord).toEqual(trebleLead.chord.map((n) => n - 12));
+    expect(heard()).toEqual(trebleSound.map((n) => n - 12));
+
+    pickClef("treble");
+    expect(q.lead.note).toBe(trebleLead.note);
+  });
+
+  it("grades a bass-clef take against the bass-clef octave", async () => {
+    const topic = auralTopicById("g6-aural-sight-sing");
+    const r = globalThis.MTT.rng.create("bass-register-grade");
+    let q = null;
+    // Repeated pitches would merge into one sung note without timing.
+    for (let i = 0; i < 200 && !q; i++) {
+      const c = topic.questions(r);
+      const midis = c.micTask.targets.map((t) => t.midi);
+      if (midis.every((m, k) => k === 0 || m !== midis[k - 1])) q = c;
+    }
+    expect(q).toBeTruthy();
+    const ai = globalThis.MTT.audioInput;
+    const realIsAvailable = ai.isAvailable;
+    const realStart = ai.startPitchDetection;
+    let sing = null;
+    ai.isAvailable = () => true;
+    ai.startPitchDetection = async (cb) => { sing = cb; return () => {}; };
+    try {
+      open("g6-aural-sight-sing", q);
+      const treble = q.micTask.targets;
+      pickClef("bass");
+      document.querySelector(".mic-start-btn").click();
+      await new Promise((res) => setTimeout(res, 0));
+      treble.forEach((t, k) => {
+        for (let f = 0; f < 4 * q.micTask.durations[k]; f++) sing({ midi: t.midi - 12, cents: 0, clarity: 0.95 });
+        sing({ midi: null, cents: 0, clarity: 0 });
+      });
+      for (let i = 0; i < 18; i++) sing({ midi: null, cents: 0, clarity: 0 });
+
+      const result = document.querySelector(".mic-seq-result:not(.piano-practice-result)");
+      const expected = [...result.querySelectorAll(".seq-row:first-child .seq-note")].map((n) => n.textContent);
+      const sung = [...result.querySelectorAll(".seq-row:nth-child(2) .seq-note")];
+      expect(expected).toEqual(treble.map((t) => octaveLower(t.name)));
+      expect(sung.map((n) => n.classList.contains("miss"))).toEqual(treble.map(() => false));
+      expect(result.querySelector(".seq-score").textContent).toMatch(`All ${treble.length} notes correct`);
+      expect(result.querySelector(".seq-feedback").textContent).not.toMatch(/wrong octave/);
+    } finally {
+      ai.isAvailable = realIsAvailable;
+      ai.startPitchDetection = realStart;
+    }
+  });
 });
 
 describe("DOM - tap-the-pulse interaction (needs no mic)", () => {
