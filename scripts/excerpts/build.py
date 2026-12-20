@@ -1,8 +1,9 @@
 """Cut short public-domain excerpts for the aural questions.
 
 Reads the OpenScore Lieder and String Quartet corpora (CC0 MusicXML), the
-When in Rome human Roman-numeral analyses of the Lieder (CC BY-SA 4.0) and a
-few Mutopia Project MIDI files (see mutopia.json), and writes:
+When in Rome human Roman-numeral analyses of the Lieder (CC BY-SA 4.0) and
+CC0 Baroque pieces from the Mutopia Project's LilyPond sources (read through
+LilyPond by mutopia.py; see mutopia.json), and writes:
 
   src/content/aural/excerpts-data.js      excerpts whose facts come from the
                                           scores alone (CC0 notes)
@@ -15,8 +16,8 @@ Usage:
 
 DIR holds clones of https://github.com/OpenScore/Lieder,
 https://github.com/OpenScore/StringQuartets and
-https://github.com/MarkGotham/When-in-Rome, plus mutopia/ with the MIDI files
-mutopia.json lists. Every fact written is re-checked against the notes by
+https://github.com/MarkGotham/When-in-Rome, plus mutopia/ with the .events
+files `mutopia.py dump` writes. Every fact written is re-checked against the notes by
 test/excerpts.test.js; this script only proposes them.
 """
 
@@ -63,16 +64,7 @@ def on_grid(x):
 def part_roles(score):
     """Voice role of every part: the sung line (or first violin) is the
     melody, the lowest staff the bass, everything else inner."""
-    parts = list(score.parts)
-    roles = []
-    for i, p in enumerate(parts):
-        if i == 0:
-            roles.append("melody")
-        elif i == len(parts) - 1:
-            roles.append("bass")
-        else:
-            roles.append("inner")
-    return roles
+    return rules.roles(len(score.parts))
 
 
 def measure_spans(part):
@@ -205,19 +197,34 @@ def constant_between(changes, start, end):
     return not any(start + 1e-6 < at < end - 1e-6 for at, _ in changes)
 
 
+def read_score(path):
+    """A Piece's fields from a score music21 reads."""
+    score = converter.parse(path)
+    roles = part_roles(score)
+    ts, ks = signatures(score)
+    return {
+        "roles": roles,
+        "spans": measure_spans(score.parts[0]),
+        "events": note_events(score, roles),
+        "marks": markings(score),
+        "ts": ts,
+        "ks": ks,
+    }
+
+
 class Piece:
     def __init__(self, path, meta):
         self.path = path
         self.meta = meta
-        self.score = converter.parse(path)
-        self.roles = part_roles(self.score)
-        self.spans = measure_spans(self.score.parts[0])
-        self.events = note_events(self.score, self.roles)
+        fields = meta.get("read", read_score)(path)
+        self.roles = fields["roles"]
+        self.spans = fields["spans"]
+        self.events = fields["events"]
         self.onsets = [e[0] for e in self.events]
         self.melody = [e for e in self.events if e[3] == "melody"]
         self.melody_onsets = [e[0] for e in self.melody]
-        self.marks = markings(self.score)
-        self.ts, self.ks = signatures(self.score)
+        self.marks = fields["marks"]
+        self.ts, self.ks = fields["ts"], fields["ks"]
 
     def window(self, first, last):
         """(start, end) offsets of measures first..last, or None."""
@@ -749,10 +756,6 @@ def pretty(segment):
     return s
 
 
-def slug(text):
-    return re.sub(r"[^a-z0-9]+", "-", text.lower()).strip("-")[:60]
-
-
 PACK = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz-_"
 
 
@@ -775,8 +778,8 @@ def finish(ex, piece):
     meta = piece.meta
     ex["n"] = pack_notes(ex["n"])
     ex["id"] = (
-        f"{meta['corpus']}-{slug(meta['composer'])}-{slug(meta['work'])}-m{ex['first']}-{ex['last']}"
-        + (f"-{ex.pop('kind')}" if "kind" in ex else "")
+        f"{meta['corpus']}-{rules.slug(meta['composer'])}-{rules.slug(meta.get('idName', meta['work']))}"
+        f"-m{ex['first']}-{ex['last']}" + (f"-{ex.pop('kind')}" if "kind" in ex else "")
     )
     ex["composer"] = meta["composer"]
     ex["lifespan"] = f"{meta['born']}-{meta['died']}"
@@ -787,6 +790,8 @@ def finish(ex, piece):
         "licence": meta.get("licence", "CC0-1.0"),
         "publicDomain": meta["publicDomain"],
     }
+    if meta.get("url"):
+        ex["provenance"]["url"] = meta["url"]
     if meta.get("analysis"):
         ex["provenance"]["analysis"] = meta["analysis"]
     return ex
@@ -1026,13 +1031,7 @@ def scan_all(corpora, limit, analysed_only, workers):
         songs, works = songs[:limit], works[:limit]
     import mutopia
 
-    jobs = (
-        songs
-        + works
-        + mutopia.jobs(
-            os.path.join(corpora, "mutopia"), os.path.join(HERE, "mutopia.json")
-        )
-    )
+    jobs = songs + works + mutopia.jobs(os.path.join(corpora, "mutopia"))
     plain, analysed = [], []
     with Pool(workers) as pool:
         for i, (p, a) in enumerate(pool.imap_unordered(scan, jobs)):
