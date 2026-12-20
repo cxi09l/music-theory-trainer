@@ -785,6 +785,7 @@ function create(options) {
 
   // --- Drawing -------------------------------------------------------------
 
+  /** @param {Iterable<number>} [gaps] */
   function beamRanges(gaps = joins) {
     const out = [];
     [...gaps].sort((a, b) => a - b).forEach((i) => {
