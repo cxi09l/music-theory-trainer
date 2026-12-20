@@ -98,8 +98,8 @@ function buildNoteQuestion(rng, clef) {
   const start = [seedNote(target[0], pick(rng, [-3, -2, 2, 3]), EDITOR_RANGE[c])];
   return buildQ({
     clef: c,
-    prompt: `Build the note <b>${letter}</b> on the <b>${c} clef</b>. Move the notehead with the arrow keys (or the buttons below it).`,
-    a11yText: `Build the note ${letter} on the ${c} clef using the arrow keys to move the notehead up or down.`,
+    prompt: `Build the note <b>${letter}</b> on the <b>${c} clef</b>. Move the notehead up or down to its line or space.`,
+    a11yText: `Build the note ${letter} on the ${c} clef by moving the notehead up or down.`,
     columns: [start],
     editableCols: [0],
     target,
@@ -206,7 +206,7 @@ function buildIntervalQ(rng, low, high, context) {
   const target = [low, high];
   return buildQ({
     prompt: `Write the note ${a} <b>${iv.name}</b> above <b>${M.spelledName(low)}</b>. The lower note is fixed; build the upper one.`,
-    a11yText: `Write the note ${a} ${iv.name} above ${M.spelledName(low, { unicode: false })} using the arrow keys. The lower note is fixed.`,
+    a11yText: `Write the note ${a} ${iv.name} above ${M.spelledName(low, { unicode: false })}. The lower note is fixed; move the upper one.`,
     columns: [[low], [start]],
     editableCols: [1],
     target,

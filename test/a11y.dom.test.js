@@ -182,6 +182,20 @@ describe("a11y - library menu focus management", () => {
     expect(document.activeElement).toBe(toggle);
   });
 
+  it("closes on a press outside it, and stays open for one inside it or on its toggle", () => {
+    const toggle = document.getElementById("library-toggle");
+    const menu = document.getElementById("library-menu");
+    const press = (target) => target.dispatchEvent(new window.MouseEvent("pointerdown", { bubbles: true }));
+    toggle.click();
+    press(menu.querySelector("button"));
+    expect(menu.hidden).toBe(false);
+    press(toggle.firstElementChild || toggle);
+    expect(menu.hidden).toBe(false);
+    press(document.getElementById("main"));
+    expect(menu.hidden).toBe(true);
+    expect(toggle.getAttribute("aria-expanded")).toBe("false");
+  });
+
   it("navigates from a library destination and closes the menu", () => {
     document.getElementById("library-toggle").click();
     document.querySelector('#library-menu [data-tab="reference"]').click();
