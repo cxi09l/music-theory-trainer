@@ -57,8 +57,6 @@ function screensOf(tests) {
 
 // Phrases in a set of echoes, each played on its own; one for any other part.
 const phrasesOf = (part) => Math.max(1, ...part.items.map((q) => (q.micTask && q.micTask.phrases ? q.micTask.phrases.length : 1)));
-// How many of a part's playings one hearing sounds.
-const perHearing = (part) => (part.together ? part.plays : 1);
 const times = (n) => ({ 1: "once", 2: "twice" })[n] || `${n} times`;
 
 // How often a part's music plays and the further chance it allows, in a few
@@ -239,7 +237,7 @@ function render(main, ctx, arg) {
     let at = sitting.at;
     let leave = null;
     let micProblem = "";
-    const micOn = () => sitting.mic !== false && audioInput.isAvailable();
+    const micOn = () => !takes.micOff({ noMic: sitting.mic === false });
 
     stop();
     teardown = () => { if (leave) { leave(); leave = null; } };
@@ -283,7 +281,8 @@ function render(main, ctx, arg) {
 
     function partScreen({ ti, pi, test, part }) {
       const used = chances[ti][pi];
-      const each = perHearing(part);
+      // How many of the part's playings one hearing sounds.
+      const each = part.together ? part.plays : 1;
       const allowed = () => part.plays * phrasesOf(part) + (used.again ? each : 0);
       const left = () => Math.max(0, allowed() - used.plays);
       const stops = [];
@@ -309,8 +308,8 @@ function render(main, ctx, arg) {
       // one after another `gapMs` apart. The lead comes before the first,
       // and { leadMs } tells a mode that listens afterwards how long to wait
       // beyond one hearing.
-      function hear(play, hearings, gapMs) {
-        const n = Math.min(hearings || 1, Math.floor(left() / each));
+      function hear(play, hearings = 1, gapMs = 0) {
+        const n = Math.min(hearings, Math.floor(left() / each));
         if (n <= 0) return null;
         const first = used.plays === 0;
         used.plays += n * each;
@@ -318,10 +317,10 @@ function render(main, ctx, arg) {
         paintHearings();
         const leadMs = first && part.lead && lead ? leadIn.play(ctx.audio, lead) : 0;
         for (let k = 0; k < n; k++) {
-          const delay = leadMs + k * (gapMs || 0);
+          const delay = leadMs + k * gapMs;
           if (delay) ctx.audio.after(play, delay); else play();
         }
-        return { leadMs: leadMs + (n - 1) * (gapMs || 0) };
+        return { leadMs: leadMs + (n - 1) * gapMs };
       }
       const lead = part.items.map((q) => q.lead).find(Boolean);
       const audioOf = (q) => (q.micTask ? q.audio : part.audio);
@@ -552,7 +551,7 @@ function render(main, ctx, arg) {
 
   function reviewItem(it) {
     const right = it.credit >= 1;
-    const chancesText = [it.plays ? `heard ${it.plays === 1 ? "once" : `${it.plays} times`}` : "", it.again ? "further chance used" : "", it.self ? "self-reported" : ""]
+    const chancesText = [it.plays ? `heard ${times(it.plays)}` : "", it.again ? "further chance used" : "", it.self ? "self-reported" : ""]
       .filter(Boolean).join(", ");
     const box = C.el(`<section class="mock-item ${right ? "ok" : "bad"}"></section>`);
     box.appendChild(C.el(`<h3 class="mock-item-head"><span>Test ${C.escapeHtml(it.test)} · ${C.escapeHtml(it.task)}</span>`

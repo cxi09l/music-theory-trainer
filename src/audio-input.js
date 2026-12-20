@@ -10,7 +10,7 @@
  *
  * Usage:
  *   import mic from "./audio-input.js";
- *   const ok = await mic.requestPermission();   // returns true/false
+ *   const err = await mic.probe();              // null when the mic can be used
  *   const stop = mic.startPitchDetection(({ midi, cents, clarity }) => { … });
  *   stop(); // stop the detector
  */
@@ -134,10 +134,6 @@ async function probe() {
   } catch (err) {
     return err;
   }
-}
-
-async function requestPermission() {
-  return isAvailable() && !(await probe());
 }
 
 function endTake(take) {
@@ -290,7 +286,6 @@ function startOnsetDetection(onFrame, opts) {
 
 const api = {
   isAvailable,
-  requestPermission,
   probe,
   startPitchDetection,
   startOnsetDetection,

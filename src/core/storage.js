@@ -264,6 +264,7 @@ function normalizeMock(m) {
 
 const AURAL_ITEMS_MAX = 40;
 const unit = (x) => (Number.isFinite(x) ? Math.min(1, Math.max(0, x)) : 0);
+const capped = (x, max) => (Number.isFinite(x) ? Math.min(max, Math.max(0, x)) : 0);
 const stringOrNull = (x) => (x == null ? null : str(x));
 
 // A stored aural test record (core/aural-test.js record), or null if it is
@@ -281,8 +282,8 @@ function normalizeAuralTest(t) {
     mark,
     band: auralTest.bandOf(mark).name,
     tests: (Array.isArray(t.tests) ? t.tests : []).filter(isPlainObject).map((row) => {
-      const outOf = Math.min(Number.isFinite(row.outOf) ? Math.max(0, row.outOf) : 0, auralTest.TOTAL_MARKS);
-      return { id: str(row.id), title: str(row.title), marks: Math.min(Number.isFinite(row.marks) ? Math.max(0, row.marks) : 0, outOf), outOf };
+      const outOf = capped(row.outOf, auralTest.TOTAL_MARKS);
+      return { id: str(row.id), title: str(row.title), marks: capped(row.marks, outOf), outOf };
     }),
     items: t.items.slice(0, AURAL_ITEMS_MAX).filter(isPlainObject).map((it) => ({
       test: str(it.test),

@@ -131,17 +131,21 @@ function micOff(opts) {
   return !audioInput.isAvailable() || !!(opts && opts.noMic);
 }
 
-// Resolves true when a take may go on to play its music. Under exam
-// conditions (opts.quiet) every playing is counted, so the microphone is
-// opened first and a failure costs no playing: opts.onMicError(err) hears of
-// it where given, otherwise its message shows in statusEl.
-async function micFirst(opts, statusEl) {
-  if (!(opts && opts.quiet)) return true;
-  const err = await audioInput.probe();
-  if (!err) return true;
-  if (opts.onMicError) opts.onMicError(err);
+// Reports a microphone failure to opts.onMicError(err) where the caller
+// takes it, otherwise as a message in statusEl.
+function reportMicError(opts, statusEl, err) {
+  if (opts && opts.onMicError) opts.onMicError(err);
   else statusEl.textContent = micErrorMessage(err);
-  return false;
+}
+
+// Resolves true when a take may go on to play its music. A caller that
+// counts playings takes opts.onMicError, and for it the microphone is opened
+// first, so a failure costs no playing.
+async function micFirst(opts, statusEl) {
+  if (!(opts && opts.onMicError)) return true;
+  const err = await audioInput.probe();
+  if (err) reportMicError(opts, statusEl, err);
+  return !err;
 }
 
 // Plays q.audio and returns how long its music is held back by a lead-in
@@ -170,6 +174,6 @@ function recordQuietly(resultEl, startBtn, report) {
   report();
 }
 
-const api = { micErrorKind, micErrorMessage, BLEED_TEXT, watchBleed, silence, soundReady, micTake, micOff, micFirst, playMusic, verdict, recordQuietly };
+const api = { micErrorKind, micErrorMessage, BLEED_TEXT, watchBleed, silence, soundReady, micTake, micOff, reportMicError, micFirst, playMusic, verdict, recordQuietly };
 
 export default api;

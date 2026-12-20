@@ -16,7 +16,7 @@ import takes from "./takes.js";
 import performedMode from "./performed.js";
 
 const { pianoInput, capturePiano } = pianoCapture;
-const { micErrorMessage, BLEED_TEXT, watchBleed, silence, soundReady, micTake, micOff, micFirst, playMusic, verdict, recordQuietly } = takes;
+const { BLEED_TEXT, watchBleed, silence, soundReady, micTake, micOff, reportMicError, micFirst, playMusic, verdict, recordQuietly } = takes;
 
 // Clap-back variant (type "clap"): play a target rhythm, then open the mic and
 // grade the clapped-back rhythm against the target inter-onset intervals via
@@ -27,7 +27,8 @@ const { micErrorMessage, BLEED_TEXT, watchBleed, silence, soundReady, micTake, m
 // task = { type:"clap", targetIOIs, beatsPerBar, autoPlayAndRespondMs }; the
 // rhythm plays via the question's top-level q.audio. opts.quiet (exam
 // conditions) records the first take without showing it; opts.noMic does
-// without the microphone; opts.onMicError is takes.micFirst's.
+// without the microphone; opts.onMicError takes a microphone failure
+// (takes.micFirst).
 function renderClap(view, q, C, ctx, onResult, lockPlayback, opts) {
   const quiet = !!(opts && opts.quiet);
   const task = q.micTask;
@@ -144,7 +145,7 @@ function renderClap(view, q, C, ctx, onResult, lockPlayback, opts) {
     return take.listen(function () { return ai.startOnsetDetection(onFrame); }, function (err) {
       startBtn.disabled = false;
       startBtn.textContent = "▶ Hear & clap back";
-      statusEl.textContent = micErrorMessage(err);
+      reportMicError(opts, statusEl, err);
     });
   }
 

@@ -7,8 +7,8 @@
  * Each test is one or more parts. A part says:
  *
  *   task      what the candidate does, in a few words
- *   category  "listening", "performing" or "describing", the three strands a
- *             result reports separately
+ *   category  "listening", "performing" or "describing", the kind of task,
+ *             kept with each answer in a result
  *   plays     how many times its music is played: the specification's
  *             count where it gives one, one where it does not, and none for a
  *             question asked about music already heard; for a set of echoes,

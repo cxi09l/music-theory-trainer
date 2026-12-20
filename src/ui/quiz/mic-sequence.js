@@ -19,7 +19,7 @@ import takes from "./takes.js";
 import performedMode from "./performed.js";
 
 const { pianoInput, keyboardRange, capturePiano } = pianoCapture;
-const { micErrorMessage, BLEED_TEXT, watchBleed, silence, soundReady, micTake, micOff, micFirst, playMusic, verdict, recordQuietly } = takes;
+const { BLEED_TEXT, watchBleed, silence, soundReady, micTake, micOff, reportMicError, micFirst, playMusic, verdict, recordQuietly } = takes;
 
 // Fraction of a sung phrase's notes that must match (with the final note
 // landing) for the take to count as correct - graded credit so near-success
@@ -62,7 +62,7 @@ const PARTIAL_SCORE_MIN = 0.3;
 //
 // opts.quiet (exam conditions) records the first take without showing it,
 // and leaves out the piano practice step. opts.noMic does without the
-// microphone; opts.onMicError is takes.micFirst's.
+// microphone; opts.onMicError takes a microphone failure (takes.micFirst).
 function renderMicSequence(view, q, C, ctx, onResult, lockPlayback, opts) {
   const quiet = !!(opts && opts.quiet);
   const task = q.micTask;
@@ -355,12 +355,16 @@ function renderMicSequence(view, q, C, ctx, onResult, lockPlayback, opts) {
   }
 
   // Open the mic (getUserMedia). Returns true on success, false if denied.
+  function resetStart() {
+    startBtn.disabled = false;
+    lockClefChoice(false);
+    startBtn.textContent = hasAutoPlay ? "▶ Hear & respond" : "🎤 Start singing";
+  }
+
   function beginListening() {
     return take.listen(function () { return audioInput.startPitchDetection(onPitch); }, function (err) {
-      startBtn.disabled = false;
-      lockClefChoice(false);
-      startBtn.textContent = hasAutoPlay ? "▶ Hear & respond" : "🎤 Start singing";
-      statusEl.textContent = micErrorMessage(err);
+      resetStart();
+      reportMicError(opts, statusEl, err);
     });
   }
 
@@ -384,8 +388,7 @@ function renderMicSequence(view, q, C, ctx, onResult, lockPlayback, opts) {
 
     if (hasAutoPlay) {
       if (!(await soundReady(ctx, statusEl)) || !(await micFirst(opts, statusEl))) {
-        startBtn.disabled = false;
-        lockClefChoice(false);
+        resetStart();
         take.lock(false);
         return;
       }
