@@ -385,7 +385,7 @@ function wholeBarRestBuildQuestion(rng) {
     editableCols: [col],
     beams: flat.beams,
     barlines: flat.barlines,
-    tools: ["duration"],
+    tools: ["duration", "dot"],
     durations: ["w", "h", "q", "8"],
     check: { check: "whole-bar-rest", col },
     answerText: "a semibreve rest",

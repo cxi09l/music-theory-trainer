@@ -504,6 +504,8 @@ main { max-width: var(--maxw); margin: 0 auto; padding: clamp(18px, 3.5vw, 40px)
 .staff .note-slot.ok { color: var(--good); }
 .staff .validity-mark { fill: var(--bad); font: bold 11px system-ui, sans-serif; }
 .staff .gap-mark { font-size: 15px; }
+.staff .edit-band { fill: var(--accent); fill-opacity: .16; stroke: var(--accent); stroke-opacity: .5; stroke-width: 1; }
+.staff .fixed-note { opacity: .4; }
 .staff .gap-band { fill: var(--bad); fill-opacity: .22; stroke: var(--bad); stroke-width: 1; stroke-dasharray: 3 2; }
 .staff-editor.locked .staff-editor-stage { cursor: default; }
 .staff-editor.locked .staff-editor-controls, .staff-editor.locked .staff-editor-help { display: none; }

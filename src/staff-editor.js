@@ -90,6 +90,8 @@ const MARK_DX = 16; // clears a notehead and its stem
 const MARK_DY = 4; // centres the glyph on the line or space
 const MARK_ABOVE = 14; // a column or gap mark, above the top line
 const GAP_BAND_HALF = 7;
+const EDIT_BAND_HALF = 12;
+const HEAD_HALF = 6;
 const DURATION_KEYS = { 8: "breve", 7: "w", 6: "h", 5: "q", 4: "8", 3: "16", 2: "32" };
 const DURATION_GLYPH = RM.VALUE_NAME;
 const RHYTHM_TOOLS = ["duration", "dot", "rest", "tie", "insert", "barline", "beam", "tuplet"];
@@ -960,6 +962,7 @@ function create(options) {
       g.setAttribute("aria-label", signLabel(i));
       if (sameSlot(active, { sign: i })) g.classList.add("active");
     });
+    if (!locked && editable.includes(true) && editable.includes(false)) markEditable();
     if (validity) applyValidity(validity);
     if (marks) applyMarks();
     if (focusWhenDrawn) { focusWhenDrawn = false; focusActive(); }
@@ -1026,19 +1029,35 @@ function create(options) {
     return t;
   }
 
-  // A tinted strip down the staff at a wrong gap (a misplaced or missing bar
-  // line), wide enough to see at a glance.
-  function gapBand(sysLayout, cx) {
+  // A tinted strip down the staff, wide enough to see at a glance.
+  function band(sysLayout, cx, half, cls) {
     const top = sysLayout.topY - 4;
     const bottom = sysLayout.yForDiatonic(N.topLine(clef) - 8) + 4;
     const r = document.createElementNS(SVG_NS, "rect");
-    r.setAttribute("x", String(cx - GAP_BAND_HALF));
+    r.setAttribute("x", String(cx - half));
     r.setAttribute("y", String(top));
-    r.setAttribute("width", String(2 * GAP_BAND_HALF));
+    r.setAttribute("width", String(2 * half));
     r.setAttribute("height", String(bottom - top));
     r.setAttribute("rx", "3");
-    r.setAttribute("class", "gap-band");
+    r.setAttribute("class", cls);
     return r;
+  }
+
+  // When only some notes may change, a greyer notehead is too faint a cue:
+  // the editable ones sit on a band and the others fade, stems and all.
+  function markEditable() {
+    drawn.forEach((sys) => {
+      for (let ci = sys.first; ci <= sys.last; ci++) {
+        if (editable[ci]) {
+          const r = band(sys.layout, xOf(ci) + HEAD_HALF, EDIT_BAND_HALF, "edit-band");
+          r.setAttribute("aria-hidden", "true");
+          sys.layout.svg.insertBefore(r, sys.layout.svg.firstChild);
+        } else {
+          const note = headAt(ci, 0) && headAt(ci, 0).closest(".vf-stavenote");
+          if (note) note.classList.add("fixed-note");
+        }
+      }
+    });
   }
 
   // Colour alone can't carry right/wrong: a wrong note is also marked ✗
@@ -1094,7 +1113,7 @@ function create(options) {
       const i = +k;
       const sys = systemOf(i);
       const x = i + 1 <= sys.last ? (xOf(i) + xOf(i + 1)) / 2 + MARK_DX / 2 : xOf(i) + MARK_DX;
-      groups.get(sys).appendChild(gapBand(sys.layout, x + 5));
+      groups.get(sys).appendChild(band(sys.layout, x + 5, GAP_BAND_HALF, "gap-band"));
       markAt(sys, x, "validity-mark gap-mark");
     });
     flatSlots().forEach((s) => {
