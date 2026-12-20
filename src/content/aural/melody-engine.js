@@ -180,7 +180,7 @@ function generateMelody(rng, spec) {
   return {
     key: key, mode: mode, tonicMidi: tonicMidi,
     notes: notes, durations: durations, degrees: degrees,
-    bars: spec.rhythms ? spec.rhythms.length : (spec.bars || 1), beatsPerBar: spec.beatsPerBar || 4,
+    bars: spec.bars || 1, beatsPerBar: spec.beatsPerBar || 4,
   };
 }
 

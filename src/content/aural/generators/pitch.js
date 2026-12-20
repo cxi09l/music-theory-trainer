@@ -281,7 +281,7 @@ function metredSightSing(sung, other, opts) {
   const useFlats = melodyUsesFlats(sung);
   return {
     lead: leadFor(sung, sung.notes[0], 2 * sung.beatsPerBar, SIGHT_SING_BEAT_SEC),
-    prompt: `Choose treble or bass clef. Listen to the tonic of <b>${keyModeLabel(sung)}</b> and ${opts.hear}, then <strong>${opts.sing}</strong> shown, in time. ${SOLO_TAKE_NOTE}`,
+    prompt: `Choose treble or bass clef. Listen to the tonic of <b>${keyModeLabel(sung)}</b> and ${opts.hear}, then <strong>sing the ${opts.part}</strong> shown, in time. ${SOLO_TAKE_NOTE}`,
     audio: function () {
       const a = audio();
       a.note(sung.tonicMidi, tonicDurSec);
@@ -307,7 +307,7 @@ function g6SightSingQuestion(rng) {
   const companion = auralGen().generateCompanion(rng, m, { direction: "below" });
   return metredSightSing(m, companion, {
     hear: "the accompaniment",
-    sing: "sing the melody",
+    part: "melody",
     explanation: `Grade 6 sight-singing: a ${m.metre} melody within an octave in a major or minor key with up to 3 sharps or flats, sung in time with an accompaniment. Unlike Grade 5, it does not have to begin or end on the tonic and may leap by a 4th either way. The accompaniment supplies harmonic context while you hold the printed line.`,
   });
 }
@@ -320,7 +320,7 @@ function g7SightSingQuestion(rng) {
   const lower = auralGen().generateCompanion(rng, m, { direction: "below" });
   return metredSightSing(m, lower, {
     hear: "the lower part",
-    sing: "sing the upper part",
+    part: "upper part",
     toleranceSemitones: SING_TOLERANCE_ADVANCED,
     explanation: `Grade 7 sight-singing: you sing the upper part of a two-part phrase in ${m.metre}, in a major or minor key with up to 4 sharps or flats, while the lower part plays underneath in the same rhythm. Hold your line and the pulse steady even as the other part moves against it.`,
   });
@@ -336,7 +336,7 @@ function g8SightSingQuestion(rng) {
   const upper = auralGen().generateCompanion(rng, lower, { direction: "above" });
   return metredSightSing(lower, upper, {
     hear: "the upper part",
-    sing: "sing the lower part",
+    part: "lower part",
     toleranceSemitones: SING_TOLERANCE_ADVANCED,
     explanation: `Grade 8 sight-singing: you sing the lower part of a two-part phrase in ${lower.metre}, in a major or minor key with up to 4 sharps or flats, while the upper part plays above in the same rhythm. Trust your own line rather than following the part above it.`,
   });

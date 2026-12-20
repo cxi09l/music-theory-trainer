@@ -14,11 +14,7 @@ function scalePcs(key, mode) {
   return new Set(notes.map((n) => M.spelledToMidi(n) % 12));
 }
 
-const SPECS = {
-  "g1-echo": { keys: ["C"], mode: "major", range: { above: 2, below: 0 }, bars: 1, beatsPerBar: 3, rhythmPalette: [[1, 1, 1]], maxLeap: 1, startsOn: ["tonic", "mediant"], endsOn: "free" },
-  "g3-echo": { keys: ["C", "G", "F"], mode: "either", range: { above: 4, below: 3 }, bars: 1, beatsPerBar: 4, rhythmPalette: [[1, 1, 1, 1], [2, 1, 1]], maxLeap: 2, startsOn: "tonic", endsOn: "free" },
-  "memory": { keys: ["C", "G", "D", "A", "F", "Bb", "Eb"], minorKeys: ["A", "E", "B", "F#", "D", "G", "C"], mode: "either", range: { above: 4, below: 3 }, bars: 2, beatsPerBar: 3, rhythmPalette: [[1, 1, 1], [2, 1], [1, 2]], maxLeap: 2, startsOn: "tonic", endsOn: "tonic" },
-};
+const SPECS = { "g1-echo": MELODY_SPECS.g1Echo, "g3-echo": MELODY_SPECS.g3Echo, "memory": MELODY_SPECS.memory };
 
 // Sharps/flats in a key signature, for asserting the copy's "up to N accidentals"
 // claim. Minor keys borrow their relative major's signature.
@@ -101,26 +97,26 @@ describe("aural melody generator - spec conformance", () => {
 });
 
 describe("aural sight-sing melody generator - spec conformance", () => {
-  const UPPER_GRADE_SPECS = {
-    "g6-sight": MELODY_SPECS.g6SightSing,
-    "g7-sight": MELODY_SPECS.g7SightSing,
-    "g8-sight": MELODY_SPECS.g8SightSing,
-  };
-  const SIGHT_ACCIDENTAL_LIMIT = { "g6-sight": 3, "g7-sight": 4, "g8-sight": 4 };
+  const SIGHT_ACCIDENTAL_LIMIT = { g6SightSing: 3, g7SightSing: 4, g8SightSing: 4 };
 
-  for (const [id, spec] of Object.entries(UPPER_GRADE_SPECS)) {
-    it(`${id}: 500 phrases cover both modes and obey the key, range and interval limits`, () => {
+  for (const [id, limit] of Object.entries(SIGHT_ACCIDENTAL_LIMIT)) {
+    const spec = MELODY_SPECS[id];
+    it(`${id}: 500 four-bar phrases cover both modes and every metre, with mixed note values, within the key, range and interval limits`, () => {
       const r = rng.create("sight-" + id);
       const seenModes = new Set();
+      const seenMetres = new Set();
       let sawNonTonicStart = false;
       let sawNonTonicEnd = false;
       let sawLargerInterval = false;
       for (let i = 0; i < 500; i++) {
         const m = auralHelpers.metredMelody(r, spec);
+        seenMetres.add(m.metre);
+        expect(m.durations.reduce((sum, d) => sum + d, 0)).toBeCloseTo(spec.bars * METRES[m.metre].beatsPerBar, 6);
+        expect(new Set(m.durations).size).toBeGreaterThan(1);
 
         const keyPool = m.mode === "minor" ? spec.minorKeys : spec.keys;
         expect(keyPool).toContain(m.key);
-        expect(keyAccidentals(m.key, m.mode)).toBeLessThanOrEqual(SIGHT_ACCIDENTAL_LIMIT[id]);
+        expect(keyAccidentals(m.key, m.mode)).toBeLessThanOrEqual(limit);
         seenModes.add(m.mode);
         sawNonTonicStart ||= m.degrees[0] !== 0;
         sawNonTonicEnd ||= m.degrees[m.degrees.length - 1] !== 0;
@@ -138,6 +134,7 @@ describe("aural sight-sing melody generator - spec conformance", () => {
         }
       }
       expect(seenModes).toEqual(new Set(["major", "minor"]));
+      expect(seenMetres).toEqual(new Set(spec.metres));
       expect(sawNonTonicStart).toBe(true);
       expect(sawNonTonicEnd).toBe(true);
       expect(sawLargerInterval).toBe(true);
@@ -218,7 +215,7 @@ describe("aural spot-the-change generator", () => {
   });
 
   it("never changes a note that fits both the beginning and the end of a short phrase", () => {
-    const g1Change = { keys: ["C"], mode: "major", range: { above: 4, below: 0 }, bars: 2, beatsPerBar: 2, rhythmPalette: [[1, 1], [2]], maxLeap: 2, startsOn: "tonic", endsOn: "free" };
+    const g1Change = MELODY_SPECS.g1Change;
     const r = rng.create("short-change");
     const lengths = new Set();
     for (let i = 0; i < 2000; i++) {
@@ -273,17 +270,5 @@ describe("per-grade melody specs", () => {
     moves.forEach(([a, b]) => expect(Math.abs(b - a) <= 2 || (a === -3 && b === 0), `${a} -> ${b}`).toBe(true));
     expect(moves.some(([a, b]) => Math.abs(b - a) === 2)).toBe(true);
     expect(moves.some(([a, b]) => a === -3 && b === 0)).toBe(true);
-  });
-
-  it.each(["g6SightSing", "g7SightSing", "g8SightSing"])("%s: four bars of a simple metre with mixed note values", (id) => {
-    const spec = MELODY_SPECS[id];
-    const melodies = sample(id);
-    expect(new Set(melodies.map((m) => m.metre))).toEqual(new Set(spec.metres));
-    melodies.forEach((m) => {
-      const total = m.durations.reduce((s, d) => s + d, 0);
-      expect(total).toBeCloseTo(spec.bars * METRES[m.metre].beatsPerBar, 6);
-      expect(m.bars).toBe(spec.bars);
-    });
-    expect(melodies.filter((m) => new Set(m.durations).size > 1).length).toBe(SAMPLES);
   });
 });

@@ -14,13 +14,14 @@ const MINOR_KEYS_3 = ["A", "E", "B", "F#", "D", "G", "C"];
 // Grade 6-8 sight-singing is counted in and accompanied, so it is a metred
 // melody: four bars in a simple metre, rhythm drawn from the phrase engine.
 const SIGHT_SING_METRED = { metres: ["2/4", "3/4", "4/4"], bars: 4, startsOn: "free", endsOn: "free" };
-const SIGHT_SING_78 = Object.assign({
+const SIGHT_SING_78 = {
+  ...SIGHT_SING_METRED,
   keys: ["C", "G", "D", "A", "E", "F", "Bb", "Eb", "Ab"],
   minorKeys: ["A", "E", "B", "F#", "C#", "D", "G", "C", "F"],
   mode: "either",
   range: { above: 4, below: 3 },
   maxLeap: 3,
-}, SIGHT_SING_METRED);
+};
 
 // Grades 7-8 ask for closer tuning than the sing grader's default, in
 // semitones either side of the target.
@@ -37,13 +38,7 @@ const MELODY_SPECS = {
   // the notes; the leap is Grade 5's single exception to its 3rd limit.
   g4SightSing: { keys: ["C", "F", "G"], mode: "major", range: { above: 2, below: 2 }, bars: 1, beatsPerBar: 5, rhythmPalette: [[1, 1, 1, 1, 1]], maxLeap: 2, startsOn: "tonic", endsOn: "tonic" },
   g5SightSing: { keys: ["C", "F", "G", "D", "Bb"], mode: "major", range: { above: 4, below: 3 }, bars: 1, beatsPerBar: 6, rhythmPalette: [[1, 1, 1, 1, 1, 1]], maxLeap: 2, startsOn: "tonic", endsOn: "tonic", leap: { from: -3, to: 0, chance: 0.5 } },
-  g6SightSing: Object.assign({
-    keys: MAJOR_KEYS_3,
-    minorKeys: MINOR_KEYS_3,
-    mode: "either",
-    range: { above: 4, below: 3 },
-    maxLeap: 3,
-  }, SIGHT_SING_METRED),
+  g6SightSing: { ...SIGHT_SING_78, keys: MAJOR_KEYS_3, minorKeys: MINOR_KEYS_3 },
   g7SightSing: SIGHT_SING_78,
   g8SightSing: SIGHT_SING_78,
   // Initial Grade echo: a single-bar tonic-mediant phrase, the simplest possible.

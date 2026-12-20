@@ -1308,8 +1308,8 @@ const LISTENING = Object.freeze([
   listening("aural-features.tonality.g3", "3/D", { answers: TONALITY }),
 
   listening("aural-pitch.memory.perform.g4", "4/A", { maxRange: OCTAVE, modes: TONALITY, maxAccidentals: 3 }),
-  listening("aural-pitch.sight-sing.perform.g4", "4/B", { notes: 5, maxRange: 7, modes: MAJOR, maxAccidentals: 1,
-    startsOnTonic: true, endsOnTonic: true, maxInterval: THIRD }),
+  listening("aural-pitch.sight-sing.perform.g4", "4/B", { notes: 5, maxRange: 7, ...MAJOR_FROM_TONIC, maxAccidentals: 1,
+    endsOnTonic: true, maxInterval: THIRD }),
   listening("aural-features.dynamics.g4", "4/C", { answers: DYNAMICS }),
   listening("aural-features.articulation.g4", "4/C", { answers: ARTICULATION }),
   listening("aural-features.tempo.g4", "4/C", { answers: TEMPO }),
@@ -1319,8 +1319,8 @@ const LISTENING = Object.freeze([
   listening("aural-rhythm.metre.identify.g4", "4/C", { answers: TWO_THREE_FOUR }),
 
   listening("aural-pitch.memory.perform.g5", "5/A", { maxRange: OCTAVE, modes: TONALITY, maxAccidentals: 3 }),
-  listening("aural-pitch.sight-sing.perform.g5", "5/B", { notes: 6, maxRange: OCTAVE, modes: MAJOR, maxAccidentals: 2,
-    startsOnTonic: true, endsOnTonic: true, maxInterval: THIRD, risingFourthToTonic: true }),
+  listening("aural-pitch.sight-sing.perform.g5", "5/B", { notes: 6, maxRange: OCTAVE, ...MAJOR_FROM_TONIC, maxAccidentals: 2,
+    endsOnTonic: true, maxInterval: THIRD, risingFourthToTonic: true }),
   listening("aural-features.dynamics.g5", "5/C", { answers: DYNAMICS }),
   listening("aural-features.articulation.g5", "5/C", { answers: ARTICULATION }),
   listening("aural-features.tempo.g5", "5/C", { answers: TEMPO }),
