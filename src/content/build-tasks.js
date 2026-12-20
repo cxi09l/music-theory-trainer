@@ -57,8 +57,7 @@ function rhythmAudio(flat, { tuplets = [], notes = flat.events.map((e) => (e.res
   return () => audio.sequenceRhythm(notes, beats, beatSec);
 }
 
-// Plays a staff editor's getModel(): the learner's own rhythm, lowest note
-// of each column.
+// Plays a staff editor's getModel(): the learner's own rhythm.
 function playModel(model) {
   rhythmAudio(model, { tuplets: model.tuplets, notes: model.events.map((e) => (e.rest ? null : e.notes[0])) })();
 }
