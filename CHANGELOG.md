@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- Twentieth-century music comes up as often as the other periods in the
+  Grade 5 style question. It now comes from Janáček's and Bartók's string
+  quartets and Lili Boulanger's songs as well as Ravel's quartet, rather
+  than three overlapping extracts of the Ravel. Excerpts also come from
+  every movement of each string quartet, not just the first.
+- Cadence questions on real music include Haydn's Op. 20 quartets,
+  analysed by Néstor Nápoles López, which adds interrupted cadences.
 - The working grade now moves with your results. Daily and learning-path
   sessions keep a short record of recent answers at each grade. Once you're
   getting 75% or more of your grade right, questions from the next grade

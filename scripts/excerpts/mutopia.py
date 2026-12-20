@@ -377,7 +377,8 @@ def bar_starts(samples, end):
 
 
 def read(path, movement):
-    """build.py's Piece fields for one movement of a dump."""
+    """build.py's Piece fields for one movement of a dump, as the only
+    movement of the job."""
     heading, rows = movements(path)[movement]
     notes = defaultdict(list)  # voice -> [start, length, midi, staff]
     ties = defaultdict(set)
@@ -492,7 +493,7 @@ def read(path, movement):
         texts.append((Fraction(0), heading))
 
     spans = {n: (ql(s), ql(length)) for n, (s, length) in bar_starts(bars, end).items()}
-    return {
+    return [{
         "roles": [roles[s] for s in keep],
         "spans": spans,
         "events": events,
@@ -506,7 +507,7 @@ def read(path, movement):
         },
         "ts": [(ql(a), sig) for a, sig in ts],
         "ks": [(ql(a), k) for a, k in keys[keep[0]]],
-    }
+    }]
 
 
 # --- Scan jobs -----------------------------------------------------------------------
