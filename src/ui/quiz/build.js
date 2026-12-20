@@ -53,6 +53,12 @@ function renderBuildTask(view, q, C, ctx, onResult, lockPlayback, opts) {
       onResult(verdict.correct, verdict.message || null, editor.getStaffSpec());
     });
     actionRow.appendChild(checkBtn);
+    if (task.playAttempt) {
+      actionRow.appendChild(C.playButton("Hear your bar", function () {
+        if (ctx.audio && ctx.audio.cancel) ctx.audio.cancel();
+        task.playAttempt(editor.getModel());
+      }));
+    }
     panel.appendChild(actionRow);
   }
   const stopPiano = task.piano === false ? function () {} : buildFromPiano(panel, editor, task, C, ctx);

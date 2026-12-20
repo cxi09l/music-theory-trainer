@@ -1,8 +1,9 @@
-import { describe, it, expect } from "vitest";
+import { describe, it, expect, vi } from "vitest";
 import RM from "../src/rhythm-model.js";
 import SC from "../src/staff-check.js";
 import RB from "../src/content/generators/rhythm-build.js";
 import BT from "../src/content/build-tasks.js";
+import audio from "../src/audio.js";
 
 import { families } from "./choice-checks.js";
 import { staffSpecsIn } from "./staff-specs.js";
@@ -151,6 +152,33 @@ describe("content - written-rhythm playback speed", () => {
   it("never goes slower than crotchet = 60", () => {
     expect(readableBeatSec([1, 1])).toBe(1);
     expect(readableBeatSec(Array(64).fill(0.125))).toBe(1);
+  });
+});
+
+describe("bar completion playback", () => {
+  const completing = RHYTHM_BUILD.filter((f) => f.topic.questions.forObjective(f.id, rng.create("probe-" + f.id)).buildTask.check.check === "bar-total");
+
+  it.each(completing.map((f) => [f.id, f]))("%s plays the learner's bar, never a composed answer", (id, f) => {
+    const q = f.topic.questions.forObjective(id, rng.create("hear-" + id));
+    expect(q.audio).toBeUndefined();
+    expect(q.buildTask.playAttempt).toBe(BT.playModel);
+  });
+
+  it("plays a model's own rhythm, resting through its rests", () => {
+    const spy = vi.spyOn(audio, "sequenceRhythm").mockImplementation(() => {});
+    const C4 = { letter: "C", accidental: 0, octave: 4 };
+    BT.playModel({
+      timeSignature: "4/4", barlines: [], beams: [], tuplets: [],
+      events: [
+        { notes: [C4], duration: "q", dots: 1, rest: false },
+        { notes: [C4], duration: "8", dots: 0, rest: false },
+        { notes: [C4], duration: "h", dots: 0, rest: true },
+      ],
+    });
+    const [notes, beats] = spy.mock.calls[0];
+    expect(notes).toEqual([C4, C4, null]);
+    expect(beats).toEqual([1.5, 0.5, 2]);
+    spy.mockRestore();
   });
 });
 

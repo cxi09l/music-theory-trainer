@@ -216,6 +216,21 @@ describe("DOM - rhythm build tasks", () => {
     const main = renderBuild(instance, task);
     expect(main.querySelector(".build-piano")).toBeNull();
   });
+
+  const hearBtn = (main) => [...main.querySelectorAll("button")].find((b) => b.textContent.includes("Hear your bar"));
+
+  it("plays the learner's bar as it stands when the task asks for it", () => {
+    const playAttempt = vi.fn();
+    const main = renderBuild(instance, Object.assign({}, task, { playAttempt }));
+    press(slotAt(main, 1), "b");
+    hearBtn(main).click();
+    expect(playAttempt).toHaveBeenCalledTimes(1);
+    expect(playAttempt.mock.calls[0][0].barlines).toEqual([1]);
+  });
+
+  it("offers no bar playback otherwise", () => {
+    expect(hearBtn(renderBuild(instance, task))).toBeUndefined();
+  });
 });
 
 describe("DOM - pitch build tasks", () => {
