@@ -12,8 +12,9 @@ function scaffold() {
         <button type="button" data-tab="learn">Learn</button>
         <button type="button" data-tab="explore">Why</button>
         <button type="button" data-tab="play">Playground</button>
+        <button type="button" data-tab="progress" data-routes="progress placement">Progress</button>
         <div class="library-nav">
-          <button type="button" id="library-toggle" aria-expanded="false" aria-controls="library-menu">Library</button>
+          <button type="button" id="library-toggle" data-routes="reference explore play" aria-expanded="false" aria-controls="library-menu">Library</button>
           <div id="library-menu" aria-label="Library" hidden>
             <button type="button" data-tab="reference">Reference</button>
             <button type="button" data-tab="explore">Explainers</button>
@@ -26,8 +27,6 @@ function scaffold() {
       <div class="settings">
         <button type="button" class="icon-btn" id="settings-toggle" aria-expanded="false" aria-controls="settings-menu" aria-label="Settings">⚙</button>
         <div class="settings-menu" id="settings-menu" role="group" aria-label="Settings" hidden>
-          <button type="button" class="menu-row menu-link" id="progress-menu-link">📈 Progress</button>
-          <button type="button" class="menu-row menu-link" id="data-menu-link">Your data</button>
           <label class="menu-row sound-label">
             <span>Sound</span>
             <input type="checkbox" id="sound-toggle" checked>
@@ -36,6 +35,7 @@ function scaffold() {
             <span>Theme</span>
             <button type="button" class="theme-toggle" id="theme-toggle" aria-label="Switch colour theme">🌗</button>
           </div>
+          <button type="button" class="menu-row menu-link" id="data-menu-link">Your data</button>
         </div>
       </div>
     </header>
@@ -141,7 +141,7 @@ describe("a11y - settings menu focus management", () => {
   it("opening the menu moves focus to its first control", () => {
     document.getElementById("settings-toggle").click();
     expect(document.getElementById("settings-menu").hidden).toBe(false);
-    expect(document.activeElement).toBe(document.getElementById("progress-menu-link"));
+    expect(document.activeElement).toBe(document.getElementById("sound-toggle"));
   });
 
   it("Escape closes the menu and returns focus to the toggle", () => {
@@ -153,11 +153,10 @@ describe("a11y - settings menu focus management", () => {
     expect(document.activeElement).toBe(toggle);
   });
 
-  it("the Progress link in the menu navigates to the progress view and closes the menu", () => {
-    document.getElementById("settings-toggle").click();
-    document.getElementById("progress-menu-link").click();
-    expect(document.getElementById("settings-menu").hidden).toBe(true);
-    expect(instance.router.getCurrent()).toBe("progress");
+  it("holds settings only: Progress is a tab, not a menu entry", () => {
+    const menu = document.getElementById("settings-menu");
+    expect(menu.textContent).not.toMatch(/Progress/);
+    expect(document.querySelector('nav.tabs > [data-tab="progress"]')).not.toBeNull();
   });
 
   it("the Data link opens the data controls and closes the menu", () => {

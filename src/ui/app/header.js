@@ -1,16 +1,14 @@
-/* ui/app/header.js - header controls: tabs, library menu, grade select, settings menu, brand and level chip.
+/* ui/app/header.js - header controls: tabs, library menu, grade select, settings menu and brand.
  *
  * Wires the header bar's DOM controls and returns `syncHeader`, which reflects
- * the store's grade, sound, session length, streak and estimated level back
- * into them, plus the library menu helpers the router's navigation hook uses.
+ * the store's grade, automatic grading, sound, session length and streak back
+ * into them, plus `setLibraryOpen` for the router's navigation hook.
  *
  * Default export: a factory, `{ create(deps) }`.
  */
 import audio from "../../audio.js";
-import analytics from "../../core/analytics.js";
 import quizResume from "../../core/quiz-resume.js";
 import content from "../../content/index.js";
-import session from "../../core/session.js";
 
 function create({ doc, store, router, navButtons, getResumeStore }) {
   const libraryToggle = doc.getElementById("library-toggle");
@@ -26,15 +24,7 @@ function create({ doc, store, router, navButtons, getResumeStore }) {
     }
   }
 
-  function setLibraryCurrent(name) {
-    if (!libraryToggle) return;
-    const current = name === "reference" || name === "explore" || name === "play";
-    libraryToggle.classList.toggle("active", current);
-    if (current) libraryToggle.setAttribute("aria-current", "page");
-    else libraryToggle.removeAttribute("aria-current");
-  }
-
-  navButtons.forEach((b) => b.addEventListener("click", () => {
+  navButtons.filter((b) => b.dataset.tab).forEach((b) => b.addEventListener("click", () => {
     router.navigate(b.dataset.tab);
     if (libraryMenu && libraryMenu.contains(b)) setLibraryOpen(false);
   }));
@@ -92,46 +82,35 @@ function create({ doc, store, router, navButtons, getResumeStore }) {
   // Settings menu (sound + theme live here to keep the bar light).
   const settingsToggle = doc.getElementById("settings-toggle");
   const settingsMenu = doc.getElementById("settings-menu");
+  function setSettingsOpen(open, focusEl) {
+    if (!settingsToggle || !settingsMenu) return;
+    settingsMenu.hidden = !open;
+    settingsToggle.setAttribute("aria-expanded", open ? "true" : "false");
+    if (open) {
+      const first = focusEl || settingsMenu.querySelector("input, button, select, [tabindex]");
+      if (first) first.focus();
+    }
+  }
   if (settingsToggle && settingsMenu) {
-    const setOpen = (open) => {
-      settingsMenu.hidden = !open;
-      settingsToggle.setAttribute("aria-expanded", open ? "true" : "false");
-      if (open) {
-        const first = settingsMenu.querySelector("input, button, select, [tabindex]");
-        if (first) first.focus();
-      }
-    };
     settingsToggle.addEventListener("click", (e) => {
       e.stopPropagation();
-      setOpen(settingsMenu.hidden);
+      setSettingsOpen(settingsMenu.hidden);
     });
     doc.addEventListener("click", (e) => {
-      if (!settingsMenu.hidden && !settingsMenu.contains(e.target) && e.target !== settingsToggle) setOpen(false);
+      if (!settingsMenu.hidden && !settingsMenu.contains(e.target) && e.target !== settingsToggle) setSettingsOpen(false);
     });
     doc.addEventListener("keydown", (e) => {
       if (e.key === "Escape" && !settingsMenu.hidden) {
-        setOpen(false);
+        setSettingsOpen(false);
         settingsToggle.focus();
       }
-    });
-  }
-
-  // Progress view: also reachable from the settings menu (the level chip that
-  // links to it in the header is hidden on narrow/mobile layouts).
-  const progressMenuLink = doc.getElementById("progress-menu-link");
-  if (progressMenuLink) {
-    progressMenuLink.addEventListener("click", () => {
-      if (settingsMenu) settingsMenu.hidden = true;
-      if (settingsToggle) settingsToggle.setAttribute("aria-expanded", "false");
-      router.navigate("progress");
     });
   }
 
   const dataMenuLink = doc.getElementById("data-menu-link");
   if (dataMenuLink) {
     dataMenuLink.addEventListener("click", () => {
-      if (settingsMenu) settingsMenu.hidden = true;
-      if (settingsToggle) settingsToggle.setAttribute("aria-expanded", "false");
+      setSettingsOpen(false);
       router.navigate("data");
     });
   }
@@ -147,6 +126,13 @@ function create({ doc, store, router, navButtons, getResumeStore }) {
   }
 
   const autoGradeToggle = doc.getElementById("auto-grade-toggle");
+  const gradeAuto = doc.getElementById("grade-auto");
+  if (gradeAuto) {
+    gradeAuto.addEventListener("click", (e) => {
+      e.stopPropagation();
+      setSettingsOpen(true, autoGradeToggle);
+    });
+  }
   if (autoGradeToggle) {
     autoGradeToggle.checked = store.settings().autoGrade;
     autoGradeToggle.addEventListener("change", () => {
@@ -164,9 +150,7 @@ function create({ doc, store, router, navButtons, getResumeStore }) {
   }
 
   const streakChip = doc.getElementById("streak");
-  const levelChip = doc.getElementById("level");
   const gradeStaff = doc.getElementById("grade-staff");
-  const allTopics = session.quizableTopics(content);
 
   // The brand navigates home.
   const brand = doc.querySelector(".brand");
@@ -181,17 +165,6 @@ function create({ doc, store, router, navButtons, getResumeStore }) {
     });
   }
 
-  // The level chip opens the progress view.
-  if (levelChip) {
-    levelChip.setAttribute("role", "button");
-    levelChip.setAttribute("tabindex", "0");
-    const openProgress = () => router.navigate("progress");
-    levelChip.addEventListener("click", openProgress);
-    levelChip.addEventListener("keydown", (e) => {
-      if (e.key === "Enter" || e.key === " ") { e.preventDefault(); openProgress(); }
-    });
-  }
-
   function syncHeader() {
     const grade = store.settings().grade;
     if (gradeSelect) gradeSelect.value = String(grade);
@@ -200,18 +173,14 @@ function create({ doc, store, router, navButtons, getResumeStore }) {
       gradeStaff.dataset.grade = String(grade);
     }
     if (soundToggle) soundToggle.checked = store.settings().sound;
-    if (autoGradeToggle) autoGradeToggle.checked = store.settings().autoGrade;
+    const auto = store.settings().autoGrade;
+    if (autoGradeToggle) autoGradeToggle.checked = auto;
+    if (gradeAuto) gradeAuto.hidden = !auto;
     if (sessionLengthSelect) sessionLengthSelect.value = String(store.settings().sessionLength || 10);
     if (streakChip) streakChip.textContent = "🔥 " + store.get().streak;
-    if (levelChip) {
-      const est = analytics.estimatedLevel(store.srsMap(), allTopics);
-      levelChip.textContent = est.level ? "Lvl " + est.level : est.label;
-      levelChip.title = est.detail;
-      levelChip.setAttribute("aria-label", "Estimated level: " + est.label + ". " + est.detail);
-    }
   }
 
-  return { syncHeader, setLibraryOpen, setLibraryCurrent };
+  return { syncHeader, setLibraryOpen };
 }
 
 const api = { create };

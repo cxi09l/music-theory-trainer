@@ -26,14 +26,16 @@ function render(main, ctx) {
 
   const view = C.el(`<div class="view"><h1 tabindex="-1">Your progress</h1></div>`);
   const recheckButton = () => C.button("Re-check my level", () => ctx.router.navigate("placement"), { className: "ghost" });
+  const dataButton = () => C.button("Your data", () => ctx.router.navigate("data"), { className: "ghost" });
   main.appendChild(view);
 
   const overall = A.overall(srsMap);
   if (!overall.evidence) {
     view.appendChild(C.el(`<div class="card"><p class="muted" style="margin:0">No data yet. Once you've answered a few questions, this shows your estimated level, accuracy by grade, and the topics worth more practice.</p></div>`));
-    const row = C.el(`<div style="display:flex;gap:10px;flex-wrap:wrap"></div>`);
+    const row = C.el(`<div class="button-row"></div>`);
     row.appendChild(C.button("Start practising", () => ctx.router.navigate("quiz")));
     row.appendChild(recheckButton());
+    row.appendChild(dataButton());
     view.appendChild(row);
     return;
   }
@@ -44,7 +46,7 @@ function render(main, ctx) {
 
   view.appendChild(C.el(`
       <div class="stats-row">
-        <div class="stat"><div class="stat-num">${est.level ? "Lvl " + est.level : est.label}</div><div class="stat-lbl">estimated level</div></div>
+        <div class="stat"><div class="stat-num">${est.label}</div><div class="stat-lbl">estimated level</div></div>
         <div class="stat"><div class="stat-num">${acc}</div><div class="stat-lbl">overall accuracy</div></div>
         <div class="stat"><div class="stat-num">🔥 ${C.escapeHtml(st.streak)}</div><div class="stat-lbl">day streak</div></div>
         <div class="stat"><div class="stat-num">${C.escapeHtml(st.totalAnswered || 0)}</div><div class="stat-lbl">answered</div></div>
@@ -171,7 +173,9 @@ function render(main, ctx) {
     view.appendChild(mc);
   }
 
-  view.appendChild(C.button("Back home", () => ctx.router.navigate("home"), { className: "ghost" }));
+  const footer = view.appendChild(C.el(`<div class="button-row"></div>`));
+  footer.appendChild(C.button("Back home", () => ctx.router.navigate("home"), { className: "ghost" }));
+  footer.appendChild(dataButton());
 }
 
 const api = { render };

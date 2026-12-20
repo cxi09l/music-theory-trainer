@@ -41,6 +41,7 @@ import playgroundView from "./views/playground.js";
 import progressView from "./views/progress.js";
 import referenceView from "./views/reference.js";
 import auralView from "./views/aural.js";
+import examsView from "./views/exams.js";
 import headerController from "./app/header.js";
 import midiController from "./app/midi.js";
 import themeController from "./app/theme.js";
@@ -100,7 +101,7 @@ function boot(opts) {
 
   const main = doc.getElementById("main");
   notation.autoHydrate(main);
-  const navButtons = [...doc.querySelectorAll("header.appbar [data-tab]")];
+  const navButtons = [...doc.querySelectorAll("header.appbar [data-tab], header.appbar [data-routes]")];
 
   const router = routerApi.create({
     mainEl: main,
@@ -109,7 +110,6 @@ function boot(opts) {
     onNavigate: (name) => {
       components.closeModals();
       header.setLibraryOpen(false);
-      header.setLibraryCurrent(name);
     },
   });
 
@@ -178,6 +178,7 @@ function boot(opts) {
   router.register("placement", afterExcerpts(placementView.render));
   router.register("mock", afterExcerpts(mockView.render));
   router.register("aural-test", afterExcerpts(auralTestView.render));
+  router.register("exams", afterExcerpts(examsView.render));
   router.register("reference", referenceView.render);
   function refreshPersistStatus() {
     return persist.init().then((status) => {

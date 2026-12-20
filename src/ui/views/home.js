@@ -3,14 +3,15 @@
  * The daily-practice front door: streak + totals, a "focus areas" panel that
  * surfaces the learner's weakest learning objectives (local analytics), the practice mode
  * toggle (mixed daily review vs a learning path that leads with the current
- * grade), quick links into the other sections, and a concise save-status line.
+ * grade), prompts for Mock papers and Aural tests with their latest results,
+ * and a concise save-status line.
  *
  * Default export: the module's API object.
  */
 import srs from "../../core/srs.js";
 import icons from "../icons.js";
 import dataView from "./data.js";
-import mockView from "./mock.js";
+import examsView from "./exams.js";
 import excerpts from "../../content/aural/excerpts.js";
 
 function musicSources() {
@@ -32,7 +33,7 @@ function render(main, ctx) {
   if (!st.settings.gradeChosen) { renderOnboarding(); return; }
 
   const warn = store.storageOK ? "" :
-    `<div class="why-box" role="alert">⚠ This browser isn't saving progress on its own (common when opening the file directly). Open Your data in Settings to link a save file, or use the hosted version.</div>`;
+    `<div class="why-box" role="alert">⚠ This browser isn't saving progress on its own (common when opening the file directly). Open Your data to link a save file, or use the hosted version.</div>`;
 
   // Hide the stats panel until there's something to show (no cold zeroes).
   const showStats = (st.totalAnswered || 0) > 0;
@@ -115,6 +116,7 @@ function render(main, ctx) {
             : "Spaced review from Grade " + grade + " and the foundations beneath it."}</p>
             <div class="start-action"></div>
             <p class="session-status">${done ? "Today’s session is complete. Extra practice will not change your streak." : "Ready when you are."}</p>
+            <button class="linkish placement-link" type="button">Not sure Grade ${grade} is right? Check your level</button>
           </div>
         </section>
         <div id="resume-area"></div>
@@ -124,15 +126,15 @@ function render(main, ctx) {
         ${statsHtml}
         <section class="home-section" aria-labelledby="home-next-heading">
           <div class="section-heading">
-            <div><p class="eyebrow">Keep exploring</p><h2 id="home-next-heading">Your music desk</h2></div>
-            <p>Lessons, listening, mock papers, reference and progress.</p>
+            <div><p class="eyebrow">What next</p><h2 id="home-next-heading">Test yourself</h2></div>
+            <p>A whole grade under exam conditions, marked at the end.</p>
           </div>
           <div id="home-cards" class="home-links"></div>
         </section>
         <section class="home-data-status" aria-label="Progress save status">
           <span class="home-data-dot" aria-hidden="true"></span>
           <span class="home-data-copy"><b id="home-data-title"></b><small id="home-data-detail"></small></span>
-          <button class="linkish" id="manage-data" type="button">Manage in Settings</button>
+          <button class="linkish" id="manage-data" type="button">Your data</button>
         </section>
       </div>`);
   main.appendChild(view);
@@ -141,6 +143,7 @@ function render(main, ctx) {
   const startWrap = view.querySelector(".start-action");
   const startBtn = C.button(done ? "Practise again" : "Start today's practice", () => ctx.router.navigate("quiz"));
   startWrap.appendChild(startBtn);
+  view.querySelector(".placement-link").addEventListener("click", () => ctx.router.navigate("placement"));
 
   // Mode toggle.
   view.querySelectorAll(".mode-toggle button").forEach((b) => {
@@ -153,6 +156,7 @@ function render(main, ctx) {
 
   // Resume banner: an interrupted quiz session's stored snapshot - a
   // refresh or back-navigation would otherwise silently discard it.
+  const exams = examsView.kinds(ctx);
   renderResumeBanner();
   function resumePosition(saved) {
     const total = Math.max(0, saved.total | 0);
@@ -163,8 +167,9 @@ function render(main, ctx) {
 
   function renderResumeBanner() {
     const area = view.querySelector("#resume-area");
-    const sitting = mockView.savedSitting(ctx);
-    if (area && sitting) area.appendChild(mockView.resumePanel(ctx, sitting, () => ctx.router.navigate("mock", { resume: true })));
+    exams.forEach((k) => {
+      if (area && k.saved) area.appendChild(k.resumePanel(ctx, k.saved, () => ctx.router.navigate(k.route, { resume: true })));
+    });
     const saved = ctx.quizResume.load(ctx.resumeStore, ctx.now());
     if (!area || !saved || typeof saved.idx !== "number" || typeof saved.total !== "number") return;
     const panel = C.resumeBox("Resume your session", `${C.escapeHtml(saved.label || "Practice")} - ${C.escapeHtml(resumePosition(saved))}.`, [
@@ -192,7 +197,7 @@ function render(main, ctx) {
       ? "1 aural skill is due for review"
       : `${due} aural skills are due for review`;
     const panel = C.el(`<div class="why-box aural-nudge" role="note"><p style="margin:0 0 10px">👂 ${label}.</p></div>`);
-    panel.appendChild(C.button("Go to Aural training", () => ctx.router.navigate("aural")));
+    panel.appendChild(C.button("Go to Aural", () => ctx.router.navigate("aural")));
     area.appendChild(panel);
   }
 
@@ -224,16 +229,11 @@ function render(main, ctx) {
     view.querySelector("#focus-area").appendChild(panel);
   }
 
-  // The desk keeps the destinations that support the next study decision.
   const cards = view.querySelector("#home-cards");
-  [["learn", "Learn", "Lessons for every grade", "learn"],
-    ["aural", "Aural", "Listening and singing", "aural"],
-    ["mock", "Mock paper", "Exam conditions, marked at the end", "mock"],
-    ["reference", "Reference", "Quick lookup tables", "reference"],
-    ["progress", "Progress", "Mastery and weak areas", "progress"]].forEach(([icon, title, sub, tab]) => {
-    const c = C.cardButton(`${icons.appIconHtml(icon)}<span class="home-link-copy"><h3>${title}</h3><span>${sub}</span></span><span class="home-link-arrow" aria-hidden="true">→</span>`,
-      () => ctx.router.navigate(tab), "home-link");
-    cards.appendChild(c);
+  exams.forEach((k) => {
+    const sub = k.last ? "Last result: " + C.escapeHtml(k.last) : k.invite;
+    cards.appendChild(C.cardButton(`${icons.appIconHtml(k.icon)}<span class="home-link-copy"><h3>${k.title}</h3><span>${sub}</span></span><span class="home-link-arrow" aria-hidden="true">→</span>`,
+      () => ctx.router.navigate(k.route), "home-link"));
   });
 
   paintSaveStatus(view, ctx);

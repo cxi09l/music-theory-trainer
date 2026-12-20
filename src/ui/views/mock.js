@@ -97,7 +97,7 @@ function render(main, ctx, arg) {
       <div class="view mock-view">
         <header class="page-heading">
           <p class="eyebrow">Exam practice</p>
-          <h1 tabindex="-1">Mock paper</h1>
+          <h1 tabindex="-1">Mock papers</h1>
           <p>One sitting of a grade's written theory, set out and marked the way the online exam is.</p>
         </header>
         <div class="mock-compare">
@@ -106,7 +106,7 @@ function render(main, ctx, arg) {
             <li>"I don't know" shows you how.</li>
             <li>Every answer shapes what comes up next.</li>
           </ul></div>
-          <div class="card mock-compare-mock"><h2 class="card-title">Mock paper</h2><ul>
+          <div class="card mock-compare-mock"><h2 class="card-title">Mock papers</h2><ul>
             <li>Nothing is marked until you hand the paper in.</li>
             <li>Move back and forth, change any answer, and flag questions to come back to.</li>
             <li>Timed to the exam's limit, unless you choose untimed.</li>
@@ -126,6 +126,7 @@ function render(main, ctx, arg) {
         <div id="mock-history"></div>
       </div>`);
 
+    view.prepend(C.button("← Exams", () => ctx.router.navigate("exams"), { className: "ghost back-link", ariaLabel: "Back to Exams" }));
     const gradeRow = view.querySelector(".mock-grades");
     const limitRow = view.querySelector(".mock-limits");
     const size = view.querySelector(".mock-paper-size");
@@ -533,6 +534,14 @@ function percent(rec) {
   return rec.marks ? Math.round(100 * rec.earned / rec.marks) : 0;
 }
 
+/** "Grade 4: 72%, Merit" for the newest finished paper, or null before the first. */
+function lastResult(ctx) {
+  const rec = ctx.store.get().mocks[0];
+  if (!rec) return null;
+  const band = mock.isBanded(rec) ? `, ${mock.bandOf(rec.grade, rec.earned).name}` : "";
+  return `Grade ${rec.grade}: ${percent(rec)}%${band}`;
+}
+
 /** A panel offering to carry on the saved sitting `saved`. */
 function resumePanel(ctx, saved, onResume) {
   const C = ctx.C;
@@ -553,6 +562,6 @@ function savedSitting(ctx) {
   return isValidSitting(saved) && saved.corpus === ctx.excerpts.version() ? saved : null;
 }
 
-const api = { render, resumePanel, savedSitting };
+const api = { render, resumePanel, savedSitting, lastResult };
 
 export default api;

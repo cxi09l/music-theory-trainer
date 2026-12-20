@@ -9,7 +9,9 @@
  * navigate(name, arg): arg may be a STRING id (encoded into the hash and passed to
  * the view as its param) or an OBJECT (rich, internal-only args like a quiz's
  * { single } - not hash-encoded). Switching also updates the nav button states,
- * announces the change, and moves focus to the new heading.
+ * announces the change, and moves focus to the new heading. A nav control that
+ * stands for several views lists them in `data-routes`; otherwise its
+ * `data-tab` is the one view it marks as current.
  *
  * Default export: a factory, `{ create(opts) }`.
  */
@@ -69,7 +71,7 @@ function create(opts) {
     current = name;
     currentParam = typeof arg === "string" ? arg : null;
     navButtons.forEach((b) => {
-      const on = b.dataset.tab === name;
+      const on = (b.dataset.routes || b.dataset.tab || "").split(" ").includes(name);
       b.classList.toggle("active", on);
       if (on) b.setAttribute("aria-current", "page");
       else b.removeAttribute("aria-current");
