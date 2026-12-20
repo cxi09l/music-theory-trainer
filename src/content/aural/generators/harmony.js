@@ -468,8 +468,32 @@ const G8_PROGRESSIONS_IN = {
 function positionedProgressionLabel(seq, positions) {
   return seq.map((r, i) => positionedChordLabel(r, positions[i])).join(" - ");
 }
-// A cadential progression in a major or minor key, and the phrase it closes.
+
+// The Grade 8 progression a real cadence and the chord before it form, if
+// any: each chord's pitch classes and position, and the cadence, match.
+const pcKey = (notes) => [...new Set(notes.map((n) => n % 12))].sort((a, b) => a - b).join();
+function g8ProgressionOf({ key, mode, type, approach, chords }) {
+  if (!approach) return undefined;
+  const heard = [approach, ...chords];
+  return G8_PROGRESSIONS_IN[mode].find((p) => {
+    const romans = romansIn(key, mode, p.seq);
+    return cadenceOf(romans) === type && heard.every((c, i) =>
+      "abc"[c.inversion] === p.positions[i] && pcKey(keyChord(key, mode, romans[i], p.positions[i])) === pcKey(c.pcs));
+  });
+}
+
+// A cadential progression in a major or minor key, and the phrase it closes:
+// from the transfer stage a real excerpt whose last three chords form one.
 function g8Progression(rng) {
+  const real = S.excerpts.matching("cadence", (ex) => g8ProgressionOf(ex.facts.cadence));
+  const stage = S.chooseStage(rng, 8, S.withTransfer(["generalise"], real));
+  if (stage === "transfer") {
+    const { stim, cadence } = realCadence(rng, real);
+    const { key, mode } = cadence;
+    const chosen = g8ProgressionOf(cadence);
+    const romans = romansIn(key, mode, chosen.seq);
+    return { stage, key, mode, chosen, romans, type: cadence.type, stim };
+  }
   const mode = rng.bool() ? "minor" : "major";
   const key = pick(rng, mode === "minor" ? MINOR_KEYS : MAJOR_KEYS);
   const chosen = pick(rng, G8_PROGRESSIONS_IN[mode]);
@@ -477,14 +501,13 @@ function g8Progression(rng) {
   const type = cadenceOf(romans);
   const plan = [{ degree: 1 }].concat(romans.map((r, i) => chordFromRoman(r, chosen.positions[i])));
   const stim = S.phrase(rng, { key, mode, plan, cadence: type, metre: pick(rng, ["3/4", "4/4"]), accompaniment: "block" });
-  const tonicChord = keyChord(key, mode, M.romanNumeral(key, mode, 1));
-  return { key, mode, chosen, romans, type, stim, tonicChord };
+  return { stage, key, mode, chosen, romans, type, stim };
 }
 
 // Naming a progression's three chords with their positions: the answer,
 // choices and explanation. Distractors ending with the same cadence come
 // first, so the question turns on the chords and their positions.
-function progressionNamed(rng, { key, mode, chosen, romans, type }) {
+function progressionNamed(rng, { key, mode, chosen, romans, type, stim }) {
   const ans = positionedProgressionLabel(romans, chosen.positions);
   const same = [], other = [];
   G8_PROGRESSIONS_IN[mode].forEach((p) => {
@@ -494,7 +517,7 @@ function progressionNamed(rng, { key, mode, chosen, romans, type }) {
   return {
     choices: tieredChoices(rng, ans, [same, other]),
     answer: ans,
-    explanation: `That was <b>${ans}</b> - ${chosen.gloss}. Follow the bass note of each chord: if it's the chord's root that's root position (a); the 3rd above the root is first inversion (b); the 5th above is second inversion (c). You may answer with Roman numeral + position letter (e.g. "Vb"), technical name + position (e.g. "dominant, first inversion"), or the letter-name chord + position - all are accepted.`,
+    explanation: `That was <b>${ans}</b> - ${chosen.gloss}. Follow the bass note of each chord: if it's the chord's root that's root position (a); the 3rd above the root is first inversion (b); the 5th above is second inversion (c). You may answer with Roman numeral + position letter (e.g. "Vb"), technical name + position (e.g. "dominant, first inversion"), or the letter-name chord + position - all are accepted.${S.credit(stim)}`,
   };
 }
 
@@ -502,8 +525,8 @@ function g8ChordProgressionQuestion(rng) {
   const prog = g8Progression(rng);
   return Object.assign({
     prompt: `Listen: the key chord of <b>${prog.key} ${prog.mode}</b> sounds first, then a phrase. Name the <strong>last three chords</strong> in order, including each chord's position (root position, or first/second inversion).`,
-    audio: withKeyChord(prog.tonicChord, prog.stim, PHRASE_PERF),
-    meta: meta("generalise", prog.stim),
+    audio: withKeyChord(tonicOf(prog.key, prog.mode), prog.stim, prog.stage === "transfer" ? { tempo: S.excerptTempo(prog.stim.score) } : PHRASE_PERF),
+    meta: meta(prog.stage, prog.stim),
   }, progressionNamed(rng, prog));
 }
 
@@ -512,14 +535,14 @@ function g8ChordProgressionQuestion(rng) {
 // then one at a time.
 function g8CadenceAndChords(rng) {
   const prog = g8Progression(rng);
-  const { key, mode, tonicChord } = prog;
+  const { key, mode } = prog;
   const chords = prog.romans.map((r, i) => keyChord(key, mode, r, prog.chosen.positions[i]));
   return {
     cadence: cadenceAsked(rng, prog.stim, key, mode, prog.type, 4),
     chords: Object.assign({
       prompt: `The key chord of <b>${key} ${mode}</b> sounds, then the three chords that closed that phrase, in sequence and then one at a time. Name all three, with their positions.`,
-      audio: chordsAfterKeyChord(tonicChord, chords, true),
-      meta: meta("generalise", prog.stim),
+      audio: chordsAfterKeyChord(tonicOf(key, mode), chords, true),
+      meta: meta(prog.stage, prog.stim),
     }, progressionNamed(rng, prog)),
   };
 }

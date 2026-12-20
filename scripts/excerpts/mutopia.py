@@ -386,7 +386,8 @@ def read(path, movement):
     slur_touch = defaultdict(set)
     scripts = defaultdict(set)
     keys = defaultdict(list)  # staff -> [(moment, sharps)]
-    dyns, hairpins, texts, bpm, ts, bars = [], [], [], [], [], []
+    dyns, hairpins, texts, bpm, ts, bars, voltas = [], [], [], [], [], [], []
+    tempo_marks, staff_texts = [], []
     open_pins = {}
     staff_order = []
 
@@ -418,6 +419,9 @@ def read(path, movement):
         elif kind in ("text", "tempo"):
             if args[0].strip():
                 texts.append((at, args[0].strip()))
+                (tempo_marks if kind == "tempo" else staff_texts).append(
+                    (at, args[0].strip(), staff)
+                )
             if kind == "tempo" and args[1]:
                 bpm.append((at, float(args[1])))
         elif kind == "key":
@@ -426,6 +430,8 @@ def read(path, movement):
             bars.append((at, Fraction(args[1]), Fraction(args[3])))
             if args[2] and (not ts or ts[-1][1] != args[2]):
                 ts.append((at, args[2]))
+        elif kind == "volta":
+            voltas.append((at, 1 if args[0] == "start" else -1))
     if not staff_order:
         raise ValueError("no notes")
     end = max(n[0] + n[1] for v in notes.values() for n in v)
@@ -489,10 +495,16 @@ def read(path, movement):
         staccato |= {
             ql(m) for m, kind in scripts[voice] if kind in STACCATO and m in onsets
         }
+    starts = bar_starts(bars, end)
+    bar_lines = {s for s, _ in starts.values()}
+    headings = [(at, t) for at, t, _ in tempo_marks] + [
+        (at, t) for at, t, staff in staff_texts if staff == keep[0] and at in bar_lines
+    ]
     if heading:
         texts.append((Fraction(0), heading))
+        headings.append((Fraction(0), heading))
 
-    spans = {n: (ql(s), ql(length)) for n, (s, length) in bar_starts(bars, end).items()}
+    spans = {n: (ql(s), ql(length)) for n, (s, length) in starts.items()}
     return [
         {
             "roles": [roles[s] for s in keep],
@@ -502,14 +514,37 @@ def read(path, movement):
                 "dynamics": sorted((ql(a), v) for a, v in dyns),
                 "hairpins": sorted((ql(a), ql(b), k) for a, b, k in hairpins),
                 "texts": sorted((ql(a), t) for a, t in texts),
+                "headings": sorted((ql(a), t) for a, t in headings),
                 "bpm": sorted((ql(a), b) for a, b in bpm),
                 "slurred": slurred,
                 "staccato": staccato,
             },
             "ts": [(ql(a), sig) for a, sig in ts],
             "ks": [(ql(a), k) for a, k in keys[keep[0]]],
+            "voltas": bracketed_bars(voltas, starts),
         }
     ]
+
+
+def bracketed_bars(changes, starts):
+    """Numbers of the bars a first- or second-time bracket spans, from
+    (moment, +1 opening or -1 closing) rows. LilyPond may log one bracket
+    more than once, so brackets are counted rather than paired."""
+    ranges, depth, opened = [], 0, None
+    for at, step in sorted(changes, key=lambda c: (c[0], c[1])):
+        if step > 0 and depth == 0:
+            opened = at
+        depth = max(0, depth + step)
+        if step < 0 and depth == 0 and opened is not None:
+            ranges.append((opened, at))
+            opened = None
+    if opened is not None:
+        ranges.append((opened, max(s + length for s, length in starts.values())))
+    return {
+        n
+        for n, (s, length) in starts.items()
+        if any(s < b and s + length > a for a, b in ranges)
+    }
 
 
 # --- Scan jobs -----------------------------------------------------------------------

@@ -2,6 +2,23 @@
 
 ## Unreleased
 
+- More real music, read more carefully (#231, #235, #266-#269). The Grade 8
+  cadence test, and the practice question on naming the last three chords,
+  can now play a real passage whose last three chords form one of the
+  progressions they ask about. Dynamics are read as you hear them: the same
+  mark written on several staves counts once, and a passage that opens on
+  an accent keeps the level before it. This roughly doubles the real
+  passages with a clear loudness answer, and it gives about ten times as
+  many sudden changes to choose from. Songs can give an articulation answer
+  from the piano where the voice rests, in an introduction, interlude or
+  postlude. A character word such as *scherzando* counts only in a heading,
+  not partway through a phrase, and *marche*, *solennel*, *religioso* and
+  *gravement* are now recognised. Baroque pieces can be used for structure
+  questions, since first- and second-time bars are now known. Songs by
+  Webern, Berg, Elgar, Delius and Ives that were published before 1931 are
+  included, and twentieth-century sets by Debussy, Satie and Webern can
+  answer the period question.
+
 - Writing a scale and building a chord take fewer key presses. In a scale,
   every note after the first starts on its own letter, so only the sharps
   and flats are left to add. A tonic triad starts on the key note's letter

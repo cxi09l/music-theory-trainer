@@ -103,8 +103,17 @@
          (if (or (not (equal? state last)) (zero? (ly:moment-main-numerator pos)))
              (begin
                (set! last state)
-               (emit context "bar" bar (moment->string pos) (car state) (cadr state))))))
+               (emit context "bar" bar (moment->string pos) (car state) (cadr state)))))
+       (for-each
+        (lambda (command)
+          (cond ((memq command '(start-repeat end-repeat))
+                 (emit context "repeat" command))
+                ((and (pair? command) (eq? (car command) 'volta) (pair? (cdr command)))
+                 (emit context "volta" (if (cadr command) "start" "stop")))))
+        (ly:context-property context 'repeatCommands '())))
       (listeners
+       ((volta-span-event engraver ev)
+        (emit context "volta" (if (eqv? (ly:event-property ev 'span-direction) START) "start" "stop")))
        ((tempo-change-event engraver ev)
         (let ((count (ly:event-property ev 'metronome-count #f))
               (unit (ly:event-property ev 'tempo-unit #f)))
