@@ -152,11 +152,21 @@ describe("notation - drawing", () => {
       notes: [semi("C", 5), semi("B", 4), semi("A", 4), semi("G", 4)],
     });
     const ways = [...host.querySelectorAll(".vf-stem path")].map((p) => {
-      const [, y1, y2] = /M[\d.]+ ([\d.]+)L[\d.]+ ([\d.]+)/.exec(p.getAttribute("d")).map(Number);
+      const [, y1, , y2] = p.getAttribute("d").match(/-?[\d.]+/g).map(Number);
       return Math.sign(y2 - y1);
     });
     expect(ways).toHaveLength(4);
     expect(new Set(ways).size).toBe(1);
+  });
+
+  it("keeps a staccato on the notehead side of a stem the beam has turned", () => {
+    const semi = (letter, octave, extra) => timed(letter, 0, octave, Object.assign({ duration: "16" }, extra));
+    const { host } = draw({
+      clef: "treble", timeSignature: "2/4", beams: [[0, 3]],
+      notes: [semi("C", 5, { articulation: "staccato" }), semi("B", 4), semi("A", 4), semi("G", 4)],
+    });
+    const [head, dot] = [...host.querySelectorAll(".vf-stavenote")[0].querySelectorAll("text")].map((t) => Number(t.getAttribute("y")));
+    expect(dot).toBeGreaterThan(head);
   });
 
   it("draws ties, tuplets and bar lines", () => {
