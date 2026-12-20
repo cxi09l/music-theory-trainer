@@ -170,4 +170,13 @@ describe("performance renderer", () => {
     expect(r[4].vel).toBeGreaterThan(r[0].vel);
     r.forEach((e) => expect(e.sound).toBeLessThan(0.5));
   });
+
+  it("makes a sudden change all at once, at the bar line nearest its start", () => {
+    const flat = { beatsPerBar: 3, beatUnit: 1, events: Array.from({ length: 12 }, (_, at) => ({ at, beats: 1, notes: [60], voice: "melody" })) };
+    const r = performance.render(flat, { dynamics: { level: "p", change: "sudden", to: "f", from: 0.4 } });
+    const downbeats = r.filter((e, i) => i % 3 === 0).map((e) => e.vel);
+    expect(downbeats[0]).toBe(downbeats[1]);
+    expect(downbeats[2]).toBeGreaterThan(downbeats[1] * 2);
+    expect(downbeats[3]).toBe(downbeats[2]);
+  });
 });
