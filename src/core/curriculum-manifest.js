@@ -1289,7 +1289,8 @@ const WRITTEN_SCOPE = writtenScope({
 //             compared lower-cased, without markup, parentheses or a leading
 //             "modulates to the"
 //   chords    the chord symbols an answer may name, compared case-insensitively
-const DYNAMICS = ["loud", "quiet", "getting louder", "getting quieter"];
+const DYNAMICS_G1_3 = ["loud", "quiet", "sudden", "gradual"];
+const DYNAMICS = ["loud", "quiet", "getting louder", "getting quieter", "sudden", "gradual"];
 const ARTICULATION = ["smooth", "detached"];
 const TEMPO = ["getting faster", "getting slower", "staying the same"];
 const TONALITY = ["major", "minor"];
@@ -1312,14 +1313,14 @@ const LISTENING = Object.freeze([
   listening("aural-rhythm.metre.identify.g1", "1/A", { answers: TWO_THREE }),
   listening("aural-pitch.echo.perform.g1", "1/B", { phrases: 3, maxRange: 4 }),
   listening("aural-pitch.change-location.g1", "1/C", { answers: ["at the beginning", "at the end"] }),
-  listening("aural-features.dynamics.g1", "1/D", { answers: DYNAMICS }),
+  listening("aural-features.dynamics.g1", "1/D", { answers: DYNAMICS_G1_3 }),
   listening("aural-features.articulation.g1", "1/D", { answers: ARTICULATION }),
 
   listening("aural-rhythm.pulse.perform.g2", "2/A"),
   listening("aural-rhythm.metre.identify.g2", "2/A", { answers: TWO_THREE }),
   listening("aural-pitch.echo.perform.g2", "2/B", { phrases: 3, maxRange: 7 }),
   listening("aural-pitch.change-type.g2", "2/C", { answers: ["a pitch change", "a rhythm change"] }),
-  listening("aural-features.dynamics.g2", "2/D", { answers: DYNAMICS }),
+  listening("aural-features.dynamics.g2", "2/D", { answers: DYNAMICS_G1_3 }),
   listening("aural-features.articulation.g2", "2/D", { answers: ARTICULATION }),
   listening("aural-features.tempo.g2", "2/D", { answers: TEMPO }),
 
@@ -1327,7 +1328,7 @@ const LISTENING = Object.freeze([
   listening("aural-rhythm.metre.identify.g3", "3/A", { answers: TWO_THREE_FOUR }),
   listening("aural-pitch.echo.perform.g3", "3/B", { phrases: 3, maxRange: OCTAVE }),
   listening("aural-pitch.change-type.g3", "3/C", { answers: ["a pitch change", "a rhythm change"] }),
-  listening("aural-features.dynamics.g3", "3/D", { answers: DYNAMICS }),
+  listening("aural-features.dynamics.g3", "3/D", { answers: DYNAMICS_G1_3 }),
   listening("aural-features.articulation.g3", "3/D", { answers: ARTICULATION }),
   listening("aural-features.tempo.g3", "3/D", { answers: TEMPO }),
   listening("aural-features.tonality.g3", "3/D", { answers: TONALITY }),
@@ -1381,7 +1382,7 @@ const LISTENING = Object.freeze([
   listening("aural-features.character.g7", "7/D"),
   listening("aural-features.style-devices.g7", "7/D"),
   listening("aural-rhythm.clap-metre.perform.g7", "7/D", { metres: [...SIMPLE_CLAP, "6/8"] }),
-  listening("aural-rhythm.metre-six-eight.g7", "7/D", { answers: ["two time", "three time", "four time", "compound time"] }),
+  listening("aural-rhythm.metre-six-eight.g7", "7/D", { answers: ["two time", "three time", "four time", "6/8 time"] }),
 
   listening("aural-pitch.echo-lowest.perform.g8", "8/A", { maxRange: OCTAVE }),
   listening("aural-harmony.cadence.identify.g8", "8/A", { answers: ["perfect cadence", "imperfect cadence", "interrupted cadence", "plagal cadence"] }),

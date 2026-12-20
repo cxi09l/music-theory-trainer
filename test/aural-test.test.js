@@ -88,6 +88,22 @@ describe("aural test blueprint", () => {
     });
   });
 
+  it("asks Initial to Grade 3 dynamics questions only in the terms their grade names", () => {
+    const allowed = { 0: ["Loud (forte)", "Quiet (piano)"] };
+    [1, 2, 3].forEach((g) => { allowed[g] = ["Loud (forte)", "Quiet (piano)", "Sudden", "Gradual"]; });
+    [0, 1, 2, 3].forEach((grade) => {
+      const answers = new Set();
+      for (let seed = 1; seed <= 120; seed++) {
+        const part = featurePart(exam.build(grade, seed).tests);
+        const i = part.features.indexOf("dynamics");
+        if (i === -1) continue;
+        part.items[i].choices.forEach((c) => expect(allowed[grade]).toContain(c));
+        answers.add(part.items[i].answer);
+      }
+      expect(answers).toEqual(new Set(allowed[grade]));
+    });
+  });
+
   it("Grade 7 asks about two different features of the eight", () => {
     SEEDS.forEach((seed) => {
       const { features } = featurePart(exam.build(7, seed).tests);
