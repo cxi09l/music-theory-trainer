@@ -285,11 +285,12 @@ const tree = [
       },
       {
         id: "g4-aural-memory",
-        title: "Aural: sing from memory",
-        why: "A melody is easier to remember as patterns, such as scale runs, chord outlines and repeated rhythms, than note by note; singing one back after two hearings practises exactly that.",
-        exam: "Test A: a melody spanning up to an octave (major or minor, up to 3 sharps or flats) is played twice, and you sing it back with no printed score.",
-        what: "<p>Nothing is written down - the two hearings are all you get. During the gap, keep the tonic and the melody's overall shape (where it rose and fell) fixed in your head, then reproduce it.</p>",
-        questions: Q("aural-pitch.memory.perform.g4", "Sing a melody from memory", "aural-pitch", "perform", 4, g4MemorySingQuestion),
+        title: "Aural: sing or play from memory",
+        why: "A melody is easier to remember as patterns, such as scale runs, chord outlines and repeated rhythms, than note by note; singing or playing one back after two hearings practises exactly that.",
+        exam: "Test A: a melody spanning up to an octave (major or minor, up to 3 sharps or flats) is played twice, and you sing it back or play it on the piano with no printed score. If you play, the examiner names the key and the first note.",
+        what: "<p>Nothing is written down - the two hearings are all you get. During the gap, keep the tonic and the melody's overall shape (where it rose and fell) fixed in your head, then reproduce it, singing or on the piano.</p>",
+        mayPlay: true,
+        questions: Q("aural-pitch.memory.perform.g4", "Sing or play a melody from memory", "aural-pitch", "perform", 4, g4MemorySingQuestion),
         tags: ["aural"],
       },
     ],
@@ -342,11 +343,12 @@ const tree = [
       },
       {
         id: "g5-aural-memory",
-        title: "Aural: sing from memory",
-        why: "Remembering a melody as patterns (scale steps, arpeggios, repeated rhythms) rather than note by note is what makes longer melodies possible to sing back.",
-        exam: "Test A repeats the memory-singing task: a melody up to an octave (major or minor, up to 3 sharps or flats) played twice, sung back from memory.",
-        what: "<p>Same skill as Grade 4, and worth drilling until it is automatic - fix the tonic and shape in your head during the gap between the two hearings, then sing it straight back.</p>",
-        questions: Q("aural-pitch.memory.perform.g5", "Sing a Grade 5 melody from memory", "aural-pitch", "perform", 5, g5MemorySingQuestion),
+        title: "Aural: sing or play from memory",
+        why: "Remembering a melody as patterns (scale steps, arpeggios, repeated rhythms) rather than note by note is what makes longer melodies possible to reproduce.",
+        exam: "Test A repeats the Grade 4 memory task: a melody up to an octave (major or minor, up to 3 sharps or flats) played twice, then sung or played back from memory.",
+        what: "<p>Same skill as Grade 4, and worth drilling until it is automatic - fix the tonic and shape in your head during the gap between the two hearings, then sing or play it straight back.</p>",
+        mayPlay: true,
+        questions: Q("aural-pitch.memory.perform.g5", "Sing or play a Grade 5 melody from memory", "aural-pitch", "perform", 5, g5MemorySingQuestion),
         tags: ["aural"],
       },
     ],
@@ -404,9 +406,10 @@ const tree = [
         id: "g6-aural-sing-echo-two-part",
         title: "Aural: echo the upper line",
         why: "Picking one line out of two trains you to separate simultaneous sounds into streams, which is how you follow a part in any ensemble. The upper line is the easier start: studies of brain responses find that listeners encode the higher of two simultaneous voices more strongly.",
-        exam: "From Grade 6 the echo-singing task uses two parts: two lines play together and you sing back one of them. Grade 6 asks for the upper line.",
-        what: "<p>Two lines will sound at once. Focus your ear on the <b>top</b> line as it plays — it's usually easier to track since it's the highest, most prominent sound — then sing back just that line, ignoring the other.</p>",
-        questions: Q("aural-pitch.echo-upper.perform.g6", "Sing back the upper line", "aural-pitch", "perform", 6, g6EchoTwoPartQuestion),
+        exam: "From Grade 6 the memory task uses two parts: two lines play together and you sing or play back one of them. Grade 6 asks for the upper line.",
+        what: "<p>Two lines will sound at once. Focus your ear on the <b>top</b> line as it plays — it's usually easier to track since it's the highest, most prominent sound — then sing or play back just that line, ignoring the other.</p>",
+        mayPlay: true,
+        questions: Q("aural-pitch.echo-upper.perform.g6", "Sing or play back the upper line", "aural-pitch", "perform", 6, g6EchoTwoPartQuestion),
         tags: ["aural"],
       },
       {
@@ -467,9 +470,10 @@ const tree = [
         id: "g7-aural-sing-echo-two-part",
         title: "Aural: echo the lower line",
         why: "The lower of two lines is harder to pick out: studies of brain responses find that listeners, infants and trained musicians included, encode the higher of two simultaneous voices more strongly. Singing the lower line trains your attention against that bias.",
-        exam: "Grade 7 mirrors Grade 6: two lines play together and you sing back the lower one.",
+        exam: "Grade 7 mirrors Grade 6: two lines play together and you sing or play back the lower one.",
         what: "<p>Deliberately shift your attention to the <b>bottom</b> line as the two parts play. It helps to hum the bass line's shape internally the moment you hear it, before it fades from memory.</p>",
-        questions: Q("aural-pitch.echo-lower.perform.g7", "Sing back the lower line", "aural-pitch", "perform", 7, g7EchoTwoPartQuestion),
+        mayPlay: true,
+        questions: Q("aural-pitch.echo-lower.perform.g7", "Sing or play back the lower line", "aural-pitch", "perform", 7, g7EchoTwoPartQuestion),
         tags: ["aural"],
       },
       {
@@ -545,9 +549,10 @@ const tree = [
         id: "g8-aural-sing-echo-three-part",
         title: "Aural: echo the lowest line",
         why: "With three parts the lowest line competes with two higher voices, which listeners encode more strongly, so singing it back trains attention where it is hardest to direct.",
-        exam: "Grade 8 adds a third line: three parts play together and you sing back only the lowest.",
+        exam: "Grade 8 adds a third line: three parts play together and you sing or play back only the lowest.",
         what: "<p>With three lines sounding at once, deliberately listen \"underneath\" the texture rather than following the top line, which will otherwise dominate your attention. Anchor on the bass line's rhythm as much as its pitch.</p>",
-        questions: Q("aural-pitch.echo-lowest.perform.g8", "Sing back the lowest of three lines", "aural-pitch", "perform", 8, g8EchoThreePartQuestion),
+        mayPlay: true,
+        questions: Q("aural-pitch.echo-lowest.perform.g8", "Sing or play back the lowest of three lines", "aural-pitch", "perform", 8, g8EchoThreePartQuestion),
         tags: ["aural"],
       },
       {
@@ -563,10 +568,26 @@ const tree = [
   },
 ];
 
+// A topic marked `mayPlay` is a test the exam lets a pianist play back on
+// the piano instead of singing (test A from Grade 4). Its questions carry
+// that in micTask.mayPlay, which the answer mode reads.
+function allowPlaying(q) {
+  if (q && q.micTask) q.micTask.mayPlay = true;
+  return q;
+}
+
+function playable(questions) {
+  const wrapped = (rng) => allowPlaying(questions(rng));
+  wrapped.objectives = questions.objectives;
+  wrapped.forObjective = (objectiveId, rng) => allowPlaying(questions.forObjective(objectiveId, rng));
+  return wrapped;
+}
+
 const auralGrades = tree.map(function (ag) {
-  return { grade: ag.grade, title: ag.title || ("Grade " + ag.grade), topics: ag.topics };
+  const topics = ag.topics.map((t) => (t.mayPlay ? Object.assign({}, t, { questions: playable(t.questions) }) : t));
+  return { grade: ag.grade, title: ag.title || ("Grade " + ag.grade), topics };
 });
 
-const api = { auralGrades };
+const api = { auralGrades, allowPlaying };
 
 export default api;
