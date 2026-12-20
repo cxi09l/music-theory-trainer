@@ -202,13 +202,24 @@ describe("staffEditor - adding and removing notes", () => {
     expect(names()).toEqual(["C4"]);
   });
 
-  it("refuses to move a note onto a line or space another note in the column holds", () => {
-    mount({ columns: [[C4, note("D", 0, 4)]] });
+  it("steps a note past others in its column", () => {
+    mount({ columns: [[C4, E4, G4]] });
     ed.focusFirst();
     key(document.activeElement, "ArrowUp");
+    key(document.activeElement, "ArrowUp");
+    expect(names()).toEqual(["F4", "E4", "G4"]);
+    key(document.activeElement, "ArrowUp");
+    expect(names()).toEqual(["A4", "E4", "G4"]);
+    key(document.activeElement, "ArrowDown");
+    expect(names()).toEqual(["F4", "E4", "G4"]);
+  });
+
+  it("leaves a note in place when the free step past its neighbours is out of range", () => {
+    mount({ columns: [[C4, note("D", 0, 4)]] });
+    ed.focusFirst();
+    key(document.activeElement, "ArrowRight");
+    key(document.activeElement, "ArrowDown");
     expect(names()).toEqual(["C4", "D4"]);
-    key(document.activeElement, "ArrowUp", { shiftKey: true });
-    expect(names()).toEqual(["C#4", "D4"]);
   });
 
   it("adds a note where the staff is clicked, and selects one that is already there", () => {
