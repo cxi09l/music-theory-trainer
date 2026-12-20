@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { describe, it, expect, beforeEach, vi } from "vitest";
+import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 
 const { music: M, notation: N, staffEditor: SE } = globalThis.MTT;
 
@@ -514,6 +514,67 @@ describe("staffEditor - key signatures", () => {
     ed.setMarks({ signs: { 0: "the first sharp is F♯" } });
     expect(ed.el.querySelectorAll(".rhythm-marks .validity-mark").length).toBe(1);
     expect(signs(ed)[0].getAttribute("aria-label")).toBe("Sign 1: sharp on B4 (the first sharp is F♯)");
+  });
+});
+
+describe("staffEditor - help line", () => {
+  afterEach(() => { vi.unstubAllGlobals(); });
+
+  const ALL_TOOLS = ["duration", "dot", "rest", "tie", "insert", "barline", "beam", "tuplet"];
+  const shapes = () => SE.create({
+    clef: "treble", timeSignature: "2/4", columns: [[C4], [note("D", 0, 4)]],
+    rhythm: [{ duration: "q" }, { duration: "q" }], editableCols: [], tools: ["barline", "beam", "tuplet"],
+  });
+  const help = (ed) => ed.el.querySelector(".staff-editor-help").textContent;
+  const buttons = (ed) => [...ed.el.querySelectorAll(".staff-editor-btn")].map((b) => b.textContent);
+  function touchScreen(matches) {
+    vi.stubGlobal("matchMedia", (q) => ({ matches: matches && q === "(hover: none) and (pointer: coarse)" }));
+  }
+  function pointer(ed, pointerType) {
+    const down = new MouseEvent("pointerdown", { bubbles: true });
+    Object.defineProperty(down, "pointerType", { value: pointerType });
+    ed.el.querySelector(".staff-editor-stage").dispatchEvent(down);
+  }
+
+  it("names the keys on a device with a mouse", () => {
+    touchScreen(false);
+    const text = help(shapes());
+    expect(text).toContain("B adds or removes a bar line");
+    expect(text).toContain("G beams");
+    expect(text).not.toMatch(/\bTap\b/);
+  });
+
+  it("names the on-screen buttons on a touch screen, and no keys", () => {
+    touchScreen(true);
+    const ed = shapes();
+    const text = help(ed);
+    expect(text).toContain("Tap | to add or remove a bar line after the selected note");
+    expect(text).toContain("Beam joins");
+    expect(text).toContain("The 3 button marks 3 notes");
+    expect(text).not.toMatch(/\b[BGU] /);
+    expect(buttons(ed)).toEqual(expect.arrayContaining(["|", "Beam", "3"]));
+  });
+
+  it("only names buttons the editor draws", () => {
+    touchScreen(true);
+    const ed = SE.create({
+      clef: "treble", timeSignature: "2/4", columns: [[C4], [note("D", 0, 4)]],
+      rhythm: [{ duration: "q" }, { duration: "q" }], tools: ALL_TOOLS,
+    });
+    const text = help(ed);
+    ["▲", "▼", "◀", "▶", "⇄", "•", "Rest", "⁀", "+", "✕", "|", "Beam"].forEach((glyph) => {
+      expect(text).toContain(glyph);
+      expect(buttons(ed)).toContain(glyph);
+    });
+  });
+
+  it("follows the pointer the learner actually uses", () => {
+    touchScreen(false);
+    const ed = shapes();
+    pointer(ed, "touch");
+    expect(help(ed)).toContain("Tap |");
+    pointer(ed, "mouse");
+    expect(help(ed)).toContain("B adds");
   });
 });
 
