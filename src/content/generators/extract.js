@@ -1362,7 +1362,7 @@ function scaledRhythmFact(rng, ext) {
     const swapped = answer.slice();
     swapped[k] = withValue(answer[k], answer[k + 1]);
     swapped[k + 1] = withValue(answer[k + 1], answer[k]);
-    options.push(scaledOption(swapped, scaling));
+    if (swapped.every(inScope)) options.push(scaledOption(swapped, scaling));
   }
   const changes = [...new Map(evs.map((e, k) => [RM.valueName(e), valueChange(e, answer[k])])).values()];
   return notatedFact(rng, ext, {

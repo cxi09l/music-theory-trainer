@@ -22,9 +22,9 @@ import M from "../music.js";
 
 // Per band: the first two anchors are screened; the rest are boundary
 // reserves, a constructed (staff-built) answer first where one exists.
-// Grades 6-8 only offer harmony objectives, so their anchors differ by skill
-// rather than strand. Grade 8 has two objectives, so its reserves are fresh
-// questions from the same two.
+// Grades 6-8 offer only harmony and terms, so each screens one of each and
+// keeps harmony for its reserves. Grade 8 has two harmony objectives, so the
+// screened one comes back as a reserve with a fresh question.
 const ANCHORS = Object.freeze({
   1: ["notation.note.read", "rhythm.note-values.g1",
     "notation.note.construct", "keys.signature.g1", "rhythm.time-signature.simple.g1"],
@@ -36,12 +36,12 @@ const ANCHORS = Object.freeze({
     "intervals.quality.construct.g4", "notation.clef.alto", "harmony.primary-triads.function"],
   5: ["harmony.cadence.identify", "notation.transpose.instrument",
     "intervals.construct.g5", "intervals.compound", "keys.identify.g5"],
-  6: ["harmony.figured-bass.positions", "harmony.non-chord-notes",
+  6: ["harmony.figured-bass.positions", "terminology.terms.g6", "harmony.non-chord-notes",
     "harmony.dominant-seventh.identify", "harmony.modulation.principles"],
-  7: ["harmony.chromatic-chords.g7", "harmony.figured-bass.suspensions",
+  7: ["harmony.chromatic-chords.g7", "terminology.terms.g7", "harmony.figured-bass.suspensions",
     "harmony.secondary-sevenths", "harmony.figured-bass.g7"],
-  8: ["harmony.augmented-sixths", "harmony.secondary-dominants",
-    "harmony.augmented-sixths", "harmony.secondary-dominants"],
+  8: ["harmony.augmented-sixths", "terminology.terms.g8",
+    "harmony.secondary-dominants", "harmony.augmented-sixths"],
 });
 
 const SCREEN_PER_BAND = 2;

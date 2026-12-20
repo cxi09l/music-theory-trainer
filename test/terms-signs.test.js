@@ -39,29 +39,72 @@ describe("terms - vocabulary", () => {
 
 });
 
-// Each grade's Terms list from the specification, plus the words that name
-// its Signs (the pause, tenuto, staccatissimo) and the words of its
-// instrumental directions.
+// Each grade's Terms list as the specification prints it (Grades 1-5 p. 18,
+// Grades 6-8 p. 21): one entry per bullet, every written form it gives.
+// "affretare" and "sost" are printed without the second t and the full stop.
 const SPEC_TERMS = {
-  1: ["A tempo", "Accelerando (accel.)", "Adagio", "Allegretto", "Allegro", "Andante", "Cantabile",
-    "Crescendo (cresc.)", "Da capo (D.C.)", "Diminuendo (dim.)", "Dolce", "f (forte)", "Fermata (pause)",
-    "ff (fortissimo)", "Fine", "Legato", "mf (mezzo-forte)", "Moderato", "mp (mezzo-piano)", "p (piano)",
-    "pp (pianissimo)", "Rallentando (rall.)", "Ritardando (rit.)", "Staccato"],
-  2: ["Alla marcia", "Allargando", "Con", "Con moto", "Dal segno (D.S.)", "E (ed)", "Espressivo (espress.)",
-    "fp (fortepiano)", "Grave", "Grazioso", "Largo", "Lento", "Ma non troppo", "Meno", "Meno mosso", "Molto", "Più",
-    "Più mosso", "Poco", "Presto", "Ritenuto (riten.)", "Senza", "Staccatissimo", "Tenuto (ten.)", "Vivace"],
-  3: ["Agitato", "Andantino", "Animato", "Ben", "Con forza", "Energico", "Giocoso", "Leggiero", "Maestoso", "Marcato",
-    "Pesante", "Prestissimo", "Prima (primo)", "Risoluto", "Scherzando", "Semplice", "Sempre", "sfz (sforzando)",
-    "Simile (sim.)", "Sostenuto", "Subito", "Tranquillo", "Triste (tristamente)"],
-  4: ["Affettuoso", "Alla breve", "Amabile", "Animé", "Appassionato", "Arco", "Assai", "Come prima",
-    "Comodo (tempo comodo)", "Con brio", "Deciso", "Douce", "Larghetto", "Lent", "Mesto", "Misterioso", "Modéré",
-    "Pizzicato (pizz.)", "Retenu", "Ritmico", "Rubato", "Stringendo", "Vite", "Con sordino (con sord.)",
-    "Senza sordino (senza sord.)", "Avec sourdines", "Sans sourdines", "Sul G"],
-  5: ["A niente", "Ad libitum (ad lib.)", "Attacca", "Cantando", "Con dolore", "Con spirito", "Doloroso", "Langsam",
-    "Largamente", "Lebhaft", "Mässig", "Morendo", "Perdendosi", "Quasi", "rfz (rinforzando)", "Ruhig", "Schnell",
-    "Smorzando (smorz.)", "Sonoro", "Sotto voce", "Traurig", "Una corda", "Tre corde", "Con pedale", "Senza pedale",
-    "Mano sinistra (m.s.)", "Mano destra (m.d.)"],
+  1: [["a tempo"], ["accelerando", "accel."], ["adagio"], ["allegretto"], ["allegro"], ["andante"], ["cantabile"],
+    ["crescendo", "cresc."], ["da capo", "d.c."], ["decrescendo", "decresc."], ["diminuendo", "dim."], ["dolce"],
+    ["f", "forte"], ["ff", "fortissimo"], ["fine", "al fine"], ["legato"], ["mf", "mezzo forte"], ["moderato"],
+    ["mp", "mezzo piano"], ["p", "piano"], ["pp", "pianissimo"], ["rallentando", "rall."],
+    ["ritardando", "ritard.", "rit."], ["staccato", "stacc."]],
+  2: [["alla marcia"], ["allargando"], ["con moto"], ["con", "col"], ["dal segno", "d.s."], ["e", "ed"],
+    ["espressivo", "espress."], ["fp", "fortepiano"], ["grave"], ["grazioso"], ["largo"], ["lento"], ["ma"],
+    ["meno"], ["meno mosso"], ["molto"], ["non troppo"], ["più"], ["più mosso"], ["poco", "poco a poco"],
+    ["presto"], ["ritenuto", "riten.", "rit."], ["senza"], ["vivace", "vivo"]],
+  3: [["agitato"], ["andantino"], ["animato"], ["ben"], ["con forza"], ["energico"], ["giocoso"], ["leggiero"],
+    ["maestoso"], ["marcato", "marc."], ["pesante"], ["prestissimo"], ["prima", "primo"], ["risoluto"],
+    ["scherzando"], ["semplice"], ["sempre"], ["sforzando", "sforzato", "sfz", "sf"], ["simile", "sim."],
+    ["sostenuto", "sost."], ["subito", "sub."], ["tranquillo"], ["triste", "tristamente"]],
+  4: [["affettuoso"], ["alla breve"], ["amabile"], ["appassionato"], ["assai"], ["come prima"],
+    ["comodo", "tempo comodo"], ["con brio"], ["deciso"], ["larghetto"], ["mesto"], ["misterioso"], ["ritmico"],
+    ["rubato", "tempo rubato"], ["stringendo"],
+    ["animé"], ["douce"], ["lent"], ["modéré"], ["retenu"], ["vite"]],
+  5: [["a niente"], ["ad libitum", "ad lib."], ["attacca"], ["cantando"], ["con dolore"], ["con spirito"],
+    ["doloroso"], ["largamente"], ["morendo"], ["perdendosi"], ["quasi"], ["rinforzando", "rf", "rfz", "rinf."],
+    ["smorzando", "smorz."], ["sonoro"], ["sotto voce"],
+    ["langsam"], ["lebhaft"], ["mässig"], ["ruhig"], ["schnell"], ["traurig"]],
+  6: [["adagietto"], ["affrettando"], ["amore"], ["a piacere"], ["calando"], ["delicato"], ["dolciss.", "dolcissimo"],
+    ["dolente"], ["giusto"], ["marziale"], ["mezza voce"], ["possibile"], ["prestissimo"], ["seconda", "secondo"],
+    ["soave"], ["spiritoso"], ["strepitoso"], ["tanto"], ["teneramente"], ["tenerezza"], ["tenuto"], ["volta"],
+    ["à"], ["avec"], ["doux"], ["encore"], ["et"], ["non"], ["peu"], ["plus"], ["sans"], ["très"], ["un", "une"],
+    ["ausdruck", "ausdrucksvoll"], ["ein"], ["etwas"], ["geschwind"], ["langsamer"], ["mit"], ["nicht"], ["ohne"],
+    ["rasch"], ["sehr"], ["und"], ["ziemlich"], ["zu"]],
+  7: [["brillante"], ["colla parte"], ["facile"], ["fuoco"], ["legg.", "leggiero"], ["l'istesso"],
+    ["lunga", "lunga pausa"], ["marc.", "marcato"], ["ossia"], ["piacevole"], ["pochettino", "poch."], ["pochiss."],
+    ["segue"], ["sopra"], ["veloce"],
+    ["1er mouvt.", "1er mouvement"], ["assez"], ["au mouvt.", "au mouvement"], ["cédez"], ["en animant"],
+    ["en serrant"], ["mais"], ["moins"], ["ralentir"], ["sonore"], ["vif"],
+    ["aber"], ["doch"], ["empfindung"], ["fröhlich"], ["gesangvoll"], ["langsamer als"], ["süss"], ["voll"],
+    ["zart"]],
+  8: [["affrettare", "affrettando"], ["ancora"], ["brioso"], ["calma"], ["calmato"], ["doppio movimento"],
+    ["estinto"], ["incalzando"], ["lacrimoso"], ["legatissimo"], ["loco"], ["lusingando"], ["mancando"], ["misura"],
+    ["nobilmente"], ["parlando"], ["piangevole"], ["precipitando"], ["scherzo", "scherzoso"], ["stretto"], ["tosto"],
+    ["volante"],
+    ["en dehors"], ["légèrement"], ["modérément"], ["peu à peu"], ["presser", "pressez"],
+    ["bewegt"], ["breit"], ["einfach"], ["gesprochen"], ["immer"], ["lebhafter"], ["leicht"], ["leise"],
+    ["ruhiger"], ["schleppend"], ["schneller"], ["wenig"], ["wieder"]],
 };
+// Terms drilled from outside the Terms lists: the words that name the pause,
+// tenuto and staccatissimo signs, and the instrumental directions.
+const OTHER_TERMS = {
+  1: ["Fermata (pause)"],
+  2: ["Staccatissimo", "Tenuto (ten.)"],
+  4: ["Pizzicato (pizz.)", "Arco", "Con sordino (con sord.)", "Senza sordino (senza sord.)", "Avec sourdines",
+    "Sans sourdines", "Sul G"],
+  5: ["Una corda", "Tre corde", "Con pedale", "Senza pedale", "Mano sinistra (m.s.)", "Mano destra (m.d.)"],
+};
+// Each written form a term's name gives: "Ritardando (ritard., rit.)" is
+// ritardando, ritard. and rit.
+const formsOf = (t) => t.term.toLowerCase().replace(/-/g, " ").split(/\s*[(),]\s*/).filter(Boolean);
+const SPEC_GRADES = Object.keys(SPEC_TERMS).map(Number);
+// The grade that first names a term, in a Terms list or otherwise.
+function firstNamed(t) {
+  const forms = formsOf(t);
+  const named = SPEC_GRADES.filter((g) => SPEC_TERMS[g].some((bullet) => bullet.some((f) => forms.includes(f))));
+  const other = Object.keys(OTHER_TERMS).map(Number).filter((g) => OTHER_TERMS[g].includes(t.term));
+  return Math.min(...named, ...other);
+}
 // The Signs lists, and the signs among the instrumental directions: the bow
 // marks at Grade 4, the pedal marking and arpeggiation at Grade 5.
 const SPEC_SIGNS = {
@@ -75,8 +118,14 @@ const GRADES = [1, 2, 3, 4, 5];
 const sorted = (list) => [...list].sort((a, b) => a.localeCompare(b));
 
 describe("grade lists follow the specification", () => {
-  it.each(GRADES)("Grade %i terms are exactly the specification's", (grade) => {
-    expect(sorted(TERMS.filter((t) => t.lvl === grade).map((t) => t.term))).toEqual(sorted(SPEC_TERMS[grade]));
+  it.each(SPEC_GRADES)("drills every form in the Grade %i Terms list by that grade", (grade) => {
+    const known = new Set(TERMS.filter((t) => t.lvl <= grade).flatMap(formsOf));
+    SPEC_TERMS[grade].flat().forEach((form) => expect(known.has(form), form).toBe(true));
+  });
+
+  it("places each term at the first grade that names it, and no term that none names", () => {
+    TERMS.forEach((t) => expect(t.lvl, t.term).toBe(firstNamed(t)));
+    expect(sorted(TERMS.filter((t) => t.lvl === Infinity).map((t) => t.term))).toEqual(sorted(UNLISTED));
   });
 
   it.each(GRADES)("Grade %i signs are exactly the specification's", (grade) => {
@@ -92,11 +141,6 @@ describe("grade lists follow the specification", () => {
   it("places every sign in one specification grade", () => {
     const placed = Object.values(SIGN_GRADES).flat();
     expect(sorted(placed)).toEqual(sorted(SIGNS.map((s) => s.id)));
-  });
-
-  it("keeps terms from no list or a later grade's list out of Grades 1-5", () => {
-    TERMS.filter((t) => !Object.values(SPEC_TERMS).flat().includes(t.term))
-      .forEach((t) => expect(t.lvl, t.term).toBeGreaterThan(5));
   });
 });
 
@@ -131,7 +175,7 @@ function signsDrawn(spec) {
 const TERMINOLOGY_FAMILY = /^(terminology\.(terms|signs)|analysis\.extract)\.g\d$/;
 
 describe("nothing a question asks comes from a later grade", () => {
-  it.each(GRADES)("Grade %i terms, signs and extract questions", (grade) => {
+  it.each(SPEC_GRADES)("Grade %i terms, signs and extract questions", (grade) => {
     const grades = content.grades.filter((g) => g.grade === grade);
     const fams = families(grades).filter((f) => TERMINOLOGY_FAMILY.test(f.id));
     expect(fams.length).toBeGreaterThan(0);
@@ -157,7 +201,7 @@ describe("nothing a question asks comes from a later grade", () => {
 });
 
 describe("terms - questions", () => {
-  it.each([1, 2, 3, 4, 5])("Grade %i asks all four ways round", (grade) => {
+  it.each(SPEC_GRADES)("Grade %i asks all four ways round", (grade) => {
     const qs = sample(grade, "terms");
     expect(qs.some((q) => q.prompt.startsWith("What does"))).toBe(true);
     expect(qs.some((q) => q.prompt.startsWith("Which term means"))).toBe(true);
@@ -165,7 +209,7 @@ describe("terms - questions", () => {
     expect(qs.some((q) => /Which of these is the <b>(slowest|fastest|quietest|loudest)/.test(q.prompt))).toBe(true);
   });
 
-  it.each([1, 2, 3, 4, 5])("Grade %i never offers a synonym of the answer as a wrong choice", (grade) => {
+  it.each(SPEC_GRADES)("Grade %i never offers a synonym of the answer as a wrong choice", (grade) => {
     for (const q of sample(grade, "terms")) {
       if (/Which of these is/.test(q.prompt)) continue;
       const t = forward(q) ? termOf(q) : byTerm.get(q.answer);
@@ -175,6 +219,12 @@ describe("terms - questions", () => {
         others.forEach((o) => expect(synonyms(o, t), `${t.term} vs ${o.term}`).toBe(false));
       }
     }
+  });
+
+  it.each(SPEC_GRADES.slice(1))("Grade %i asks mostly the terms it adds", (grade) => {
+    const asked = sample(grade, "terms").filter((q) => !/Which of these is/.test(q.prompt))
+      .map((q) => (forward(q) ? termOf(q) : byTerm.get(q.answer)));
+    expect(asked.filter((t) => t.lvl === grade).length / asked.length).toBeGreaterThan(0.4);
   });
 
   it("draws distractors from the answer's own category while it has enough", () => {

@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+- Every term in the written theory specification's term lists is now
+  drilled at its grade, Grades 1 to 8. Grades 1 to 5 gain decrescendo,
+  al fine, col, vivo, poco a poco, ma and non troppo as separate words, sf
+  and rf, and the abbreviations the lists print. Grades 6, 7 and 8 each get a
+  terms topic with their Italian, French and German lists, about 100 new
+  words in all. A terms drill now asks about its own grade's new words about
+  half the time, and the placement test screens Grades 6 to 8 with a terms
+  question as well as a harmony one.
+
 - The working grade now moves with your results. Daily and learning-path
   sessions keep a short record of recent answers at each grade. Once you're
   getting 75% or more of your grade right, questions from the next grade
