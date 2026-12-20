@@ -189,9 +189,10 @@ describe("content generators - property/smoke tests", () => {
       const chordTokens = q.answer.split(" - ");
       expect(chordTokens.length).toBe(3);
       for (const token of chordTokens) {
-        const m = token.match(/^(ii|IV|V7|vi|I|V)([abc])\s\(([^,]+), (root position|first inversion|second inversion)\)$/);
+        const m = token.match(/^(ii°?|IV|iv|V7|vi|VI|I|i|V)([abc])\s\(([^,]+), (root position|first inversion|second inversion)\)$/);
         expect(m, `unexpected chord token: "${token}"`).toBeTruthy();
-        const [, roman, letter] = m;
+        const [, numeral, letter] = m;
+        const roman = { "i": "I", "ii°": "ii", "iv": "IV", "VI": "vi" }[numeral] || numeral;
         if (letter !== "a") {
           expect(["I", "ii", "V"]).toContain(roman);
           seenNonRoot.add(roman + letter);
