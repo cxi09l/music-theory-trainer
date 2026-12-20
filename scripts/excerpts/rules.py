@@ -284,7 +284,7 @@ def tempo_of(text, bpm):
     """The excerpt's tempo: its metronome mark if it has one, otherwise a
     conventional speed for its tempo word, otherwise a moderate 96."""
     if bpm:
-        return {"marking": text or "", "bpm": int(round(bpm))}
+        return {"marking": text or "", "bpm": round(bpm)}
     if text:
         for pattern, value in TEMPO_WORDS:
             if re.search(pattern, text, re.IGNORECASE):

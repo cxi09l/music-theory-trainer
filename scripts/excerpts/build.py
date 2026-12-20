@@ -120,11 +120,13 @@ def markings(score):
     dyns = [(q(d.offset), d.value) for d in flat.getElementsByClass(dynamics.Dynamic)]
     hairpins = []
     for sp in score.spannerBundle.getByClass("DynamicWedge"):
+        first, last = sp.getFirst(), sp.getLast()
+        if first is None:
+            continue
         try:
-            first, last = sp.getFirst(), sp.getLast()
             start = q(first.getOffsetInHierarchy(score))
             end = q(last.getOffsetInHierarchy(score) + last.duration.quarterLength)
-        except Exception:
+        except m21.sites.SitesException:
             continue
         hairpins.append(
             (start, end, "cresc" if isinstance(sp, dynamics.Crescendo) else "dim")
@@ -427,7 +429,7 @@ def clap_bars(piece, first, metre):
 def texture_of(cut):
     """'single' when one note sounds at a time, 'accompanied' when a melody
     sits over chords, 'twoLines' for two single lines; None otherwise."""
-    voices = sorted(set(e[3] for e in cut))
+    voices = sorted({e[3] for e in cut})
 
     def mono(events):
         ends = sorted((e[0], e[0] + e[1]) for e in events)
@@ -542,7 +544,7 @@ def load_analysis(path):
                 "inversion": r.inversion(),
                 "secondary": r.secondaryRomanNumeral is not None,
                 "seventh": r.isSeventh(),
-                "pcs": sorted(set(p.pitchClass for p in r.pitches)),
+                "pcs": sorted({p.pitchClass for p in r.pitches}),
                 "bass": r.bass().pitchClass,
                 "root": r.root().pitchClass,
             }
@@ -1022,7 +1024,7 @@ def scan(job):
     path, meta = job
     try:
         movements = meta.get("read", read_score)(path)
-    except Exception as err:  # a score music21 cannot read is skipped
+    except Exception as err:  # noqa: BLE001 - unreadable score is skipped
         print("skip", path, err, file=sys.stderr)
         return [], []
     plain, analysed = [], []
@@ -1045,7 +1047,7 @@ def scan(job):
                     finish(ex, piece)
                     for ex in analysed_excerpts(piece, rns, phrase_ends(analysis))
                 ]
-            except Exception as err:
+            except Exception as err:  # noqa: BLE001 - unusable analysis is skipped
                 print("skip analysis", analysis, err, file=sys.stderr)
         for length in (4, 8):
             for first in candidate_starts(piece, length):
