@@ -383,3 +383,28 @@ describe("notation - wrapping onto systems", () => {
     parts.forEach((p) => draw(p.spec));
   });
 });
+
+describe("notation - whole-bar rests", () => {
+  const crotchets = (count) => Array.from({ length: count }, (_, i) => timed("CDEFGAB"[i], 0, 4, { duration: "q" }));
+  const restWidth = () => new globalThis.VexFlow.StaveNote({ keys: ["b/4"], duration: "wr" }).getGlyphWidth();
+
+  it.each([["2/4", 2], ["3/4", 3], ["4/4", 4]])("centres a semibreve rest that fills a bar of %s between its bar lines", (sig, beats) => {
+    const { host, layout } = draw({
+      clef: "treble", timeSignature: sig, barlines: [beats - 1, beats],
+      notes: [...crotchets(beats), { rest: true, duration: "w" }, ...crotchets(beats)],
+    });
+    const lines = [...host.querySelectorAll(".vf-stavebarline rect")].map((r) => Number(r.getAttribute("x"))).sort((a, b) => a - b);
+    expect(lines).toHaveLength(4);
+    const mid = (lines[1] + lines[2]) / 2;
+    expect(headXs(layout, beats)[0] + restWidth() / 2).toBeCloseTo(mid, 0);
+    expect(layout.columnX[beats]).toBeCloseTo(headXs(layout, beats)[0], 3);
+  });
+
+  it("leaves a semibreve rest that does not fill its bar on its beat", () => {
+    const bar = (first) => ({ clef: "treble", timeSignature: "4/2", notes: [first, timed("C", 0, 5, { duration: "w" })] });
+    const withRest = draw(bar({ rest: true, duration: "w" })).layout;
+    const withNote = draw(bar(timed("A", 0, 4, { duration: "w" }))).layout;
+    expect(withRest.columnX[0]).toBeCloseTo(withNote.columnX[0], 3);
+    expect(withRest.columnX[1]).toBeGreaterThan(withRest.columnX[0]);
+  });
+});

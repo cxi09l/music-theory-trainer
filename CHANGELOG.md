@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- A rest that fills a whole bar is drawn midway between the bar lines, as
+  it is engraved, on read-only staves and in the staff editor, instead of on
+  the bar's first beat.
+
 - The excerpt survey recognises a sudden change of loudness, a new p or f
   marking with no crescendo or diminuendo leading to it. Sudden or gradual
   questions, and the mock tests' dynamics questions, can now be asked on

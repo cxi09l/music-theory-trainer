@@ -398,6 +398,28 @@ describe("staffEditor - rhythm tools", () => {
     expect(ed.el.querySelectorAll(".staff-editor-btn[aria-label^='Make it']").length).toBe(2);
   });
 
+  it("centres a rest made into a whole-bar rest, and a tap on it selects it", () => {
+    const ed = rhythmEditor({
+      tools: ["duration"], columns: [[n("C")], [n("D")], [n("B")], [n("E")], [n("F")]], editableCols: [0, 2], barlines: [1, 2],
+      rhythm: [{ duration: "q" }, { duration: "q" }, { duration: "h", rest: true }, { duration: "q" }, { duration: "q" }],
+    });
+    press(ed, 2, "7");
+    const svg = ed.el.querySelector("svg");
+    const vb = svg.getAttribute("viewBox").split(" ").map(Number);
+    svg.getBoundingClientRect = () => ({ left: 0, top: 0, width: vb[2], height: vb[3] });
+    const lines = [...svg.querySelectorAll(".vf-stavebarline rect")].map((r) => Number(r.getAttribute("x"))).sort((a, b) => a - b);
+    const rest = slots(ed)[2].querySelector("text");
+    const half = new globalThis.VexFlow.StaveNote({ keys: ["b/4"], duration: "wr" }).getGlyphWidth() / 2;
+    const centre = Number(rest.getAttribute("x")) + half;
+    expect(centre).toBeCloseTo((lines[1] + lines[2]) / 2, 0);
+    slots(ed)[0].focus();
+    ed.el.querySelector(".staff-editor-stage").dispatchEvent(new MouseEvent("click", {
+      bubbles: true, clientX: centre, clientY: Number(rest.getAttribute("y")),
+    }));
+    expect(document.activeElement).toBe(slots(ed)[2]);
+    expect(slots(ed)[2].getAttribute("aria-label")).toMatch(/^semibreve rest/);
+  });
+
   it("turns a note into a rest and back, keeping its pitch", () => {
     const ed = rhythmEditor({ tools: ["rest"] });
     press(ed, 1, "0");
