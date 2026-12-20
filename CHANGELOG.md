@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- A rest that fills a whole bar is drawn midway between the bar lines, as
+  it is engraved, on read-only staves and in the staff editor, instead of on
+  the bar's first beat.
+
 - Three written-theory drills fill gaps in Grades 1 to 3. Grade 1 practises
   the semibreve rest as a whole bar's silence in 2/4, 3/4 and 4/4, both
   choosing it and writing it on the staff. Grade 2 rewrites a short melody at
