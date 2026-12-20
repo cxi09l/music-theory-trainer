@@ -93,6 +93,11 @@ describe("aural stimulus quality (issue #6) - character / structure / describe-f
     }
     expect(focusSeen).toEqual(new Set(focus));
   });
+
+  it("describe-features: builds generated pieces only from features one piece can carry together", () => {
+    featuresGen.OPEN_DESCRIBE[8].generated.forEach((set) => set.forEach((a, i) => set.slice(i + 1).forEach((b) =>
+      expect(featuresGen.clash(a, b), `${a} with ${b}`).toBe(false))));
+  });
 });
 
 describe("aural dynamics questions ask what each grade's specification names", () => {

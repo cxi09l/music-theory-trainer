@@ -68,24 +68,17 @@ const DYNAMICS_ASKS = Object.freeze({
   8: ["level", "direction", "manner"],
 });
 
-// Which changes a grade's dynamics questions can be asked about.
-function changesAt(grade) {
-  const asks = DYNAMICS_ASKS[grade];
-  return { gradual: asks.includes("direction") || asks.includes("manner"), sudden: asks.includes("manner") };
-}
+// Whether a grade's dynamics questions ask about changes, sudden or gradual.
+const asksChange = (grade) => DYNAMICS_ASKS[grade].includes("manner");
 
 // Whether `d` ({ level, change }) answers a dynamics question at `grade`
 // surely: a clear loud or quiet throughout, or a change the grade asks about.
 function dynamicsKnown(d, grade) {
   if (!d) return false;
-  if (!d.change) return d.level === "p" || d.level === "f";
-  const may = changesAt(grade);
-  return d.change === "sudden" ? may.sudden : (d.change === "cresc" || d.change === "dim") && may.gradual;
+  return d.change ? asksChange(grade) : d.level === "p" || d.level === "f";
 }
 
 const isLoudLevel = (level) => level === "f" || level === "ff";
-const LEVEL_ORDER = ["pp", "p", "mp", "mf", "f", "ff"];
-const louder = (d) => LEVEL_ORDER.indexOf(d.to) > LEVEL_ORDER.indexOf(d.level);
 
 function levelExplanation(isLoud) {
   return isLoud
@@ -104,7 +97,15 @@ function suddenExplanation(up) {
 // A change of loudness `d` ({ level, change, to }) described as sudden or
 // gradual.
 function mannerExplanation(d) {
-  return d.change === "sudden" ? suddenExplanation(louder(d)) : changeExplanation(d.change === "cresc");
+  return d.change === "sudden" ? suddenExplanation(isLoudLevel(d.to)) : changeExplanation(d.change === "cresc");
+}
+
+// A change from `level` to `to`, sudden or gradual. A sudden change comes at
+// the bar line nearest halfway.
+function dynamicChange(rng, level, to, up, sudden) {
+  return sudden
+    ? { level, change: "sudden", to, from: 0.5 }
+    : { level, change: up ? "cresc" : "dim", to, from: rng.pick([0, 0.25]) };
 }
 
 // The loudness a change starting at `level` rises (`up`) or falls to.
@@ -202,9 +203,8 @@ function mannerQuestion(rng, grade) {
   const up = rng.bool();
   const sudden = rng.bool();
   const [quiet, loud] = stage === "introduce" ? ["pp", "ff"] : ["p", "f"];
-  const d = sudden
-    ? { level: up ? quiet : loud, change: "sudden", to: up ? loud : quiet, from: 0.5 }
-    : { level: up ? quiet : loud, change: up ? "cresc" : "dim", to: up ? loud : quiet, from: stage === "introduce" ? 0 : rng.pick([0, 0.25]) };
+  const d = dynamicChange(rng, up ? quiet : loud, up ? loud : quiet, up, sudden);
+  if (stage === "introduce") d.from = 0;
   const ans = sudden ? SUDDEN : GRADUAL;
   return {
     prompt: `Listen: the loudness of this music changes. Is the change <strong>sudden</strong> or <strong>gradual</strong>?`,
@@ -667,7 +667,7 @@ function excerptPiece(rng, ex) {
       key: f.cadence ? f.cadence.key : null,
       mode: f.tonality || null,
       cadence: f.cadence || null,
-      dynamics: dyn ? { level: dyn.level, change: dyn.change || null, to: dyn.change ? changeTarget(dyn.level, dyn.change === "cresc") : null } : null,
+      dynamics: dyn ? { level: dyn.level, change: dyn.change || null } : null,
       articulation: f.articulation || null,
       tempoChange: f.tempoChange ? f.tempoChange.change : null,
       character,
@@ -713,15 +713,11 @@ function generatedPiece(rng, grade, features, metres) {
   let dynamics = { level: ch ? ch.level : freeLevel(rng) };
   let dynFact = null;
   if (has("dynamics")) {
-    const may = changesAt(grade);
-    if (may.gradual && (ch || rng.bool())) {
+    if (asksChange(grade) && (ch || rng.bool())) {
       const up = rng.bool();
-      const sudden = may.sudden && rng.bool();
       const level = ch ? ch.level : (up ? "p" : "f");
-      const change = sudden ? "sudden" : (up ? "cresc" : "dim");
-      const to = changeTarget(level, up);
-      dynamics = { level, change, to, from: sudden ? 0.5 : rng.pick([0, 0.25]) };
-      dynFact = { level, change, to };
+      dynamics = dynamicChange(rng, level, changeTarget(level, up), up, rng.bool());
+      dynFact = { level, change: dynamics.change, to: dynamics.to };
     } else {
       const level = pick(rng, ["p", "f"]);
       dynamics = { level };
@@ -787,10 +783,9 @@ const ASK = {
       return { prompt: `Was the change in loudness <strong>sudden</strong> or <strong>gradual</strong>?`,
         choices: choices(rng, ans, [SUDDEN, GRADUAL], 2), answer: ans, explanation: mannerExplanation(d) };
     }
-    const loud = isLoudLevel(d.level);
-    const ans = loud ? LOUD : QUIET;
+    const ans = dynamicsValue(d);
     return { prompt: `Was the music <strong>loud</strong> or <strong>quiet</strong>?`,
-      choices: choices(rng, ans, [LOUD, QUIET], 2), answer: ans, explanation: levelExplanation(loud) };
+      choices: choices(rng, ans, [LOUD, QUIET], 2), answer: ans, explanation: levelExplanation(ans === LOUD) };
   },
   articulation(rng, facts) {
     const legato = facts.articulation === "legato";
@@ -861,7 +856,7 @@ const VALUES = {
 
 // A piece's dynamics as one of VALUES.dynamics.
 function dynamicsValue(d) {
-  if (d.change === "sudden") return louder(d) ? SUDDEN_LOUDER : SUDDEN_QUIETER;
+  if (d.change === "sudden") return isLoudLevel(d.to) ? SUDDEN_LOUDER : SUDDEN_QUIETER;
   if (d.change) return d.change === "cresc" ? CRESC : DIM;
   return isLoudLevel(d.level) ? LOUD : QUIET;
 }
@@ -902,9 +897,13 @@ const OPEN_DESCRIBE = Object.freeze({
 
 const pieceMeta = (p) => meta(p.stim.source.kind === "excerpt" ? "transfer" : "generalise", p.stim);
 
+// Answers in a description's fuller vocabulary where a single question asks
+// something narrower.
+const DESCRIBE_ANSWER = { dynamics: (facts) => dynamicsValue(facts.dynamics) };
+
 function describeCategory(rng, p, feature) {
   const a = ASK[feature](rng, p.facts);
-  const answer = feature === "dynamics" ? dynamicsValue(p.facts.dynamics) : a.answer;
+  const answer = DESCRIBE_ANSWER[feature] ? DESCRIBE_ANSWER[feature](p.facts) : a.answer;
   return { id: feature, label: FEATURE_LABEL[feature], values: VALUES[feature], answer, explanation: a.explanation };
 }
 

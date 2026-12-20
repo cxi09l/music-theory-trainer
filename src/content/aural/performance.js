@@ -38,9 +38,11 @@ function end(events) {
 // Loudness weight of a note starting `at` beats in: the downbeat strongest,
 // the middle of a four-beat or compound bar next, the other beats lighter,
 // and notes between beats lighter still.
+const barLength = (score) => score.beatsPerBar * (score.beatUnit || 1);
+
 function metricWeight(at, score) {
   const unit = score.beatUnit || 1;
-  const barLen = score.beatsPerBar * unit;
+  const barLen = barLength(score);
   const inBar = ((at % barLen) + barLen) % barLen;
   const eps = 1e-6;
   if (inBar < eps) return 1.0;
@@ -89,7 +91,7 @@ function dynamicCurve(score, dynamics) {
   const to = levelOf(d.to, change === "dim" ? LEVEL.pp : LEVEL.ff);
   const start = (d.from || 0) * total;
   if (change === "sudden") {
-    const barLen = score.beatsPerBar * (score.beatUnit || 1);
+    const barLen = barLength(score);
     const at = Math.max(barLen, Math.round(start / barLen) * barLen);
     return (b) => (b < at - 1e-6 ? level : to);
   }
