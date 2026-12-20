@@ -399,7 +399,7 @@ const tree = [
         why: "Music has no words to tell you where you are, so it uses repetition and contrast: when the opening comes back you know a section has returned. Recognising returns is how you hear form.",
         exam: "From Grade 6 the features question can ask about structure: how a piece is built from repeated and contrasting phrases.",
         what: "<p>Label each phrase as you hear it: call the first one A, and a clearly different one B. Then track the order. <b>AB</b> (binary) is two different phrases with no return; <b>ABA</b> (ternary) brings the opening back after a contrasting middle; <b>AABA</b> (song form) states the opening twice, then a contrasting bridge, then the opening once more. The key question is always: did the opening come back?</p>",
-        questions: Q("aural-features.structure.g6", "Identify musical structure", "aural-features", "recognise", 6, structureQuestion()),
+        questions: Q("aural-features.structure.g6", "Identify musical structure", "aural-features", "recognise", 6, structureQuestion(6)),
         tags: ["aural"],
       },
       {
@@ -484,7 +484,7 @@ const tree = [
         what: "<p>By this grade you should recognise all these features quickly enough to spend your remaining attention on the harder cadence, chord, and modulation tasks above.</p>",
         questions: QM([
           Q("aural-features.texture.g7", "Identify musical texture", "aural-features", "recognise", 7, textureQuestion(7)),
-          Q("aural-features.structure.g7", "Identify musical structure", "aural-features", "recognise", 7, structureQuestion()),
+          Q("aural-features.structure.g7", "Identify musical structure", "aural-features", "recognise", 7, structureQuestion(7)),
           Q("aural-features.character.g7", "Describe musical character", "aural-features", "describe", 7, characterQuestion(7)),
           Q("aural-features.tonality.g7", "Identify tonality", "aural-features", "recognise", 7, tonalityQuestion(7)),
           Q("aural-features.dynamics.g7", "Identify dynamics", "aural-features", "recognise", 7, dynamicsQuestion(7)),

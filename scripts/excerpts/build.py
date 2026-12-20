@@ -34,7 +34,7 @@ import zipfile
 from collections import defaultdict
 
 import music21 as m21
-from music21 import converter, dynamics, expressions, pitch, roman, spanner, tempo
+from music21 import converter, dynamics, expressions, roman, spanner, tempo
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -267,6 +267,15 @@ def within(changes, start, end, carry=False):
     return out
 
 
+def volta_bars(score):
+    """Numbers of the bars under a first- or second-time bracket, which play
+    in an order the written bars do not show."""
+    bars = set()
+    for bracket in score.spannerBundle.getByClass("RepeatBracket"):
+        bars |= {(m.number, q(m.offset)) for m in bracket.getSpannedElements()}
+    return bars
+
+
 def read_score(path):
     """A Piece's fields for each movement of a score music21 reads. Each
     movement keeps only its own notes and marks, so a lookup of what was in
@@ -279,6 +288,7 @@ def read_score(path):
     roles = part_roles(score)
     ts, ks = signatures(score)
     events, marks = note_events(score, roles), markings(score)
+    voltas = volta_bars(score)
     out = []
     for spans in movement_spans(score.parts[0]):
         start = min(s for s, _ in spans.values())
@@ -302,6 +312,7 @@ def read_score(path):
                 },
                 "ts": within(ts, start, end, carry=True),
                 "ks": within(ks, start, end, carry=True),
+                "voltas": {n for n, at in voltas if start - 1e-6 <= at < end - 1e-6},
             }
         )
     return out
@@ -319,6 +330,7 @@ class Piece:
         self.melody_onsets = [e[0] for e in self.melody]
         self.marks = fields["marks"]
         self.ts, self.ks = fields["ts"], fields["ks"]
+        self.voltas = fields.get("voltas")
 
     def window(self, first, last):
         """(start, end) offsets of measures first..last, or None."""
@@ -523,6 +535,16 @@ def score_excerpt(piece, first, last, uses, stop=None):
         c = clap_bars(piece, first, metre)
         if c:
             facts["clap"] = c
+    if "tonality" in uses:
+        k = rules.key_fact(
+            cut,
+            tick(METRES[metre][0] * METRES[metre][1]),
+            tick(METRES[metre][1]),
+            value_at(piece.ks, start),
+        )
+        if k:
+            facts["tonality"] = k["mode"]
+            facts["key"] = k
     if "period" in uses and piece.meta.get("period"):
         facts["period"] = piece.meta["period"]
     beats, unit = METRES[metre]
@@ -643,7 +665,7 @@ def analysed_excerpts(piece, rns, ends):
         if first is None:
             continue
         stop = arrival_end(piece, b)
-        ex = score_excerpt(piece, first, last, USES_SCORE, stop)
+        ex = score_excerpt(piece, first, last, USES_ANALYSED, stop)
         if not ex:
             continue
         a = rns[i - 1]
@@ -661,17 +683,14 @@ def analysed_excerpts(piece, rns, ends):
         }
         if kind == "perfect":
             ex["facts"]["tonality"] = b["mode"]
+            ex["facts"]["key"] = {"key": b["key"], "mode": b["mode"], "chords": chords}
         out.append(ex)
     out += modulation_excerpts(piece, rns, bar_len, ends)
     return out
 
 
-def pc_of(name):
-    return pitch.Pitch(name.replace("b", "-")).pitchClass
-
-
 def tonic_triad(key, mode):
-    t = pc_of(key)
+    t = rules.pc_of(key)
     return {t, (t + (4 if mode == "major" else 3)) % 12, (t + 7) % 12}
 
 
@@ -706,7 +725,7 @@ def cadence_heard(notes, key, mode, chords, kind):
     mode and not the other one."""
     if not all(chord_sounds(notes, c) for c in chords):
         return False
-    tonic = pc_of(key)
+    tonic = rules.pc_of(key)
     if any(
         c["bass"] == (tonic + 7) % 12 and (tonic + 11) % 12 not in c["pcs"]
         for c in chords
@@ -731,7 +750,7 @@ def cadence_heard(notes, key, mode, chords, kind):
 
 def scale_of(key, mode):
     steps = [0, 2, 4, 5, 7, 9, 11] if mode == "major" else [0, 2, 3, 5, 7, 8, 11]
-    return {(pc_of(key) + s) % 12 for s in steps}
+    return {(rules.pc_of(key) + s) % 12 for s in steps}
 
 
 def arrival_end(piece, r):
@@ -788,7 +807,7 @@ def modulation_excerpts(piece, rns, bar_len, ends):
         if any(rns[k]["bar"] not in piece.spans for k in (i, arrival - 1, arrival)):
             continue
         ex = score_excerpt(
-            piece, first, last, USES_SCORE, arrival_end(piece, rns[arrival])
+            piece, first, last, USES_ANALYSED, arrival_end(piece, rns[arrival])
         )
         if not ex:
             continue
@@ -1007,6 +1026,7 @@ def quartet_pieces(root, wir_root=None):
 
 USES_SCORE = {
     "metre",
+    "tonality",
     "dynamics",
     "articulation",
     "tempoChange",
@@ -1016,10 +1036,15 @@ USES_SCORE = {
     "period",
 }
 
+# The analysed excerpts take their key from the analysis, not the notes.
+USES_ANALYSED = USES_SCORE - {"tonality"}
+
 
 def candidate_starts(piece, length):
     """Bar numbers where an excerpt of `length` bars may start: the first
-    full bar, and the first bar after each tempo or expression text."""
+    full bar, the bar of each text, dynamic and hairpin, and bars a quarter
+    and half the excerpt before each rit. or accel., which put it where the
+    tempo-change rule looks."""
     starts = set()
     nums = sorted(n for n in piece.spans if n >= 1)
     if not nums:
@@ -1029,6 +1054,10 @@ def candidate_starts(piece, length):
     for at, text in piece.marks["texts"]:
         if at in offs:
             starts.add(offs[at])
+        if rules.RIT_WORDS.search(text) or rules.ACCEL_WORDS.search(text):
+            n = max((n for n in nums if piece.spans[n][0] <= at), default=None)
+            if n:
+                starts |= {n - length // 4, n - length // 2}
     for at, _ in piece.marks["dynamics"]:
         if at in offs:
             starts.add(offs[at])
@@ -1039,6 +1068,79 @@ def candidate_starts(piece, length):
     for n in nums[::8]:
         starts.add(n)
     return sorted(s for s in starts if s + length - 1 in piece.spans)
+
+
+def melody_of(piece, first, last):
+    """The melody line (rules.melody_line) of bars first..last, read straight
+    from the piece, or None where a bar is missing."""
+    w = piece.window(first, last)
+    if not w:
+        return None
+    start, end = w
+    melody = [
+        (tick(at - start), 0, midi, 0)
+        for at, _, midi, _ in piece.between(start, end, melody_only=True)
+    ]
+    return rules.melody_line(melody, 0, tick(end - start))
+
+
+def a_returns(piece, first, last, section):
+    """Whether the section before bar `first` or after bar `last` repeats
+    the opening section of bars first onwards."""
+    a = melody_of(piece, first, first + section - 1)
+    around = [melody_of(piece, n, n + section - 1) for n in (first - section, last + 1)]
+    return any(x and rules.likeness(a, x) >= rules.SAME for x in around)
+
+
+def structure_excerpts(piece):
+    """Passages of two to four sections of equal length whose melody makes a
+    form (rules.form_of). An AB must also close with a perfect cadence in its
+    key, and A must not sound in the section before it or after it, so no
+    return of A is cut off. Only the first of several overlapping passages
+    with one form is kept: where a long stretch returns, the form starts
+    where its return does. Pieces whose bracketed repeat endings are unknown
+    (piece.voltas None) give none."""
+    if piece.voltas is None:
+        return []
+    out = []
+    nums = sorted(n for n in piece.spans if n >= 1)
+    metre = value_at(piece.ts, min(start for start, _ in piece.spans.values()))
+    if metre not in METRES:
+        return out
+    bar = tick(METRES[metre][0] * METRES[metre][1])
+    for form, section in rules.FORM_SECTIONS:
+        length = section * len(form)
+        found = set()
+        for first in nums:
+            last = first + length - 1
+            if last not in piece.spans or any(first <= n <= last for n in piece.voltas):
+                continue
+            lines = [
+                melody_of(piece, first + k * section, first + (k + 1) * section - 1)
+                for k in range(len(form))
+            ]
+            if None in lines or not rules.form_holds(lines, bar, section, form):
+                continue
+            found.add(first)
+            if first - 1 in found:
+                continue
+            ex = score_excerpt(piece, first, last, USES_SCORE)
+            if not ex or not rules.form_of(
+                ex["n"], tick(ex["beatsPerBar"] * ex["beatUnit"]), section, form
+            ):
+                continue
+            seconds = (
+                length * ex["beatsPerBar"] * ex["beatUnit"] * 60 / ex["tempo"]["bpm"]
+            )
+            if seconds > rules.MAX_STRUCTURE_SECONDS:
+                continue
+            if form == "AB" and (
+                "key" not in ex["facts"] or a_returns(piece, first, last, section)
+            ):
+                continue
+            ex["facts"]["structure"] = {"form": form, "bars": section}
+            out.append(ex)
+    return out
 
 
 def scan(job):
@@ -1071,49 +1173,20 @@ def scan(job):
                 ]
             except Exception as err:  # noqa: BLE001 - unusable analysis is skipped
                 print("skip analysis", analysis, err, file=sys.stderr)
+        windows = {}
         for length in (4, 8):
             for first in candidate_starts(piece, length):
                 ex = score_excerpt(piece, first, first + length - 1, USES_SCORE)
                 if ex and ex["facts"]:
-                    plain.append(finish(ex, piece))
+                    windows[(ex["first"], ex["last"])] = ex
+        for ex in structure_excerpts(piece):
+            known = windows.get((ex["first"], ex["last"]))
+            if known:
+                known["facts"]["structure"] = ex["facts"]["structure"]
+            else:
+                windows[(ex["first"], ex["last"])] = ex
+        plain += [finish(ex, piece) for _, ex in sorted(windows.items())]
     return plain, analysed
-
-
-def has_character_heading(path):
-    """Whether any text direction in a compressed MusicXML score names a
-    character, read without parsing the score."""
-    xml = score_xml(path)
-    if b"<words" not in xml:
-        return False
-    words = " ".join(
-        re.findall(r"<words[^>]*>([^<]*)</words>", xml.decode("utf-8", "ignore"))
-    )
-    return bool(rules.character_fact(words))
-
-
-def scan_whole(job):
-    """Pieces worth scanning beyond the per-composer sample: those from a
-    period the corpora hold little of, and those with a character heading."""
-    period = job[1].get("period")
-    if period and period["name"] in rules.SCAN_ALL_PERIODS:
-        return True
-    return has_character_heading(job[0])
-
-
-def sample_by_composer(jobs, per_composer, keep):
-    """At most `per_composer` pieces from each composer, spread through
-    their output, plus every piece `keep` accepts."""
-    by = defaultdict(list)
-    for job in jobs:
-        by[job[1]["composer"]].append(job)
-    out = []
-    for composer, items in sorted(by.items()):
-        kept, rest = [], []
-        for j in items:
-            (kept if keep(j) else rest).append(j)
-        step = max(1, len(rest) // per_composer) if rest else 1
-        out += kept + rest[::step][:per_composer]
-    return out
 
 
 def build(corpora, limit, analysed_only=False, workers=1, candidates=None):
@@ -1137,7 +1210,7 @@ def build(corpora, limit, analysed_only=False, workers=1, candidates=None):
             with open(candidates, "w", encoding="utf-8") as f:
                 json.dump({"scope": scope, "plain": plain, "analysed": analysed}, f)
     unique = lambda items: list({ex["id"]: ex for ex in items}.values())
-    return Selector(rules.QUOTAS, rules.TEST_PIECES, rules.RICH).choose_all(
+    return Selector(rules.QUOTAS, rules.PAIR_PIECES, rules.RICH).choose_all(
         unique(plain)
     ), Selector(rules.ANALYSED_QUOTAS).choose_all(unique(analysed))
 
@@ -1151,16 +1224,7 @@ def scan_all(corpora, limit, analysed_only, workers):
     wir = os.path.join(corpora, "When-in-Rome")
     quartets = os.path.join(corpora, "StringQuartets")
     songs = list(lieder_pieces(lieder, wir, analysed_only))
-    songs = sample_by_composer(
-        songs,
-        rules.SONGS_PER_COMPOSER,
-        lambda j: j[1]["analyses"] or scan_whole(j),
-    )
-    works = sample_by_composer(
-        list(quartet_pieces(quartets, wir)),
-        rules.QUARTETS_PER_COMPOSER,
-        lambda j: j[1]["analyses"] or scan_whole(j),
-    )
+    works = list(quartet_pieces(quartets, wir))
     if limit:
         songs, works = songs[:limit], works[:limit]
     import mutopia

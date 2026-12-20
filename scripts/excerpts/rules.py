@@ -118,7 +118,6 @@ RIT_WORDS = re.compile(
     re.IGNORECASE,
 )
 ACCEL_WORDS = re.compile(r"\b(accel|accelerando|string|stringendo)\b", re.IGNORECASE)
-A_TEMPO = re.compile(r"\b(a tempo|tempo i|tempo primo)\b", re.IGNORECASE)
 
 
 def dynamics_fact(marks, length):
@@ -165,32 +164,39 @@ def dynamics_fact(marks, length):
     return {"level": LEVELS[level], "change": kind, "from": round(a / length, 3)}
 
 
+# Words a direction after a rit. or accel. may be made of without touching
+# the tempo: dynamics, bowing, mutes, expression and the words joining them.
+PLAYING_WORDS = re.compile(
+    r"(?:(?:cresc|decresc|dim|arco|pizz|espr|dolce|marc(?!ia)|legato|stacc|ten|sord|div|unis)\w*"
+    r"|p+|f+|mf|mp|sfz?|fz|poco|molto|sempre|più|piu|un|ben|assai|subito|ma|a|e|ed"
+    r"|und|et|con|senza|sul|il)\.?",
+    re.IGNORECASE,
+)
+
+
+def playing_direction(text):
+    return all(PLAYING_WORDS.fullmatch(w) for w in re.findall(r"[^\s,;:()]+", text))
+
+
 def tempo_change_fact(marks, length):
     """A ritardando or accelerando marked inside the excerpt, at least a
-    quarter of the way in, with no return to tempo after it."""
-    found = None
-    for a, t in marks["texts"]:
-        if RIT_WORDS.search(t):
-            kind = "rit"
-        elif ACCEL_WORDS.search(t):
-            kind = "accel"
-        elif A_TEMPO.search(t) and found:
-            return None
-        else:
-            continue
-        if found:
-            return None
-        found = (a, kind)
-    if not found:
+    quarter of the way in. A mark of the same kind may repeat it (on another
+    staff, say), but every other text from there on must be a playing
+    direction, so nothing returns to tempo or names a new one."""
+    kind = lambda t: (
+        "rit" if RIT_WORDS.search(t) else "accel" if ACCEL_WORDS.search(t) else None
+    )
+    marked = [(a, t) for a, t in marks["texts"] if kind(t)]
+    if not marked or len({kind(t) for _, t in marked}) > 1:
         return None
-    a, kind = found
+    a, marking = marked[0]
+    if any(
+        at >= a and not kind(t) and not playing_direction(t) for at, t in marks["texts"]
+    ):
+        return None
     if not (length * 0.25 <= a <= length * 0.75):
         return None
-    return {
-        "change": kind,
-        "from": round(a / length, 3),
-        "marking": next(t for at, t in marks["texts"] if at == a),
-    }
+    return {"change": kind(marking), "from": round(a / length, 3), "marking": marking}
 
 
 # Headings that name a character, with what the word means.
@@ -382,6 +388,8 @@ SURE = {
     "character": lambda f: "character" in f,
     "period": lambda f: "period" in f,
     "texture": lambda f: f.get("texture") in ("single", "accompanied", "twoLines"),
+    "tonality": lambda f: "key" in f,
+    "structure": lambda f: "structure" in f,
 }
 
 
@@ -400,25 +408,28 @@ QUOTAS = {
     "texture": 36,
     "clap": 73,
     "period": 73,
+    "tonality": 73,
+    "structure": 60,
 }
 ANALYSED_QUOTAS = {"cadence": 145, "modulation": 60, "tonality": 73}
 
-# Whole test pieces, taken before the per-use quotas. From Grade 4 the exam
-# asks about two features of one piece and then has the candidate clap back
-# an extract of it (exam.js featurePiece). Each entry takes up to `quota`
-# pieces with an excerpt in simple time that answers the feature and one of
-# the `partners` a grade pairs with it, and a clap-back extract from the same
-# score.
+# Whole test pieces, taken before the per-use quotas. From Grade 1 the exam
+# asks about two features of one piece, and from Grade 4 the candidate then
+# claps back an extract of it (exam.js featurePiece). For each pair of
+# features, up to PAIR_PIECES scores with an excerpt in simple time that
+# answers both, and a clap-back extract from the same score.
 TEST_METRES = {"2/4", "3/4", "4/4"}
-TEST_PIECES = {
-    "character": (36, ["dynamics", "articulation", "tempoChange"]),
-    "period": (48, ["dynamics", "articulation", "tempoChange", "character"]),
-    "texture": (36, ["dynamics", "articulation", "tempoChange", "character", "period"]),
-}
-
-# Periods with few scores in the corpora: every score from them is scanned
-# rather than a sample per composer.
-SCAN_ALL_PERIODS = {"Classical", "Twentieth century"}
+PAIR_FEATURES = [
+    "dynamics",
+    "articulation",
+    "tempoChange",
+    "character",
+    "period",
+    "texture",
+    "tonality",
+    "structure",
+]
+PAIR_PIECES = 12
 
 # Excerpts answering at least RICH_FEATURES features surely, for the Grade 8
 # test that asks the candidate to describe a piece's features.
@@ -426,5 +437,185 @@ RICH = 48
 RICH_FEATURES = 4
 
 PER_PIECE = 2
-SONGS_PER_COMPOSER = 3
-QUARTETS_PER_COMPOSER = 2
+
+
+# --- Key from the notes ------------------------------------------------------------
+
+MAJOR_STEPS = (0, 2, 4, 5, 7, 9, 11)
+MINOR_STEPS = (0, 2, 3, 5, 7, 8, 9, 10, 11)  # natural, harmonic and melodic
+TONICISING = {"major": {6, 8}, "minor": {6}}
+# Keys round the circle of fifths: a signature of n sharps (negative for
+# flats) names major key n + 7 and minor key n + 10.
+FIFTHS = [
+    "Cb",
+    "Gb",
+    "Db",
+    "Ab",
+    "Eb",
+    "Bb",
+    "F",
+    "C",
+    "G",
+    "D",
+    "A",
+    "E",
+    "B",
+    "F#",
+    "C#",
+    "G#",
+    "D#",
+    "A#",
+]
+
+
+def key_named(sharps, mode):
+    return FIFTHS[sharps + (7 if mode == "major" else 10)]
+
+
+def pc_of(name):
+    return pitch.Pitch(name.replace("b", "-")).pitchClass
+
+
+def _sounding(cut, start, end):
+    return [n for n in cut if n[0] < end and n[0] + n[1] > start]
+
+
+def chord_fit(cut, start, end, pcs):
+    """The share of the sounding time from start to end spent on `pcs`."""
+    inside = _sounding(cut, start, end)
+    overlap = lambda n: min(n[0] + n[1], end) - max(n[0], start)
+    total = sum(overlap(n) for n in inside)
+    return sum(overlap(n) for n in inside if n[2] % 12 in pcs) / total if total else 0
+
+
+def _lowest(cut, at):
+    sounding = _sounding(cut, at, at + 1)
+    return min(sounding, key=lambda n: n[2]) if sounding else None
+
+
+def key_fact(cut, bar, beat, sharps):
+    """The excerpt's key, when its notes close with a perfect cadence in the
+    key its signature names: the final bar opens on a root-position tonic
+    triad with its mode's third and not the other one, the bass before it is
+    the dominant under a dominant chord with its leading note, the music
+    starts on the tonic or dominant chord, and nearly every note is in the
+    key's scale. No note may point to a neighbouring key (TONICISING): a
+    passage heading for the dominant or, in major, cadencing in a minor
+    key's relative major sounds the key's raised 4th or raised 5th. `cut` is
+    [onset, length, midi, voice] in ticks."""
+    if sharps is None or not -7 <= sharps <= 7:
+        return None
+    end = max(n[0] + n[1] for n in cut)
+    arrival = (end - 1) // bar * bar
+    low = _lowest(cut, arrival)
+    if not low or low[0] != arrival:
+        return None
+    tonic = low[2] % 12
+    heard = {n[2] % 12 for n in _sounding(cut, arrival, min(arrival + beat, end))}
+    major, minor = (tonic + 4) % 12, (tonic + 3) % 12
+    if major in heard and minor not in heard:
+        mode, third = "major", major
+    elif minor in heard and major not in heard:
+        mode, third = "minor", minor
+    else:
+        return None
+    name = key_named(sharps, mode)
+    if pc_of(name) != tonic:
+        return None
+    dominant, leading = (tonic + 7) % 12, (tonic + 11) % 12
+    tonic_chord = {tonic, third, dominant}
+    dominant_chord = {dominant, leading, (tonic + 2) % 12, (tonic + 5) % 12}
+    final = (arrival, min(arrival + beat, end))
+    if chord_fit(cut, *final, tonic_chord) < 0.75:
+        return None
+    before = _lowest(cut, arrival - 1)
+    if not before or before[2] % 12 != dominant:
+        return None
+    approach = (max(before[0], arrival - bar), arrival)
+    if _lowest(cut, approach[0])[2] % 12 != dominant:
+        return None
+    if chord_fit(cut, *approach, dominant_chord) < 0.75 or leading not in {
+        n[2] % 12 for n in _sounding(cut, *approach)
+    }:
+        return None
+    scale = {
+        (tonic + s) % 12 for s in (MAJOR_STEPS if mode == "major" else MINOR_STEPS)
+    }
+    if chord_fit(cut, 0, end, scale) < 0.9:
+        return None
+    if any((n[2] - tonic) % 12 in TONICISING[mode] for n in cut):
+        return None
+    if (
+        max(
+            chord_fit(cut, 0, beat, tonic_chord),
+            chord_fit(cut, 0, beat, dominant_chord),
+        )
+        < 0.75
+    ):
+        return None
+    span = lambda at, stop, pcs, bass: {
+        "at": at,
+        "length": stop - at,
+        "pcs": sorted(pcs),
+        "bass": bass,
+    }
+    return {
+        "key": name,
+        "mode": mode,
+        "chords": [
+            span(*approach, dominant_chord, dominant),
+            span(*final, tonic_chord, tonic),
+        ],
+    }
+
+
+# --- Structure -----------------------------------------------------------------------
+
+# The forms looked for, with each one's section length in bars: 16 bars at most.
+FORM_SECTIONS = [("AABA", 4), ("ABA", 4), ("AB", 4), ("AB", 8)]
+SAME = 0.75  # share of the melody's notes two statements of A share
+DIFFERENT = 0.3  # most a B may share with A at any transposition
+MAX_STRUCTURE_SECONDS = 50
+
+
+def melody_line(cut, start, end):
+    """The melody's (onset from start, midi) pairs between start and end,
+    the highest note at each onset."""
+    top = {}
+    for at, _, midi, voice in cut:
+        if voice == 0 and start <= at < end and midi > top.get(at, -1):
+            top[at] = midi
+    return {(at - start, midi) for at, midi in top.items()}
+
+
+def likeness(a, b, shift=0):
+    if not a or not b:
+        return 0
+    return len(a & {(at, midi + shift) for at, midi in b}) / max(len(a), len(b))
+
+
+def unlike(a, b):
+    return max(likeness(a, b, s) for s in range(-12, 13)) <= DIFFERENT
+
+
+def form_holds(lines, bar, section_bars, form):
+    """Whether melody lines (melody_line), one per section of `section_bars`
+    bars, make `form`: every A the same tune, every B unlike every A at any
+    transposition, and a melody sounding through each section."""
+    for line in lines:
+        bars_sung = {at // bar for at, _ in line}
+        if len(bars_sung) < section_bars - 1 or len(line) < 2 * section_bars:
+            return False
+    a = [line for line, s in zip(lines, form) if s == "A"]
+    b = [line for line, s in zip(lines, form) if s == "B"]
+    return all(likeness(a[0], x) >= SAME for x in a[1:]) and all(
+        unlike(x, y) for x in b for y in a
+    )
+
+
+def form_of(cut, bar, section_bars, form):
+    """Whether the cut, sections of `section_bars` bars laid end to end, has
+    `form` (form_holds)."""
+    length = section_bars * bar
+    lines = [melody_line(cut, i * length, (i + 1) * length) for i in range(len(form))]
+    return form_holds(lines, bar, section_bars, form)

@@ -88,3 +88,40 @@ describe("sudden and gradual changes of loudness", () => {
     expect(answers.Gradual).toBeGreaterThan(5);
   });
 });
+
+describe("structure from real music", () => {
+  it("names the form a real passage has, at Grades 6 and 7", () => {
+    for (const grade of [6, 7]) {
+      const answers = new Set();
+      for (const q of realDraws(features.structureQuestion(grade), `structure-${grade}`, 300)) {
+        const ex = excerpts.matching("structure").find((e) => e.id === q.meta.stimulus.excerptId);
+        expect(q.answer.startsWith(ex.facts.structure.form + " "), ex.id).toBe(true);
+        answers.add(q.answer);
+      }
+      expect(answers.size, `Grade ${grade}`).toBeGreaterThanOrEqual(2);
+    }
+  });
+});
+
+describe("pairs of features from one real piece", () => {
+  // Each pair a grade's features test asks, which real music should be able to carry.
+  const PAIRS = [
+    [3, ["tempo", "tonality"]], [3, ["articulation", "tonality"]], [3, ["dynamics", "tonality"]],
+    [4, ["tonality", "character"]], [6, ["structure", "dynamics"]], [6, ["structure", "texture"]],
+    [6, ["structure", "tonality"]], [7, ["character", "structure"]], [7, ["style", "structure"]],
+  ];
+  it.each(PAIRS)("Grade %i: %j", (grade, pair) => {
+    const r = rng.create(`pair-${grade}-${pair.join("-")}`);
+    let real = 0;
+    for (let i = 0; i < 200; i++) {
+      const p = features.piece(r, grade, pair, ["2/4", "3/4", "4/4"]);
+      if (!p || p.stim.source.kind !== "excerpt") continue;
+      real += 1;
+      for (const f of pair) {
+        const q = features.ask(r, p, f);
+        expect(q.choices).toContain(q.answer);
+      }
+    }
+    expect(real).toBeGreaterThan(30);
+  });
+});

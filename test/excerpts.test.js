@@ -116,22 +116,26 @@ describe("excerpt data", () => {
   });
 
   it("keeps facts from the analyses out of the CC0 file", () => {
-    for (const ex of PLAIN) for (const use of ["cadence", "modulation", "tonality"]) expect(ex.facts[use], ex.id).toBeUndefined();
+    for (const ex of PLAIN) for (const use of ["cadence", "modulation"]) expect(ex.facts[use], ex.id).toBeUndefined();
+    for (const ex of withFact("tonality")) expect(ex.facts.key, ex.id).toBeTruthy();
   });
 
-  // Raw size bounds parse time and memory on a tablet; gzipped size bounds the download.
+  // The files load in the background once the app is up and the service
+  // worker keeps them offline, so neither delays the first page. Raw size
+  // bounds parse time and memory on a tablet (a few tens of milliseconds at
+  // this size); gzipped size bounds the one-off download.
   it("stays within its size budget", () => {
     const files = ["excerpts-data.js", "excerpts-analysed.js"].map((f) => fs.readFileSync(path.join(root, "src/content/aural", f)));
     const raw = files.reduce((s, b) => s + b.length, 0);
     const gz = files.reduce((s, b) => s + zlib.gzipSync(b).length, 0);
-    expect(raw).toBeLessThan(1024 * 1024);
-    expect(gz).toBeLessThan(200 * 1024);
+    expect(raw).toBeLessThan(2 * 1024 * 1024);
+    expect(gz).toBeLessThan(320 * 1024);
   });
 
   it("offers enough excerpts for each use to avoid quick repeats", () => {
     const MINIMUM = {
       metre: 40, dynamics: 20, articulation: 15, tempoChange: 8, character: 15, texture: 20, clap: 20, period: 30,
-      cadence: 30, tonality: 15, modulation: 8,
+      cadence: 30, tonality: 60, modulation: 8, structure: 30,
     };
     for (const [use, min] of Object.entries(MINIMUM)) expect(withFact(use).length, use).toBeGreaterThanOrEqual(min);
   });
@@ -197,14 +201,68 @@ describe("excerpt facts match the notes", () => {
 
   it("tonality: the final tonic chord has the third of the named mode", () => {
     for (const ex of withFact("tonality")) {
-      const c = ex.facts.cadence;
-      expect(c.type, ex.id).toBe("perfect");
+      const c = ex.facts.key;
       expect(ex.facts.tonality).toBe(c.mode);
       const third = (pcOf(c.key) + (c.mode === "major" ? 4 : 3)) % 12;
       const wrong = (pcOf(c.key) + (c.mode === "major" ? 3 : 4)) % 12;
       const ns = sounding(notes(ex), c.chords[1].at, c.chords[1].at + c.chords[1].length).map((n) => n.midi % 12);
       expect(ns, ex.id).toContain(third);
       expect(ns, ex.id).not.toContain(wrong);
+    }
+  });
+
+  it("tonality from the notes: they close on a perfect cadence in the key and keep to its scale", () => {
+    for (const ex of PLAIN.filter((e) => e.facts.key)) {
+      const { key, mode, chords } = ex.facts.key;
+      const tonic = pcOf(key);
+      const ns = notes(ex);
+      const [v, i] = chords;
+      expect(v.bass, ex.id).toBe((tonic + 7) % 12);
+      expect(v.pcs, `${ex.id} V has a leading note`).toContain((tonic + 11) % 12);
+      expect(i.bass, ex.id).toBe(tonic);
+      expect([...i.pcs].sort(), ex.id).toEqual([...tonicTriad(key, mode)].sort());
+      expect(v.at + v.length, ex.id).toBe(i.at);
+      expect(i.at % barTicks(ex), `${ex.id} the tonic arrives on a downbeat`).toBe(0);
+      for (const span of chords) {
+        const { fit, lowest } = chordFit(ns, span);
+        expect(fit, `${ex.id} ${span.pcs}`).toBeGreaterThanOrEqual(0.75);
+        expect(lowest % 12, `${ex.id} bass`).toBe(span.bass);
+      }
+      const end = Math.max(...ns.map((n) => n.at + n.length));
+      const inKey = new Set([...scale(key, mode), ...(mode === "minor" ? [(tonic + 9) % 12, (tonic + 10) % 12] : [])]);
+      const { fit } = chordFit(ns, { at: 0, length: end, pcs: [...inKey] });
+      expect(fit, `${ex.id} keeps to ${key} ${mode}`).toBeGreaterThanOrEqual(0.9);
+      const tonicising = mode === "major" ? [6, 8] : [6];
+      expect(ns.filter((n) => tonicising.includes((n.midi - tonic + 120) % 12)), `${ex.id} points to no other key`).toEqual([]);
+    }
+  });
+
+  it("structure: each A states the same tune, and each B is unlike every A at any transposition", () => {
+    const line = (ns, from, to) => {
+      const top = new Map();
+      for (const n of ns) if (n.voice === 0 && n.at >= from && n.at < to && n.midi > (top.get(n.at) ?? -1)) top.set(n.at, n.midi);
+      return [...top].map(([at, midi]) => [at - from, midi]);
+    };
+    const likeness = (a, b, shift) => {
+      const keys = new Set(a.map(([at, m]) => `${at}:${m}`));
+      return b.filter(([at, m]) => keys.has(`${at}:${m + shift}`)).length / Math.max(a.length, b.length);
+    };
+    const FORMS = { AB: "AB", ABA: "ABA", AABA: "AABA" };
+    for (const ex of withFact("structure")) {
+      const { form, bars } = ex.facts.structure;
+      expect(FORMS[form], ex.id).toBe(form);
+      expect(excerpts.bars(ex), ex.id).toBe(bars * form.length);
+      const ns = notes(ex);
+      const length = bars * barTicks(ex);
+      const lines = [...form].map((_, k) => line(ns, k * length, (k + 1) * length));
+      const as = lines.filter((_, k) => form[k] === "A");
+      const bs = lines.filter((_, k) => form[k] === "B");
+      for (const a of as.slice(1)) expect(likeness(as[0], a, 0), `${ex.id} A returns`).toBeGreaterThanOrEqual(0.75);
+      for (const b of bs) for (const a of as) {
+        const most = Math.max(...Array.from({ length: 25 }, (_, k) => likeness(a, b, k - 12)));
+        expect(most, `${ex.id} B contrasts`).toBeLessThanOrEqual(0.3);
+      }
+      if (form === "AB") expect(ex.facts.key, `${ex.id} an AB closes with a perfect cadence`).toBeTruthy();
     }
   });
 
@@ -260,12 +318,20 @@ describe("excerpt facts match the notes", () => {
     }
   });
 
-  it("tempo change: a rit. or accel. is marked in the middle of the excerpt", () => {
+  it("tempo change: a rit. or accel. is marked in the middle of the excerpt, and nothing after it sets a tempo", () => {
     const WORD = { rit: /\b(rit|ritard|ritardando|riten|ritenuto|rall|rallentando|allarg|allargando)\b/i, accel: /\b(accel|accelerando|stringendo|string)\b/i };
+    const PLAYING = /^(?:(?:cresc|decresc|dim|arco|pizz|espr|dolce|marc(?!ia)|legato|stacc|ten|sord|div|unis)\w*|p+|f+|mf|mp|sfz?|fz|poco|molto|sempre|più|piu|un|ben|assai|subito|ma|a|e|ed|und|et|con|senza|sul|il)\.?$/i;
     for (const ex of withFact("tempoChange")) {
       const t = ex.facts.tempoChange;
-      expect(ex.marks.texts.some((m) => WORD[t.change].test(m[1])), ex.id).toBe(true);
+      const first = ex.marks.texts.find((m) => WORD[t.change].test(m[1]));
+      expect(first, ex.id).toBeTruthy();
+      expect(first[1], ex.id).toBe(t.marking);
       expect(t.from >= 0.25 && t.from <= 0.75, ex.id).toBe(true);
+      const other = t.change === "rit" ? "accel" : "rit";
+      for (const [at, text] of ex.marks.texts.filter((m) => m[0] >= first[0])) {
+        expect(WORD[other].test(text), `${ex.id} ${text}`).toBe(false);
+        if (!WORD[t.change].test(text)) expect(text.split(/[\s,;:()]+/).filter(Boolean).every((w) => PLAYING.test(w)), `${ex.id} ${at} ${text}`).toBe(true);
+      }
     }
   });
 

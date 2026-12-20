@@ -10,7 +10,7 @@ own notes by `test/excerpts.test.js`. The scripts only propose facts.
 | --- | --- |
 | `build.py` | Scans every source, cuts candidate excerpts with their facts, chooses a balanced set and writes both data files. |
 | `rules.py` | The rules that turn score markings into facts, the licence and period tables, and the quotas. |
-| `select_excerpts.py` | Chooses the excerpts: whole test pieces first, then rich excerpts, then each use's quota. |
+| `select_excerpts.py` | Chooses the excerpts: whole test pieces for each pair of features first, then rich excerpts, then each use's quota. |
 | `mutopia.py` | Finds the Mutopia Project's CC0 Baroque sources (`survey`), reads them through LilyPond (`dump`), and turns LilyPond's output into what `build.py` reads (`read`, `jobs`). |
 | `ly_events.ly` | A LilyPond engraver that logs every note, slur, articulation, dynamic, hairpin, text, tempo, bar line, key and movement heading, with its moment, to a `.events` file. |
 | `mutopia.json` | The Mutopia sources `survey` accepted. It is generated, but kept in the repo so changes to it show up in review. |
@@ -137,7 +137,7 @@ python scripts/excerpts/mutopia.py survey --src $MUTOPIA
 python scripts/excerpts/mutopia.py dump --src $MUTOPIA \
   --lilypond $LILYPOND/bin/lilypond --out $CORPORA/mutopia
 
-# 4. Scan everything and write the data files (about 6 minutes on 8 cores).
+# 4. Scan everything and write the data files (about 8 minutes on 8 cores).
 #    --candidates caches the scan, so the selection can be retuned without
 #    scanning again; delete the cache after changing what a scan finds.
 python scripts/excerpts/build.py --corpora $CORPORA --candidates candidates.json
@@ -164,6 +164,43 @@ start again.
 `build.load_analysis` drops a stray colon after a bar number (`m13: I`) and
 takes each chord's bar from the measure that holds it (see its comments).
 
+## Facts the notes decide
+
+Most facts come from the composer's marks. Three are read from the notes and
+are checked against them again by `test/excerpts.test.js`.
+
+- **Key (`rules.key_fact`).** An excerpt has a key, and with it a tonality
+  answer, only when its notes close with a perfect cadence in the key its
+  signature names. The final bar must open on a root-position tonic triad
+  with its mode's third and not the other one. The bass before it must be
+  the dominant, under a dominant chord with its leading note. The music must
+  start on the tonic or dominant chord, and at least 90% of the sounding time
+  must be in the key's scale. No note may be the raised 4th or, in major,
+  the raised 5th: those notes are what make a passage head for the dominant
+  or cadence in a minor key's relative major. Checked against When in
+  Rome's analyses of the same songs, the rule named the analyst's key in 59
+  of 61 windows. The two misses are four bars that cadence in a minor key's
+  relative major with nothing of the minor key in them, so they sound major.
+  Without the raised-4th and raised-5th check it missed 9 of 168. The
+  analysed excerpts take their key from the analysis instead.
+- **Structure (`rules.form_of`).** A passage of two to four sections of 4
+  or 8 bars (16 bars at most, and under 50 seconds) is AB, ABA or AABA when
+  its melody says so. Each A must share at least 75% of its notes (onset and
+  pitch) with the first. Each B must share at most 30% with every A at any
+  transposition, so a sequence or a transposed restatement doesn't count as
+  a contrast. Each section's melody must sound through it. An AB must also
+  close with a perfect cadence in its key, with no A just before or after
+  it, so no return of A is cut off. Of overlapping passages with one form,
+  only the first is kept. Passages under first- and second-time brackets
+  are left out, since the written order isn't the order they're played in.
+  For the same reason Mutopia sources give no structure: their dumps don't
+  record the brackets.
+- **Tempo change (`rules.tempo_change_fact`).** A rit. or accel. must come a
+  quarter to three quarters of the way in. A repeat of the same mark (on
+  another staff, say) is fine. Any other text from there on must be a
+  playing direction (dynamics, arco, pizz., espress. and so on), so nothing
+  returns to tempo or sets a new one.
+
 ## Known gaps
 
 Issue #219 tracks sources that could fill these.
@@ -181,3 +218,9 @@ Issue #219 tracks sources that could fill these.
   stay scarce: no other licence-clear analysis aligns with a CC0 score.
   The modulation rule (a related key confirmed by a perfect cadence within
   five bars) rarely fires.
+- **Structure with a tempo change.** Only one passage in the corpora has a
+  form and a rit. or accel. in its middle, so that pair of features is
+  asked only of composed music.
+- **Lieder articulation.** A song's melody is its voice, which carries a
+  syllable on most notes rather than slurs, so few songs give an
+  articulation fact.

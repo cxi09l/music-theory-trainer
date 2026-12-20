@@ -154,8 +154,8 @@ describe("aural test blueprint", () => {
   });
 
   // Each grade's features test needs real pieces that answer several features
-  // at once (scripts/excerpts: TEST_PIECES from Grade 4, which also need a
-  // clap-back extract from the same score, and RICH for Grade 8).
+  // at once (scripts/excerpts: PAIR_PIECES, each with a clap-back extract
+  // from the same score, and RICH for Grade 8).
   it.each([[4, 12, 2], [5, 25, 3], [8, 30, 2]])("Grade %i's describing parts play at least %i different real pieces, from %i periods",
     (grade, minPieces, minPeriods) => {
       const files = new Set();

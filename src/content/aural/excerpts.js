@@ -24,7 +24,10 @@
  *               TPQ ticks to the quarter note
  *   marks:      dynamics, hairpins and texts with tick positions
  *   facts:      what questions may ask about it, each checked against the
- *               notes by test/excerpts.test.js
+ *               notes by test/excerpts.test.js; a tonality comes with its
+ *               key, { key, mode, chords }, the chords being the perfect
+ *               cadence that confirms it (read from the notes, or named by
+ *               a harmonic analysis)
  *   provenance: source corpus, file, licence and public-domain reason
  *
  * Default export: the module's API object.
