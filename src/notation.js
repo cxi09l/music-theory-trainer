@@ -497,11 +497,6 @@ function buildNote(VF, col, clef, accidentals, stem) {
     if (acc) note.addModifier(new VF.Accidental(acc), i);
   });
   if (head.ornament) note.addModifier(new VF.Ornament(ORNAMENT[head.ornament].code), 0);
-  if (head.articulation) {
-    const art = ARTICULATION[head.articulation];
-    const below = !art.above && note.getStemDirection() === 1;
-    note.addModifier(new VF.Articulation(art.code).setPosition(below ? VF.Modifier.Position.BELOW : VF.Modifier.Position.ABOVE), 0);
-  }
   if (head.arpeggio) note.addStroke(0, new VF.Stroke(VF.Stroke.Type.ARPEGGIO_DIRECTIONLESS));
   if (head.text) {
     note.addModifier(new VF.Annotation(head.text).setFont("Academico", 14, "normal", "italic")
@@ -519,6 +514,13 @@ function buildNote(VF, col, clef, accidentals, stem) {
   return withDots(VF, note, head);
 }
 
+// Goes on after any beam has settled the stem: a mark sits on the notehead side.
+function addArticulation(VF, note, head) {
+  const art = ARTICULATION[head.articulation];
+  const below = !art.above && note.getStemDirection() === 1;
+  note.addModifier(new VF.Articulation(art.code).setPosition(below ? VF.Modifier.Position.BELOW : VF.Modifier.Position.ABOVE), 0);
+}
+
 function timeSig(spec) {
   if (TIME_SIGN[spec.timeSignature]) return TIME_SIGN[spec.timeSignature].ts;
   const m = /^(\d+)\/(\d+)$/.exec(spec.timeSignature || "");
@@ -531,7 +533,8 @@ function buildStave(VF, spec) {
   const sig = spec.keySignature || null;
   const mode = spec.accidentals || "auto";
   const columns = voicesOf(spec);
-  const stemFor = (v) => (columns.length === 1 ? null : v === 0 ? 1 : -1);
+  const autoStem = columns.length === 1;
+  const stemFor = (v) => (autoStem ? null : v === 0 ? 1 : -1);
   const bars = new Set(spec.barlines || []);
   const notes = columns.map((cols, v) => {
     const accidentals = accidentalTracker(sig, mode);
@@ -546,7 +549,10 @@ function buildStave(VF, spec) {
   (spec.tuplets || []).forEach(([a, b, occupied]) => {
     extras.push(new VF.Tuplet(notes[0].slice(a, b + 1), occupied ? { notesOccupied: occupied } : undefined));
   });
-  (spec.beams || []).forEach(([a, b]) => extras.push(new VF.Beam(notes[0].slice(a, b + 1))));
+  (spec.beams || []).forEach(([a, b]) => extras.push(new VF.Beam(notes[0].slice(a, b + 1), autoStem)));
+  columns.forEach((cols, v) => cols.forEach((col, c) => {
+    if (col[0].articulation && !col[0].rest && !col[0].gap) addArticulation(VF, notes[v][c], col[0]);
+  }));
   columns.forEach((cols, v) => cols.forEach((col, c) => {
     if (!col[0].tieToNext || !notes[v][c + 1]) return;
     const count = Math.min(col.length, columns[v][c + 1].length);
