@@ -19,6 +19,14 @@
  * the engine fits its tune to it, and for piano its accompaniment becomes the
  * left hand. It prints as two systems of four bars.
  *
+ * Some melody and piano sets print real music instead (REAL_SHARE of them,
+ * when the grade has an excerpt that fits): eight bars of the real-music
+ * corpus from content/generators/extract-real.js. Its credit goes in each
+ * part's explanation, never the prompt, since a work's title can name its key.
+ * Its markings are the composer's, kept where the grade knows them; the
+ * phrase, period and cadence facts, which read the engine's plan, are not
+ * asked of it.
+ *
  * The extract is a score: the melody's events with its bars, slurs, hairpins
  * and tuplets and the signs written on its notes, an optional left hand
  * (`lh`, whose events may be chords: `notes`, lowest first) for piano, the
@@ -46,6 +54,8 @@ import signsData from "../data/signs.js";
 import ornamentsData from "../data/ornaments.js";
 import instrumentsData from "../data/instruments.js";
 import phraseEngine from "../aural/phrase-engine.js";
+import excerpts from "../aural/excerpts.js";
+import real from "./extract-real.js";
 
 const { pick, tieredChoices, staffBlock, keyName, cap, aOrAn, keyPitches } = helpers;
 const { pickScopeKey, gradeKeys, keyLabel } = buildTasks;
@@ -95,6 +105,7 @@ const HALF = BARS / 2;
 const ORDINAL_POSITION = ["first", "second", "third"];
 const NUMBER_WORD = { 2: "two", 3: "three", 4: "four", 5: "five", 6: "six", 7: "seven", 9: "nine", 12: "twelve" };
 const MAX_ATTEMPTS = 40;
+const REAL_SHARE = 0.3;
 // The most a part asks the candidate to count.
 const MAX_COUNT = 9;
 const MOST_PER_BAR = 9;
@@ -407,28 +418,62 @@ function buildExtract(rng, grade, kind) {
   let clef = piano ? "treble" : pick(rng, scope.clefs);
   if (player) clef = player.clef;
   const timeSignature = pick(rng, scope.timeSignatures);
-  const { noun, line = noun } = EXTRACT_KINDS[kind];
-  const ext = {
-    grade, kind, noun, line, key, mode, label: label || keyLabel({ key, mode }), clef, timeSignature, player,
-    sig: M.keySignature(key, mode),
-    pitches: keyPitches(key, mode),
-    centre: N.middleLine(clef),
-    barCount: BARS,
+  const ext = Object.assign(extractBase(grade, kind, { key, mode, label, clef, timeSignature }), {
+    player,
+    reach: REACH,
     cadence: piano && scope.cadences.includes("plagal") ? pick(rng, ["perfect", "plagal"]) : "perfect",
     accompaniment: piano ? accompanimentFor(rng, timeSignature) : "none",
     slurs: [],
     hairpins: [],
     lh: null,
-  };
+  });
   const tune = composeTune(rng, ext, composeRhythm(rng, ext));
   if (!tune) return null;
   Object.assign(ext, tune);
   if (piano) ext.lh = composeLeftHand(ext);
-  const lines = [ext].concat(ext.lh ? [ext.lh] : []);
-  const strays = (line) => line.events.some((e) => headsOf(e).some((n) => Math.abs(M.diatonic(n) - N.middleLine(line.clef)) > REACH));
-  const crowded = (line) => [1, HALF + 1].some((from) => sliceBars(line, from, from + HALF - 1).events.length > MOST_PER_SYSTEM);
-  if (lines.some(strays) || lines.some(crowded)) return null;
+  if (!printable(ext)) return null;
   [addCurve, addArticulation, addHairpin, addOrnament, addOpening].forEach((add) => add(rng, ext));
+  ext.features = readFeatures(ext);
+  return ext;
+}
+
+// What every extract has, whoever wrote its music: its grade and kind, how
+// the set names it, and its key, clef and metre.
+function extractBase(grade, kind, /** @type {{ key: string, mode: string, label?: string, clef: string, timeSignature: string }} */ { key, mode, label = null, clef, timeSignature }) {
+  const { noun, line = noun } = EXTRACT_KINDS[kind];
+  return {
+    grade, kind, noun, line, key, mode, label: label || keyLabel({ key, mode }), clef, timeSignature,
+    sig: M.keySignature(key, mode),
+    pitches: keyPitches(key, mode),
+    centre: N.middleLine(clef),
+    barCount: BARS,
+    credit: "",
+  };
+}
+
+// Whether every line keeps its notes within `ext.reach` steps of its middle
+// line, and each system is legible across a page.
+function printable(ext) {
+  const lines = [ext].concat(ext.lh ? [ext.lh] : []);
+  const strays = (line) => line.events.some((e) => headsOf(e).some((n) => Math.abs(M.diatonic(n) - N.middleLine(line.clef)) > ext.reach));
+  const crowded = (line) => [1, HALF + 1].some((from) => sliceBars(line, from, from + HALF - 1).events.length > MOST_PER_SYSTEM);
+  return !lines.some(strays) && !lines.some(crowded);
+}
+
+// An extract of real music, marked as its composer marked it.
+function realExtract(rng, grade, kind) {
+  const r = real.build(rng, grade, kind);
+  if (!r) return null;
+  const lineOf = (flat, clef) => Object.assign(withBars(flat), { clef, slurs: [], hairpins: flat.hairpins || [], tuplets: [] });
+  const ext = Object.assign(lineOf(r.melody, r.clef), extractBase(grade, kind, r), {
+    player: null,
+    reach: real.reach(grade),
+    lh: r.lh && lineOf(r.lh, "bass"),
+    excerpt: r.excerpt,
+  });
+  if (!printable(ext)) return null;
+  const what = ext.lh ? "The melody and bass, arranged for piano" : "The melody line";
+  ext.credit = excerpts.credit(r.excerpt, `${what}${r.transposed ? `, transposed to ${ext.label}` : ""}.`);
   ext.features = readFeatures(ext);
   return ext;
 }
@@ -1044,8 +1089,11 @@ const rangeOf = (name) => SOUNDING_RANGES[name].map(([n, octave]) => M.parseSpel
 function suitabilityFact(rng, ext) {
   if (!ext.lh) return null;
   const part = partOf(rng, ext);
-  const from = rng.int(1, ext.barCount - 1);
-  const notes = soundingIn(part).filter((i) => part.barOf[i] === from || part.barOf[i] === from + 1).flatMap((i) => headsOf(part.events[i]));
+  const inPair = (i, b) => part.barOf[i] === b || part.barOf[i] === b + 1;
+  const pairs = range(1, ext.barCount - 1).filter((b) => soundingIn(part).some((i) => inPair(i, b)));
+  if (!pairs.length) return null;
+  const from = pick(rng, pairs);
+  const notes = soundingIn(part).filter((i) => inPair(i, from)).flatMap((i) => headsOf(part.events[i]));
   const sorted = M.byPitch(notes);
   const [low, high] = [sorted[0], sorted[sorted.length - 1]];
   const [bottom, top] = [low, high].map(M.spelledToMidi);
@@ -1375,6 +1423,10 @@ function scaledRhythmFact(rng, ext) {
   });
 }
 
+// The phrase, cadence and halves facts read the phrase engine's plan, which
+// only a composed extract has.
+const planned = (build) => (rng, ext) => (ext.harmony ? build(rng, ext) : null);
+
 const BUILDERS = [
   keyFact, scaleFact, timeFact,
   (rng, ext) => termFact(rng, ext, "tempo"),
@@ -1387,7 +1439,7 @@ const BUILDERS = [
   (rng, ext) => extremeFacts(rng, ext, "lowest"),
   sameRhythmFact, countPitchFact, valuesFact, intervalCountFact,
   instrumentFact, handFact, suitabilityFact,
-  phraseFact, cadenceFact, repeatFact, halvesFact,
+  planned(phraseFact), planned(cadenceFact), repeatFact, planned(halvesFact),
   sameSoundFact, octaveFact, scaledRhythmFact,
 ];
 
@@ -1412,8 +1464,8 @@ function fill(sentence, value) {
   return value === BLANK ? out.replace(`${BLANK}.`, BLANK) : out;
 }
 
-function asPart(rng, fact, format) {
-  const base = { kind: fact.topic, format, explanation: fact.why };
+function asPart(rng, fact, format, credit) {
+  const base = { kind: fact.topic, format, explanation: fact.why + credit };
   if (format === "trueFalse") {
     const truth = rng.bool();
     const claim = fill(fact.sentence, truth ? fact.answer : pick(rng, untrue(fact)));
@@ -1457,19 +1509,20 @@ function chooseParts(rng, ext) {
 function extractQuestion(rng, grade) {
   const section = SECTION[grade];
   for (let attempt = 0; attempt < MAX_ATTEMPTS; attempt++) {
-    const ext = buildExtract(rng, grade, pick(rng, section.kinds));
+    const kind = pick(rng, section.kinds);
+    const ext = (kind !== "passage" && rng.bool(REAL_SHARE) && realExtract(rng, grade, kind)) || buildExtract(rng, grade, kind);
     const chosen = ext && chooseParts(rng, ext);
     if (!chosen) continue;
     const withMarks = chosen.find((c) => c.fact.marked);
     const specs = systems(ext, withMarks ? withMarks.fact.marked : []);
-    const parts = chosen.map((c) => asPart(rng, c.fact, c.format));
+    const parts = chosen.map((c) => asPart(rng, c.fact, c.format, ext.credit));
     const text = `${EXTRACT_KINDS[ext.kind].intro(ext)} then answer the questions about it.`;
     const described = specs.map((spec, k) => `Bars ${k * HALF + 1} to ${(k + 1) * HALF}: ${N.describe(spec)}`);
     return {
       prompt: text + specs.map(staffBlock).join(""),
       a11yText: [text.replace(/<[^>]+>/g, "")].concat(described).join(" "),
       extract: { parts },
-      meta: { type: "extract", key: ext.key, mode: ext.mode, kind: ext.kind },
+      meta: { type: "extract", key: ext.key, mode: ext.mode, kind: ext.kind, ...(ext.excerpt ? { excerpt: ext.excerpt.id } : {}) },
     };
   }
   throw new Error(`No Grade ${grade} extract set in ${MAX_ATTEMPTS} tries`);

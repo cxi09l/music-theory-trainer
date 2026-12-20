@@ -143,22 +143,11 @@ function playableSequence(parts, gapSec) {
   return function () { audio().events(all, 1); };
 }
 
-// Learner-facing credit for an excerpt: composer, dates and work, and the
-// edition and analysis it was taken from. Shown in explanations only, never
-// a prompt, where a composer's name could give away a style or period answer.
+// The excerpt's credit, in explanations only, never a prompt, where a
+// composer's name could give away a style or period answer.
 function credit(stimulus) {
   if (!stimulus || stimulus.source.kind !== "excerpt") return "";
-  const ex = stimulus.source.excerpt;
-  const p = ex.provenance;
-  const source = excerpts.SOURCES.find((s) => s.name === p.corpus);
-  const edition = source ? `${excerpts.link(p.url || source.url, source.name)} edition, ${source.licence}` : p.corpus;
-  const analysis = p.analysis ? excerpts.SOURCES.find((s) => p.analysis.startsWith(s.name)) : null;
-  return `<p class="muted excerpt-credit">${ex.composer} (${ex.lifespan}): ${ex.work}. `
-    + `<span class="excerpt-source">From the ${edition}`
-    + (analysis
-      ? `; harmonic analysis ${p.analyst ? `by ${p.analyst}, ` : ""}from ${excerpts.link(analysis.url, analysis.name)} (${analysis.by}), ${analysis.licence}`
-      : "")
-    + `.</span></p>`;
+  return excerpts.credit(stimulus.source.excerpt);
 }
 
 const api = { PARALLEL_TONICS, MAJOR_KEYS, MINOR_KEYS, chooseStage, phrase, generated, joinScores, meta, excerptTempo, twins,

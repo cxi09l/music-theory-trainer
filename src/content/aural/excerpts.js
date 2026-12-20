@@ -98,6 +98,22 @@ function score(ex) {
 
 const bars = (ex) => ex.last - ex.first + 1;
 
-const api = { TPQ, SOURCES, link, load, settled, version, matching, events, score, bars };
+// Learner-facing credit for an excerpt: composer, dates and work, `note`
+// (what was changed for printing, if anything), and the edition and analysis
+// it was taken from.
+function credit(ex, note) {
+  const p = ex.provenance;
+  const source = SOURCES.find((s) => s.name === p.corpus);
+  const edition = source ? `${link(p.url || source.url, source.name)} edition, ${source.licence}` : p.corpus;
+  const analysis = p.analysis ? SOURCES.find((s) => p.analysis.startsWith(s.name)) : null;
+  return `<p class="muted excerpt-credit">${ex.composer} (${ex.lifespan}): ${ex.work}. ${note ? `${note} ` : ""}`
+    + `<span class="excerpt-source">From the ${edition}`
+    + (analysis
+      ? `; harmonic analysis ${p.analyst ? `by ${p.analyst}, ` : ""}from ${link(analysis.url, analysis.name)} (${analysis.by}), ${analysis.licence}`
+      : "")
+    + `.</span></p>`;
+}
+
+const api = { TPQ, SOURCES, link, load, settled, version, matching, events, score, bars, credit };
 
 export default api;
