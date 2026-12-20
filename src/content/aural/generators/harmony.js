@@ -210,19 +210,35 @@ function chordsAfterKeyChord(tonicChord, chords, singly) {
   return function () { audio().events(list, 1); };
 }
 
+// From the transfer stage the phrase is a real excerpt whose cadence is
+// one of the Grade 7 pairs, in a major or minor key.
 function g7ChordCadenceQuestion(rng) {
-  const key = pick(rng, MAJOR_KEYS);
-  const chosen = pick(rng, G7_CADENCE_PAIRS);
-  const distractors = G7_CADENCE_PAIRS.filter((p) => p !== chosen).map((p) => pairLabel(p.pair));
-  const ans = pairLabel(chosen.pair);
-  const stim = S.phrase(rng, { key, mode: "major", plan: planEnding(rng, chosen.pair), cadence: cadenceOf(chosen.pair), metre: pick(rng, ["3/4", "4/4"]), accompaniment: "block" });
+  const real = S.excerpts.matching("cadence", (ex) => cadenceInSyllabus(ex.facts.cadence, 7) && g7PairOf(ex.facts.cadence));
+  const stage = S.chooseStage(rng, 7, S.withTransfer(["generalise"], real));
+  let key, mode, chosen, stim, perf;
+  if (stage === "transfer") {
+    let cadence;
+    ({ stim, cadence } = realCadence(rng, real));
+    ({ key, mode } = cadence);
+    chosen = g7PairOf(cadence);
+    perf = { tempo: S.excerptTempo(stim.score) };
+  } else {
+    key = pick(rng, MAJOR_KEYS);
+    mode = "major";
+    chosen = pick(rng, G7_CADENCE_PAIRS);
+    stim = S.phrase(rng, { key, mode, plan: planEnding(rng, chosen.pair), cadence: cadenceOf(chosen.pair), metre: pick(rng, ["3/4", "4/4"]), accompaniment: "block" });
+    perf = PHRASE_PERF;
+  }
+  const romans = romansIn(key, mode, chosen.pair);
+  const ans = pairLabel(romans);
+  const distractors = G7_CADENCE_PAIRS.filter((p) => p !== chosen).map((p) => pairLabel(romansIn(key, mode, p.pair)));
   return {
-    prompt: `Listen: the key chord of <b>${key} major</b> sounds first, then a phrase. Which two chords form the cadence at its end, in order?`,
-    audio: withKeyChord(keyChord(key, "major", "I"), stim, PHRASE_PERF),
-    meta: meta("generalise", stim),
+    prompt: `Listen: the key chord of <b>${key} ${mode}</b> sounds first, then a phrase. Which two chords form the cadence at its end, in order?`,
+    audio: withKeyChord(tonicOf(key, mode), stim, perf),
+    meta: meta(stage, stim),
     choices: choices(rng, ans, distractors, 4),
     answer: ans,
-    explanation: `That was <b>${ans}</b> - ${chosen.gloss}. In the exam you may answer with the Roman numerals (${chosen.pair[0]}-${chosen.pair[1]}), the technical names (${technicalName(chosen.pair[0])}, ${technicalName(chosen.pair[1])}), or the letter-name chords - all three are accepted.`,
+    explanation: `That was <b>${ans}</b> - ${chosen.gloss}. In the exam you may answer with the Roman numerals (${romans[0]}-${romans[1]}), the technical names (${technicalName(romans[0])}, ${technicalName(romans[1])}), or the letter-name chords - all three are accepted.${S.credit(stim)}`,
   };
 }
 

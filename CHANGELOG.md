@@ -2,6 +2,21 @@
 
 ## Unreleased
 
+- More aural questions play real music (#236). Structure questions (Grades
+  6-7) can play a real passage whose melody makes an AB, ABA or AABA form.
+  Tonality questions, and every feature pair the exam tests ask about one
+  piece (tempo or articulation with tonality at Grade 3, character with
+  tonality at Grade 4, structure with any other feature from Grade 6), can
+  now use real music too, as can the Grade 7 practice question on naming the
+  two cadence chords. The key of a real passage is now read from its notes:
+  a perfect cadence in the key its signature names, with nothing that points
+  to a neighbouring key. A tempo-change excerpt is no longer labelled
+  getting slower or faster when the score returns to tempo or sets a new
+  tempo after the rit. or accel. Its explanation names the composer's
+  marking. Every public-domain song and quartet in the corpora is scanned,
+  and the excerpt data grows to about 1.4 MB (225 KB compressed). It loads
+  in the background and is kept for offline use.
+
 - The aural test simulation is clearer about listening and fairer in its
   marking. Each test says how many times its music is played in the same
   words on the start page and in the test, following the exam's rules (the

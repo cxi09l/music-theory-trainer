@@ -1,6 +1,7 @@
 """Choose a varied set of excerpts from the candidates the builder offers."""
 
 from collections import Counter, defaultdict
+from itertools import combinations
 
 import rules
 
@@ -17,6 +18,7 @@ def fact_key(ex, use):
             or v.get("word")
             or v.get("name")
             or v.get("relation")
+            or v.get("form")
             or v.get("change")
             or v.get("level")
             or v.get("metre")
@@ -48,9 +50,9 @@ def round_robin(groups, quota, take, key):
 
 
 class Selector:
-    def __init__(self, quotas, test_pieces=None, rich=0):
+    def __init__(self, quotas, pair_pieces=0, rich=0):
         self.quotas = quotas
-        self.test_pieces = test_pieces or {}
+        self.pair_pieces = pair_pieces
         self.rich = rich
         self.candidates = []
 
@@ -59,10 +61,10 @@ class Selector:
         return self.chosen()
 
     def whole_pieces(self, picked):
-        """For each use in test_pieces, up to `quota` scores, each giving an
-        excerpt that answers the use and one of its partners, plus a
-        clap-back extract. Balanced across the use's answers and then across
-        composers; a score serves one use only."""
+        """For each pair of rules.PAIR_FEATURES, up to `pair_pieces` scores,
+        each giving an excerpt that answers both features and a clap-back
+        extract. Balanced across the pair's answers and then across
+        composers; a score serves a pair once."""
         by_file = defaultdict(list)
         for ex in self.candidates:
             by_file[file_of(ex)].append(ex)
@@ -76,8 +78,13 @@ class Selector:
             ]
             for f, items in by_file.items()
         }
-        used_files = set()
         per_composer = Counter()
+        for pair in combinations(rules.PAIR_FEATURES, 2):
+            self.pair_of(pair, by_file, claps, per_composer, picked)
+
+    def pair_of(self, pair, by_file, claps, per_composer, picked):
+        a, b = pair
+        used_files = set()
 
         def take(ex):
             f = file_of(ex)
@@ -90,25 +97,24 @@ class Selector:
             picked[clap["id"]] = clap
             return True
 
-        for use, (quota, partners) in self.test_pieces.items():
-            groups = defaultdict(list)
-            for f, items in by_file.items():
-                if not claps[f]:
-                    continue
-                for ex in items:
-                    facts = ex["facts"]
-                    if (
-                        facts.get("metre") in rules.TEST_METRES
-                        and rules.SURE[use](facts)
-                        and any(rules.SURE[p](facts) for p in partners)
-                    ):
-                        groups[str(fact_key(ex, use))].append(ex)
-            round_robin(
-                groups,
-                quota,
-                take,
-                key=lambda ex: (per_composer[ex["composer"]], ex["id"]),
-            )
+        groups = defaultdict(list)
+        for f, items in by_file.items():
+            if not claps[f]:
+                continue
+            for ex in items:
+                facts = ex["facts"]
+                if (
+                    facts.get("metre") in rules.TEST_METRES
+                    and rules.SURE[a](facts)
+                    and rules.SURE[b](facts)
+                ):
+                    groups[f"{fact_key(ex, a)} {fact_key(ex, b)}"].append(ex)
+        round_robin(
+            groups,
+            self.pair_pieces,
+            take,
+            key=lambda ex: (per_composer[ex["composer"]], ex["id"]),
+        )
 
     def rich_excerpts(self, picked):
         """Up to `rich` excerpts answering at least rules.RICH_FEATURES
