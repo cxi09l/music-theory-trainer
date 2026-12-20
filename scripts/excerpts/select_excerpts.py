@@ -9,6 +9,8 @@ def fact_key(ex, use):
     """The answer an excerpt gives for a use, so the pool can be balanced
     across answers (as many 3/4 as 2/4 excerpts, and so on)."""
     v = ex["facts"][use]
+    if isinstance(v, dict) and v.get("change") == "sudden":
+        return "sudden " + v["to"]
     if isinstance(v, dict):
         return (
             v.get("type")
