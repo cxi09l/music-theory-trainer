@@ -104,16 +104,10 @@ describe("tap-the-pulse appears in Grade 1A", () => {
     .find((ag) => ag.grade === 1).topics.find((t) => t.id === "g1-aural-time");
 
   it("produces pulse-tap questions across a run of seeds", () => {
-    let sawPulse = false;
     const r = rng.create("g1-time-mix");
-    for (let i = 0; i < 60 && !sawPulse; i++) {
-      if (g1time.questions(r).micTask && g1time.questions(r).micTask.type === "pulse") sawPulse = true;
-    }
-    // Regenerate deterministically to assert at least one pulse task is reachable.
-    const r2 = rng.create("g1-time-mix-2");
     let pulses = 0;
     for (let i = 0; i < 200; i++) {
-      const q = g1time.questions(r2);
+      const q = g1time.questions(r);
       if (q.micTask && q.micTask.type === "pulse") pulses++;
     }
     expect(pulses).toBeGreaterThan(0);

@@ -211,7 +211,7 @@ describe("excerpt facts match the notes", () => {
   it("modulation: the keys relate as named, the music signals the new key, and it cadences there", () => {
     const RELATION = {
       "major>major:7": "dominant", "major>major:5": "subdominant", "major>minor:9": "relative minor",
-      "minor>major:3": "relative major", "minor>minor:7": "dominant", "minor>minor:5": "subdominant",
+      "minor>major:3": "relative major", "minor>major:7": "dominant", "minor>minor:7": "dominant", "minor>minor:5": "subdominant",
     };
     for (const ex of withFact("modulation")) {
       const m = ex.facts.modulation;

@@ -93,6 +93,8 @@ function score(ex) {
   return { beatsPerBar: ex.beatsPerBar, beatUnit: ex.beatUnit, tempo: ex.tempo, events: events(ex) };
 }
 
-const api = { TPQ, SOURCES, link, load, settled, version, matching, events, score };
+const bars = (ex) => ex.last - ex.first + 1;
+
+const api = { TPQ, SOURCES, link, load, settled, version, matching, events, score, bars };
 
 export default api;
