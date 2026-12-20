@@ -132,6 +132,21 @@ describe("staffEditor - interactive editing", () => {
     expect(fixed.getAttribute("tabindex")).toBe("-1");
   });
 
+  it("sets the editable note on a band and fades the fixed ones whole", () => {
+    mount({ columns: [[C4], [note("E", 0, 4)], [note("G", 0, 4)]], editableCols: [1] });
+    expect(ed.el.querySelectorAll(".edit-band").length).toBe(1);
+    const faded = [...ed.el.querySelectorAll(".fixed-note")];
+    expect(faded.length).toBe(2);
+    expect(faded.every((g) => g.querySelector('.note-slot[data-col="1"]') === null)).toBe(true);
+    ed.destroy();
+    expect(ed.el.querySelectorAll(".edit-band, .fixed-note").length).toBe(0);
+  });
+
+  it("draws no band when every note is editable", () => {
+    mount({ columns: [[C4], [note("E", 0, 4)]], editableCols: [0, 1] });
+    expect(ed.el.querySelectorAll(".edit-band, .fixed-note").length).toBe(0);
+  });
+
   it("applies validity classes and survives a re-render", () => {
     mount({ columns: [[C4], [note("E", 0, 4)]], editableCols: [0, 1] });
     ed.setValidity(["error", "ok"]);
