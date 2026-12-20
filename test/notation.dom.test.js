@@ -350,3 +350,36 @@ describe("notation - performance signs", () => {
     }
   });
 });
+
+describe("notation - wrapping onto systems", () => {
+  const crotchets = (count) => Array.from({ length: count }, () => timed("C", 0, 5, { duration: "q" }));
+
+  it("leaves a spec that fits as it is", () => {
+    const spec = { notes: crotchets(8) };
+    expect(N.wrap(spec, 8)).toEqual([{ first: 0, last: 7, spec }]);
+  });
+
+  it("breaks at a bar line near the even split, re-basing what each system holds", () => {
+    const spec = {
+      clef: "bass", timeSignature: "3/4", notes: crotchets(18), barlines: [2, 5, 8, 11, 14],
+      beams: [[3, 4], [9, 10]], endBar: "final",
+    };
+    const parts = N.wrap(spec, 12);
+    expect(parts.map((p) => [p.first, p.last])).toEqual([[0, 8], [9, 17]]);
+    expect(parts[0].spec).toMatchObject({ clef: "bass", timeSignature: "3/4", barlines: [2, 5], beams: [[3, 4]] });
+    expect(parts[0].spec.endBar).toBeUndefined();
+    expect(parts[1].spec).toMatchObject({ clef: "bass", barlines: [2, 5], beams: [[0, 1]], endBar: "final" });
+    expect(parts[1].spec.timeSignature).toBeUndefined();
+  });
+
+  it("never breaks inside a beam or across a tie when it can help it, and ends a mid-bar system bare", () => {
+    const notes = crotchets(10);
+    notes[4] = timed("C", 0, 5, { duration: "q", tieToNext: true });
+    notes[5] = timed("D", 0, 5, { duration: "8" });
+    notes[6] = timed("E", 0, 5, { duration: "8" });
+    const parts = N.wrap({ notes, beams: [[5, 6]] }, 8);
+    expect(parts.map((p) => p.last)).toEqual([3, 9]);
+    expect(parts[0].spec.endBar).toBe("none");
+    parts.forEach((p) => draw(p.spec));
+  });
+});
