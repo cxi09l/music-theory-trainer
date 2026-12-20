@@ -21,6 +21,8 @@
  *   hydrate(root)          -> Promise; draws unrendered placeholders under root
  *   autoHydrate(root)      -> hydrate now and whenever staves are added
  *   load() / isReady()     -> VexFlow loading
+ *   wrap(spec, maxColumns) -> the spec broken into systems of at most
+ *                             maxColumns columns: [{ first, last, spec }] (pure)
  *   render(host, spec)     -> draw synchronously (needs isReady()); returns
  *                             { svg, width, height, heads, columnX, topY,
  *                               signHeads, signX, diatonicAt, yForDiatonic }
@@ -68,7 +70,7 @@
  * Slurs, hairpins, ottava lines, pedal brackets and voltas ([first, last,
  * label, open?]) span first-voice columns. `barStyles` styles the bar line
  * after a column, `startBar`/`endBar` the stave's own ends: "repeat-begin",
- * "repeat-end", "double" or "final". `signature` draws a key signature sign by
+ * "repeat-end", "double", "final" or "none". `signature` draws a key signature sign by
  * sign at the given places (a learner's attempt, right or wrong) in place of
  * `keySignature`, with room for at least `signatureRoom` signs. `tempo` prints
  * a metronome mark above the stave. `barNumber` prints the number of the
@@ -130,6 +132,7 @@ const BAR_STYLE = {
   "repeat-end": { type: "REPEAT_END", looks: "a thin then thick bar line with two dots before it" },
   double: { type: "DOUBLE", looks: "a double bar line" },
   final: { type: "END", looks: "a thin then thick bar line" },
+  none: { type: "NONE", looks: "" },
 };
 
 const TUPLET_NAME = { 2: "duplet", 3: "triplet", 4: "quadruplet", 5: "quintuplet", 6: "sextuplet", 7: "septuplet" };
@@ -191,7 +194,7 @@ function voiceText(columns, spec, first, lowest) {
     else if (bars.has(i)) items.push("bar line");
   });
   if (first && spec.endBar) items.push(BAR_STYLE[spec.endBar].looks);
-  return items.join(", ");
+  return items.filter(Boolean).join(", ");
 }
 
 const span = (a, b) => "notes " + (a + 1) + "-" + (b + 1);
@@ -345,6 +348,69 @@ function glyph(name, opts) {
 }
 
 function glyphBeside(name) { return glyph(name, { beside: true }); }
+
+// --- Systems (pure) ------------------------------------------------------
+
+// Column ranges a system break must not cut through.
+const SPAN_KEYS = ["beams", "tuplets", "slurs", "hairpins", "ottava", "pedal", "voltas"];
+
+// Where each system ends: about equal systems of at most `max` columns,
+// breaking after a bar line when one is near, and never inside a beam,
+// tuplet, slur or other span, nor across a tie, unless no other break fits.
+function systemEnds(spec, max) {
+  const cols = columnsOf(spec.notes);
+  const n = cols.length;
+  const spans = SPAN_KEYS.flatMap((k) => spec[k] || []);
+  const bars = new Set((spec.barlines || []).concat(Object.keys(spec.barStyles || {}).map(Number)));
+  const breakable = (c) => !cols[c][0].tieToNext && !spans.some(([a, b]) => a <= c && c < b);
+  const ends = [];
+  let start = 0;
+  while (n - start > max) {
+    const ideal = start + Math.round((n - start) / Math.ceil((n - start) / max)) - 1;
+    const reach = Math.max(1, Math.floor(max / 4));
+    const options = [];
+    for (let c = start; c <= Math.min(start + max - 1, n - 2); c++) if (breakable(c)) options.push(c);
+    const nearest = (list) => list.reduce((a, b) => (Math.abs(b - ideal) < Math.abs(a - ideal) ? b : a));
+    const barred = options.filter((c) => bars.has(c) && Math.abs(c - ideal) <= reach);
+    const end = barred.length ? nearest(barred) : options.length ? nearest(options) : start + max - 1;
+    ends.push(end);
+    start = end + 1;
+  }
+  ends.push(n - 1);
+  return ends;
+}
+
+// A single-voice spec as systems of at most `maxColumns` columns, each with
+// its column indices re-based. The clef and key signature start every
+// system; the time signature, a written signature and the start bar belong
+// to the first, the end bar to the last. A system that stops mid-bar ends
+// without a bar line.
+function wrap(spec, maxColumns) {
+  const n = columnsOf(spec.notes).length;
+  if (spec.voices || spec.staves || n <= maxColumns) return [{ first: 0, last: n - 1, spec }];
+  return systemEnds(spec, maxColumns).map((last, i, ends) => {
+    const first = i ? ends[i - 1] + 1 : 0;
+    const inside = (c) => c >= first && c <= last;
+    const part = Object.assign({}, spec, { notes: spec.notes.slice(first, last + 1) });
+    SPAN_KEYS.forEach((k) => {
+      if (spec[k]) part[k] = spec[k].filter(([a, b]) => inside(a) && inside(b)).map((r) => [r[0] - first, r[1] - first].concat(r.slice(2)));
+    });
+    if (spec.barlines) part.barlines = spec.barlines.filter((c) => c >= first && c < last).map((c) => c - first);
+    if (spec.barStyles) {
+      part.barStyles = Object.fromEntries(Object.entries(spec.barStyles)
+        .filter(([c]) => +c >= first && +c < last).map(([c, style]) => [+c - first, style]));
+    }
+    if (spec.figures) part.figures = spec.figures.slice(first, last + 1);
+    if (i > 0) ["timeSignature", "signature", "signatureRoom", "startBar", "tempo"].forEach((k) => delete part[k]);
+    if (i < ends.length - 1) {
+      const style = (spec.barStyles || {})[last];
+      if (style) part.endBar = style;
+      else if ((spec.barlines || []).includes(last)) delete part.endBar;
+      else part.endBar = "none";
+    }
+    return { first, last, spec: part };
+  });
+}
 
 // --- Placeholder (pure) --------------------------------------------------
 
@@ -885,7 +951,7 @@ function keyboardHTML(midiSet) {
 }
 
 const api = {
-  staff, staffHTML, plainText, isStaffHTML, glyph, glyphBeside, glyphNames, describe, hydrate, autoHydrate, load, isReady, render,
+  staff, staffHTML, plainText, isStaffHTML, glyph, glyphBeside, glyphNames, describe, hydrate, autoHydrate, load, isReady, render, wrap,
   noteName, keyboardHTML, isDynamicLetters, keySignatureNotes, topLine, middleLine,
 };
 
