@@ -11,6 +11,16 @@
   half the time, and the placement test screens Grades 6 to 8 with a terms
   question as well as a harmony one.
 
+- The Grade 8 cadential progression questions use progressions a composer
+  would write, in minor keys as well as major. Each chord's position fits the
+  progression: a tonic in second inversion always moves to the dominant over
+  the same bass note, and the dominant is inverted only where it does not form
+  the cadence. The cadence each explanation names is the one the chords make.
+  In a minor key the supertonic, a diminished chord, appears in first
+  inversion.
+- Cadence explanations give one definition of a perfect cadence: V to I with
+  both chords in root position.
+
 - Test A from Grade 4 to Grade 8 (the melody from memory, and the upper,
   lower or lowest part played back from two or three) can be played on the
   piano instead of sung, as the exam allows. A MIDI keyboard or the
