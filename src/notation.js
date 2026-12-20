@@ -661,14 +661,15 @@ function buildStave(VF, spec) {
   });
 
   const ts = timeSig(spec);
+  const barNotes = {}; // first-voice column -> the bar line drawn after it
   const voices = notes.filter((list) => list.length).map((list, v) => {
     const tickables = [];
     list.forEach((n, c) => {
       tickables.push(n);
       if (v !== 0 || c >= list.length - 1) return;
       const style = (spec.barStyles || {})[c];
-      if (style) tickables.push(new VF.BarNote(VF.BarlineType[BAR_STYLE[style].type]));
-      else if (bars.has(c)) tickables.push(new VF.BarNote());
+      const bar = style ? new VF.BarNote(VF.BarlineType[BAR_STYLE[style].type]) : bars.has(c) ? new VF.BarNote() : null;
+      if (bar) tickables.push(barNotes[c] = bar);
     });
     return new VF.Voice(ts).setMode(VF.Voice.Mode.SOFT).addTickables(tickables);
   });
@@ -689,7 +690,7 @@ function buildStave(VF, spec) {
   const signAbove = hasAbove ? 2.5 : 0;
   const signBelow = hasBelow ? 3 : 0;
   return {
-    spec, clef, sig, columns, notes, voices, extras,
+    spec, clef, sig, columns, notes, voices, extras, barNotes,
     above: Math.max(3.5, -hi + 3.5) + signAbove, below: Math.max(3.5, lo - 4 + 3.5) + figureRows * 1.6 + signBelow,
   };
 }
@@ -708,6 +709,29 @@ function layOut(formatter, voices, width) {
   if (used <= width) return width;
   formatter.format(voices, used * 1.05);
   return used * 1.05;
+}
+
+// On a single-voice stave, a rest alone in its bar that lasts at least the
+// bar (as a semibreve rest does in any shorter metre) is a whole-bar rest,
+// engraved midway between the bar lines rather than on the first beat.
+// VexFlow's own centre alignment spans the whole voice, which holds every
+// bar, so the shift is set here once the bar lines have their places.
+function centreWholeBarRests(b, stave) {
+  if (b.notes.length !== 1 || !b.voices.length) return;
+  const list = b.notes[0];
+  const barTicks = b.voices[0].getTotalTicks().value();
+  const placed = (t) => t.setStave(stave).getAbsoluteX();
+  list.forEach((note, c) => {
+    const head = b.columns[0][c][0];
+    if (!head.rest || head.gap) return;
+    const before = b.barNotes[c - 1], after = b.barNotes[c];
+    const alone = (c === 0 || before) && (c === list.length - 1 || after);
+    if (!alone || note.getTicks().value() < barTicks) return;
+    const left = before ? placed(before) : stave.getNoteStartX();
+    const right = after ? placed(after) : stave.getNoteEndX();
+    const shift = (left + right) / 2 - note.setStave(stave).getCenterGlyphX();
+    note.setCenterAlignment(true).setCenterXShift(shift);
+  });
 }
 
 // Draws `spec` into `host` (replacing its content). Needs isReady().
@@ -750,6 +774,7 @@ function render(host, spec) {
     s.setWidth(startX - left + noteWidth + 18);
   });
   const width = left + staves[0].getWidth() + 4;
+  built.forEach((b, i) => centreWholeBarRests(b, staves[i]));
 
   host.innerHTML = "";
   const renderer = new VF.Renderer(host, VF.Renderer.Backends.SVG);

@@ -1,4 +1,4 @@
-import { test, expect, open } from "./fixtures.js";
+import { test, expect, open, learner } from "./fixtures.js";
 
 const TABS = ["home", "learn", "aural", "exams", "progress"];
 
@@ -17,6 +17,23 @@ for (const [name, width, height] of [["laptop", 1280, 800], ["iPad portrait", 82
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
   });
 }
+
+test.describe("a long streak", () => {
+  test.use({ savedState: learner({ streak: 365 }) });
+
+  test("the header and page never scroll sideways from 320px to 1600px", async ({ page }) => {
+    await open(page);
+    // The first pixel past each header breakpoint is where its layout is tightest.
+    const edges = [461, 601, 861, 961, 1200];
+    const sweep = Array.from({ length: 65 }, (_, i) => 320 + i * 20);
+    for (const width of [...sweep, ...edges]) {
+      await page.setViewportSize({ width, height: 800 });
+      const overflow = await page.evaluate(() => [document.querySelector("header.appbar"), document.documentElement]
+        .map((el) => el.scrollWidth - el.clientWidth));
+      expect(overflow, `header and page overflow at ${width}px`).toEqual([0, 0]);
+    }
+  });
+});
 
 test("the Exams tab stays current through a mock paper's landing", async ({ page }) => {
   await open(page, "exams");

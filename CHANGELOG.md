@@ -16,6 +16,19 @@
   the shares add up to the total: an unanswered question earns nothing, and
   a set of echoes left part-way keeps the credit for the phrases you sang.
 
+- A rest that fills a whole bar is drawn midway between the bar lines, as
+  it is engraved, on read-only staves and in the staff editor, instead of on
+  the bar's first beat.
+
+- The excerpt survey recognises a sudden change of loudness, a new p or f
+  marking with no crescendo or diminuendo leading to it. Sudden or gradual
+  questions, and the mock tests' dynamics questions, can now be asked on
+  real music, with generated phrases only as a fallback (#251).
+
+- The header fits every screen width without scrolling sideways. Up to 860px
+  wide (phones, small tablets in portrait) the sections sit in the bottom tab
+  bar, and on phones up to 460px wide the settings button shows its gear alone.
+
 - Choosing bass clef for Grade 6 to 8 sight-singing writes the melody an
   octave lower, on the bass staff, instead of the treble pitches on ledger
   lines above it. The key chord, starting note, tonic and the other part all
