@@ -388,6 +388,6 @@ function spellNote(midi, key, mode) {
   return M.spelled(letter, midi - M.spelledToMidi(M.spelled(letter, 0, octave)), octave);
 }
 
-const api = { generatePhrase, melodicFaults, spellNote, METRES, PLANS };
+const api = { generatePhrase, barRhythms, melodicFaults, spellNote, METRES, PLANS };
 
 export default api;

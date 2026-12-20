@@ -10,7 +10,7 @@ import auralHelpers from "../helpers.js";
 
 const { auralAudio: audio, later, auralGen, sequenceStaff, midiStaff, spellMelody,
   sightSingNotation, keyModeLabel, auralChoices: choices, makeSequenceTargets, melodyUsesFlats,
-  echoRespondMs, playParts, leadFor } = auralHelpers;
+  echoRespondMs, playParts, leadFor, metredMelody } = auralHelpers;
 const { SING_TOLERANCE_ADVANCED, MELODY_SPECS, MULTI_PART_SPEC, MULTI_BEAT } = auralData;
 
 // Test 1C: Spot where the pitch change is (beginning or end).
@@ -44,7 +44,7 @@ function spotChangeQuestion(rng, specKey) {
 }
 function g1SpotChangeQuestion(rng) { return spotChangeQuestion(rng, "g1Change"); }
 
-// Test 1B: Echo a short melody (Grade 1 - 3 notes, C major, C4-E4).
+// Test 1B: Echo a short melody (Grade 1: two bars in a major key, tonic to mediant).
 // Phrase plays once, then the mic opens automatically for an immediate response.
 //
 // Multi-phrase echo generator: presents PHRASE_COUNT distinct phrases in
@@ -130,7 +130,7 @@ function g2EchoMelodyQuestion(rng) {
 function g3EchoMelodyQuestion(rng) {
   return multiEchoMelodyQuestion(rng, "g3Echo", {
     prompt: `Listen to each phrase (it may be major or minor), then <strong>sing it back immediately</strong>. Three phrases in turn — notes hidden until you're done.`,
-    explanation: `Grade 3 echo singing: three phrases within a single octave, major or minor. Mostly stepwise motion with the occasional leap of a 3rd — hum the shape internally before you sing.`,
+    explanation: `Grade 3 echo singing: three phrases within a single octave, major or minor. Mostly stepwise, with the occasional leap of up to a 5th — hum the shape internally before you sing.`,
   });
 }
 
@@ -166,7 +166,7 @@ function memorySingQuestion(rng, gradeLabel) {
     },
     choices: ["I sang or played it back", "I couldn't manage it"],
     answer: "I sang or played it back",
-    explanation: `${gradeLabel} melody from memory: a melody spanning up to an octave, major or minor (up to 3 sharps or flats), played twice. Hold the overall shape and the tonic in your head during the gap, then reproduce it - the two hearings are your only reference.`,
+    explanation: `${gradeLabel} melody from memory: a melody spanning up to an octave, major or minor (up to 3 sharps or flats), played twice. It may begin on the tonic, 3rd or 5th of the key and can leap by up to a 5th. Hold the overall shape and the tonic in your head during the gap, then reproduce it - the two hearings are your only reference.`,
   };
 }
 function g4MemorySingQuestion(rng) { return memorySingQuestion(rng, "Grade 4"); }
@@ -194,8 +194,8 @@ function g4SightSingQuestion(rng) {
 }
 
 // Grade 5 sight-singing: 6-note phrase, wider range (5th above, 4th below),
-// begins/ends on the tonic; the only leap it may contain is the rising
-// dominant-to-tonic 4th.
+// begins/ends on the tonic; steps and 3rds, plus the rising dominant-to-tonic
+// 4th.
 function g5SightSingQuestion(rng) {
   const m = auralGen().generateMelody(rng, MELODY_SPECS.g5SightSing);
   const useFlats = melodyUsesFlats(m);
@@ -211,7 +211,7 @@ function g5SightSingQuestion(rng) {
     },
     choices: ["I sang the phrase", "I couldn't manage it"],
     answer: "I sang the phrase",
-    explanation: `Grade 5 sight-singing: 6 notes in C, F, G, D, or B♭ major, starting and ending on the tonic, range up to a 5th above and a 4th below it. The only leap allowed is the rising 4th from the dominant below up to the tonic — everything else moves by step.`,
+    explanation: `Grade 5 sight-singing: 6 notes in C, F, G, D, or B♭ major, starting and ending on the tonic, range up to a 5th above and a 4th below it. It moves by steps and 3rds; the one larger leap allowed is the rising 4th from the dominant below up to the tonic.`,
   };
 }
 
@@ -274,66 +274,59 @@ function g6EchoTwoPartQuestion(rng) { return twoPartEchoQuestion(rng, "top", "Gr
 
 const SOLO_TAKE_NOTE = "The other part stops when you start singing, so the mic hears only you; in the exam it plays along.";
 
-function g6SightSingQuestion(rng) {
-  const m = auralGen().generateMelody(rng, MELODY_SPECS.g6SightSing);
-  const companion = auralGen().generateCompanion(rng, m, { direction: "below" });
-  const beatSec = 0.6;
+const SIGHT_SING_BEAT_SEC = 0.6;
+
+// A metred sight-singing question: `sung` is the printed line, `other` the
+// part played with it, in the same rhythm.
+function metredSightSing(sung, other, opts) {
   const tonicDurSec = 1.2;
-  const accompDelayMs = tonicDurSec * 1000 + 100;
-  const notation = sightSingNotation(m);
-  const useFlats = melodyUsesFlats(m);
-  const keyLabel = keyModeLabel(m);
+  const notation = sightSingNotation(sung);
+  const useFlats = melodyUsesFlats(sung);
   return {
-    lead: leadFor(m, m.notes[0]),
-    prompt: `Choose treble or bass clef. Listen to the tonic of <b>${keyLabel}</b> and the accompaniment, then <strong>sing each note</strong> shown. ${SOLO_TAKE_NOTE}`,
+    lead: leadFor(sung, sung.notes[0], 2 * sung.beatsPerBar, SIGHT_SING_BEAT_SEC),
+    prompt: `Choose treble or bass clef. Listen to the tonic of <b>${keyModeLabel(sung)}</b> and ${opts.hear}, then <strong>sing the ${opts.part}</strong> shown, in time. ${SOLO_TAKE_NOTE}`,
     audio: function () {
       const a = audio();
-      a.note(m.tonicMidi, tonicDurSec);
-      later(function () { a.sequenceRhythm(companion, m.durations, beatSec); }, accompDelayMs);
+      a.note(sung.tonicMidi, tonicDurSec);
+      later(function () { a.sequenceRhythm(other, sung.durations, SIGHT_SING_BEAT_SEC); }, tonicDurSec * 1000 + 100);
     },
     micTask: {
       type: "sequence",
       useFlats: useFlats,
-      targets: makeSequenceTargets(m.notes, useFlats, notation.notes),
+      targets: makeSequenceTargets(sung.notes, useFlats, notation.notes),
+      durations: sung.durations,
+      metre: sung.metre,
       notation: notation,
+      toleranceSemitones: opts.toleranceSemitones,
     },
     choices: ["I sang the phrase", "I couldn't manage it"],
     answer: "I sang the phrase",
-    explanation: `Grade 6 sight-singing: a phrase within an octave in a major or minor key with up to 3 sharps or flats. Unlike Grade 5, it does not have to begin or end on the tonic and is not limited to the dominant-to-tonic leap. The accompaniment supplies harmonic context while you hold the printed line.`,
+    explanation: opts.explanation,
   };
+}
+
+function g6SightSingQuestion(rng) {
+  const m = metredMelody(rng, MELODY_SPECS.g6SightSing);
+  const companion = auralGen().generateCompanion(rng, m, { direction: "below" });
+  return metredSightSing(m, companion, {
+    hear: "the accompaniment",
+    part: "melody",
+    explanation: `Grade 6 sight-singing: a ${m.metre} melody within an octave in a major or minor key with up to 3 sharps or flats, sung in time with an accompaniment. Unlike Grade 5, it does not have to begin or end on the tonic and may leap by a 4th either way. The accompaniment supplies harmonic context while you hold the printed line.`,
+  });
 }
 function g7EchoTwoPartQuestion(rng) { return twoPartEchoQuestion(rng, "bottom", "Grade 7"); }
 
 // Grade 7 sight-singing: the learner sings the generated upper line while the
 // first-species companion below plays as the second part.
 function g7SightSingQuestion(rng) {
-  const m = auralGen().generateMelody(rng, MELODY_SPECS.g7SightSing);
+  const m = metredMelody(rng, MELODY_SPECS.g7SightSing);
   const lower = auralGen().generateCompanion(rng, m, { direction: "below" });
-  const beatSec = 0.6;
-  const tonicDurSec = 1.2;
-  const accompDelayMs = tonicDurSec * 1000 + 100;
-  const notation = sightSingNotation(m);
-  const useFlats = melodyUsesFlats(m);
-  const keyLabel = keyModeLabel(m);
-  return {
-    lead: leadFor(m, m.notes[0]),
-    prompt: `Choose treble or bass clef. Listen to the tonic of <b>${keyLabel}</b> and the lower part, then <strong>sing the upper part</strong> shown. ${SOLO_TAKE_NOTE}`,
-    audio: function () {
-      const a = audio();
-      a.note(m.tonicMidi, tonicDurSec);
-      later(function () { a.sequenceRhythm(lower, m.durations, beatSec); }, accompDelayMs);
-    },
-    micTask: {
-      type: "sequence",
-      useFlats: useFlats,
-      targets: makeSequenceTargets(m.notes, useFlats, notation.notes),
-      notation: notation,
-      toleranceSemitones: SING_TOLERANCE_ADVANCED,
-    },
-    choices: ["I sang the phrase", "I couldn't manage it"],
-    answer: "I sang the phrase",
-    explanation: `Grade 7 sight-singing: you sing the upper part of a two-part phrase in a major or minor key with up to 4 sharps or flats while the lower part plays underneath. Hold your line steady even as the other part moves against it.`,
-  };
+  return metredSightSing(m, lower, {
+    hear: "the lower part",
+    part: "upper part",
+    toleranceSemitones: SING_TOLERANCE_ADVANCED,
+    explanation: `Grade 7 sight-singing: you sing the upper part of a two-part phrase in ${m.metre}, in a major or minor key with up to 4 sharps or flats, while the lower part plays underneath in the same rhythm. Hold your line and the pulse steady even as the other part moves against it.`,
+  });
 }
 function g8EchoThreePartQuestion(rng) { return threePartEchoQuestion(rng); }
 
@@ -342,33 +335,14 @@ function g8EchoThreePartQuestion(rng) { return threePartEchoQuestion(rng); }
 // so it is stepwise and singable; the played upper line is a consonant
 // companion generated above it.
 function g8SightSingQuestion(rng) {
-  const lower = auralGen().generateMelody(rng, MELODY_SPECS.g8SightSing);
+  const lower = metredMelody(rng, MELODY_SPECS.g8SightSing);
   const upper = auralGen().generateCompanion(rng, lower, { direction: "above" });
-  const beatSec = 0.6;
-  const tonicDurSec = 1.2;
-  const accompDelayMs = tonicDurSec * 1000 + 100;
-  const notation = sightSingNotation(lower);
-  const useFlats = melodyUsesFlats(lower);
-  const keyLabel = keyModeLabel(lower);
-  return {
-    lead: leadFor(lower, lower.notes[0]),
-    prompt: `Choose treble or bass clef. Listen to the tonic of <b>${keyLabel}</b> and the upper part, then <strong>sing the lower part</strong> shown. ${SOLO_TAKE_NOTE}`,
-    audio: function () {
-      const a = audio();
-      a.note(lower.tonicMidi, tonicDurSec);
-      later(function () { a.sequenceRhythm(upper, lower.durations, beatSec); }, accompDelayMs);
-    },
-    micTask: {
-      type: "sequence",
-      useFlats: useFlats,
-      targets: makeSequenceTargets(lower.notes, useFlats, notation.notes),
-      notation: notation,
-      toleranceSemitones: SING_TOLERANCE_ADVANCED,
-    },
-    choices: ["I sang the phrase", "I couldn't manage it"],
-    answer: "I sang the phrase",
-    explanation: `Grade 8 sight-singing: you sing the lower part of a two-part phrase in a major or minor key with up to 4 sharps or flats while the upper part plays above. Trust your own line rather than following the part above it.`,
-  };
+  return metredSightSing(lower, upper, {
+    hear: "the upper part",
+    part: "lower part",
+    toleranceSemitones: SING_TOLERANCE_ADVANCED,
+    explanation: `Grade 8 sight-singing: you sing the lower part of a two-part phrase in ${lower.metre}, in a major or minor key with up to 4 sharps or flats, while the upper part plays above in the same rhythm. Trust your own line rather than following the part above it.`,
+  });
 }
 
 // Initial Test C: sing back two one-bar tonic-mediant echoes.
@@ -377,7 +351,7 @@ function g0EchoSingQuestion(rng) {
     phraseCount: 2,
     prompt: `Listen to each short phrase, then <strong>sing it back immediately</strong>. Two one-bar phrases in turn; the notes stay hidden until you're done.`,
     choices: ["I sang both phrases", "I couldn't match one or both"],
-    explanation: `Initial Grade echo singing: the examiner plays two short one-bar phrases (moving between the first and third notes of C major) and you sing each one straight back. Match the shape: up, down, or the same.`,
+    explanation: `Initial Grade echo singing: the examiner plays two short one-bar phrases (moving between the first and third notes of a major key) and you sing each one straight back. Match the shape: up, down, or the same.`,
   });
 }
 
