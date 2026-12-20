@@ -16,7 +16,7 @@ import buildTasks from "../build-tasks.js";
 import helpers from "../helpers.js";
 
 const { pick, staffBlock } = helpers;
-const { rhythmBuildQ, pickInScope, rhythmAudio } = buildTasks;
+const { rhythmBuildQ, pickInScope, rhythmAudio, playModel } = buildTasks;
 const { describeTicks } = RM;
 const SCOPE = curriculum.WRITTEN_SCOPE;
 
@@ -226,7 +226,9 @@ const ticksOf = (groups) => RM.totalTicks({ events: groups.flat() });
 
 // The task of finishing the last bar of `bars` after its first `keep`
 // groups: the written notes and one note of the wrong value to start from.
-// `spec` adds the question's words and its check.
+// `spec` adds the question's words and its check. Any filling that adds up
+// is right, so playback sounds the learner's bar rather than passing one
+// composed filling off as the answer.
 function completeTask(sig, bars, keep, pitch, spec) {
   const last = bars[bars.length - 1];
   const shown = flatten(bars.slice(0, -1).concat([last.slice(0, keep)]));
@@ -241,7 +243,7 @@ function completeTask(sig, bars, keep, pitch, spec) {
     barlines: full.barlines,
     tools: ["duration", "dot", "rest", "insert"],
     durations: COMPLETE_DURATIONS,
-    audio: rhythmAudio(full),
+    playAttempt: playModel,
   }, spec, { explanation: spec.explanation + staffBlock(staffOf(sig, full)) }));
 }
 

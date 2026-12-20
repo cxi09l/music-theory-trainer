@@ -57,6 +57,11 @@ function rhythmAudio(flat, { tuplets = [], notes = flat.events.map((e) => (e.res
   return () => audio.sequenceRhythm(notes, beats, beatSec);
 }
 
+// Plays a staff editor's getModel(): the learner's own rhythm.
+function playModel(model) {
+  rhythmAudio(model, { tuplets: model.tuplets, notes: model.events.map((e) => (e.rest ? null : e.notes[0])) })();
+}
+
 // The question around a build task. Everything in `spec` but the question's
 // own fields goes to the task, and so on to the staff editor. A task with a
 // `check` spec is graded by src/staff-check.js when submitted; one without
@@ -258,7 +263,7 @@ function buildDominantSeventhQuestion(rng, keys) {
   });
 }
 
-const api = { EDITOR_RANGE, inRange, readableBeatSec, rhythmAudio, buildQ, rhythmBuildQ, buildNoteQuestion, keyLabel, gradeKeys, pickScopeKey, pickInScope, pickGradeKey, pickGradeMinor, scopeChords, KEY_FORMS, buildTonicTriadQuestion,
+const api = { EDITOR_RANGE, inRange, readableBeatSec, rhythmAudio, playModel, buildQ, rhythmBuildQ, buildNoteQuestion, keyLabel, gradeKeys, pickScopeKey, pickInScope, pickGradeKey, pickGradeMinor, scopeChords, KEY_FORMS, buildTonicTriadQuestion,
   intervalAboveTonic, buildIntervalAboveQuestion, buildIntervalQ, buildHarmonicSeventhQuestion,
   buildDominantSeventhQuestion };
 

@@ -13,6 +13,7 @@ import staffEditor from "../../staff-editor.js";
 import staffCheck from "../../staff-check.js";
 import answerModes from "./answer-modes.js";
 import pianoCapture from "./piano-capture.js";
+import takes from "./takes.js";
 
 const { pianoInput } = pianoCapture;
 const { IDK_TEXT } = answerModes;
@@ -53,6 +54,12 @@ function renderBuildTask(view, q, C, ctx, onResult, lockPlayback, opts) {
       onResult(verdict.correct, verdict.message || null, editor.getStaffSpec());
     });
     actionRow.appendChild(checkBtn);
+    if (task.playAttempt) {
+      actionRow.appendChild(C.playButton("Hear your bar", function () {
+        takes.silence(ctx);
+        try { task.playAttempt(editor.getModel()); } catch { /* audio unavailable */ }
+      }));
+    }
     panel.appendChild(actionRow);
   }
   const stopPiano = task.piano === false ? function () {} : buildFromPiano(panel, editor, task, C, ctx);
