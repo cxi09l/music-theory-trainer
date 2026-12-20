@@ -1228,7 +1228,7 @@ describe("DOM - focused curriculum dashboard", () => {
     expect(filters).toContain("Singing from notation");
     expect(filters).toContain("Harmony & tonality");
     expect(filters).toContain("Musical features");
-    expect(document.querySelector(".curriculum-activity-key").textContent).toMatch(/Lesson.*Practice.*Lab.*Simulation/s);
+    expect(document.querySelector(".curriculum-activity-key").textContent).toMatch(/Lesson.*Practice.*Lab.*Exams/s);
   });
 
   it("offers separate lesson and practice routes from a theory card", () => {
