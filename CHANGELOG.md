@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- The header fits every screen width without scrolling sideways. Up to 860px
+  wide (phones, small tablets in portrait) the sections sit in the bottom tab
+  bar, and on phones up to 460px wide the settings button shows its gear alone.
+
 - Choosing bass clef for Grade 6 to 8 sight-singing writes the melody an
   octave lower, on the bass staff, instead of the treble pitches on ledger
   lines above it. The key chord, starting note, tonic and the other part all
