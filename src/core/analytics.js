@@ -76,6 +76,15 @@ function objectiveProgress(srsMap, objective, topicId, now) {
   };
 }
 
+const OBJECTIVE_LABELS = { due: "Due", "needs-work": "Needs work", secure: "Secure", "in-progress": "Started", new: "New" };
+
+/** One objective's review status, on the same scale as topicProgress. */
+function objectiveStatus(srsMap, objective, now = Date.now()) {
+  const p = objectiveProgress(srsMap, objective, null, now);
+  const status = p.due ? "due" : p.weak ? "needs-work" : p.secure ? "secure" : p.attempted ? "in-progress" : "new";
+  return { status, label: OBJECTIVE_LABELS[status] };
+}
+
 /**
  * Objective-level progress for one curriculum topic. Legacy topic-level cards
  * can make a topic due or weak, but cannot certify every objective in a broad
@@ -332,6 +341,7 @@ const api = {
   uniqueObjectives,
   objectiveCard,
   objectiveProgress,
+  objectiveStatus,
   topicProgress,
   weakAreas,
   overall,

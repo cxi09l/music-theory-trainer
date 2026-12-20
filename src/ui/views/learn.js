@@ -56,6 +56,34 @@ function render(main, ctx, arg) {
   });
 }
 
+// Each objective of the topic with its review status, to drill on its own or
+// together with the same skill at the learner's lower grades.
+function skillsCard(ctx, t) {
+  const C = ctx.C;
+  const srsMap = ctx.store.srsMap();
+  const now = ctx.now();
+  const card = C.el(`<section class="card skills-card"><h2 class="card-title">Skills in this topic</h2><ul class="skill-list"></ul></section>`);
+  const list = card.querySelector("ul");
+  t.objectives.forEach((objective) => {
+    const unit = ctx.session.objectiveUnit(t, objective.id);
+    const status = ctx.analytics.objectiveStatus(srsMap, objective, now);
+    const row = C.el(`<li class="skill-row"><span class="skill-title"></span>`
+      + `<span class="pill curriculum-progress status-${status.status}">${status.label}</span>`
+      + `<span class="skill-actions"></span></li>`);
+    row.querySelector(".skill-title").textContent = objective.title;
+    const actions = row.querySelector(".skill-actions");
+    actions.appendChild(C.button("Drill", () => ctx.router.navigate("quiz", { single: unit }),
+      { className: "ghost", ariaLabel: `Drill ${objective.title}` }));
+    const ladder = ctx.session.gradeLadder(ctx.content, unit, ctx.store.settings().grade);
+    if (ladder.length > 1) {
+      actions.appendChild(C.button("Across grades", () => ctx.router.navigate("quiz", { single: ladder }),
+        { className: "ghost", ariaLabel: `${ctx.session.drillLabel(ladder)}: drill across grades` }));
+    }
+    list.appendChild(row);
+  });
+  return card;
+}
+
 function renderTopic(main, ctx, t, home) {
   const C = ctx.C;
   C.clear(main);
@@ -101,6 +129,7 @@ function renderTopic(main, ctx, t, home) {
       v.appendChild(dig);
     }
   }
+  if (!isComingNext(t) && (t.objectives || []).length) v.appendChild(skillsCard(ctx, t));
   main.appendChild(v);
   C.focus(v.querySelector("h1"));
 }

@@ -466,12 +466,11 @@ function render(main, ctx, arg) {
     if (chancesText) box.appendChild(C.el(`<p class="muted aural-test-chances">${chancesText}</p>`));
     const found = ctx.topics.locate(ctx.content, it.topicId, { quizable: true });
     if (!right && found) {
-      const objective = (found.topic.objectives || []).find((o) => o.id === it.objectiveId);
-      if (objective) {
+      const unit = ctx.session.objectiveUnit(found.topic, it.objectiveId);
+      if (unit) {
         const study = C.el(`<div class="mock-study"></div>`);
-        study.appendChild(C.button(`Practise: ${objective.title}`, () => ctx.router.navigate("quiz", {
-          single: Object.assign({}, found.topic, { scheduledObjectiveId: objective.id, scheduledObjective: objective }),
-        }), { className: "ghost" }));
+        study.appendChild(C.button(`Practise: ${unit.scheduledObjective.title}`,
+          () => ctx.router.navigate("quiz", { single: unit }), { className: "ghost" }));
         box.appendChild(study);
       }
     }

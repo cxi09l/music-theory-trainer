@@ -76,14 +76,51 @@ function domainTopics(content, grade) {
     .concat(auralTopics(content).filter((t) => inAuralPool(t, g)));
 }
 
+function unitOf(topic, objective) {
+  return Object.assign({}, topic, { scheduledObjectiveId: objective.id, scheduledObjective: objective });
+}
+
+/** The unit that drills only `objectiveId` of `topic`, or null if the topic has no such objective. */
+function objectiveUnit(topic, objectiveId) {
+  const objective = (topic.objectives || []).find((o) => o.id === objectiveId);
+  return objective ? unitOf(topic, objective) : null;
+}
+
 function scheduleUnits(topics) {
   return (topics || []).flatMap((topic) => {
     if (topic.scheduledObjectiveId || !Array.isArray(topic.objectives) || !topic.objectives.length) return [topic];
-    return topic.objectives.map((objective) => Object.assign({}, topic, {
-      scheduledObjectiveId: objective.id,
-      scheduledObjective: objective,
-    }));
+    return topic.objectives.map((objective) => unitOf(topic, objective));
   });
+}
+
+// One skill taught at several grades has one objective per grade, with ids
+// that differ only in a trailing ".g<grade>".
+function objectiveStem(objectiveId) {
+  return objectiveId.replace(/\.g\d+$/, "");
+}
+
+/**
+ * `unit` preceded by the units for the same skill at lower grades, up to
+ * `maxGrade`, lowest grade first. Initial Grade is left out, as it is from
+ * every mixed session.
+ */
+function gradeLadder(content, unit, maxGrade) {
+  const stem = objectiveStem(unit.scheduledObjectiveId);
+  const byId = new Map();
+  topicsApi.list(content, { quizable: true })
+    .filter((t) => t.grade > 0 && t.grade < unit.grade && t.grade <= maxGrade)
+    .forEach((t) => (t.objectives || []).forEach((o) => {
+      // Some objectives are shared by two topics; drill each once.
+      if (objectiveStem(o.id) === stem && !byId.has(o.id)) byId.set(o.id, unitOf(t, o));
+    }));
+  return [...byId.values(), unit];
+}
+
+/** A session heading for drilling `units`: the skill, and its grade span when there are several. */
+function drillLabel(units) {
+  const last = units[units.length - 1];
+  const title = (last.scheduledObjective || last).title;
+  return units.length > 1 ? `${title}, Grades ${units[0].grade}-${last.grade}` : title;
 }
 
 // Objectives answered by writing on the staff rather than picking a choice.
@@ -396,15 +433,15 @@ function build(opts) {
   return loadBalance(picks, srsMap).slice(0, length);
 }
 
-// A single-topic session (the "practise this topic" button).
-function buildSingle(topic, rng, length) {
-  return assemble([topic], length || SESSION_LEN, rng);
+// A session drilling one topic or objective unit, or round-robin over several units.
+function buildSingle(units, rng, length) {
+  return assemble([].concat(units), length || SESSION_LEN, rng);
 }
 
 const api = {
   SESSION_LEN, DOMAINS, DEFAULT_RECIPE, HIGH_EFFORT_MS,
   allTopics, quizableTopics, auralTopics, gradeTopics, domainTopics,
-  scheduleUnits, cardKey, unitCard, answersOnStaff, alternateAnswerKinds,
+  objectiveUnit, scheduleUnits, gradeLadder, drillLabel, cardKey, unitCard, answersOnStaff, alternateAnswerKinds,
   orderPool, progressionOrder, assemble, build, buildByDomain,
   buildSingle, qSig, setWarn, isHighEffort, loadBalance,
 };
