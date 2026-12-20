@@ -10,6 +10,14 @@
   adjusts automatically, and opens that setting. Home replaces its links to
   other tabs with prompts for a mock paper and the aural tests, showing the
   latest results, and offers the placement check under the start button.
+- In a mock paper, work on the staff is kept as soon as you make a change,
+  just as a tapped choice is. Moving to another question, opening the
+  overview or reloading the page no longer loses it: coming back reopens
+  the staff as you left it, and it is marked when you hand the paper in.
+  "Clear answer" starts the staff again. A long melody, such as the bar-line
+  question's, now wraps onto several lines at a readable size, with room to
+  tap each note.
+
 - The Grade 8 cadential progression questions use progressions a composer
   would write, in minor keys as well as major. Each chord's position fits the
   progression: a tonic in second inversion always moves to the dominant over
