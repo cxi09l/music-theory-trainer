@@ -41,7 +41,6 @@ function renderBuildTask(view, q, C, ctx, onResult, lockPlayback, opts) {
     },
   } : {}));
   panel.appendChild(editor.el);
-  const stopPiano = task.piano === false ? function () {} : buildFromPiano(panel, editor, task, C, ctx);
 
   let checkBtn = null;
   if (!quiet) {
@@ -56,6 +55,7 @@ function renderBuildTask(view, q, C, ctx, onResult, lockPlayback, opts) {
     actionRow.appendChild(checkBtn);
     panel.appendChild(actionRow);
   }
+  const stopPiano = task.piano === false ? function () {} : buildFromPiano(panel, editor, task, C, ctx);
   view.appendChild(panel);
   editor.focusFirst();
 

@@ -70,6 +70,13 @@ describe("DOM - build-task quiz questions (issue #21)", () => {
     expect(main.querySelector(".choice")).toBeNull();
   });
 
+  it("puts Check straight after the staff's tools, ahead of the piano", () => {
+    const main = renderBuild(instance, Object.assign({ columns: [[note("C", 0, 4)]], target: [note("C", 0, 4)] }, base));
+    const panel = main.querySelector(".build-panel");
+    const order = [...panel.children].map((c) => c.classList[0]);
+    expect(order).toEqual(["staff-editor", "build-actions", "build-piano"]);
+  });
+
   it("marks a matching build correct", () => {
     const main = renderBuild(instance, Object.assign({ columns: [[note("C", 0, 4)]], target: [note("C", 0, 4)] }, base));
     checkBtn(main).click();
