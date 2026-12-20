@@ -150,12 +150,19 @@ Selection is deterministic: candidates are sorted by id before choosing.
 
 ## Reading the OpenScore scores
 
-music21 cannot read a metronome mark with an empty
-beat unit, which some MuseScore files contain; `build.read_score` strips
-those marks and keeps the tempo word. A staff with under 1% of the
-busiest staff's notes (a divisi or ossia staff) is dropped. Each
-movement of a multi-movement file is scanned separately, split where the
-bar numbers start again.
+music21 cannot read a metronome mark with an empty beat unit, which some
+MuseScore files contain; `build.read_score` strips those marks and keeps the
+tempo word. It also drops ornaments and articulations hidden from print
+(`<notations print-object="no">`): they are not marks a reader sees, and
+music21 fails on a hidden turn's accidental. A staff with under 1% of the
+busiest staff's notes (a divisi or ossia staff) is dropped. Each movement of
+a multi-movement file is scanned separately, split where the bar numbers
+start again.
+
+## Reading the analyses
+
+`build.load_analysis` drops a stray colon after a bar number (`m13: I`) and
+takes each chord's bar from the measure that holds it (see its comments).
 
 ## Known gaps
 

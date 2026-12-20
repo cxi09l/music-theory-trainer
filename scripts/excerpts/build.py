@@ -218,11 +218,10 @@ def score_xml(path):
         )
 
 
-def without_unnamed_metronomes(xml):
-    """The MusicXML minus each metronome mark with an empty beat unit, which
-    music21 cannot read, and the playback tempo derived from it. The tempo
-    word stays."""
-    root = ET.fromstring(xml)
+def drop_unnamed_metronomes(root):
+    """Drops each metronome mark with an empty beat unit, which music21
+    cannot read, and the playback tempo derived from it. The tempo word
+    stays."""
     for measure in root.iter("measure"):
         for direction in measure.findall("direction"):
             removed = False
@@ -238,6 +237,23 @@ def without_unnamed_metronomes(xml):
                     sound.attrib.pop("tempo", None)
             if not direction.findall("direction-type"):
                 measure.remove(direction)
+
+
+def drop_hidden_marks(root):
+    """Drops the ornaments and articulations of notations hidden from print.
+    They are not marks a reader sees, and music21 fails on a hidden
+    ornament's accidental."""
+    for notations in root.iter("notations"):
+        if notations.get("print-object") == "no":
+            for tag in ("ornaments", "articulations"):
+                for mark in notations.findall(tag):
+                    notations.remove(mark)
+
+
+def readable_xml(xml):
+    root = ET.fromstring(xml)
+    drop_unnamed_metronomes(root)
+    drop_hidden_marks(root)
     return ET.tostring(root, encoding="unicode")
 
 
@@ -255,9 +271,7 @@ def read_score(path):
     """A Piece's fields for each movement of a score music21 reads. Each
     movement keeps only its own notes and marks, so a lookup of what was in
     force before a point never reaches into the previous movement."""
-    score = converter.parse(
-        without_unnamed_metronomes(score_xml(path)), format="musicxml"
-    )
+    score = converter.parse(readable_xml(score_xml(path)), format="musicxml")
     counts = [len(part.recurse().notes) for part in score.parts]
     for part, count in zip(list(score.parts), counts):
         if count < max(counts) / 100:  # a divisi or ossia staff, not a voice
@@ -529,26 +543,34 @@ def score_excerpt(piece, first, last, uses, stop=None):
 
 
 def load_analysis(path):
-    a = converter.parse(path, format="romantext")
+    """The chords of a RomanText analysis. A colon after a bar number
+    (`m13: I`) leaves that bar's chords without a key in music21, so it is
+    dropped."""
+    with open(path, encoding="utf-8") as f:
+        text = re.sub(r"^(m\d+[a-z]?):", r"\1", f.read(), flags=re.MULTILINE)
+    a = converter.parse(text, format="romantext")
     rns = []
-    for r in a.flatten().getElementsByClass(roman.RomanNumeral):
-        rns.append(
-            {
-                "bar": r.measureNumber,
-                "beat": float(r.beat),
-                "ql": float(r.quarterLength),
-                "key": r.key.tonic.name.replace("-", "b"),
-                "mode": r.key.mode,
-                "figure": r.figure,
-                "numeral": r.romanNumeral,
-                "inversion": r.inversion(),
-                "secondary": r.secondaryRomanNumeral is not None,
-                "seventh": r.isSeventh(),
-                "pcs": sorted({p.pitchClass for p in r.pitches}),
-                "bass": r.bass().pitchClass,
-                "root": r.root().pitchClass,
-            }
-        )
+    # In a fresh parse, a chord in a bar copied by `m5-6 = m3-4` reports the
+    # bar it was copied from as its measureNumber.
+    for bar in a.recurse().getElementsByClass(m21.stream.Measure):
+        for r in bar.getElementsByClass(roman.RomanNumeral):
+            rns.append(
+                {
+                    "bar": bar.number,
+                    "beat": float(r.beat),
+                    "ql": float(r.quarterLength),
+                    "key": r.key.tonic.name.replace("-", "b"),
+                    "mode": r.key.mode,
+                    "figure": r.figure,
+                    "numeral": r.romanNumeral,
+                    "inversion": r.inversion(),
+                    "secondary": r.secondaryRomanNumeral is not None,
+                    "seventh": r.isSeventh(),
+                    "pcs": sorted({p.pitchClass for p in r.pitches}),
+                    "bass": r.bass().pitchClass,
+                    "root": r.root().pitchClass,
+                }
+            )
     return rns
 
 
