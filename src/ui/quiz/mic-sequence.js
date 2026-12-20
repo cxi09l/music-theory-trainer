@@ -183,22 +183,28 @@ function renderMicSequence(view, q, C, ctx, onResult, lockPlayback, opts) {
   // scored.
   const piano = pianoInput(ctx, C, keyboardRange(targets.map(function (t) { return t.midi; })));
   let cancelPiano = null;
+  // Where the exam lets the phrase be played back, the examiner names the key
+  // and the first note.
+  const PIANO_TEXT = mayPlay ? {
+    note: `You may play it back on the piano instead of singing, as the exam allows.${task.key ? ` It is in ${task.key} and starts on ${targets[0].pitchName}.` : ""}`,
+    hear: "🎹 Hear & play it back",
+    noMic: "Microphone not available, so play it on the piano or report how it went below.",
+  } : {
+    note: "Practice step: find the phrase on the piano, then sing it. Only singing is scored, as in the exam.",
+    hear: "🎹 Hear & find it on the piano",
+    noMic: "Microphone not available — use self-report below.",
+  };
   function pianoEl() {
     const box = C.el(`<div class="piano-practice"></div>`);
-    const note = mayPlay
-      ? `You may play it back on the piano instead of singing, as the exam allows.${task.key ? ` It is in ${task.key} and starts on ${startNote()}.` : ""}`
-      : "Practice step: find the phrase on the piano, then sing it. Only singing is scored, as in the exam.";
-    box.appendChild(C.el(`<p class="muted piano-practice-note">${note}</p>`));
+    box.appendChild(C.el(`<p class="muted piano-practice-note">${PIANO_TEXT.note}</p>`));
     const status = C.el(`<p class="mic-status" aria-live="polite" aria-atomic="true"></p>`);
-    const result = C.el(`<div class="mic-seq-result piano-practice-result"></div>`);
-    result.hidden = true;
-    const hearLabel = mayPlay ? "🎹 Hear & play it back" : "🎹 Hear & find it on the piano";
-    const label = hasAutoPlay ? hearLabel : "🎹 Play it on the piano";
+    const result = mayPlay ? null : C.el(`<div class="mic-seq-result piano-practice-result" hidden></div>`);
+    const label = hasAutoPlay ? PIANO_TEXT.hear : "🎹 Play it on the piano";
     const btn = take.pianoButton = C.button(label, async function () {
       if (cancelPiano) cancelPiano();
       btn.disabled = true;
-      result.hidden = true;
-      if (mayPlay) clearResult();
+      if (result) result.hidden = true;
+      else clearResult();
       let leadMs = 0;
       if (hasAutoPlay) {
         if (!(await soundReady(ctx, status))) { btn.disabled = false; return; }
@@ -232,16 +238,10 @@ function renderMicSequence(view, q, C, ctx, onResult, lockPlayback, opts) {
     box.appendChild(btn);
     box.appendChild(piano.host);
     box.appendChild(status);
-    if (!mayPlay) box.appendChild(result);
+    if (result) box.appendChild(result);
     return box;
   }
   if (mayPlay || !quiet) panel.appendChild(pianoEl());
-
-  // The examiner names the starting note for a played answer; any octave
-  // will do, so it is named without one.
-  function startNote() {
-    return targets[0].name.replace(/-?\d+$/, "");
-  }
 
   function teardown() {
     take.teardown();
@@ -342,10 +342,7 @@ function renderMicSequence(view, q, C, ctx, onResult, lockPlayback, opts) {
   }
 
   if (!ai || !ai.isAvailable()) {
-    const fallback = mayPlay
-      ? "Microphone not available, so play it on the piano or report how it went below."
-      : "Microphone not available — use self-report below.";
-    panel.appendChild(C.el(`<p class="muted" style="font-size:.9em">${fallback}</p>`));
+    panel.appendChild(C.el(`<p class="muted" style="font-size:.9em">${PIANO_TEXT.noMic}</p>`));
     panel.appendChild(resultEl);
     view.appendChild(panel);
     return teardown;
