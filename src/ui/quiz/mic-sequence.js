@@ -61,6 +61,9 @@ const PARTIAL_SCORE_MIN = 0.3;
 // pitch; free-time sight-singing is graded on pitch only.
 //
 // task.targets = [{midi, name, staffHtml}, ...]
+// task.reading (see content/aural/helpers.js clefReadings), where present,
+// shows the phrase written out in a clef the learner picks, and swaps in that
+// clef's targets.
 //
 // opts.quiet (exam conditions) records the first take without showing it,
 // and leaves out the piano practice step (but not a piano answer).
@@ -68,7 +71,7 @@ function renderMicSequence(view, q, C, ctx, onResult, lockPlayback, opts) {
   const quiet = !!(opts && opts.quiet);
   const task = q.micTask;
   const mayPlay = !!task.mayPlay;
-  const targets = task.targets;
+  let targets = task.targets;
   const N = targets.length;
   const ai = audioInput;
   const hasAutoPlay = !!(task.autoPlayAndRespondMs && q.audio);
@@ -92,16 +95,28 @@ function renderMicSequence(view, q, C, ctx, onResult, lockPlayback, opts) {
   const resultEl = C.el(`<div class="mic-seq-result"></div>`);
   resultEl.hidden = true;
   const clefButtons = [];
+  // Where the exam lets the phrase be played back, a piano take answers the
+  // question; otherwise playing it is a practice step only, shown but never
+  // scored.
+  const piano = pianoInput(ctx, C, function () { return keyboardRange(targets.map(function (t) { return t.midi; })); });
+  let cancelPiano = null;
 
-  if (task.notation && notation) {
+  if (task.reading && notation) {
     const picker = C.el(`<fieldset class="clef-picker"><legend>Read this phrase in</legend></fieldset>`);
     const controls = C.el(`<div class="seg" role="group" aria-label="Choose notation clef"></div>`);
     const staff = C.el(`<div class="staff-wrap sight-sing-staff"></div>`);
-    const clefs = task.notation.clefs || ["treble"];
+    const written = task.reading.written;
+    const clefs = written.clefs;
 
     function selectClef(clef) {
-      const shown = Object.assign({}, task.notation, { clef: clef, keySignature: task.notation.keySignature || null });
+      task.reading.clef = clef;
+      const reading = task.reading.byClef[clef];
+      const shown = Object.assign({}, written, { clef: clef, keySignature: written.keySignature || null, notes: reading.notes });
       delete shown.clefs;
+      if (reading.targets !== targets) {
+        targets = reading.targets;
+        piano.reset();
+      }
       staff.innerHTML = notation.staffHTML(shown);
       clefButtons.forEach(function (button) {
         const selected = button.dataset.clef === clef;
@@ -176,11 +191,6 @@ function renderMicSequence(view, q, C, ctx, onResult, lockPlayback, opts) {
     return html + `</div>`;
   }
 
-  // Where the exam lets the phrase be played back, a piano take answers the
-  // question; otherwise playing it is a practice step only, shown but never
-  // scored.
-  const piano = pianoInput(ctx, C, keyboardRange(targets.map(function (t) { return t.midi; })));
-  let cancelPiano = null;
   // Where the exam lets the phrase be played back, the examiner names the key
   // and the first note.
   const PIANO_TEXT = mayPlay ? {
@@ -201,11 +211,12 @@ function renderMicSequence(view, q, C, ctx, onResult, lockPlayback, opts) {
     const btn = take.pianoButton = C.button(label, async function () {
       if (cancelPiano) cancelPiano();
       btn.disabled = true;
+      lockClefChoice(true);
       if (result) result.hidden = true;
       else clearResult();
       let leadMs = 0;
       if (hasAutoPlay) {
-        if (!(await soundReady(ctx, status))) { btn.disabled = false; return; }
+        if (!(await soundReady(ctx, status))) { btn.disabled = false; lockClefChoice(false); return; }
         status.textContent = "Listen carefully…";
         leadMs = playMusic(q);
       }
@@ -218,6 +229,7 @@ function renderMicSequence(view, q, C, ctx, onResult, lockPlayback, opts) {
         onDone: function (take) {
           cancelPiano = null;
           btn.disabled = false;
+          lockClefChoice(false);
           status.textContent = "";
           const played = take.notes.length ? take.notes : null;
           if (mayPlay) {
