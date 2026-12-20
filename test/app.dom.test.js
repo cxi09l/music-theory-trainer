@@ -23,9 +23,9 @@ function scaffold() {
         <button type="button" data-tab="learn">Learn</button>
         <button type="button" data-tab="explore">Why</button>
         <button type="button" data-tab="play">Playground</button>
+        <button type="button" data-tab="progress" data-routes="placement">Progress</button>
       </nav>
       <select id="grade-select"></select>
-      <span id="level">·</span>
       <span id="streak">🔥 0</span>
       <input type="checkbox" id="sound-toggle" checked>
       <input type="checkbox" id="auto-grade-toggle" checked>
@@ -85,12 +85,12 @@ describe("DOM - boot & navigation", () => {
     expect(document.querySelector("#main .grid button")).toBe(firstCard);
   });
 
-  it("the home screen has a quick link into Aural training", () => {
-    const cards = [...document.querySelectorAll("#home-cards button")];
-    const auralCard = cards.find((c) => /Aural/.test(c.textContent));
-    expect(auralCard).toBeTruthy();
-    auralCard.click();
-    expect(document.querySelector("#main h1").textContent).toMatch(/Aural/);
+  it("the home screen's aural nudge links to the Aural tab", () => {
+    const due = instance.ctx.session.auralTopics(instance.ctx.content)[0].objectives[0];
+    instance.store.recordAnswer(due.id, { correct: true, now: NOW - 30 * 86400000 });
+    instance.router.navigate("home", undefined, { force: true });
+    buttonByText(/^Go to Aural$/).click();
+    expect(document.querySelector("#main h1").textContent).toBe("Aural");
   });
 
   it("opens the current grade in the Aural curriculum", () => {
@@ -430,14 +430,6 @@ describe("DOM - settings", () => {
     expect(document.documentElement.getAttribute("data-theme")).toBe("dark");
   });
 
-  it("the estimated-level badge updates after practice", () => {
-    const level = document.getElementById("level");
-    expect(level.textContent).toBe("New");
-    instance.router.navigate("quiz");
-    answerCurrent();
-    expect(level.textContent).not.toBe("New"); // reflects that some practice happened
-  });
-
   it("changing session length persists and changes the built session size", () => {
     const sel = document.getElementById("session-length-select");
     sel.value = "20";
@@ -698,11 +690,13 @@ describe("DOM - progress view", () => {
     expect(text).toMatch(/Focus areas/);
   });
 
-  it("the level chip opens the progress view", () => {
+  it("the Progress tab opens the progress view and is marked current", () => {
     scaffold();
     const inst = app.boot({ document, storage: fakeStore(SEEDED), now: () => NOW, seed: "p2" });
-    document.getElementById("level").click();
+    const tab = document.querySelector('[data-tab="progress"]');
+    tab.click();
     expect(inst.router.getCurrent()).toBe("progress");
+    expect(tab.getAttribute("aria-current")).toBe("page");
   });
 
   it("surfaces aural practice in its own mastery section, separate from theory", () => {
@@ -1335,7 +1329,7 @@ describe("DOM - focused curriculum dashboard", () => {
     expect(filters).toContain("Singing from notation");
     expect(filters).toContain("Harmony & tonality");
     expect(filters).toContain("Musical features");
-    expect(document.querySelector(".curriculum-activity-key").textContent).toMatch(/Lesson.*Practice.*Lab.*Simulation/s);
+    expect(document.querySelector(".curriculum-activity-key").textContent).toMatch(/Lesson.*Practice.*Lab.*Exams/s);
   });
 
   it("offers separate lesson and practice routes from a theory card", () => {
@@ -1370,16 +1364,6 @@ describe("DOM - focused curriculum dashboard", () => {
       .toEqual(["Lesson", "Practice"]);
     card.querySelector(".curriculum-card-action.primary").click();
     expect(instance.router.getCurrent()).toBe("quiz");
-  });
-});
-
-describe("DOM - Reference quick link on Home (issue #54)", () => {
-  it("has a home quick-link card into Reference", () => {
-    const cards = [...document.querySelectorAll("#home-cards button")];
-    const refCard = cards.find((c) => /Reference/.test(c.textContent));
-    expect(refCard).toBeTruthy();
-    refCard.click();
-    expect(document.querySelector("#main h1").textContent).toMatch(/Reference/);
   });
 });
 

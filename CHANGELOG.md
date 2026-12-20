@@ -6,8 +6,17 @@
   octave lower, on the bass staff, instead of the treble pitches on ledger
   lines above it. The key chord, starting note, tonic and the other part all
   sound in that lower register, and the expected notes shown after a take
-  name the bass-clef octave. A phrase sung wholly in another
-  octave still scores, so a high voice may read bass clef too.
+  name the bass-clef octave. A phrase sung wholly in another octave still
+  scores, so a high voice may read bass clef too.
+
+- Exams and Progress are tabs of their own. Exams gathers Mock papers and
+  Aural tests with each one's latest result and any sitting left unfinished,
+  and both pages lead back to it. The settings menu now holds settings only,
+  with Your data at its foot; the level chip is gone, since Progress shows the
+  estimated level. An "auto" marker beside the grade shows while the grade
+  adjusts automatically, and opens that setting. Home replaces its links to
+  other tabs with prompts for a mock paper and the aural tests, showing the
+  latest results, and offers the placement check under the start button.
 
 - Aural melodies follow the practical specification more closely. Grade 6
   to 8 sight-singing is now a four-bar melody in 2/4, 3/4 or 4/4 with mixed
