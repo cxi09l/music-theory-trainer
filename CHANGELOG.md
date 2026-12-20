@@ -6,6 +6,15 @@
   wide (phones, small tablets in portrait) the sections sit in the bottom tab
   bar, and on phones up to 410px wide the settings button shows its gear alone.
 
+- Every term in the written theory specification's term lists is now
+  drilled at its grade, Grades 1 to 8. Grades 1 to 5 gain decrescendo,
+  al fine, col, vivo, poco a poco, ma and non troppo as separate words, sf
+  and rf, and the abbreviations the lists print. Grades 6, 7 and 8 each get a
+  terms topic with their Italian, French and German lists, about 100 new
+  words in all. A terms drill now asks about its own grade's new words about
+  half the time, and the placement test screens Grades 6 to 8 with a terms
+  question as well as a harmony one.
+
 - Reviewing mistakes is easier. The session summary says how the session
   went in plain terms ("A tough session" at 3 out of 10, not "Nice work") and
   lists every question you missed, with its staff, your answer (your own
