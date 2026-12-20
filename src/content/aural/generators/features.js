@@ -46,6 +46,37 @@ const LOUD = "Loud (forte)";
 const QUIET = "Quiet (piano)";
 const CRESC = "Getting louder (crescendo)";
 const DIM = "Getting quieter (diminuendo)";
+const SUDDEN_LOUDER = "Suddenly louder (subito forte)";
+const SUDDEN_QUIETER = "Suddenly quieter (subito piano)";
+const SUDDEN = "Sudden";
+const GRADUAL = "Gradual";
+
+// What a dynamics question may ask at each grade: loud or quiet ("level"),
+// whether a change was sudden or gradual ("manner"), and which way a gradual
+// change went ("direction"). The specification limits the Initial Grade to
+// loud or quiet and Grades 1-3 to loud or quiet or a sudden or gradual
+// change; from Grade 4 it names dynamics without limits.
+const DYNAMICS_ASKS = Object.freeze({
+  0: ["level"],
+  1: ["level", "manner"],
+  2: ["level", "manner"],
+  3: ["level", "manner"],
+  4: ["level", "direction", "manner"],
+  5: ["level", "direction", "manner"],
+  6: ["level", "direction", "manner"],
+  7: ["level", "direction", "manner"],
+  8: ["level", "direction", "manner"],
+});
+
+// Whether a grade's dynamics questions ask about changes, sudden or gradual.
+const asksChange = (grade) => DYNAMICS_ASKS[grade].includes("manner");
+
+// Whether `d` ({ level, change }) answers a dynamics question at `grade`
+// surely: a clear loud or quiet throughout, or a change the grade asks about.
+function dynamicsKnown(d, grade) {
+  if (!d) return false;
+  return d.change ? asksChange(grade) : d.level === "p" || d.level === "f";
+}
 
 const isLoudLevel = (level) => level === "f" || level === "ff";
 
@@ -59,9 +90,27 @@ function changeExplanation(grow) {
   return `That was a <b>${grow ? "crescendo" : "diminuendo"}</b>: the music grew ${grow ? "louder" : "quieter"} <em>gradually</em> as the phrase went on (marked ${grow ? "<em>cresc.</em> or a widening hairpin &lt;" : "<em>dim.</em>/<em>decresc.</em> or a narrowing hairpin &gt;"}), not in one sudden step.`;
 }
 
-// The loudness a crescendo or diminuendo starting at `level` rises or falls to.
-function changeTarget(level, change) {
-  if (change === "cresc") return level === "f" ? "ff" : "f";
+function suddenExplanation(up) {
+  return `That was a <b>sudden</b> change: partway through, at a bar line, the music jumped straight to ${up ? "loud" : "quiet"} with no build-up in between. A composer can ask for this with <em>${up ? "subito forte" : "subito piano"}</em> (<em>subito</em> is Italian for suddenly) or simply by writing the new marking.`;
+}
+
+// A change of loudness `d` ({ level, change, to }) described as sudden or
+// gradual.
+function mannerExplanation(d) {
+  return d.change === "sudden" ? suddenExplanation(isLoudLevel(d.to)) : changeExplanation(d.change === "cresc");
+}
+
+// A change from `level` to `to`, sudden or gradual. A sudden change comes at
+// the bar line nearest halfway.
+function dynamicChange(rng, level, to, up, sudden) {
+  return sudden
+    ? { level, change: "sudden", to, from: 0.5 }
+    : { level, change: up ? "cresc" : "dim", to, from: rng.pick([0, 0.25]) };
+}
+
+// The loudness a change starting at `level` rises (`up`) or falls to.
+function changeTarget(level, up) {
+  if (up) return level === "f" ? "ff" : "f";
   return level === "p" ? "pp" : "p";
 }
 
@@ -130,7 +179,7 @@ function changeQuestion(rng, grade) {
   const levels = stage === "introduce" ? { cresc: ["pp", "ff"], dim: ["ff", "pp"] } : { cresc: ["p", "f"], dim: ["f", "p"] };
   if (stage === "transfer") {
     const start = stim.facts.dynamics.level;
-    levels[change] = [start, changeTarget(start, change)];
+    levels[change] = [start, changeTarget(start, change === "cresc")];
   }
   return {
     prompt: `Listen: does this music get <strong>louder</strong> or <strong>quieter</strong>?`,
@@ -146,9 +195,32 @@ function changeQuestion(rng, grade) {
   };
 }
 
+// A change of loudness, sudden or gradual and either way, always generated:
+// the excerpts' marked changes are all gradual.
+function mannerQuestion(rng, grade) {
+  const stage = S.chooseStage(rng, grade, ["generalise"].concat(grade <= 1 ? ["introduce"] : []));
+  const stim = S.phrase(rng, {});
+  const up = rng.bool();
+  const sudden = rng.bool();
+  const [quiet, loud] = stage === "introduce" ? ["pp", "ff"] : ["p", "f"];
+  const d = dynamicChange(rng, up ? quiet : loud, up ? loud : quiet, up, sudden);
+  if (stage === "introduce") d.from = 0;
+  const ans = sudden ? SUDDEN : GRADUAL;
+  return {
+    prompt: `Listen: the loudness of this music changes. Is the change <strong>sudden</strong> or <strong>gradual</strong>?`,
+    audio: S.playable(stim, { dynamics: d, tempo: freeTempo(rng), articulation: freeArticulation(rng) }),
+    choices: choices(rng, ans, [SUDDEN, GRADUAL], 2),
+    answer: ans,
+    explanation: mannerExplanation(d),
+    meta: meta(stage, stim),
+  };
+}
+
+const DYNAMICS_QUESTION = { level: levelQuestion, direction: changeQuestion, manner: mannerQuestion };
+
 function dynamicsQuestion(grade) {
   return function (rng) {
-    return rng.bool() ? changeQuestion(rng, grade) : levelQuestion(rng, grade);
+    return DYNAMICS_QUESTION[pick(rng, DYNAMICS_ASKS[grade])](rng, grade);
   };
 }
 
@@ -561,8 +633,7 @@ function charactersFor(features, metres) {
 // Whether an excerpt has the fact each feature needs, as the single-feature
 // questions read it.
 const EXCERPT_HAS = {
-  dynamics: (ex) => !!ex.facts.dynamics && (ex.facts.dynamics.change === "cresc" || ex.facts.dynamics.change === "dim"
-    || (["p", "f"].includes(ex.facts.dynamics.level) && !ex.facts.dynamics.change)),
+  dynamics: (ex, grade) => dynamicsKnown(ex.facts.dynamics, grade),
   articulation: (ex) => ex.facts.articulation === "legato" || ex.facts.articulation === "staccato",
   tempo: (ex) => !!ex.facts.tempoChange,
   tonality: (ex) => !!ex.facts.tonality && !!ex.facts.cadence && ex.facts.cadence.type === "perfect",
@@ -572,17 +643,18 @@ const EXCERPT_HAS = {
   structure: () => false,
 };
 
-// Every excerpt that can answer all of `features`, in one of `metres`.
-function excerptsFor(features, metres) {
+// Every excerpt that can answer all of `features` at `grade`, in one of
+// `metres`.
+function excerptsFor(features, metres, grade) {
   return S.excerpts.matching("metre", (ex) => metres.includes(ex.facts.metre)
-    && features.every((f) => EXCERPT_HAS[f](ex)));
+    && features.every((f) => EXCERPT_HAS[f](ex, grade)));
 }
 
 function excerptPiece(rng, ex) {
   const f = ex.facts;
   const dyn = f.dynamics || null;
   const dynamics = dyn && dyn.change
-    ? { level: dyn.level, change: dyn.change, to: changeTarget(dyn.level, dyn.change), from: dyn.from || 0 }
+    ? { level: dyn.level, change: dyn.change, to: changeTarget(dyn.level, dyn.change === "cresc"), from: dyn.from || 0 }
     : { level: (dyn && dyn.level) || "mf" };
   const tempo = Object.assign({}, S.excerptTempo(ex));
   if (f.tempoChange) Object.assign(tempo, { change: f.tempoChange.change, from: f.tempoChange.from || 0, amount: 0.4 });
@@ -606,9 +678,9 @@ function excerptPiece(rng, ex) {
   };
 }
 
-// A generated piece carrying an answer for each of `features`, in one of
-// `metres`. Every setting no feature asks about is drawn freely.
-function generatedPiece(rng, features, metres) {
+// A generated piece carrying an answer for each of `features` at `grade`, in
+// one of `metres`. Every setting no feature asks about is drawn freely.
+function generatedPiece(rng, grade, features, metres) {
   const has = (f) => features.includes(f);
   const ch = has("character") ? pick(rng, charactersFor(features, metres)) : null;
   const mode = ch ? ch.mode : pick(rng, ["major", "minor"]);
@@ -641,11 +713,11 @@ function generatedPiece(rng, features, metres) {
   let dynamics = { level: ch ? ch.level : freeLevel(rng) };
   let dynFact = null;
   if (has("dynamics")) {
-    const change = ch || rng.bool() ? pick(rng, ["cresc", "dim"]) : null;
-    if (change) {
-      const level = ch ? ch.level : (change === "cresc" ? "p" : "f");
-      dynamics = { level, change, to: changeTarget(level, change), from: rng.pick([0, 0.25]) };
-      dynFact = { level, change };
+    if (asksChange(grade) && (ch || rng.bool())) {
+      const up = rng.bool();
+      const level = ch ? ch.level : (up ? "p" : "f");
+      dynamics = dynamicChange(rng, level, changeTarget(level, up), up, rng.bool());
+      dynFact = { level, change: dynamics.change, to: dynamics.to };
     } else {
       const level = pick(rng, ["p", "f"]);
       dynamics = { level };
@@ -674,7 +746,7 @@ function generatedPiece(rng, features, metres) {
 function piece(rng, grade, features, metres, opts) {
   const o = opts || {};
   const accept = o.accept || (() => true);
-  const pool = excerptsFor(features, metres).filter(accept);
+  const pool = excerptsFor(features, metres, grade).filter(accept);
   const needsExcerpt = features.includes("style");
   const real = needsExcerpt || S.chooseStage(rng, grade, S.withTransfer(["generalise"], pool)) === "transfer";
   if (real && pool.length) {
@@ -682,7 +754,7 @@ function piece(rng, grade, features, metres, opts) {
     return excerptPiece(rng, S.pickByAnswer(rng, pool, (ex) => String(answerFact(ex, by))));
   }
   if (needsExcerpt) return null;
-  return generatedPiece(rng, features, metres);
+  return generatedPiece(rng, grade, features, metres);
 }
 
 // The answer an excerpt gives for a feature, used to balance a pool.
@@ -707,15 +779,13 @@ const ASK = {
   dynamics(rng, facts) {
     const d = facts.dynamics;
     if (d.change) {
-      const grow = d.change === "cresc";
-      const ans = grow ? CRESC : DIM;
-      return { prompt: `Did the music get <strong>louder</strong> or <strong>quieter</strong>?`,
-        choices: choices(rng, ans, [CRESC, DIM], 2), answer: ans, explanation: changeExplanation(grow) };
+      const ans = d.change === "sudden" ? SUDDEN : GRADUAL;
+      return { prompt: `Was the change in loudness <strong>sudden</strong> or <strong>gradual</strong>?`,
+        choices: choices(rng, ans, [SUDDEN, GRADUAL], 2), answer: ans, explanation: mannerExplanation(d) };
     }
-    const loud = isLoudLevel(d.level);
-    const ans = loud ? LOUD : QUIET;
+    const ans = dynamicsValue(d);
     return { prompt: `Was the music <strong>loud</strong> or <strong>quiet</strong>?`,
-      choices: choices(rng, ans, [LOUD, QUIET], 2), answer: ans, explanation: levelExplanation(loud) };
+      choices: choices(rng, ans, [LOUD, QUIET], 2), answer: ans, explanation: levelExplanation(ans === LOUD) };
   },
   articulation(rng, facts) {
     const legato = facts.articulation === "legato";
@@ -774,7 +844,7 @@ const FEATURE_LABEL = { dynamics: "Dynamics", articulation: "Articulation", temp
   character: "Character", style: "Style and period", texture: "Texture", structure: "Structure" };
 
 const VALUES = {
-  dynamics: [LOUD, QUIET, CRESC, DIM],
+  dynamics: [LOUD, QUIET, CRESC, DIM, SUDDEN_LOUDER, SUDDEN_QUIETER],
   articulation: [LEGATO, STACCATO],
   tempo: Object.values(TEMPO_LABEL),
   tonality: ["Major", "Minor"],
@@ -784,12 +854,18 @@ const VALUES = {
   structure: FORMS.map((f) => f.name),
 };
 
-// Whether a piece answers a feature as surely as a single question needs:
-// an excerpt's key only where a perfect cadence confirms it, and its
-// dynamics only where clearly loud, quiet or changing.
+// A piece's dynamics as one of VALUES.dynamics.
+function dynamicsValue(d) {
+  if (d.change === "sudden") return isLoudLevel(d.to) ? SUDDEN_LOUDER : SUDDEN_QUIETER;
+  if (d.change) return d.change === "cresc" ? CRESC : DIM;
+  return isLoudLevel(d.level) ? LOUD : QUIET;
+}
+
+// Whether a piece answers a feature at `grade` as surely as a single
+// question needs: an excerpt's key only where a perfect cadence confirms it,
+// and its dynamics only where clearly loud, quiet or changing.
 const KNOWN = {
-  dynamics: (p) => !!p.facts.dynamics && (["cresc", "dim"].includes(p.facts.dynamics.change)
-    || (["p", "f"].includes(p.facts.dynamics.level) && !p.facts.dynamics.change)),
+  dynamics: (p, grade) => dynamicsKnown(p.facts.dynamics, grade),
   articulation: (p) => p.facts.articulation === "legato" || p.facts.articulation === "staccato",
   tempo: (p) => !!p.facts.tempoChange,
   tonality: (p) => !!p.facts.mode && (p.stim.source.kind !== "excerpt" || (!!p.facts.cadence && p.facts.cadence.type === "perfect")),
@@ -799,26 +875,48 @@ const KNOWN = {
   structure: (p) => !!p.facts.form,
 };
 
-// At Grade 8 the candidate chooses what to talk about, and is expected to
-// cover several features.
-const OPEN_REQUIRE = 3;
+// Open descriptions by grade. At Grade 8 the candidate describes any notable
+// features, the specification's examples being texture, structure,
+// character, and style and period. Every piece answers at least `minFocus`
+// of those `focus` features, and the learner comments on at least `require`
+// features of their choice. A generated piece carries one of `generated`;
+// no generated piece can carry style and period, nor character with
+// structure (see CLASHES).
+const OPEN_DESCRIBE = Object.freeze({
+  8: {
+    focus: ["texture", "structure", "character", "style"],
+    minFocus: 2,
+    require: 3,
+    metres: ["2/4", "3/4", "4/4", "6/8"],
+    generated: [
+      ["structure", "texture", "tonality", "tempo", "dynamics"],
+      ["character", "texture", "tonality", "dynamics", "articulation"],
+    ],
+  },
+});
 
 const pieceMeta = (p) => meta(p.stim.source.kind === "excerpt" ? "transfer" : "generalise", p.stim);
 
+// Answers in a description's fuller vocabulary where a single question asks
+// something narrower.
+const DESCRIBE_ANSWER = { dynamics: (facts) => dynamicsValue(facts.dynamics) };
+
 function describeCategory(rng, p, feature) {
   const a = ASK[feature](rng, p.facts);
-  return { id: feature, label: FEATURE_LABEL[feature], values: VALUES[feature], answer: a.answer, explanation: a.explanation };
+  const answer = DESCRIBE_ANSWER[feature] ? DESCRIBE_ANSWER[feature](p.facts) : a.answer;
+  return { id: feature, label: FEATURE_LABEL[feature], values: VALUES[feature], answer, explanation: a.explanation };
 }
 
 // A question describing `features` of `p`: every one of them, or with
-// `open`, the learner's own choice of at least OPEN_REQUIRE.
+// `open` ({ require, prompt }), the learner's own choice of at least
+// `require`.
 function described(rng, p, features, open) {
   const categories = features.map((f) => describeCategory(rng, p, f));
-  const require = open ? Math.min(OPEN_REQUIRE, categories.length) : categories.length;
+  const require = open ? Math.min(open.require, categories.length) : categories.length;
   const names = categories.map((c) => c.label.toLowerCase());
   return {
     prompt: open
-      ? `Listen to this piece, then describe its features in your own words. Comment on at least <strong>${require}</strong> of them.`
+      ? `${open.prompt} Comment on at least <strong>${require}</strong> features.`
       : `Listen to this piece, then describe its <strong>${names.join("</strong> and its <strong>")}</strong>.`,
     audio: pieceAudio(p),
     describe: { open: !!open, require, categories },
@@ -833,29 +931,35 @@ function describeAsked(rng, p, features) {
   return described(rng, p, features, false);
 }
 
-// Grade 8 Test D: describe the piece, choosing which features to talk about.
-// A real excerpt needs at least OPEN_REQUIRE features it answers surely;
-// generated pieces carry five.
-const DESCRIBE_METRES = ["2/4", "3/4", "4/4", "6/8"];
-const excerptFeatures = (ex) => FEATURES.filter((f) => EXCERPT_HAS[f](ex));
+// `features` with the focus features first.
+const focusFirst = (features, focus) => features.filter((f) => focus.includes(f)).concat(features.filter((f) => !focus.includes(f)));
+
+// An open description (Grade 8 Test D): describe the piece, choosing which
+// features to talk about.
 function describeFeaturesQuestion(grade) {
+  const spec = OPEN_DESCRIBE[grade];
+  const fits = (known) => known.length >= spec.require && known.filter((f) => spec.focus.includes(f)).length >= spec.minFocus;
+  const excerptKnown = (ex) => FEATURES.filter((f) => EXCERPT_HAS[f](ex, grade));
+  const focusNames = spec.focus.map((f) => FEATURE_LABEL[f].toLowerCase());
+  const prompt = `Listen to this piece, then describe what stands out in your own words: its ${focusNames.slice(0, -1).join(", ")} or ${focusNames[focusNames.length - 1]}, and anything else you notice.`;
   return function (rng) {
-    const pool = S.excerpts.matching("metre", (ex) => DESCRIBE_METRES.includes(ex.facts.metre) && excerptFeatures(ex).length >= OPEN_REQUIRE);
+    const pool = S.excerpts.matching("metre", (ex) => spec.metres.includes(ex.facts.metre) && fits(excerptKnown(ex)));
     const stage = S.chooseStage(rng, grade, S.withTransfer(["generalise"], pool));
     const p = stage === "transfer"
-      ? excerptPiece(rng, S.pickByAnswer(rng, pool, (ex) => excerptFeatures(ex).join(" ")))
-      : generatedPiece(rng, ["dynamics", "articulation", "tempo", "tonality", "texture"], DESCRIBE_METRES);
-    return described(rng, p, FEATURES.filter((f) => KNOWN[f](p)), true);
+      ? excerptPiece(rng, S.pickByAnswer(rng, pool, (ex) => excerptKnown(ex).join(" ")))
+      : generatedPiece(rng, grade, pick(rng, spec.generated), spec.metres);
+    const known = focusFirst(FEATURES.filter((f) => KNOWN[f](p, grade)), spec.focus);
+    return described(rng, p, known, { require: spec.require, prompt });
   };
 }
 
 // Initial Test D: one feature question (loud/quiet or smooth/detached).
 function g0FeatureQuestion(rng) {
-  return rng.bool() ? levelQuestion(rng, 0) : articulationQuestion(0)(rng);
+  return rng.bool() ? dynamicsQuestion(0)(rng) : articulationQuestion(0)(rng);
 }
 
 const api = { dynamicsQuestion, articulationQuestion, tempoQuestion, tonalityQuestion, styleQuestion,
   textureQuestion, characterQuestion, structureQuestion, describeFeaturesQuestion, g0FeatureQuestion,
-  FEATURES, FEATURE_LABEL, DESCRIBE_VALUES: VALUES, clash, piece, ask, describeAsked, pieceAudio };
+  FEATURES, FEATURE_LABEL, DESCRIBE_VALUES: VALUES, DYNAMICS_ASKS, OPEN_DESCRIBE, clash, piece, ask, describeAsked, pieceAudio };
 
 export default api;
