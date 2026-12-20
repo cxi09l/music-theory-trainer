@@ -8,7 +8,6 @@
  */
 import M from "../../music.js";
 import N from "../../notation.js";
-import RM from "../../rhythm-model.js";
 import audio from "../../audio.js";
 import curriculum from "../../core/curriculum-manifest.js";
 import buildTasks from "../build-tasks.js";
@@ -18,7 +17,7 @@ import notationData from "../data/notation.js";
 import notationGen from "./notation.js";
 
 const { pick, staffBlock, keyName, aOrAn, cap, stepInKey, keyPitches, keyWalk } = helpers;
-const { buildQ, pickGradeKey, pickInScope, scopeChords, playRhythm } = buildTasks;
+const { buildQ, pickGradeKey, pickInScope, scopeChords, rhythmAudio } = buildTasks;
 const { composeBar, flatten } = rhythmBuild;
 const { ENHARM, LEDGER_NOTES, READ_RANGES } = notationData;
 const { ledgerPlace, ledgerExplanation, BLACK_KEY_SKIPS, G5_TRANSPOSERS } = notationGen;
@@ -100,11 +99,6 @@ function melodySpec(clef, sig, melody, notes) {
   });
 }
 
-function rhythmAudio(melody, notes) {
-  const beats = melody.flat.events.map((e) => RM.valueTicks(e.duration, e.dots) / RM.TICKS_PER_CROTCHET);
-  return playRhythm(notes, beats);
-}
-
 // The editor for writing `target` under the melody's rhythm.
 function melodyTask(clef, sig, melody, target) {
   const start = middleNote(clef, sig);
@@ -152,7 +146,7 @@ function rewriteMelodyQuestion(rng, grade) {
     a11yText: `Rewrite this melody in ${label} in the ${to} clef, ${shiftWords}. Melody: ${N.describe(source)}`,
     explanation: `${shift ? "An octave transposition keeps every letter name and accidental; only the register moves" : "The pitches stay exactly the same; only the clef that names the lines changes"}. Middle C is the landmark: one ledger line below the treble stave, one above the bass, the middle line of the alto clef and the fourth line of the tenor.`
       + staffBlock(melodySpec(to, melody.sig, melody, target)),
-    audio: rhythmAudio(melody, target),
+    audio: rhythmAudio(melody.flat, { notes: target }),
   }));
 }
 
@@ -188,7 +182,7 @@ function transposeMelodyQuestion(rng) {
     a11yText: `${ask.replace(/<[^>]+>/g, "")} The new key signature, ${keyName(to.key)} major, is already there. Melody: ${N.describe(source)}`,
     explanation: `${cap(inst.name)} sounds ${interval} lower than written, so its part is written ${interval} <i>higher</i> than concert pitch. Every note moves by the same interval, letter names and all, and the key moves with it: ${keyName(from.key)} major becomes <b>${keyName(to.key)} major</b>.`
       + staffBlock(melodySpec("treble", to.sig, melody, target)),
-    audio: rhythmAudio(melody, toWritten ? melody.notes : target),
+    audio: rhythmAudio(melody.flat, { notes: toWritten ? melody.notes : target }),
     meta: { transposingKey: inst.key },
   }));
 }

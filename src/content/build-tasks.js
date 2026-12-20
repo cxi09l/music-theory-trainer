@@ -6,6 +6,7 @@
  * trick mic tasks use); the real grading is q.buildTask.target + spelling.
  */
 import M from "../music.js";
+import RM from "../rhythm-model.js";
 import audio from "../audio.js";
 import curriculum from "../core/curriculum-manifest.js";
 import helpers from "./helpers.js";
@@ -38,9 +39,7 @@ function inRange(n, range) {
   return midi >= range.minMidi && midi <= range.maxMidi;
 }
 
-// Seconds per crotchet for playing a written rhythm back to someone following
-// it on the page: crotchet = 120, slowed so the passage lasts minTotalSec and
-// its shortest note minNoteSec, but never slower than crotchet = 60.
+// Seconds per crotchet: crotchet = 120 by default, never slower than crotchet = 60.
 const PLAYBACK = { beatSec: 0.5, minTotalSec: 4, minNoteSec: 0.2, maxBeatSec: 1 };
 
 function readableBeatSec(beats) {
@@ -50,8 +49,10 @@ function readableBeatSec(beats) {
   return Math.min(wanted, PLAYBACK.maxBeatSec);
 }
 
-// `beats` are note lengths in crotchets; a null note is a rest.
-function playRhythm(notes, beats) {
+// A question's audio for a written rhythm. `notes` defaults to the events' own
+// pitches; give it to sound other pitches under the same rhythm.
+function rhythmAudio(flat, { tuplets = [], notes = flat.events.map((e) => (e.rest ? null : e.note)) } = {}) {
+  const beats = RM.spans({ events: flat.events, tuplets }).map(([a, b]) => (b - a) / RM.TICKS_PER_CROTCHET);
   const beatSec = readableBeatSec(beats);
   return () => audio.sequenceRhythm(notes, beats, beatSec);
 }
@@ -257,7 +258,7 @@ function buildDominantSeventhQuestion(rng, keys) {
   });
 }
 
-const api = { EDITOR_RANGE, inRange, readableBeatSec, playRhythm, buildQ, rhythmBuildQ, buildNoteQuestion, keyLabel, gradeKeys, pickScopeKey, pickInScope, pickGradeKey, pickGradeMinor, scopeChords, KEY_FORMS, buildTonicTriadQuestion,
+const api = { EDITOR_RANGE, inRange, readableBeatSec, rhythmAudio, buildQ, rhythmBuildQ, buildNoteQuestion, keyLabel, gradeKeys, pickScopeKey, pickInScope, pickGradeKey, pickGradeMinor, scopeChords, KEY_FORMS, buildTonicTriadQuestion,
   intervalAboveTonic, buildIntervalAboveQuestion, buildIntervalQ, buildHarmonicSeventhQuestion,
   buildDominantSeventhQuestion };
 
