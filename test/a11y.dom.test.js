@@ -12,7 +12,7 @@ function scaffold() {
         <button type="button" data-tab="learn">Learn</button>
         <button type="button" data-tab="explore">Why</button>
         <button type="button" data-tab="play">Playground</button>
-        <button type="button" data-tab="progress" data-routes="progress placement">Progress</button>
+        <button type="button" data-tab="progress" data-routes="placement">Progress</button>
         <div class="library-nav">
           <button type="button" id="library-toggle" data-routes="reference explore play" aria-expanded="false" aria-controls="library-menu">Library</button>
           <div id="library-menu" aria-label="Library" hidden>

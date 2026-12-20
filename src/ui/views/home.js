@@ -139,6 +139,8 @@ function render(main, ctx) {
       </div>`);
   main.appendChild(view);
 
+  const exams = examsView.kinds(ctx);
+
   // Start button.
   const startWrap = view.querySelector(".start-action");
   const startBtn = C.button(done ? "Practise again" : "Start today's practice", () => ctx.router.navigate("quiz"));
@@ -156,7 +158,6 @@ function render(main, ctx) {
 
   // Resume banner: an interrupted quiz session's stored snapshot - a
   // refresh or back-navigation would otherwise silently discard it.
-  const exams = examsView.kinds(ctx);
   renderResumeBanner();
   function resumePosition(saved) {
     const total = Math.max(0, saved.total | 0);
@@ -167,9 +168,7 @@ function render(main, ctx) {
 
   function renderResumeBanner() {
     const area = view.querySelector("#resume-area");
-    exams.forEach((k) => {
-      if (area && k.saved) area.appendChild(k.resumePanel(ctx, k.saved, () => ctx.router.navigate(k.route, { resume: true })));
-    });
+    if (area) exams.forEach((k) => { if (k.resume) area.appendChild(k.resume()); });
     const saved = ctx.quizResume.load(ctx.resumeStore, ctx.now());
     if (!area || !saved || typeof saved.idx !== "number" || typeof saved.total !== "number") return;
     const panel = C.resumeBox("Resume your session", `${C.escapeHtml(saved.label || "Practice")} - ${C.escapeHtml(resumePosition(saved))}.`, [

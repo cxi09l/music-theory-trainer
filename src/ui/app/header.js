@@ -24,7 +24,7 @@ function create({ doc, store, router, navButtons, getResumeStore }) {
     }
   }
 
-  navButtons.filter((b) => b.dataset.tab).forEach((b) => b.addEventListener("click", () => {
+  navButtons.forEach((b) => b.addEventListener("click", () => {
     router.navigate(b.dataset.tab);
     if (libraryMenu && libraryMenu.contains(b)) setLibraryOpen(false);
   }));
@@ -47,6 +47,7 @@ function create({ doc, store, router, navButtons, getResumeStore }) {
 
   // Grade selector.
   const gradeSelect = doc.getElementById("grade-select");
+  const gradeControl = gradeSelect && gradeSelect.closest(".grade-select");
   if (gradeSelect && !gradeSelect.options.length) {
     content.grades.forEach((g) => {
       const o = doc.createElement("option");
@@ -173,9 +174,10 @@ function create({ doc, store, router, navButtons, getResumeStore }) {
       gradeStaff.dataset.grade = String(grade);
     }
     if (soundToggle) soundToggle.checked = store.settings().sound;
-    const auto = store.settings().autoGrade;
+    const { autoGrade: auto, gradeChosen } = store.settings();
     if (autoGradeToggle) autoGradeToggle.checked = auto;
-    if (gradeAuto) gradeAuto.hidden = !auto;
+    if (gradeControl) gradeControl.hidden = !gradeChosen;
+    if (gradeAuto) gradeAuto.hidden = !auto || !gradeChosen;
     if (sessionLengthSelect) sessionLengthSelect.value = String(store.settings().sessionLength || 10);
     if (streakChip) streakChip.textContent = "🔥 " + store.get().streak;
   }

@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+- Exams and Progress are tabs of their own. Exams gathers Mock papers and
+  Aural tests with each one's latest result and any sitting left unfinished,
+  and both pages lead back to it. The settings menu now holds settings only,
+  with Your data at its foot; the level chip is gone, since Progress shows the
+  estimated level. An "auto" marker beside the grade shows while the grade
+  adjusts automatically, and opens that setting. Home replaces its links to
+  other tabs with prompts for a mock paper and the aural tests, showing the
+  latest results, and offers the placement check under the start button.
+
 - The working grade now moves with your results. Daily and learning-path
   sessions keep a short record of recent answers at each grade. Once you're
   getting 75% or more of your grade right, questions from the next grade

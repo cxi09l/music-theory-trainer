@@ -101,11 +101,11 @@ function boot(opts) {
 
   const main = doc.getElementById("main");
   notation.autoHydrate(main);
-  const navButtons = [...doc.querySelectorAll("header.appbar [data-tab], header.appbar [data-routes]")];
+  const navButtons = [...doc.querySelectorAll("header.appbar [data-tab]")];
 
   const router = routerApi.create({
     mainEl: main,
-    navButtons,
+    navButtons: [...doc.querySelectorAll("header.appbar [data-tab], header.appbar [data-routes]")],
     window: win,
     onNavigate: (name) => {
       components.closeModals();

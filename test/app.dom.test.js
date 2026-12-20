@@ -23,7 +23,7 @@ function scaffold() {
         <button type="button" data-tab="learn">Learn</button>
         <button type="button" data-tab="explore">Why</button>
         <button type="button" data-tab="play">Playground</button>
-        <button type="button" data-tab="progress" data-routes="progress placement">Progress</button>
+        <button type="button" data-tab="progress" data-routes="placement">Progress</button>
       </nav>
       <select id="grade-select"></select>
       <span id="streak">🔥 0</span>

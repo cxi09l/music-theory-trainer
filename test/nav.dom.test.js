@@ -1,23 +1,14 @@
 // @vitest-environment jsdom
 import { describe, it, expect, beforeEach } from "vitest";
-import fs from "node:fs";
-import path from "node:path";
-import { fakeStore, buttonByText } from "./app-harness.js";
+import { bootApp, buttonByText, pageBody } from "./app-harness.js";
 
-const { app, midiInput, quizResume } = globalThis.MTT;
-
-const html = fs.readFileSync(path.join(__dirname, "..", "index.html"), "utf8");
-const body = html.slice(html.indexOf("<body>") + "<body>".length, html.indexOf("</body>"));
 const NOW = 1700000000000;
 
 let inst;
 function boot(settings = {}) {
-  document.body.innerHTML = body;
-  localStorage.removeItem(quizResume.KEY);
-  window.location.hash = "";
-  inst = app.boot({
-    document, seed: "nav", now: () => NOW, midi: midiInput.create({ navigator: {} }),
-    storage: fakeStore({ state: { stateVersion: 2, srs: {}, settings: { grade: 4, gradeChosen: true, ...settings } } }),
+  inst = bootApp({
+    body: pageBody, seed: "nav", now: () => NOW,
+    state: { stateVersion: 2, srs: {}, settings: { grade: 4, gradeChosen: true, ...settings } },
   });
 }
 
@@ -107,6 +98,27 @@ describe("nav - automatic grade marker", () => {
   it("is absent for a learner who turned automatic grading off", () => {
     boot({ autoGrade: false });
     expect(marker().hidden).toBe(true);
+  });
+});
+
+describe("nav - grade control before a grade is chosen", () => {
+  it("stays hidden through onboarding and appears once a grade is picked", () => {
+    boot({ gradeChosen: false });
+    const control = document.querySelector("header .grade-select");
+    expect(control.hidden).toBe(true);
+    expect(document.getElementById("grade-auto").hidden).toBe(true);
+    main().querySelector('.grade-picker button[aria-label="Grade 3"]').click();
+    expect(control.hidden).toBe(false);
+    expect(document.getElementById("grade-select").value).toBe("3");
+  });
+});
+
+describe("nav - Learn's activity key", () => {
+  it("points to the Exams tab rather than promising a simulation", () => {
+    inst.router.navigate("learn");
+    const key = main().querySelector(".curriculum-activity-key").textContent;
+    expect(key).toMatch(/Exams/);
+    expect(key).not.toMatch(/coming next/);
   });
 });
 
