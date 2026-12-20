@@ -387,7 +387,7 @@ def read(path, movement):
     scripts = defaultdict(set)
     keys = defaultdict(list)  # staff -> [(moment, sharps)]
     dyns, hairpins, texts, bpm, ts, bars, voltas = [], [], [], [], [], [], []
-    headings, staff_texts = [], []
+    tempo_marks, staff_texts = [], []
     open_pins = {}
     staff_order = []
 
@@ -419,7 +419,7 @@ def read(path, movement):
         elif kind in ("text", "tempo"):
             if args[0].strip():
                 texts.append((at, args[0].strip()))
-                (headings if kind == "tempo" else staff_texts).append(
+                (tempo_marks if kind == "tempo" else staff_texts).append(
                     (at, args[0].strip(), staff)
                 )
             if kind == "tempo" and args[1]:
@@ -497,7 +497,7 @@ def read(path, movement):
         }
     starts = bar_starts(bars, end)
     bar_lines = {s for s, _ in starts.values()}
-    headings = [(at, t) for at, t, _ in headings] + [
+    headings = [(at, t) for at, t, _ in tempo_marks] + [
         (at, t) for at, t, staff in staff_texts if staff == keep[0] and at in bar_lines
     ]
     if heading:

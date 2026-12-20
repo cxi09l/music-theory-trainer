@@ -186,7 +186,7 @@ def markings(score):
     ]
     slurred, staccato = slurs_and_staccatos(melody)
     upper_slurred, upper_staccato = (
-        slurs_and_staccatos(score.parts[1]) if len(score.parts) > 1 else (set(), set())
+        slurs_and_staccatos(score.parts[1]) if len(score.parts) == 3 else (set(), set())
     )
     return {
         "dynamics": sorted(dyns),
