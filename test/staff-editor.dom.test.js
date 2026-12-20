@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { describe, it, expect, beforeEach, vi } from "vitest";
+import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 
 const { music: M, notation: N, staffEditor: SE } = globalThis.MTT;
 
@@ -9,6 +9,12 @@ const trebleRange = { minMidi: M.noteToMidi("C4"), maxMidi: M.noteToMidi("C6") }
 
 function key(el, k, opts = {}) {
   el.dispatchEvent(new KeyboardEvent("keydown", Object.assign({ key: k, bubbles: true }, opts)));
+}
+
+function pointerDown(el, pointerType) {
+  const down = new MouseEvent("pointerdown", { bubbles: true });
+  Object.defineProperty(down, "pointerType", { value: pointerType });
+  el.dispatchEvent(down);
 }
 
 describe("staffEditor - notehead slots", () => {
@@ -239,9 +245,7 @@ describe("staffEditor - adding and removing notes", () => {
     // Each step is half a space (5 units); F4 is seven steps below the top line (F5).
     const f4 = topY + 7 * 5;
     const tap = (pointerType) => {
-      const down = new MouseEvent("pointerdown", { bubbles: true });
-      Object.defineProperty(down, "pointerType", { value: pointerType });
-      stage.dispatchEvent(down);
+      pointerDown(stage, pointerType);
       stage.dispatchEvent(new MouseEvent("click", { bubbles: true, clientX: 40, clientY: f4 }));
     };
     tap("touch");
@@ -514,6 +518,60 @@ describe("staffEditor - key signatures", () => {
     ed.setMarks({ signs: { 0: "the first sharp is F♯" } });
     expect(ed.el.querySelectorAll(".rhythm-marks .validity-mark").length).toBe(1);
     expect(signs(ed)[0].getAttribute("aria-label")).toBe("Sign 1: sharp on B4 (the first sharp is F♯)");
+  });
+});
+
+describe("staffEditor - help line", () => {
+  afterEach(() => { vi.unstubAllGlobals(); });
+
+  const shapes = () => SE.create({
+    clef: "treble", timeSignature: "2/4", columns: [[C4], [note("D", 0, 4)]],
+    rhythm: [{ duration: "q" }, { duration: "q" }], editableCols: [], tools: ["barline", "beam", "tuplet"],
+  });
+  const help = (ed) => ed.el.querySelector(".staff-editor-help").textContent;
+  const buttons = (ed) => [...ed.el.querySelectorAll(".staff-editor-btn")].map((b) => b.textContent);
+  function touchScreen(matches) {
+    vi.stubGlobal("matchMedia", (q) => ({ matches: matches && q === "(pointer: coarse)" }));
+  }
+  const pointer = (ed, pointerType) => pointerDown(ed.el.querySelector(".staff-editor-stage"), pointerType);
+
+  it("names the keys on a device with a mouse", () => {
+    touchScreen(false);
+    const text = help(shapes());
+    expect(text).toContain("B adds or removes a bar line");
+    expect(text).toContain("G beams");
+    expect(text).not.toMatch(/\bTap\b/);
+  });
+
+  it("names the on-screen buttons on a touch screen, and no keys", () => {
+    touchScreen(true);
+    const text = help(shapes());
+    expect(text).toContain("Tap | to add or remove a bar line after the selected note");
+    expect(text).toContain("Beam joins");
+    expect(text).toContain("The 3 button marks 3 notes");
+    expect(text).not.toMatch(/\b[BGU] /);
+  });
+
+  it("only names buttons the editor draws", () => {
+    touchScreen(true);
+    const ed = SE.create({
+      clef: "treble", timeSignature: "2/4", columns: [[C4], [note("D", 0, 4)]],
+      rhythm: [{ duration: "q" }, { duration: "q" }], tools: ["duration", "dot", "rest", "tie", "insert", "barline", "beam", "tuplet"],
+    });
+    const text = help(ed);
+    ["▲", "▼", "◀", "▶", "⇄", "•", "Rest", "⁀", "+", "✕", "|", "Beam"].forEach((glyph) => {
+      expect(text).toContain(glyph);
+      expect(buttons(ed)).toContain(glyph);
+    });
+  });
+
+  it("follows the pointer the learner actually uses", () => {
+    touchScreen(false);
+    const ed = shapes();
+    pointer(ed, "touch");
+    expect(help(ed)).toContain("Tap |");
+    pointer(ed, "mouse");
+    expect(help(ed)).toContain("B adds");
   });
 });
 

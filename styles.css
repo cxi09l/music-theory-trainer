@@ -500,7 +500,7 @@ main { max-width: var(--maxw); margin: 0 auto; padding: clamp(18px, 3.5vw, 40px)
 .staff-editor.locked .staff-editor-stage { cursor: default; }
 .staff-editor-btn:disabled { opacity: .45; cursor: default; }
 
-.staff-editor-controls { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; }
+.staff-editor-controls { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 6px; }
 .staff-editor-btn {
   min-width: 44px; min-height: 44px; padding: 7px 11px; border: 1px solid var(--line-strong);
   background: var(--paper); color: var(--ink); border-radius: var(--radius-sm);
@@ -1329,6 +1329,12 @@ nav.tabs > button, .library-toggle {
   border-radius: var(--radius-sm); cursor: pointer;
   transition: background .14s, color .14s, box-shadow .14s;
 }
+.library-toggle > span::after {
+  content: ""; display: inline-block; width: 5px; height: 5px; margin: 0 0 3px 8px;
+  border: solid currentColor; border-width: 0 1.5px 1.5px 0;
+  transform: rotate(45deg); transition: transform .14s;
+}
+.library-toggle[aria-expanded="true"] > span::after { transform: translateY(3px) rotate(-135deg); }
 .library-toggle[aria-expanded="true"] { background: var(--hover); color: var(--ink); }
 @media (hover: hover) { .library-toggle:hover { background: var(--hover); color: var(--ink); } }
 .library-toggle.active {
@@ -1428,7 +1434,7 @@ nav.tabs > button, .library-toggle {
 .session-heading span { color: var(--ink-soft); font-size: .8rem; font-weight: 650; }
 .session-heading strong { font-family: var(--font-display); font-size: 1.65rem; letter-spacing: -.025em; }
 .start-card .mode-toggle { align-self: stretch; margin: 2px 0 0; }
-.start-card .mode-toggle button { flex: 1; }
+.start-card .mode-toggle button { flex: 1; padding-inline: 8px; }
 .start-card .mode-blurb { min-height: 2.7em; margin: 0; line-height: 1.5; }
 .start-action .btn { width: 100%; min-height: 48px; }
 .session-status { margin: -4px 0 0; color: var(--ink-faint); font-size: .75rem; text-align: center; }
@@ -1668,8 +1674,8 @@ nav.tabs > button, .library-toggle {
   header.appbar { min-height: 58px; padding: 8px 12px; gap: 8px; }
   .brand { font-size: 1rem; }
   .header-tools { margin-left: auto; gap: 7px; }
-  .grade-staff, .grade-label { display: none; }
-  .grade-select { padding-left: 7px; }
+  .grade-staff { display: none; }
+  .grade-select { padding-left: 8px; }
   .streak-chip { margin-left: 0; }
 
   nav.tabs { align-items: stretch; }
@@ -1684,6 +1690,9 @@ nav.tabs > button, .library-toggle {
   .library-toggle.active {
     box-shadow: inset 0 2px 0 var(--accent);
   }
+  /* The menu opens upwards from the bottom bar. */
+  .library-toggle > span::after { margin: 0 0 0 4px; transform: translateY(1px) rotate(-135deg); }
+  .library-toggle[aria-expanded="true"] > span::after { transform: translateY(-2px) rotate(45deg); }
   .library-menu {
     position: fixed; inset: auto 10px calc(62px + env(safe-area-inset-bottom, 0));
     width: auto; padding: 7px;
@@ -1754,3 +1763,15 @@ nav.tabs > button, .library-toggle {
 .skill-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
 .skill-title { flex: 1 1 12rem; font-weight: 500; }
 .skill-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+
+/* A fingertip needs a 44px target, so touch screens get taller controls than a
+   mouse does. */
+@media (pointer: coarse) {
+  .btn, .mode-toggle button, .seg button { min-height: 44px; }
+  .settings-menu .menu-row { min-height: 48px; }
+  .settings-menu .btn { padding: 8px 14px; }
+  .settings-menu select { min-height: 44px; min-width: 64px; }
+  .settings-menu input[type="checkbox"] { width: 22px; height: 22px; }
+  .staff-editor-controls { gap: 10px; }
+  .staff-editor-btn { min-width: 48px; min-height: 48px; }
+}
