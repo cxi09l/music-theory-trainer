@@ -103,11 +103,13 @@ describe("DOM - build-task quiz questions (issue #21)", () => {
     expect(main.querySelector(".validity-mark")).toBeTruthy();
   });
 
-  it("disables Check answer and the piano toggle once answered", () => {
+  it("disables Check answer and puts the piano away once answered", () => {
     const main = renderBuild(instance, Object.assign({ columns: [[note("C", 0, 4)]], target: [note("G", 0, 4)] }, base));
     checkBtn(main).click();
     expect(checkBtn(main).disabled).toBe(true);
-    expect([...main.querySelectorAll(".build-panel button")].every((b) => b.disabled)).toBe(true);
+    expect(main.querySelector(".build-piano").hidden).toBe(true);
+    expect(main.querySelector(".staff-editor").classList.contains("locked")).toBe(true);
+    expect([...main.querySelectorAll(".staff-editor-controls button")].every((b) => b.disabled)).toBe(true);
   });
 
   it("reveals the answer when the learner gives up", () => {

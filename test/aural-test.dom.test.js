@@ -126,7 +126,7 @@ describe("DOM - aural test simulation", () => {
     inst.router.navigate("aural-test");
     button(/^Start the tests$/).click();
     await settle();
-    expect(heading()).toBe("Aural test");
+    expect(heading()).toBe("Aural tests");
     expect(main().textContent).toMatch(/No microphone was found/);
     button(/^Start without the microphone$/).click();
     expect(heading()).toBe("Sing or play the melody back");

@@ -87,6 +87,7 @@ const VALIDITY_LABEL = { ok: "fits the answer", error: "not in the answer" };
 const MARK_DX = 16; // clears a notehead and its stem
 const MARK_DY = 4; // centres the glyph on the line or space
 const MARK_ABOVE = 14; // a column or gap mark, above the top line
+const GAP_BAND_HALF = 7;
 const DURATION_KEYS = { 8: "breve", 7: "w", 6: "h", 5: "q", 4: "8", 3: "16", 2: "32" };
 const DURATION_GLYPH = RM.VALUE_NAME;
 const RHYTHM_TOOLS = ["duration", "dot", "rest", "tie", "insert", "barline", "beam", "tuplet"];
@@ -305,6 +306,9 @@ function create(options) {
     if (resizable) {
       parts.push(say("Click a line or space to add a note; Delete removes the selected one",
         "Tap a line or space to add a note; ✕ removes the selected one"));
+    } else if (editableCount > 0 && !rhythmic) {
+      parts.push(say("Click a line or space to move the selected note there",
+        "Tap a line or space to move the selected note there"));
     }
     const n = tupletShape.notes;
     const durationKeys = Object.keys(DURATION_KEYS).filter((k) => durations.includes(DURATION_KEYS[k]))
@@ -497,12 +501,14 @@ function create(options) {
     const d = layout.diatonicAt(y);
     const gap = (i) => Math.abs(M.diatonic(columns[col][i]) - d);
     const nearest = columns[col].reduce((b, _, i) => (gap(i) < gap(b) ? i : b), 0);
-    if (resizable && gap(nearest) > (coarsePointer ? TOUCH_SNAP_STEPS : 0)) {
+    const offNote = gap(nearest) > (coarsePointer ? TOUCH_SNAP_STEPS : 0);
+    if (resizable && offNote) {
       addNote(col, M.fromDiatonic(d));
-    } else {
-      active = { col, note: nearest };
-      focusActive();
+      return;
     }
+    active = { col, note: nearest };
+    focusActive();
+    if (offNote) setActiveNote(stepNote(M.fromDiatonic(d), 0, keySignature));
   }
 
   function changed() {
@@ -833,13 +839,21 @@ function create(options) {
 
   // --- Drawing -------------------------------------------------------------
 
-  function beamRanges() {
+  /** @param {Iterable<number>} [gaps] */
+  function beamRanges(gaps = joins) {
     const out = [];
-    [...joins].sort((a, b) => a - b).forEach((i) => {
+    [...gaps].sort((a, b) => a - b).forEach((i) => {
       const last = out[out.length - 1];
       if (last && last[1] === i) last[1] = i + 1; else out.push([i, i + 1]);
     });
     return out;
+  }
+
+  // A beam never crosses a bar line, so a bar line placed inside a beamed
+  // group is drawn with the beam broken there. Where the learner writes the
+  // beams, they are drawn as written, mistakes included.
+  function beamsWithinBars() {
+    return tools.has("beam") ? beamRanges() : beamRanges([...joins].filter((i) => !barlines.has(i)));
   }
 
   function staffSpec() {
@@ -853,7 +867,7 @@ function create(options) {
     });
     if (timeSignature) spec.timeSignature = timeSignature;
     spec.barlines = [...barlines].sort((a, b) => a - b);
-    spec.beams = beamRanges();
+    spec.beams = beamsWithinBars();
     spec.tuplets = tuplets.map((t) => t.slice());
     if (opts.endBar) spec.endBar = opts.endBar;
     return spec;
@@ -980,6 +994,21 @@ function create(options) {
     return t;
   }
 
+  // A tinted strip down the staff at a wrong gap (a misplaced or missing bar
+  // line), wide enough to see at a glance.
+  function gapBand(sysLayout, cx) {
+    const top = sysLayout.topY - 4;
+    const bottom = sysLayout.yForDiatonic(N.topLine(clef) - 8) + 4;
+    const r = document.createElementNS(SVG_NS, "rect");
+    r.setAttribute("x", String(cx - GAP_BAND_HALF));
+    r.setAttribute("y", String(top));
+    r.setAttribute("width", String(2 * GAP_BAND_HALF));
+    r.setAttribute("height", String(bottom - top));
+    r.setAttribute("rx", "3");
+    r.setAttribute("class", "gap-band");
+    return r;
+  }
+
   // Colour alone can't carry right/wrong: a wrong note is also marked ✗
   // beside its head and named in its label.
   function applyValidity(arr) {
@@ -1033,6 +1062,7 @@ function create(options) {
       const i = +k;
       const sys = systemOf(i);
       const x = i + 1 <= sys.last ? (xOf(i) + xOf(i + 1)) / 2 + MARK_DX / 2 : xOf(i) + MARK_DX;
+      groups.get(sys).appendChild(gapBand(sys.layout, x + 5));
       markAt(sys, x, "validity-mark gap-mark");
     });
     flatSlots().forEach((s) => {
@@ -1082,6 +1112,7 @@ function create(options) {
     play,
     toggle,
     takesChord: resizable,
+    getStaffSpec() { return JSON.parse(JSON.stringify(staffSpec())); },
     // Accepts a flat "ok"/"error"/"" array aligned to getNotes() order.
     setValidity(arr) {
       validity = arr ? arr.slice() : null;

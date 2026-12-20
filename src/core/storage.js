@@ -202,6 +202,19 @@ function gradeOrNull(v) {
   return Number.isInteger(v) && v >= 1 && v <= 8 ? v : null;
 }
 
+// A miss keeps the staves it showed, so the review list can draw them again.
+// Each is a notation.js spec; one that is not a plain object or is
+// implausibly large is dropped rather than drawn.
+const MISS_STAVES_MAX = 3;
+const MISS_STAFF_CHARS_MAX = 8000;
+
+function staffSpecOrNull(spec) {
+  if (!isPlainObject(spec)) return null;
+  try {
+    return JSON.stringify(spec).length <= MISS_STAFF_CHARS_MAX ? spec : null;
+  } catch { return null; }
+}
+
 function normalizeMiss(m) {
   if (!isPlainObject(m)) return null;
   return {
@@ -213,6 +226,8 @@ function normalizeMiss(m) {
     prompt: str(m.prompt),
     yourAnswer: str(m.yourAnswer),
     correctAnswer: str(m.correctAnswer),
+    staves: Array.isArray(m.staves) ? m.staves.map(staffSpecOrNull).filter(Boolean).slice(0, MISS_STAVES_MAX) : [],
+    attempt: staffSpecOrNull(m.attempt),
     at: Number.isFinite(m.at) ? m.at : null,
   };
 }
@@ -458,7 +473,7 @@ function importJSON(text) {
 }
 
 const api = {
-  KEY, CURRENT_VERSION, MIGRATIONS, NEWER_VERSION_MESSAGE, MISCONCEPTION_LOG_MAX, MISS_LOG_MAX, MOCK_LOG_MAX,
+  KEY, CURRENT_VERSION, MIGRATIONS, NEWER_VERSION_MESSAGE, MISCONCEPTION_LOG_MAX, MISS_LOG_MAX, normalizeMiss, MOCK_LOG_MAX,
   AURAL_TEST_LOG_MAX, defaultState, probe, migrate, normalize, normalizeMock, normalizeAuralTest, load, readRaw, save,
   exportJSON, importJSON, validateImport,
   isBlank, holdsProgress, outranks, isFromNewerVersion,

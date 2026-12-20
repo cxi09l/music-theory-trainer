@@ -182,6 +182,15 @@ describe("storage - untrusted progress files", () => {
     expect(s.misses[0].prompt).toBe("q0");
   });
 
+  it("keeps a miss's staves only as plain, bounded specs", () => {
+    const spec = { clef: "treble", notes: [{ letter: "C", accidental: 0, octave: 4 }] };
+    const huge = { clef: "treble", label: "x".repeat(20000) };
+    const [m] = S.normalize({ misses: [{ staves: [spec, "junk", huge, spec, spec], attempt: payload }] }).misses;
+    expect(m.staves).toEqual([spec, spec, spec]);
+    expect(m.attempt).toBeNull();
+    expect(S.normalize({ misses: [{ staves: "junk", attempt: spec }] }).misses[0]).toMatchObject({ staves: [], attempt: spec });
+  });
+
   it("keeps only well-formed misconception log entries", () => {
     const s = S.normalize({ misconceptionLog: [{ id: "dot-ignored", objectiveId: 7, at: "x" }, { id: "" }, "junk", null] });
     expect(s.misconceptionLog).toEqual([{ id: "dot-ignored", objectiveId: "7", at: null }]);
