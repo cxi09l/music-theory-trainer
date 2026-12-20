@@ -395,6 +395,7 @@ function create(options) {
   stage.addEventListener("keydown", onKeydown);
   stage.addEventListener("click", onClick);
   stage.addEventListener("pointerdown", onPointerDown);
+  stage.addEventListener("focusin", onFocusin);
   const resize = typeof globalThis.ResizeObserver === "function"
     ? new globalThis.ResizeObserver(() => { if (drawn.length && systemColumns() !== wrapAt) render(); }) : null;
   if (resize) resize.observe(stage);
@@ -439,18 +440,32 @@ function create(options) {
     return navSlots().findIndex((s) => sameSlot(s, active));
   }
 
+  function slotOf(el) {
+    const node = el && el.closest && el.closest(".note-slot");
+    if (!node || node.classList.contains("fixed")) return null;
+    return node.dataset.sign !== undefined ? { sign: +node.dataset.sign } : { col: +node.dataset.col, note: +node.dataset.note };
+  }
+
+  // Tabbing to a slot selects it, so the control buttons act on what has focus.
+  function onFocusin(e) {
+    const slot = slotOf(e.target);
+    if (!slot || sameSlot(slot, active)) return;
+    active = slot;
+    surface.querySelectorAll(".note-slot.active").forEach((n) => n.classList.remove("active"));
+    e.target.closest(".note-slot").classList.add("active");
+  }
+
   function onKeydown(e) {
     if (e.metaKey || e.ctrlKey || e.altKey || locked) return;
     const k = e.key;
-    const slot = e.target.closest && e.target.closest(".note-slot");
-    const usable = slot && !slot.classList.contains("fixed");
-    if (usable) active = slot.dataset.sign !== undefined ? { sign: +slot.dataset.sign } : { col: +slot.dataset.col, note: +slot.dataset.note };
+    const slot = slotOf(e.target);
+    if (slot) active = slot;
     if (tools.has("keysig") && (k === "#" || (k === "b" && !tools.has("barline")))) {
       e.preventDefault();
       addSign(k === "#" ? 1 : -1);
       return;
     }
-    if (!usable) return;
+    if (!slot) return;
     const lower = k.length === 1 ? k.toLowerCase() : k;
     let handled = true;
     if (isSign(active) && (k === "Delete" || k === "Backspace")) removeSign();
@@ -458,9 +473,10 @@ function create(options) {
     else if (k === "ArrowUp" || k === "ArrowDown") {
       const dir = k === "ArrowUp" ? 1 : -1;
       if (e.shiftKey && noteActive()) accidentalActive(dir); else nudgeActive(dir);
-    } else if (isSign(active) && e.shiftKey && (k === "ArrowLeft" || k === "ArrowRight")) shiftSign(k === "ArrowLeft" ? -1 : 1);
-    else if (k === "ArrowLeft") moveActive(-1);
-    else if (k === "ArrowRight") moveActive(1);
+    } else if (k === "ArrowLeft" || k === "ArrowRight") {
+      const dir = k === "ArrowLeft" ? -1 : 1;
+      if (e.shiftKey && isSign(active)) shiftSign(dir); else moveActive(dir);
+    }
     else if (lower === "r" && allowAccidentals) respellActive();
     else if ((k === "Delete" || k === "Backspace") && resizable) removeActive();
     else if ((k === "Delete" || k === "Backspace") && tools.has("insert")) removeColumn();
@@ -1155,6 +1171,7 @@ function create(options) {
       stage.removeEventListener("keydown", onKeydown);
       stage.removeEventListener("click", onClick);
       stage.removeEventListener("pointerdown", onPointerDown);
+      stage.removeEventListener("focusin", onFocusin);
       if (resize) resize.disconnect();
     },
   };
