@@ -76,6 +76,22 @@ function objectiveProgress(srsMap, objective, topicId, now) {
   };
 }
 
+// `secure` is true only when every objective counted is secure.
+function statusOf({ due, weak, secure, attempted }) {
+  if (due) return "due";
+  if (weak) return "needs-work";
+  if (secure) return "secure";
+  return attempted ? "in-progress" : "new";
+}
+
+const OBJECTIVE_LABELS = { due: "Due", "needs-work": "Needs work", secure: "Secure", "in-progress": "Started", new: "New" };
+
+/** One objective's review status, on the same scale as topicProgress. */
+function objectiveStatus(srsMap, objective, now = Date.now()) {
+  const status = statusOf(objectiveProgress(srsMap, objective, null, now));
+  return { status, label: OBJECTIVE_LABELS[status] };
+}
+
 /**
  * Objective-level progress for one curriculum topic. Legacy topic-level cards
  * can make a topic due or weak, but cannot certify every objective in a broad
@@ -100,11 +116,7 @@ function topicProgress(srsMap, topic, now = Date.now()) {
   const attempted = exactAttempted.length + (legacyAttempted ? 1 : 0);
   const due = dueStates.length + (legacyDue ? 1 : 0);
   const weak = weakStates.length + (legacyWeak ? 1 : 0);
-  let status = "new";
-  if (due) status = "due";
-  else if (weak) status = "needs-work";
-  else if (secure === objectives.length && objectives.length) status = "secure";
-  else if (attempted) status = "in-progress";
+  const status = statusOf({ due, weak, secure: objectives.length > 0 && secure === objectives.length, attempted });
 
   let label = "New";
   if (status === "due") label = due === 1 ? "1 skill due" : `${due} skills due`;
@@ -332,6 +344,7 @@ const api = {
   uniqueObjectives,
   objectiveCard,
   objectiveProgress,
+  objectiveStatus,
   topicProgress,
   weakAreas,
   overall,
