@@ -230,13 +230,13 @@ describe("excerpt facts match the notes", () => {
   });
 
   it("dynamics: the level and any change are what the marks say", () => {
+    const LEVEL = { ppp: "p", pp: "p", p: "p", f: "f", ff: "f", fff: "f" };
     for (const ex of withFact("dynamics")) {
       const d = ex.facts.dynamics;
       expect(["p", "f"], ex.id).toContain(d.level);
       const changes = ex.marks.hairpins.map((h) => h[2]).concat(ex.marks.texts.filter((t) => /\b(cresc|decresc|dim)/i.test(t[1])).map((t) => (/\bcresc/i.test(t[1]) ? "cresc" : "dim")));
       const inside = ex.marks.dynamics.filter((m) => m[0] > 0);
       if (d.change === "sudden") {
-        const LEVEL = { ppp: "p", pp: "p", p: "p", f: "f", ff: "f", fff: "f" };
         expect(changes, ex.id).toEqual([]);
         expect(inside.length, ex.id).toBe(1);
         expect(LEVEL[inside[0][1]], ex.id).toBe(d.to);

@@ -7,7 +7,7 @@ import features from "../src/content/aural/generators/features.js";
 
 const { rng } = globalThis.MTT;
 
-const excerptOf = (q) => excerpts.matching("cadence").concat(excerpts.matching("metre"))
+const excerptOf = (q) => ["cadence", "metre", "dynamics"].flatMap((use) => excerpts.matching(use))
   .find((e) => e.id === q.meta.stimulus.excerptId);
 
 function realDraws(gen, seed, n) {
@@ -78,13 +78,10 @@ describe("choosing an excerpt by its answer", () => {
 
 describe("sudden and gradual changes of loudness", () => {
   it("are asked of real music, answered by the excerpt's marks", () => {
-    const r = rng.create("manner-real");
     const answers = { Sudden: 0, Gradual: 0 };
-    for (let i = 0; i < 400; i++) {
-      const q = features.dynamicsQuestion(2)(r);
-      if (q.meta.stimulus.source !== "excerpt" || !/sudden/.test(q.prompt)) continue;
-      const d = excerpts.matching("dynamics").find((e) => e.id === q.meta.stimulus.excerptId).facts.dynamics;
-      expect(q.answer).toBe(d.change === "sudden" ? "Sudden" : "Gradual");
+    for (const q of realDraws(features.dynamicsQuestion(2), "manner-real", 400)) {
+      if (!/sudden/.test(q.prompt)) continue;
+      expect(q.answer).toBe(excerptOf(q).facts.dynamics.change === "sudden" ? "Sudden" : "Gradual");
       answers[q.answer] += 1;
     }
     expect(answers.Sudden).toBeGreaterThan(5);

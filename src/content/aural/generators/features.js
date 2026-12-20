@@ -172,31 +172,24 @@ function changeQuestion(rng, grade) {
   const excerpts = S.excerpts.matching("dynamics", (ex) => ex.facts.dynamics.change === "cresc" || ex.facts.dynamics.change === "dim");
   const allowed = S.withTransfer(["generalise"].concat(grade <= 1 ? ["introduce"] : []), excerpts);
   const stage = S.chooseStage(rng, grade, allowed);
-  let stim, change, from;
+  let stim, d, tempo;
   if (stage === "transfer") {
     const ex = S.pickByAnswer(rng, excerpts, (e) => e.facts.dynamics.change);
     stim = S.excerptStimulus(ex);
-    change = ex.facts.dynamics.change;
-    from = ex.facts.dynamics.from || 0;
+    d = excerptDynamics(ex.facts.dynamics);
+    tempo = S.excerptTempo(ex);
   } else {
     stim = S.phrase(rng, {});
-    change = rng.bool() ? "cresc" : "dim";
-    from = stage === "introduce" ? 0 : rng.pick([0, 0.25]);
+    const up = rng.bool();
+    const [quiet, loud] = stage === "introduce" ? ["pp", "ff"] : ["p", "f"];
+    d = { level: up ? quiet : loud, change: up ? "cresc" : "dim", to: up ? loud : quiet, from: stage === "introduce" ? 0 : rng.pick([0, 0.25]) };
+    tempo = freeTempo(rng);
   }
-  const grow = change === "cresc";
+  const grow = d.change === "cresc";
   const ans = grow ? CRESC : DIM;
-  const levels = stage === "introduce" ? { cresc: ["pp", "ff"], dim: ["ff", "pp"] } : { cresc: ["p", "f"], dim: ["f", "p"] };
-  if (stage === "transfer") {
-    const start = stim.facts.dynamics.level;
-    levels[change] = [start, changeTarget(start, change === "cresc")];
-  }
   return {
     prompt: `Listen: does this music get <strong>louder</strong> or <strong>quieter</strong>?`,
-    audio: S.playable(stim, {
-      dynamics: { level: levels[change][0], change, to: levels[change][1], from },
-      tempo: stage === "transfer" ? S.excerptTempo(stim.score) : freeTempo(rng),
-      articulation: freeArticulation(rng),
-    }),
+    audio: S.playable(stim, { dynamics: d, tempo, articulation: freeArticulation(rng) }),
     choices: choices(rng, ans, [CRESC, DIM], 2),
     answer: ans,
     explanation: changeExplanation(grow) + creditLine(stim),
@@ -211,7 +204,7 @@ function mannerQuestion(rng, grade) {
   const stage = S.chooseStage(rng, grade, S.withTransfer(["generalise"].concat(grade <= 1 ? ["introduce"] : []), excerpts));
   let stim, d, tempo;
   if (stage === "transfer") {
-    const ex = S.pickByAnswer(rng, excerpts, (e) => (e.facts.dynamics.change === "sudden" ? SUDDEN : GRADUAL));
+    const ex = S.pickByAnswer(rng, excerpts, (e) => mannerValue(e.facts.dynamics));
     stim = S.excerptStimulus(ex);
     d = excerptDynamics(ex.facts.dynamics);
     tempo = S.excerptTempo(ex);
@@ -223,7 +216,7 @@ function mannerQuestion(rng, grade) {
     if (stage === "introduce") d.from = 0;
     tempo = freeTempo(rng);
   }
-  const ans = d.change === "sudden" ? SUDDEN : GRADUAL;
+  const ans = mannerValue(d);
   return {
     prompt: `Listen: the loudness of this music changes. Is the change <strong>sudden</strong> or <strong>gradual</strong>?`,
     audio: S.playable(stim, { dynamics: d, tempo, articulation: freeArticulation(rng) }),
@@ -683,7 +676,7 @@ function excerptPiece(rng, ex) {
       key: f.cadence ? f.cadence.key : null,
       mode: f.tonality || null,
       cadence: f.cadence || null,
-      dynamics: dyn ? { level: dyn.level, change: dyn.change || null, to: dynamics.to || null } : null,
+      dynamics: dyn ? { level: dyn.level, change: dyn.change || null, to: dyn.to || null } : null,
       articulation: f.articulation || null,
       tempoChange: f.tempoChange ? f.tempoChange.change : null,
       character,
@@ -777,7 +770,7 @@ function piece(rng, grade, features, metres, opts) {
 function answerFact(ex, feature) {
   const f = ex.facts;
   return {
-    dynamics: () => f.dynamics.change || f.dynamics.level,
+    dynamics: () => dynamicsValue(f.dynamics),
     articulation: () => f.articulation,
     tempo: () => f.tempoChange.change,
     tonality: () => f.tonality,
@@ -795,7 +788,7 @@ const ASK = {
   dynamics(rng, facts) {
     const d = facts.dynamics;
     if (d.change) {
-      const ans = d.change === "sudden" ? SUDDEN : GRADUAL;
+      const ans = mannerValue(d);
       return { prompt: `Was the change in loudness <strong>sudden</strong> or <strong>gradual</strong>?`,
         choices: choices(rng, ans, [SUDDEN, GRADUAL], 2), answer: ans, explanation: mannerExplanation(d) };
     }
@@ -869,6 +862,9 @@ const VALUES = {
   texture: Object.values(TEXTURES),
   structure: FORMS.map((f) => f.name),
 };
+
+// Whether a change of loudness `d` was sudden or gradual.
+const mannerValue = (d) => (d.change === "sudden" ? SUDDEN : GRADUAL);
 
 // A piece's dynamics as one of VALUES.dynamics.
 function dynamicsValue(d) {

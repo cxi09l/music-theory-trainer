@@ -137,8 +137,17 @@ def dynamics_fact(marks, length):
         return {"level": LEVELS[level]}
     if not hairpins and not texts and len(inside) == 1:
         a, to = inside[0]
-        if to in LEVELS and LEVELS[to] != LEVELS[level] and length / 4 <= a <= length * 3 / 4:
-            return {"level": LEVELS[level], "change": "sudden", "to": LEVELS[to], "from": round(a / length, 3)}
+        if (
+            to in LEVELS
+            and LEVELS[to] != LEVELS[level]
+            and length / 4 <= a <= length * 3 / 4
+        ):
+            return {
+                "level": LEVELS[level],
+                "change": "sudden",
+                "to": LEVELS[to],
+                "from": round(a / length, 3),
+            }
         return None
     changes = [(a, b, k) for a, b, k in hairpins]
     for a, t in texts:

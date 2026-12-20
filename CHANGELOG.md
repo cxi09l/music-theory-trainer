@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- The excerpt survey recognises a sudden change of loudness, a new p or f
+  marking with no crescendo or diminuendo leading to it. Sudden or gradual
+  questions, and the mock tests' dynamics questions, can now be asked on
+  real music, with generated phrases only as a fallback (#251).
 - Cadence questions on real music keep to the chords the exam uses: root
   position at Grades 6 and 7, and the Grade 8 chord list at Grade 8.
 - The Grade 7 mock's cadence test can play a real cadence, then the two
