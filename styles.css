@@ -806,9 +806,10 @@ footer.note { text-align: center; color: var(--ink-faint); font-size: .82rem; pa
 }
 @media (hover: hover) { .icon-btn:hover { background: var(--hover); border-color: var(--line-strong); } }
 .icon-btn.labelled { width: auto; gap: 6px; padding: 0 12px 0 10px; font: inherit; font-size: .84rem; font-weight: 500; }
-/* Where the tabs share the header bar there is no room for the word, so the
-   gear alone shows and the word stays as its accessible name. */
-@media (min-width: 601px) and (max-width: 1199px) {
+/* On the narrowest phones, and where the tabs share the header bar, there is
+   no room for the word, so the gear alone shows and the word stays as its
+   accessible name. */
+@media (max-width: 380px), (min-width: 801px) and (max-width: 1199px) {
   .icon-btn.labelled { width: 44px; padding: 0; }
   .icon-btn.labelled > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 }
@@ -1264,21 +1265,21 @@ footer.note { text-align: center; color: var(--ink-faint); font-size: .82rem; pa
 }
 .metre-cell.accent { height: 44px; background: var(--accent); border-color: var(--accent); }
 
-/* --- Mobile (≤ 600 px) -------------------------------------------------- */
-@media (max-width: 600px) {
-  /* Header: strip back to brand + grade select + streak + settings.
-   * Remove backdrop-filter so it doesn't trap fixed-position children
+/* --- Bottom tab bar (≤ 800 px) ------------------------------------------ */
+/* Below this width the six destinations, brand and header tools cannot share
+   one row, so the tabs move to a fixed bar along the bottom. */
+@media (max-width: 800px) {
+  /* Remove backdrop-filter so it doesn't trap fixed-position children
    * (Chromium treats backdrop-filter as a containing block for fixed elements). */
   header.appbar {
     padding: 8px 14px; gap: 10px;
     backdrop-filter: none; -webkit-backdrop-filter: none;
     background: var(--bg);
   }
-  .brand-sub { display: none; }           /* too cramped in mobile header */
-  .grade-select { font-size: .78rem; }    /* compact but keep the "Grade" label */
+  .brand-sub { display: none; }
+  .grade-select { font-size: .78rem; }
   .streak-chip { margin-left: auto; padding: 4px 8px; font-size: .78rem; gap: 4px; }
 
-  /* Nav tabs become a fixed bottom bar - backdrop-filter is on the nav itself now */
   nav.tabs {
     position: fixed; bottom: 0; left: 0; right: 0; z-index: 20;
     margin-left: 0; gap: 0; flex-wrap: nowrap; justify-content: stretch;
@@ -1296,19 +1297,14 @@ footer.note { text-align: center; color: var(--ink-faint); font-size: .82rem; pa
   @media (hover: hover) { nav.tabs button:hover { background: var(--hover); color: var(--ink); } }
   /* Active: underline moves to the top of the tab to connect to content above */
   nav.tabs button.active { color: var(--ink); box-shadow: inset 0 2px 0 var(--accent); border-radius: 0; }
-  /* Short labels from data-tab attribute */
-  nav.tabs button::after { display: block; font-size: .72rem; font-weight: 500; line-height: 1; color: currentColor; }
-  nav.tabs button[data-tab="home"]::after      { content: "Home"; }
-  nav.tabs button[data-tab="learn"]::after     { content: "Learn"; }
-  nav.tabs button[data-tab="aural"]::after     { content: "Aural"; }
-  nav.tabs button[data-tab="reference"]::after { content: "Ref"; }
-  nav.tabs button[data-tab="explore"]::after   { content: "Why"; }
-  nav.tabs button[data-tab="play"]::after      { content: "Play"; }
 
-  /* Push content clear of the bottom bar */
+  /* Clear of the bottom bar */
   main { padding-bottom: calc(72px + env(safe-area-inset-bottom, 0)); }
   footer.note { padding-bottom: calc(72px + env(safe-area-inset-bottom, 0)); }
+}
 
+/* --- Mobile (≤ 600 px) -------------------------------------------------- */
+@media (max-width: 600px) {
   /* Hero: prevent the stave-line decoration from triggering horizontal scroll */
   .hero { overflow-x: hidden; }
   .hero h1::before { width: calc(100% + 32px); }
@@ -1713,7 +1709,7 @@ nav.tabs > button, .library-toggle {
   .curriculum-priority-grid { grid-template-columns: 1fr; }
 }
 
-@media (max-width: 600px) {
+@media (max-width: 800px) {
   header.appbar { min-height: 58px; padding: 8px 12px; gap: 8px; }
   .brand { font-size: 1rem; }
   .header-tools { margin-left: auto; gap: 7px; }
@@ -1727,7 +1723,6 @@ nav.tabs > button, .library-toggle {
     width: 100%; min-height: 56px; padding: 7px 2px 5px;
     flex-direction: column; gap: 3px; border-radius: 0; font-size: .7rem;
   }
-  nav.tabs button::after { content: none !important; display: none !important; }
   nav.tabs > button span, .library-toggle span { display: block; font-size: .7rem; line-height: 1; }
   .nav-icon { display: block; width: 20px; height: 20px; }
   .library-toggle.active {
@@ -1745,7 +1740,16 @@ nav.tabs > button, .library-toggle {
     font-size: .9rem; border-radius: 8px;
   }
   nav.tabs .library-menu button span { display: flex; font-size: inherit; line-height: inherit; }
+}
 
+/* Labels give way before the bar can overflow, should a wider font need more
+   room than the 801px breakpoint allows. */
+@media (min-width: 801px) {
+  nav.tabs, nav.tabs > button, .library-nav, .library-toggle { min-width: 0; }
+  nav.tabs > button > span, .library-toggle > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+}
+
+@media (max-width: 600px) {
   main { padding-top: 22px; }
   .home-hero { gap: 28px; padding: 20px 0 30px; }
   .home-hero-copy h1, .onboarding-copy h1 { font-size: clamp(2.75rem, 14vw, 4rem); }

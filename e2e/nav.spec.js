@@ -1,4 +1,4 @@
-import { test, expect, open } from "./fixtures.js";
+import { test, expect, open, learner } from "./fixtures.js";
 
 const TABS = ["home", "learn", "aural", "exams", "progress"];
 
@@ -17,6 +17,20 @@ for (const [name, width, height] of [["laptop", 1280, 800], ["iPad portrait", 82
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
   });
 }
+
+test.describe("a long streak", () => {
+  test.use({ savedState: learner({ streak: 365 }) });
+
+  test("the header and page never scroll sideways from 320px to 1600px", async ({ page }) => {
+    await open(page);
+    for (let width = 320; width <= 1600; width += 20) {
+      await page.setViewportSize({ width, height: 800 });
+      const overflow = await page.evaluate(() => [document.querySelector("header.appbar"), document.documentElement]
+        .map((el) => el.scrollWidth - el.clientWidth));
+      expect(overflow, `header and page overflow at ${width}px`).toEqual([0, 0]);
+    }
+  });
+});
 
 test("the Exams tab stays current through a mock paper's landing", async ({ page }) => {
   await open(page, "exams");

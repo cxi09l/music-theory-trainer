@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- The header fits every screen width without scrolling sideways. Up to 800px
+  wide (phones, small tablets in portrait) the sections sit in the bottom tab
+  bar, and on the narrowest phones the settings button shows its gear alone.
+
 - Reviewing mistakes is easier. The session summary says how the session
   went in plain terms ("A tough session" at 3 out of 10, not "Nice work") and
   lists every question you missed, with its staff, your answer (your own
