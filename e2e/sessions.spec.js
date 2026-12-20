@@ -58,3 +58,15 @@ test("the aural test simulation plays a test, falls silent when left, and can be
   await goTab(page, "aural");
   await expect(page.locator("#main .mock-resume")).toContainText("Carry on your aural tests");
 });
+
+test("one skill drilled across grades records only that skill, and its misses can be drilled again", async ({ page }) => {
+  await open(page, "learn/g3-compound");
+  const row = page.locator("#main .skill-row").filter({ hasText: "Add bar lines in compound time" });
+  await row.getByRole("button", { name: /drill across grades$/ }).click();
+  await finishSession(page);
+  const drilled = Object.keys((await savedProgress(page)).srs).sort();
+  expect(drilled).toEqual(["rhythm.barlines.g1", "rhythm.barlines.g2", "rhythm.barlines.g3"]);
+
+  await page.locator("#main .drill-again-card").getByRole("button", { name: /^Drill again/ }).first().click();
+  await expect(page.locator("#main .progress-count")).toBeVisible();
+});

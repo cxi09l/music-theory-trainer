@@ -207,6 +207,16 @@ describe("analytics - curriculum topic progress", () => {
     expect(progress.due).toBe(1);
     expect(progress.focus.title).toBe("First skill");
   });
+
+  it("gives one objective the status its topic would get from it alone", () => {
+    const [one, two] = topic.objectives;
+    const status = (card) => analytics.objectiveStatus({ "broad.one": card }, one, 10);
+    expect(status(undefined)).toEqual({ status: "new", label: "New" });
+    expect(status(masteredCard())).toEqual({ status: "secure", label: "Secure" });
+    expect(status(Object.assign({}, shakyCard(), { dueAt: 0 })).status).toBe("due");
+    expect(status(Object.assign({}, shakyCard(), { dueAt: 1000 }))).toEqual({ status: "needs-work", label: "Needs work" });
+    expect(analytics.objectiveStatus({ [topic.id]: masteredCard() }, two, 10).status).toBe("new");
+  });
 });
 
 describe("analytics - confidence-weighted accuracy", () => {
