@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- Three written-theory drills fill gaps in Grades 1 to 3. Grade 1 practises
+  the semibreve rest as a whole bar's silence in 2/4, 3/4 and 4/4, both
+  choosing it and writing it on the staff. Grade 2 rewrites a short melody at
+  the same pitch between treble and bass clefs, within two ledger lines.
+  Grade 3 works with melodies that open with an upbeat: adding the bar lines
+  after the given first one, and completing the shortened last bar.
+
 - Cadence questions on real music keep to the chords the exam uses: root
   position at Grades 6 and 7, and the Grade 8 chord list at Grade 8.
 - The Grade 7 mock's cadence test can play a real cadence, then the two

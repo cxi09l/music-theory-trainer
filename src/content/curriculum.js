@@ -44,7 +44,8 @@ import extractGenerators from "./generators/extract.js";
 const { Q, QM, andList } = helpers;
 const { buildNoteQuestion, buildTonicTriadQuestion, buildIntervalAboveQuestion,
   buildHarmonicSeventhQuestion, buildDominantSeventhQuestion } = buildTasks;
-const { barlinesQuestion, beamingQuestion, gradeBeamingQuestion, completeBarQuestion, tupletBuildQuestion, fillGapQuestion } = rhythmBuild;
+const { barlinesQuestion, beamingQuestion, gradeBeamingQuestion, completeBarQuestion, tupletBuildQuestion, fillGapQuestion,
+  upbeatBarlinesQuestion, upbeatCompleteQuestion, wholeBarRestBuildQuestion } = rhythmBuild;
 const { keySignatureBuildQuestion, rewriteMelodyQuestion, transposeMelodyQuestion, scaleBuildQuestion,
   triadBuildQuestion, enharmonicBuildQuestion, ledgerBuildQuestion, accidentalBuildQuestion, chromaticBuildQuestion } = pitchBuild;
 const SCOPE = curriculum.WRITTEN_SCOPE;
@@ -53,7 +54,7 @@ const { TERMS, LANG_NAME } = termsData;
 const { readNotesQuestion, ledgerReadQuestion, accidentalReadQuestion, altoClefQuestion, enharmonicQuestion, octaveTransposeQuestion,
   fourClefQuestion, clefRewriteQuestion, transposeInstrumentQuestion,
   transposeIntervalQuestion } = notationGenerators;
-const { VALUE_PAIRS_DEMI, noteValueQuestion, timeClassifyQuestion, dottedPairQuestion,
+const { VALUE_PAIRS_DEMI, wholeBarRestQuestion, noteValueQuestion, timeClassifyQuestion, dottedPairQuestion,
   dottedValueQuestion, tupletQuestion, breveValueQuestion, simpleTimeQuestion,
   barCompletionQuestion, irregularTimeQuestion, irregularDivisionQuestion } = rhythmGenerators;
 const { keySignatureQuestion, degreeNumberQuestion, relativeKeyQuestion, melodicMinorQuestion,
@@ -153,6 +154,15 @@ const grades = [
         ], (rng) => rng.int(0, 4)),
       },
       {
+        id: "g1-whole-bar-rest", title: "The whole-bar rest",
+        why: "A bar where nothing sounds is common, and spelling it out with rests that add up to the bar would make the player do sums for nothing. One sign that always means 'this whole bar is silent' is read at a glance, so the semibreve rest does that job in every time signature.",
+        what: "<p>A <b>semibreve rest</b> hangs from the fourth line of the staff. On its own in a bar it means <b>the whole bar is silent</b>, however long the bar is: two crotchet beats in 2/4, three in 3/4, four in 4/4. It is written in the middle of the bar.</p><p>A silence that fills only part of a bar is written with ordinary rests that add up to it, beat by beat.</p>",
+        questions: QM([
+          Q("rhythm.whole-bar-rest.g1", "Recognise the whole-bar rest", "rhythm", "recognise", 1, wholeBarRestQuestion),
+          Q("rhythm.whole-bar-rest.construct.g1", "Write a whole-bar rest", "rhythm", "construct", 1, wholeBarRestBuildQuestion),
+        ], [60, 40]),
+      },
+      {
         id: "g1-triad", title: "The tonic triad",
         why: "Stack a 3rd and a 5th on the key note and you have the tonic triad, the principal point of rest in common-practice tonal music. It is one historically important way to organise harmony, not a physical template for every chord or musical tradition.",
         history: "<i>Triad</i> is from Latin <i>trias</i>, 'a group of three'. The German theorist Johannes Lippius is credited with the term <i>trias harmonica</i>, 'harmonic triad', in 1612.",
@@ -227,6 +237,12 @@ const grades = [
         ], [60, 40]),
       },
       {
+        id: "g2-same-pitch", title: "Same pitch, treble & bass",
+        why: "The treble and bass staves are two views of one run of pitches, and they overlap around middle C. A note there can be written on either staff and sounds exactly the same: only the line or space that shows it changes.",
+        what: "<p>Work from <b>middle C</b>: one ledger line below the treble staff, one ledger line above the bass staff. A note keeps its distance from middle C in either clef, so the D just above middle C sits just under the treble staff, and just above the first ledger line over the bass staff. The letter name and any sharp or flat stay the same.</p><p>Because the staves overlap only around middle C, these rewrites stay near it: from the A on the second ledger line below the treble staff up to the E on the second ledger line above the bass.</p>",
+        questions: Q("notation.rewrite.same-pitch.g2", "Rewrite a melody at the same pitch in the other clef", "notation", "transcribe", 2, (rng) => rewriteMelodyQuestion(rng, 2)),
+      },
+      {
         id: "g2-triad", title: "Tonic triads, major & minor",
         why: "Lower the 3rd of a major triad by a semitone and you have a minor triad: the root and 5th stay put and only the 3rd changes. That one note is the whole difference between the two chords.",
         history: "<i>Major</i> and <i>minor</i> are Latin for 'greater' and 'lesser': the major 3rd is the larger of the two 3rds.",
@@ -288,6 +304,15 @@ const grades = [
           Q("rhythm.barlines.g3", "Add bar lines in compound time", "rhythm", "construct", 3, (rng) => barlinesQuestion(rng, 3, SCOPE[3].added.timeSignatures)),
           Q("rhythm.beaming.g3", "Beam notes by the beat in compound time", "rhythm", "construct", 3, (rng) => beamingQuestion(rng, 3, SCOPE[3].added.timeSignatures)),
         ], (rng) => rng.int(0, 2)),
+      },
+      {
+        id: "g3-upbeat", title: "Music that starts with an upbeat",
+        why: "Plenty of melodies begin on a weak beat that leans into a strong one, much as many spoken phrases open with an unstressed word before the first stress. Bar lines mark the strong beats, not where the music happens to start, so the notes before the first strong beat make an incomplete opening bar.",
+        what: "<p>An <b>upbeat</b> (also called an <b>anacrusis</b>) is a note or group of notes before the first strong beat. It stands before the first bar line, in a bar shorter than the time signature gives. Count the bars from that first bar line: every full bar after it holds exactly what the time signature says.</p><p>The <b>last bar</b> is usually shortened by the length of the upbeat, so that the upbeat and the last bar add up to one whole bar. A melody in 3/4 that opens with a one-beat upbeat usually ends with a two-beat bar.</p>",
+        questions: QM([
+          Q("rhythm.upbeat.barlines.g3", "Add bar lines to a melody that starts with an upbeat", "rhythm", "construct", 3, upbeatBarlinesQuestion),
+          Q("rhythm.upbeat.complete.g3", "Complete the last bar of a melody that starts with an upbeat", "rhythm", "construct", 3, upbeatCompleteQuestion),
+        ], [50, 50]),
       },
       {
         id: "g3-quality", title: "Interval quality", domain: "Physics",

@@ -1,6 +1,8 @@
 import { describe, it, expect } from "vitest";
 import SC from "../src/staff-check.js";
 import PB from "../src/content/generators/pitch-build.js";
+import NG from "../src/content/generators/notation.js";
+import N from "../src/notation.js";
 import { families } from "./choice-checks.js";
 import { staffSpecsIn } from "./staff-specs.js";
 
@@ -9,7 +11,7 @@ const SAMPLES = 80;
 const IDS = [
   "keys.scale.construct.major.g1", "keys.scale.construct.harmonic-minor.g2",
   "keys.signature.construct.g3", "keys.signature.construct.g4", "keys.signature.construct.g5",
-  "notation.rewrite.octave.g3", "notation.rewrite.clef.g4", "notation.rewrite.clef.g5",
+  "notation.rewrite.same-pitch.g2", "notation.rewrite.octave.g3", "notation.rewrite.clef.g4", "notation.rewrite.clef.g5",
   "notation.transpose.melody", "notation.enharmonic.construct",
   "harmony.primary-triads.construct", "harmony.chord.construct-inversion",
   "notation.ledger-lines.construct.g2", "notation.ledger-lines.construct.g3", "keys.scale.chromatic.construct",
@@ -76,6 +78,7 @@ describe("pitch build drills", () => {
   });
 
   it("asks every rewrite a grade lists, each involving the clef the grade adds", () => {
+    expect(PB.rewritePairs(2)).toEqual([["treble", "bass", 0], ["bass", "treble", 0]]);
     expect(PB.rewritePairs(3)).toEqual([["treble", "bass", -7], ["bass", "treble", 7]]);
     [4, 5].forEach((grade) => {
       const pairs = PB.rewritePairs(grade);
@@ -91,7 +94,7 @@ describe("pitch build drills", () => {
   });
 
   it("rewrites a melody keeping each letter and accidental, moved only by octaves", () => {
-    ["notation.rewrite.octave.g3", "notation.rewrite.clef.g4", "notation.rewrite.clef.g5"].forEach((id) => {
+    ["notation.rewrite.same-pitch.g2", "notation.rewrite.octave.g3", "notation.rewrite.clef.g4", "notation.rewrite.clef.g5"].forEach((id) => {
       ask(id).forEach((q) => {
         const source = staffSpecsIn(q.prompt)[0];
         const target = q.buildTask.check.target;
@@ -102,6 +105,24 @@ describe("pitch build drills", () => {
         expect(q.buildTask.clef).not.toBe(source.clef);
       });
     });
+  });
+
+  it("rewrites at Grade 2 at the same pitch, within two ledger lines in both clefs", () => {
+    const asked = new Set();
+    ask("notation.rewrite.same-pitch.g2", "same-pitch", 200).forEach((q) => {
+      const source = staffSpecsIn(q.prompt)[0];
+      const target = q.buildTask.check.target;
+      asked.add(source.clef + ">" + q.buildTask.clef);
+      source.notes.forEach((n, i) => {
+        expect(M.sameSpelling(target[i], n)).toBe(true);
+        ["treble", "bass"].forEach((clef) => {
+          const d = M.diatonic(n), top = N.topLine(clef);
+          const ledgers = d > top || d < top - 8 ? NG.ledgerPlace(n, clef).count : 0;
+          expect(ledgers, `${M.spelledName(n)}${n.octave} in ${clef}`).toBeLessThanOrEqual(2);
+        });
+      });
+    });
+    expect(asked).toEqual(new Set(["treble>bass", "bass>treble"]));
   });
 
   it("transposes a melody by the instrument's interval, into the matching key", () => {

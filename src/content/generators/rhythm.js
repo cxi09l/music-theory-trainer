@@ -432,7 +432,42 @@ function irregularDivisionQuestion(rng) {
   };
 }
 
-const api = { VALUE_PAIRS_DEMI, noteValueQuestion, timeClassifyQuestion, dottedPairQuestion,
+// --- The whole-bar rest ---------------------------------------------------
+
+// The rests that add up to a bar, which a silent bar does not use.
+const COUNTED_OUT = { "2/4": ["a minim rest", "two crotchet rests"], "3/4": ["a minim rest and a crotchet rest", "three crotchet rests"],
+  "4/4": ["two minim rests", "four crotchet rests"] };
+
+// Grade 1: which rest a silent bar takes, or how long the semibreve rest in
+// a silent bar lasts.
+function wholeBarRestQuestion(rng) {
+  const sig = pick(rng, SCOPE[1].timeSignatures);
+  const beats = RM.metre(sig).bar / RM.TICKS_PER_CROTCHET;
+  const why = rhythmBuild.WHOLE_BAR_REST_WHY;
+  if (rng.bool()) {
+    return {
+      prompt: `A whole bar of <b>${sig}</b> is silent. Which rest is written in it?`,
+      choices: tieredChoices(rng, "a semibreve rest", [COUNTED_OUT[sig], ["a minim rest", "a crotchet rest"]]),
+      answer: "a semibreve rest",
+      explanation: why,
+      meta: { type: "wholeBarRest", ask: "sign", sig },
+    };
+  }
+  const { flat, silent, audio } = rhythmBuild.wholeBarRestMelody(rng, sig, 2);
+  const spec = rhythmBuild.staffOf(sig, flat);
+  const ask = `How many crotchet beats does the rest in bar ${silent + 1} of this melody in ${sig} last?`;
+  return {
+    prompt: ask.replace(sig, `<b>${sig}</b>`) + staffBlock(spec),
+    a11yText: a11y(ask, spec),
+    choices: choices(rng, String(beats), ["1", "2", "3", "4"].filter((c) => c !== String(beats))),
+    answer: String(beats),
+    explanation: `${why} So the semibreve rest here lasts the whole bar: <b>${beats}</b> crotchet beats in ${sig}.`,
+    audio,
+    meta: { type: "wholeBarRest", ask: "length", sig },
+  };
+}
+
+const api = { VALUE_PAIRS_DEMI, wholeBarRestQuestion, noteValueQuestion, timeClassifyQuestion, dottedPairQuestion,
   dottedValueQuestion, tupletQuestion, breveValueQuestion, simpleTimeQuestion,
   barCompletionQuestion, irregularTimeQuestion, irregularDivisionQuestion };
 
