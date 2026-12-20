@@ -16,6 +16,31 @@
   the shares add up to the total: an unanswered question earns nothing, and
   a set of echoes left part-way keeps the credit for the phrases you sang.
 
+- Choosing bass clef for Grade 6 to 8 sight-singing writes the melody an
+  octave lower, on the bass staff, instead of the treble pitches on ledger
+  lines above it. The key chord, starting note, tonic and the other part all
+  sound in that lower register, and the expected notes shown after a take
+  name the bass-clef octave. A phrase sung wholly in another octave still
+  scores, so a high voice may read bass clef too.
+
+- Three written-theory drills fill gaps in Grades 1 to 3. Grade 1 practises
+  the semibreve rest as a whole bar's silence in 2/4, 3/4 and 4/4, both
+  choosing it and writing it on the staff. Grade 2 rewrites a short melody at
+  the same pitch between treble and bass clefs, within two ledger lines.
+  Grade 3 works with melodies that open with an upbeat: adding the bar lines
+  after the given first one, and completing the shortened last bar.
+
+- Cadence questions on real music keep to the chords the exam uses: root
+  position at Grades 6 and 7, and the Grade 8 chord list at Grade 8.
+- The Grade 7 mock's cadence test can play a real cadence, then the two
+  chords that closed it.
+- The pulse test at Initial to Grade 3 is sometimes tapped along to real
+  music, as in the exam, held to a steady, tappable beat.
+- A real passage in a minor key that moves to the dominant major counts as
+  modulating to the dominant, as the exam allows.
+- A real-music answer is only asked about once it can be heard in at least
+  three different pieces, so it can't be answered by recognising one piece.
+
 - Every term in the written theory specification's term lists is now
   drilled at its grade, Grades 1 to 8. Grades 1 to 5 gain decrescendo,
   al fine, col, vivo, poco a poco, ma and non troppo as separate words, sf
@@ -57,7 +82,6 @@
 - Cadence questions on real music include Haydn's Op. 20 quartets,
   analysed by Néstor Nápoles López, which adds interrupted cadences.
 
-
 - Exams and Progress are tabs of their own. Exams gathers Mock papers and
   Aural tests with each one's latest result and any sitting left unfinished,
   and both pages lead back to it. The settings menu now holds settings only,
@@ -66,6 +90,7 @@
   adjusts automatically, and opens that setting. Home replaces its links to
   other tabs with prompts for a mock paper and the aural tests, showing the
   latest results, and offers the placement check under the start button.
+
 - Aural melodies follow the practical specification more closely. Grade 6
   to 8 sight-singing is now a four-bar melody in 2/4, 3/4 or 4/4 with mixed
   note values, written with its time signature and bar lines, counted in

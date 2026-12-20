@@ -17,7 +17,7 @@ import notationData from "../data/notation.js";
 import notationGen from "./notation.js";
 
 const { pick, staffBlock, keyName, aOrAn, cap, stepInKey, keyPitches, keyWalk } = helpers;
-const { buildQ, pickGradeKey, pickInScope, scopeChords, rhythmAudio } = buildTasks;
+const { buildQ, pickGradeKey, pickInScope, scopeChords, rhythmAudio, EDITOR_RANGE } = buildTasks;
 const { composeBar, flatten } = rhythmBuild;
 const { ENHARM, LEDGER_NOTES, READ_RANGES } = notationData;
 const { ledgerPlace, ledgerExplanation, BLACK_KEY_SKIPS, G5_TRANSPOSERS } = notationGen;
@@ -72,14 +72,29 @@ function keySignatureBuildQuestion(rng, grade) {
 const MELODY_PATTERNS = [[["q"]], [["8"], ["8"]], [["q"]]];
 const MELODY_REACH = 4;
 
+// The next-note function for a melody held between diatonic steps `low` and
+// `high`: steps and small leaps, starting on a note of the tonic triad (any
+// five neighbouring letters hold one).
+function spanWalk(rng, pitches, [low, high]) {
+  const steps = Array.from({ length: high - low + 1 }, (_, i) => low + i);
+  let d = pick(rng, steps.filter((s) => [1, 3, 5].includes(pitches.degree(s))));
+  return () => {
+    const out = pitches.at(d);
+    d = pick(rng, steps.filter((s) => s !== d && Math.abs(s - d) <= 2));
+    return out;
+  };
+}
+
 // A short melody in a key: a bar of 4/4 or 3/4 (or two of 2/4) whose notes
 // walk by steps and small leaps, starting on a note of the tonic triad,
-// never more than MELODY_REACH steps from `centre` (a diatonic step).
-function keyMelody(rng, key, mode, centre) {
+// never more than MELODY_REACH steps from `centre` (a diatonic step), or
+// kept within `span` when one is given.
+function keyMelody(rng, key, mode, centre, span) {
   const sig = M.keySignature(key, mode);
   const timeSignature = pick(rng, ["4/4", "3/4", "2/4"]);
   const bars = timeSignature === "2/4" ? 2 : 1;
-  const pitch = keyWalk(rng, keyPitches(key, mode), centre, MELODY_REACH);
+  const pitches = keyPitches(key, mode);
+  const pitch = span ? spanWalk(rng, pitches, span) : keyWalk(rng, pitches, centre, MELODY_REACH);
   const groups = Array.from({ length: bars }, () => composeBar(rng, timeSignature, pitch, { rests: false, patterns: MELODY_PATTERNS, noLong: true }));
   const flat = flatten(groups);
   return { sig, timeSignature, flat, notes: flat.events.map((e) => e.note) };
@@ -99,10 +114,19 @@ function melodySpec(clef, sig, melody, notes) {
   });
 }
 
+// The clef's editor range, stretched to reach any note of `notes` (a flat
+// on the lowest letter can fall a semitone below it).
+function coverRange(clef, notes) {
+  const midis = notes.map(M.spelledToMidi);
+  const base = EDITOR_RANGE[clef];
+  return { minMidi: Math.min(base.minMidi, ...midis), maxMidi: Math.max(base.maxMidi, ...midis) };
+}
+
 // The editor for writing `target` under the melody's rhythm.
 function melodyTask(clef, sig, melody, target) {
   const start = middleNote(clef, sig);
   return Object.assign(melodyFrame(clef, sig, melody), {
+    range: coverRange(clef, target),
     rhythm: melody.flat.events.map((e) => ({ duration: e.duration, dots: e.dots })),
     columns: target.map(() => [start]),
     editableCols: target.map((_, i) => i),
@@ -111,6 +135,11 @@ function melodyTask(clef, sig, melody, target) {
   });
 }
 
+const MIDDLE_C = {
+  treble: "one ledger line below the treble stave", bass: "one ledger line above the bass stave",
+  alto: "the middle line of the alto clef", tenor: "the fourth line of the tenor clef",
+};
+
 const SHIFT_WORDS = { "-7": "an octave lower", 0: "at the same pitch", 7: "an octave higher" };
 
 // The melody is centred between where it sits in the source clef and where
@@ -118,10 +147,15 @@ const SHIFT_WORDS = { "-7": "an octave lower", 0: "at the same pitch", 7: "an oc
 // beyond two ledger lines in one clef or the other.
 const MAX_REWRITE_GAP = 6;
 
+// The notes both treble and bass can show within two ledger lines: A below
+// middle C (two below the treble staff) up to E above it (two above the bass).
+const SAME_PITCH_SPAN = [M.diatonic(M.spelled("A", 0, 3)), M.diatonic(M.spelled("E", 0, 4))];
+
 // [from, to, octave shift in steps] for each rewrite a grade asks for: Grade
-// 3 an octave between treble and bass, Grades 4 and 5 any rewrite involving
-// the clef the grade adds.
+// 2 the same pitch between treble and bass, Grade 3 an octave between them,
+// Grades 4 and 5 any rewrite involving the clef the grade adds.
 function rewritePairs(grade) {
+  if (grade === 2) return [["treble", "bass", 0], ["bass", "treble", 0]];
   const { clefs, added } = SCOPE[grade];
   const shifts = grade === 3 ? [-7, 7] : [-7, 0, 7];
   const pairs = [];
@@ -137,14 +171,15 @@ function rewritePairs(grade) {
 function rewriteMelodyQuestion(rng, grade) {
   const [from, to, shift] = pick(rng, rewritePairs(grade));
   const { key, mode, label } = pickGradeKey(rng, grade);
-  const melody = keyMelody(rng, key, mode, Math.round((N.middleLine(from) + N.middleLine(to) - shift) / 2));
+  const melody = keyMelody(rng, key, mode, Math.round((N.middleLine(from) + N.middleLine(to) - shift) / 2),
+    grade === 2 ? SAME_PITCH_SPAN : null);
   const target = melody.notes.map((n) => octaveShift(n, shift / 7));
   const source = melodySpec(from, melody.sig, melody, melody.notes);
   const shiftWords = SHIFT_WORDS[shift];
   return buildQ(Object.assign(melodyTask(to, melody.sig, melody, target), {
     prompt: `Rewrite this melody in <b>${label}</b> in the <b>${to} clef</b>, <b>${shiftWords}</b>. The key signature is already there; place each note with ↑ ↓.` + staffBlock(source),
     a11yText: `Rewrite this melody in ${label} in the ${to} clef, ${shiftWords}. Melody: ${N.describe(source)}`,
-    explanation: `${shift ? "An octave transposition keeps every letter name and accidental; only the register moves" : "The pitches stay exactly the same; only the clef that names the lines changes"}. Middle C is the landmark: one ledger line below the treble stave, one above the bass, the middle line of the alto clef and the fourth line of the tenor.`
+    explanation: `${shift ? "An octave transposition keeps every letter name and accidental; only the register moves" : "The pitches stay exactly the same; only the clef that names the lines changes"}. Middle C is the landmark: ${M.andList(SCOPE[grade].clefs.map((c) => MIDDLE_C[c]))}.`
       + staffBlock(melodySpec(to, melody.sig, melody, target)),
     audio: rhythmAudio(melody.flat, { notes: target }),
   }));

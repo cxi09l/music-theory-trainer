@@ -322,4 +322,29 @@ describe("DOM - aural test simulation", () => {
     const saved = JSON.parse(localStorage.getItem(RESUME_KEY));
     expect(saved.chances[0][0].again).toBe(true);
   });
+
+  it("sounds the sight-singing lead and music in the register of the clef chosen", () => {
+    const { audio, music } = globalThis.MTT;
+    boot(Object.assign({}, START, { settings: Object.assign({}, START.settings, { grade: 6 }) }));
+    start();
+    toTask(/^Sing the melody$/);
+    main().querySelector('.clef-picker button[data-clef="bass"]').click();
+    const first = JSON.parse(main().querySelector(".clef-picker .staff").getAttribute("data-staff")).notes[0];
+    expect(music.diatonic(first)).toBeLessThanOrEqual(music.diatonic(music.spelled("F", 0, 4)));
+    const bassStart = music.spelledToMidi(first);
+
+    const events = [];
+    const notes = [];
+    vi.spyOn(audio, "events").mockImplementation((list) => { events.push(...list); });
+    vi.spyOn(audio, "after").mockImplementation((fn) => { fn(); });
+    vi.spyOn(audio, "note").mockImplementation((midi) => { notes.push(midi); });
+    vi.spyOn(audio, "sequenceRhythm").mockImplementation(() => {});
+    playBtn().click();
+
+    const [chord, startNote] = events;
+    expect(startNote.notes).toEqual([bassStart]);
+    expect(notes).toEqual([chord.notes[0]]);
+    expect(chord.notes[0]).toBeLessThanOrEqual(bassStart + 7);
+    expect(chord.notes[0]).toBeGreaterThan(bassStart - 12);
+  });
 });

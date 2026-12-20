@@ -104,16 +104,10 @@ describe("tap-the-pulse appears in Grade 1A", () => {
     .find((ag) => ag.grade === 1).topics.find((t) => t.id === "g1-aural-time");
 
   it("produces pulse-tap questions across a run of seeds", () => {
-    let sawPulse = false;
     const r = rng.create("g1-time-mix");
-    for (let i = 0; i < 60 && !sawPulse; i++) {
-      if (g1time.questions(r).micTask && g1time.questions(r).micTask.type === "pulse") sawPulse = true;
-    }
-    // Regenerate deterministically to assert at least one pulse task is reachable.
-    const r2 = rng.create("g1-time-mix-2");
     let pulses = 0;
     for (let i = 0; i < 200; i++) {
-      const q = g1time.questions(r2);
+      const q = g1time.questions(r);
       if (q.micTask && q.micTask.type === "pulse") pulses++;
     }
     expect(pulses).toBeGreaterThan(0);
@@ -194,7 +188,7 @@ describe("Grade 8 minor-start modulation", () => {
 
 describe("Grades 6-8 sight-singing matches the practical-test constraints", () => {
   for (const grade of [6, 7, 8]) {
-    it(`Grade ${grade} reaches both modes and supplies equivalent treble and bass notation`, () => {
+    it(`Grade ${grade} reaches both modes and supplies treble notation and bass notation an octave lower`, () => {
       const topic = content.auralGrades
         .find((ag) => ag.grade === grade).topics.find((t) => t.id === `g${grade}-aural-sight-sing`);
       const r = rng.create(`upper-sight-content-${grade}`);
@@ -205,7 +199,7 @@ describe("Grades 6-8 sight-singing matches the practical-test constraints", () =
       for (let i = 0; i < 500; i++) {
         const q = topic.questions(r);
         const task = q.micTask;
-        const spec = task.notation;
+        const spec = task.reading.written;
         const mode = /\bminor\b/.test(q.prompt) ? "minor" : "major";
         modes.add(mode);
 
@@ -213,11 +207,15 @@ describe("Grades 6-8 sight-singing matches the practical-test constraints", () =
         expect(Math.abs(spec.keySignature.count)).toBeLessThanOrEqual(grade === 6 ? 3 : 4);
         expect(spec.notes.map(music.spelledToMidi)).toEqual(task.targets.map((target) => target.midi));
 
+        const { treble, bass } = task.reading.byClef;
+        expect(bass.targets.map((target) => target.midi)).toEqual(treble.targets.map((target) => target.midi - 12));
         for (const clef of spec.clefs) {
+          const { notes, targets } = task.reading.byClef[clef];
+          expect(notes.map(music.spelledToMidi)).toEqual(targets.map((target) => target.midi));
           const html = notation.staffHTML({
             clef,
             keySignature: spec.keySignature,
-            notes: spec.notes,
+            notes,
           });
           expect(html).toContain(`${clef.charAt(0).toUpperCase() + clef.slice(1)} clef`);
         }

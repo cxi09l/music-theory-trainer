@@ -105,15 +105,19 @@ function withTransfer(stages, pool) {
 
 // An excerpt chosen so that each answer is equally likely, however unevenly
 // the corpus covers them (real music has far more perfect cadences than
-// interrupted ones, say). An answer with fewer than MIN_PER_ANSWER excerpts
-// is left out while any answer has enough, so one excerpt is not replayed
-// every few questions.
+// interrupted ones, say). An answer heard in fewer than MIN_PER_ANSWER
+// pieces is left out while any answer has enough, so it cannot be learnt by
+// recognising the music: overlapping excerpts of one piece count once.
 const MIN_PER_ANSWER = 3;
 function pickByAnswer(rng, pool, answerOf) {
-  const counts = new Map();
-  for (const ex of pool) counts.set(answerOf(ex), (counts.get(answerOf(ex)) || 0) + 1);
-  const deep = [...counts.keys()].filter((a) => counts.get(a) >= MIN_PER_ANSWER);
-  const answer = rng.pick((deep.length ? deep : [...counts.keys()]).sort());
+  const pieces = new Map();
+  for (const ex of pool) {
+    const answer = answerOf(ex);
+    if (!pieces.has(answer)) pieces.set(answer, new Set());
+    pieces.get(answer).add(ex.provenance.file);
+  }
+  const deep = [...pieces.keys()].filter((a) => pieces.get(a).size >= MIN_PER_ANSWER);
+  const answer = rng.pick((deep.length ? deep : [...pieces.keys()]).sort());
   return rng.pick(pool.filter((ex) => answerOf(ex) === answer));
 }
 

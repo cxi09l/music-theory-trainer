@@ -10,7 +10,7 @@ import { staffSpecsIn } from "./staff-specs.js";
 const { rng, validate, content, curriculum } = globalThis.MTT;
 const SAMPLES = 80;
 
-const RHYTHM_BUILD = families(content.grades).filter((f) => /^rhythm\.(barlines|beaming|bar-completion\.construct|tuplet\.construct|note-values\.construct)\./.test(f.id));
+const RHYTHM_BUILD = families(content.grades).filter((f) => /^rhythm\.(barlines|beaming|bar-completion\.construct|tuplet\.construct|note-values\.construct|upbeat)\./.test(f.id));
 
 function startModel(bt) {
   return {
@@ -38,6 +38,7 @@ describe("rhythm build drills", () => {
       "rhythm.beaming.g1", "rhythm.beaming.g3", "rhythm.beaming.g4", "rhythm.beaming.g5",
       "rhythm.note-values.construct.g3", "rhythm.note-values.construct.g4",
       "rhythm.tuplet.construct.duplet", "rhythm.tuplet.construct.irregular", "rhythm.tuplet.construct.triplet",
+      "rhythm.upbeat.barlines.g3", "rhythm.upbeat.complete.g3",
     ]);
   });
 
@@ -51,7 +52,8 @@ describe("rhythm build drills", () => {
       expect(SC.check(bt.check, startModel(bt)).correct, "starts solved").toBe(false);
 
       const answer = answerModel(q);
-      expect(RM.checkBarTotals(Object.assign({}, answer, { barlines: RM.expectedBarlines(answer) })).correct, "bars add up").toBe(true);
+      const upbeat = bt.check.upbeat || 0;
+      expect(RM.checkBarTotals(Object.assign({}, answer, { barlines: RM.expectedBarlines(answer, upbeat) }), upbeat).correct, "bars add up").toBe(true);
       if (["bar-total", "gap"].includes(bt.check.check)) {
         expect(SC.check(bt.check, answer).correct).toBe(true);
         const value = (e) => [e.duration, e.dots, e.rest];
@@ -151,3 +153,84 @@ describe("content - written-rhythm playback speed", () => {
     expect(readableBeatSec(Array(64).fill(0.125))).toBe(1);
   });
 });
+
+describe("upbeat drills", () => {
+  const upbeatFamilies = RHYTHM_BUILD.filter((f) => f.id.startsWith("rhythm.upbeat."));
+
+  it.each(upbeatFamilies.map((f) => [f.id, f]))("%s opens part-way through a bar and closes with the rest of it", (id, f) => {
+    const r = rng.create("upbeat-" + id);
+    for (let i = 0; i < SAMPLES; i++) {
+      const q = f.topic.questions.forObjective(id, r);
+      const { upbeat } = q.buildTask.check;
+      const { bar } = RM.metre(q.buildTask.timeSignature);
+      expect(upbeat).toBeGreaterThan(0);
+      expect(upbeat).toBeLessThan(bar);
+      const answer = answerModel(q);
+      const spans = RM.spans(answer);
+      const cuts = answer.barlines;
+      expect(spans[cuts[0]][1]).toBe(upbeat);
+      expect(spans[spans.length - 1][1] - spans[cuts[cuts.length - 1]][1]).toBe(bar - upbeat);
+      if (id === "rhythm.upbeat.barlines.g3") expect(q.buildTask.barlines).toEqual([cuts[0]]);
+    }
+  });
+
+  it("marks bar lines counted from the bar start, not from the upbeat", () => {
+    const n = (duration, dots = 0) => ({ notes: [], duration, dots, rest: false, tie: false });
+    const model = { timeSignature: "3/4", events: [n("q"), n("h", 1), n("h")], barlines: [0, 1], beams: [], tuplets: [] };
+    const upbeat = RM.valueTicks("q", 0);
+    expect(RM.checkBarlines(model, upbeat).correct).toBe(true);
+    expect(RM.checkBarlines(model).correct).toBe(false);
+    expect(RM.checkBarTotals(model, upbeat).correct).toBe(true);
+    const full = Object.assign({}, model, { events: [n("q"), n("h", 1), n("h", 1)] });
+    expect(RM.checkBarTotals(full, upbeat).message).toMatch(/last bar is a crotchet too long/);
+  });
+});
+
+describe("whole-bar rest drills", () => {
+  const build = families(content.grades).find((f) => f.id === "rhythm.whole-bar-rest.construct.g1");
+  const choice = families(content.grades).find((f) => f.id === "rhythm.whole-bar-rest.g1");
+
+  it("asks for a semibreve rest in a silent bar of every Grade 1 metre", () => {
+    const r = rng.create("whole-bar-rest-build");
+    const seen = new Set();
+    for (let i = 0; i < SAMPLES; i++) {
+      const q = build.topic.questions.forObjective(build.id, r);
+      expect(validate.validateQuestion(q).errors).toEqual([]);
+      const bt = q.buildTask;
+      const col = bt.check.col;
+      seen.add(bt.timeSignature);
+      expect(SC.check(bt.check, startModel(bt)).correct, "starts solved").toBe(false);
+      const answer = answerModel(q);
+      expect(answer.events[col]).toMatchObject({ rest: true, duration: "w", dots: 0 });
+      expect(answer.barlines).toContain(col - 1);
+      if (col < answer.events.length - 1) expect(answer.barlines).toContain(col);
+      expect(SC.check(bt.check, answer).correct).toBe(true);
+      const sounding = Object.assign({}, answer, { events: answer.events.filter((_, i) => i !== col) });
+      sounding.barlines = RM.expectedBarlines(sounding);
+      expect(RM.checkBarTotals(sounding).correct, "the other bars add up").toBe(true);
+    }
+    expect([...seen].sort()).toEqual([...curriculum.WRITTEN_SCOPE[1].timeSignatures].sort());
+  });
+
+  it("gives a rest of any other value no credit, and a note none either", () => {
+    const n = (duration, rest) => ({ notes: [], duration, dots: 0, rest, tie: false });
+    const model = (ev) => ({ timeSignature: "3/4", events: [n("h", false), n("q", false), ev], barlines: [1], beams: [], tuplets: [] });
+    expect(RM.check({ check: "whole-bar-rest", col: 2 }, model(n("w", true))).correct).toBe(true);
+    expect(RM.check({ check: "whole-bar-rest", col: 2 }, model(Object.assign(n("h", true), { dots: 1 }))).correct).toBe(false);
+    expect(RM.check({ check: "whole-bar-rest", col: 2 }, model(n("w", false))).correct).toBe(false);
+  });
+
+  it("asks which rest a silent bar takes, or how long it lasts there", () => {
+    const r = rng.create("whole-bar-rest-choice");
+    const asks = new Set();
+    for (let i = 0; i < SAMPLES; i++) {
+      const q = choice.topic.questions.forObjective(choice.id, r);
+      expect(validate.validateQuestion(q).errors).toEqual([]);
+      asks.add(q.meta.ask);
+      const beats = String(Number(q.meta.sig.split("/")[0]));
+      expect(q.answer).toBe(q.meta.ask === "sign" ? "a semibreve rest" : beats);
+    }
+    expect(asks).toEqual(new Set(["sign", "length"]));
+  });
+});
+
