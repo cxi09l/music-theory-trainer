@@ -66,13 +66,20 @@ function totalTicks(model) {
   return s.length ? s[s.length - 1][1] : 0;
 }
 
-// "a dotted crotchet", or a count of the smallest value that measures it.
-function describeTicks(ticks) {
+// The single value, plain or dotted, that lasts `ticks`, or null.
+function valueOfTicks(ticks) {
   for (const duration of Object.keys(VALUE_NAME)) {
     for (let dots = 0; dots <= 2; dots++) {
-      if (valueTicks(duration, dots) === ticks) return "a " + valueName({ duration, dots });
+      if (valueTicks(duration, dots) === ticks) return { duration, dots };
     }
   }
+  return null;
+}
+
+// "a dotted crotchet", or a count of the smallest value that measures it.
+function describeTicks(ticks) {
+  const value = valueOfTicks(ticks);
+  if (value) return "a " + valueName(value);
   for (const duration of ["8", "16", "32"]) {
     const n = ticks / valueTicks(duration, 0);
     if (Number.isInteger(n)) return `${n} ${VALUE_NAME[duration]}s`;
@@ -130,7 +137,9 @@ function checkBarTotals(model, upbeat = 0) {
     const start = s[first][0];
     const total = s[last][1] - start;
     const lastBar = k === cuts.length - 1;
-    const want = !upbeat ? bar : k === 0 ? upbeat : lastBar ? bar - upbeat : bar;
+    let want = bar;
+    if (upbeat && k === 0) want = upbeat;
+    else if (upbeat && lastBar) want = bar - upbeat;
     const which = upbeat && lastBar ? "the last bar" : "a bar";
     if (total > want) {
       for (let i = first; i <= last; i++) {
@@ -288,7 +297,7 @@ function check(spec, model) {
 }
 
 const api = {
-  TICKS_PER_CROTCHET, VALUE_NAME, valueTicks, valueName, describeTicks, beamable, spans, metre, totalTicks,
+  TICKS_PER_CROTCHET, VALUE_NAME, valueTicks, valueName, valueOfTicks, describeTicks, beamable, spans, metre, totalTicks,
   expectedBarlines, checkBarlines, checkBarTotals, checkGap, checkWholeBarRest, checkBeams, checkTuplets, check, unitLayouts,
 };
 

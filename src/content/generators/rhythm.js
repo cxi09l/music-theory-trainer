@@ -442,7 +442,7 @@ const COUNTED_OUT = { "2/4": ["a minim rest", "two crotchet rests"], "3/4": ["a 
 // a silent bar lasts.
 function wholeBarRestQuestion(rng) {
   const sig = pick(rng, SCOPE[1].timeSignatures);
-  const beats = Number(sig.split("/")[0]);
+  const beats = RM.metre(sig).bar / RM.TICKS_PER_CROTCHET;
   const why = rhythmBuild.WHOLE_BAR_REST_WHY;
   if (rng.bool()) {
     return {
