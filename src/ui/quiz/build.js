@@ -33,10 +33,10 @@ function renderBuildTask(view, q, C, ctx, onResult, lockPlayback, opts) {
 
   const panel = C.el(`<div class="build-panel"></div>`);
   const editor = staffEditor.create(Object.assign({}, task, quiet ? {
-    restore: opts.restore || null,
-    onChange: () => {
+    restore: opts.restore,
+    onChange: (notes) => {
       const snapshot = editor.snapshot();
-      onResult(judge(task, snapshot).correct, null, snapshot);
+      onResult(judge(task, snapshot, notes).correct, null, snapshot);
     },
   } : {}));
   panel.appendChild(editor.el);
@@ -46,8 +46,9 @@ function renderBuildTask(view, q, C, ctx, onResult, lockPlayback, opts) {
   if (!quiet) {
     const actionRow = C.el(`<div class="build-actions"></div>`);
     checkBtn = C.button("Check answer", function () {
-      const verdict = judge(task, editor.getModel());
-      if (verdict.notes) editor.setValidity(staffEditor.slotValidity(verdict.notes, task.target, gradeOptions(task)));
+      const notes = editor.getNotes();
+      const verdict = judge(task, editor.getModel(), notes);
+      if (!task.check) editor.setValidity(staffEditor.slotValidity(notes, task.target, gradeOptions(task)));
       else editor.setMarks(verdict.correct ? null : verdict.marks, verdict.message);
       onResult(verdict.correct, verdict.message || null);
     });
@@ -68,14 +69,12 @@ function gradeOptions(task) {
   return { spelling: task.spelling, ignoreOctave: task.ignoreOctave, ordered: task.ordered };
 }
 
-// Grades a staff answer, given as an editor's getModel() or snapshot(). A
-// task with a `check` spec gives staff-check.js's { correct, marks, message };
-// one without gives { correct, notes }, the notes in the editor's getNotes()
-// order (a rest's column read as one slot).
-function judge(task, model) {
+// Grades a staff answer from the editor's getModel() (or snapshot()) and
+// getNotes(). A task with a `check` spec gives staff-check.js's
+// { correct, marks, message }; one without gives { correct }.
+function judge(task, model, notes) {
   if (task.check) return staffCheck.check(task.check, model);
-  const notes = model.events.flatMap((e) => (e.rest ? e.notes.slice(0, 1) : e.notes));
-  return { correct: staffEditor.grade(notes, task.target, gradeOptions(task)), notes };
+  return { correct: staffEditor.grade(notes, task.target, gradeOptions(task)) };
 }
 
 // Notes struck within this window are one chord.

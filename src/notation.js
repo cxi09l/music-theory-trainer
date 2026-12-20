@@ -184,7 +184,7 @@ function voiceText(columns, spec, first, lowest) {
   });
   const items = [];
   const styles = first ? spec.barStyles || {} : {};
-  if (first && spec.startBar && BAR_STYLE[spec.startBar].looks) items.push(BAR_STYLE[spec.startBar].looks);
+  if (first && spec.startBar) items.push(BAR_STYLE[spec.startBar].looks);
   columns.forEach((col, i) => {
     let t = columnText(col, lowest && spec.figures ? spec.figures[i] : null);
     if (tupletCols.has(i)) t += " (" + tupletCols.get(i) + ")";
@@ -193,8 +193,8 @@ function voiceText(columns, spec, first, lowest) {
     if (styles[i]) items.push(BAR_STYLE[styles[i]].looks);
     else if (bars.has(i)) items.push("bar line");
   });
-  if (first && spec.endBar && BAR_STYLE[spec.endBar].looks) items.push(BAR_STYLE[spec.endBar].looks);
-  return items.join(", ");
+  if (first && spec.endBar) items.push(BAR_STYLE[spec.endBar].looks);
+  return items.filter(Boolean).join(", ");
 }
 
 const span = (a, b) => "notes " + (a + 1) + "-" + (b + 1);
@@ -388,18 +388,17 @@ function systemEnds(spec, max) {
 function wrap(spec, maxColumns) {
   const n = columnsOf(spec.notes).length;
   if (spec.voices || spec.staves || n <= maxColumns) return [{ first: 0, last: n - 1, spec }];
-  let first = 0;
   return systemEnds(spec, maxColumns).map((last, i, ends) => {
+    const first = i ? ends[i - 1] + 1 : 0;
     const inside = (c) => c >= first && c <= last;
     const part = Object.assign({}, spec, { notes: spec.notes.slice(first, last + 1) });
-    const from = first;
     SPAN_KEYS.forEach((k) => {
-      if (spec[k]) part[k] = spec[k].filter(([a, b]) => inside(a) && inside(b)).map((r) => [r[0] - from, r[1] - from].concat(r.slice(2)));
+      if (spec[k]) part[k] = spec[k].filter(([a, b]) => inside(a) && inside(b)).map((r) => [r[0] - first, r[1] - first].concat(r.slice(2)));
     });
-    if (spec.barlines) part.barlines = spec.barlines.filter((c) => c >= first && c < last).map((c) => c - from);
+    if (spec.barlines) part.barlines = spec.barlines.filter((c) => c >= first && c < last).map((c) => c - first);
     if (spec.barStyles) {
       part.barStyles = Object.fromEntries(Object.entries(spec.barStyles)
-        .filter(([c]) => +c >= first && +c < last).map(([c, style]) => [+c - from, style]));
+        .filter(([c]) => +c >= first && +c < last).map(([c, style]) => [+c - first, style]));
     }
     if (spec.figures) part.figures = spec.figures.slice(first, last + 1);
     if (i > 0) ["timeSignature", "signature", "signatureRoom", "startBar", "tempo"].forEach((k) => delete part[k]);
@@ -409,8 +408,7 @@ function wrap(spec, maxColumns) {
       else if ((spec.barlines || []).includes(last)) delete part.endBar;
       else part.endBar = "none";
     }
-    first = last + 1;
-    return { first: from, last, spec: part };
+    return { first, last, spec: part };
   });
 }
 

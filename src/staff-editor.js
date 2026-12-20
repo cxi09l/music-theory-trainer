@@ -239,29 +239,21 @@ function create(options) {
   const tupletShape = opts.tuplet || { notes: 3, occupied: 2 };
   const timeSignature = opts.timeSignature || null;
 
-  const columns = (opts.columns || []).map((col) => col.map(copyNote));
-  const rhythm = rhythmic ? columns.map((_, i) => copyBeat((opts.rhythm || [])[i] || {})) : null;
+  const seedColumns = (opts.columns || []).map((col) => col.map(copyNote));
   const seedEditable = opts.editableCols ? new Set(opts.editableCols) : null;
-  const editable = columns.map((_, i) => (seedEditable ? seedEditable.has(i) : true));
-  const editableCount = editable.filter(Boolean).length;
+  const seedFlags = seedColumns.map((_, i) => (seedEditable ? seedEditable.has(i) : true));
+  const editableCount = seedFlags.filter(Boolean).length;
   const resizable = !rhythmic && (opts.resizable !== undefined ? !!opts.resizable : editableCount === 1);
-  const barlines = new Set(opts.barlines || []);
-  const joins = new Set();
-  (opts.beams || []).forEach(([a, b]) => { for (let i = a; i < b; i++) joins.add(i); });
-  let tuplets = (opts.tuplets || []).map((t) => [t[0], t[1], t[2] || 2]);
-  const signature = [];
-  const saved = restorable(opts.restore, columns, editable, rhythmic);
-  if (saved) {
-    columns.splice(0, columns.length, ...saved.events.map((e) => e.notes.map(copyNote)));
-    editable.splice(0, editable.length, ...saved.editable);
-    if (rhythm) rhythm.splice(0, rhythm.length, ...saved.events.map(copyBeat));
-    barlines.clear();
-    saved.barlines.forEach((i) => barlines.add(i));
-    joins.clear();
-    saved.beams.forEach(([a, b]) => { for (let i = a; i < b; i++) joins.add(i); });
-    tuplets = saved.tuplets.map((t) => [t[0], t[1], t[2] || 2]);
-    if (tools.has("keysig")) signature.push(...saved.signature.slice(0, MAX_SIGNS).map(copyNote));
-  }
+  const saved = restorable(opts.restore, seedColumns, seedFlags, rhythmic);
+  const from = saved ? Object.assign({ rhythm: saved.events }, saved) : opts;
+
+  const columns = saved ? saved.events.map((e) => e.notes.map(copyNote)) : seedColumns;
+  const editable = saved ? saved.editable.slice() : seedFlags;
+  const rhythm = rhythmic ? columns.map((_, i) => copyBeat((from.rhythm || [])[i] || {})) : null;
+  const barlines = new Set(from.barlines || []);
+  const joins = RM.joinSet(from.beams);
+  let tuplets = (from.tuplets || []).map((t) => [t[0], t[1], t[2] || 2]);
+  const signature = saved && tools.has("keysig") ? saved.signature.slice(0, MAX_SIGNS).map(copyNote) : [];
 
   let active = null;
   let validity = null; // last flat "ok"/"error" array, re-applied after re-render
@@ -876,7 +868,7 @@ function create(options) {
     return Math.max(MIN_SYSTEM_COLUMNS, Math.min(MAX_SYSTEM_COLUMNS, fit));
   }
 
-  function systemOf(ci) { return drawn.find((sys) => ci <= sys.last) || drawn[drawn.length - 1]; }
+  function systemOf(ci) { return drawn.find((sys) => ci <= sys.last); }
   function headAt(ci, ni) {
     const sys = systemOf(ci);
     const col = sys && sys.layout.heads[ci - sys.first];
