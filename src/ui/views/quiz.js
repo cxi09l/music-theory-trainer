@@ -23,6 +23,7 @@ import audio from "../../audio.js";
 import audioPiano from "../../audio-piano.js";
 import srs from "../../core/srs.js";
 import labs from "../../labs.js";
+import autoGrade from "../auto-grade.js";
 import gradeSuggestion from "../grade-suggestion.js";
 import labApi from "../lab.js";
 import modes from "../quiz/answer-modes.js";
@@ -139,10 +140,11 @@ function render(main, ctx, arg) {
   // Frozen at session start (or restored from the snapshot) so answers
   // recorded mid-session - which update the live SRS map immediately - can't
   // change topic selection if the session is rebuilt here on resume.
+  const stretch = single ? 0 : resuming ? (Number(saved.stretch) || 0) : autoGrade.stretch(ctx);
   const srsSnapshot = resuming ? (saved.srsMap || {}) : JSON.parse(JSON.stringify(ctx.store.srsMap()));
   const session = single
     ? ctx.session.buildSingle(Object.assign({}, single), rng, sessionLength)
-    : ctx.session.build({ content: ctx.content, settings, srsMap: srsSnapshot, rng, now, length: sessionLength });
+    : ctx.session.build({ content: ctx.content, settings, srsMap: srsSnapshot, rng, now, length: sessionLength, stretch });
 
   function playQuestionAudio(q, slower) {
     silence(ctx);
@@ -261,6 +263,7 @@ function render(main, ctx, arg) {
       singleId: single ? single.id : null,
       settings: { grade: settings.grade, mode: settings.mode, sessionLength },
       srsMap: single ? null : srsSnapshot,
+      stretch,
       now,
       idx: atIdx,
       score,
@@ -286,7 +289,7 @@ function render(main, ctx, arg) {
     persistProgress(idx);
     detachKeyHandler();
     C.clear(main);
-    const { topic, q } = session[idx];
+    const { topic, q, stretch: isStretch } = session[idx];
     const mode = modes.forQuestion(q);
     let answered = false;
     let newTopicBanner = null;
@@ -302,7 +305,8 @@ function render(main, ctx, arg) {
       + `<div class="progress-dots" aria-hidden="true">${dots}</div>`
       + `<span class="progress-count">${idx + 1} / ${session.length}</span></div>`));
     const gradeName = topic.grade === 0 ? "Initial Grade" : `Grade ${topic.grade}`;
-    view.appendChild(C.el(`<div class="topic-label">${gradeName} · ${topic.title}</div>`));
+    view.appendChild(C.el(`<div class="topic-label">${gradeName} · ${topic.title}`
+      + `${isStretch ? ` <span class="stretch-tag">stretch</span>` : ""}</div>`));
 
     // First-ever exposure to this topic (no recorded attempts yet): a bare
     // exam-style question is demoralising as an introduction, so show a
@@ -406,6 +410,7 @@ function render(main, ctx, arg) {
       if (mode.countsChoices && q.choices) answerRecord.choices = q.choices.length;
       if (typeof quality === "number") answerRecord.quality = quality;
       if (mode.unscoredConfidence != null && typeof quality !== "number") answerRecord.confidence = mode.unscoredConfidence;
+      if (!single) answerRecord.grade = topic.grade;
       ctx.store.recordAnswer(q.meta.objectiveId, answerRecord);
 
       // Log a miss for the Progress view's "recent misses" review list.
@@ -509,8 +514,10 @@ function render(main, ctx, arg) {
     }
 
     if (!single) {
-      const suggestion = gradeSuggestion.card(ctx, { respectDismissal: true });
-      if (suggestion) view.appendChild(suggestion);
+      const gradeCard = autoGrade.on(ctx)
+        ? autoGrade.afterSession(ctx, session.filter((p) => p.stretch).length)
+        : gradeSuggestion.card(ctx, { respectDismissal: true });
+      if (gradeCard) view.appendChild(gradeCard);
     }
 
     const row = C.el(`<div style="display:flex;gap:10px;flex-wrap:wrap"></div>`);

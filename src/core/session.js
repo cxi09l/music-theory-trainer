@@ -320,8 +320,10 @@ function loadBalance(picks, srsMap) {
  * `recipe` (domain name -> desired count, e.g. DEFAULT_RECIPE) switches to
  * domain-quota assembly instead of the plain priority mix. Either way, the
  * result is passed through cognitive-load balancing before it's returned.
- * @param {{ content, settings:{grade,mode}, srsMap, rng, now, length?, recipe? }} opts
- * @returns {Array<{ topic, q }>}
+ * `stretch` (0..1, default 0) is the share of the plain mix to draw from the
+ * grade above the working one; those picks carry `stretch: true`.
+ * @param {{ content, settings:{grade,mode}, srsMap, rng, now, length?, recipe?, stretch? }} opts
+ * @returns {Array<{ topic, q, stretch?: boolean }>}
  */
 function build(opts) {
   const { content, settings, srsMap, rng, now } = opts;
@@ -351,6 +353,14 @@ function build(opts) {
   const auralPicks = assemble(dueAural, auralQuota, rng, seen);
   const bodyLength = length - auralPicks.length;
 
+  // Stretch picks come from the grade above, in syllabus order; at least one
+  // slot stays for the working grade.
+  const stretchQuota = Math.min(bodyLength - 1, Math.round(bodyLength * (opts.stretch || 0)));
+  const stretchTopics = stretchQuota > 0
+    ? progressionOrder(quizableTopics(content).filter((t) => t.grade === grade + 1), srsMap, now) : [];
+  const stretchPicks = assemble(stretchTopics, stretchQuota, rng, seen).map((p) => Object.assign(p, { stretch: true }));
+  const coreLength = bodyLength - stretchPicks.length;
+
   const lowerTopics = orderPool(all.filter((t) => t.grade < grade), srsMap, now, grade, mode);
   const currentTopics = orderCurrent(all.filter((t) => t.grade === grade));
 
@@ -365,22 +375,23 @@ function build(opts) {
   let picks;
   // No lower grades available (Grade 1, or nothing seen below): single pool.
   if (grade <= 1 || !lowerTopics.length || !currentTopics.length) {
-    picks = takeDue(orderCurrent(all), bodyLength);
+    picks = takeDue(orderCurrent(all), coreLength);
   } else {
     const lowerQuota = isPath
-      ? Math.min(bodyLength - 1, PATH_LOWER_SLICE)
-      : Math.min(bodyLength - 1, Math.max(2, Math.round(bodyLength * LOWER_GRADE_FRACTION)));
-    const current = takeDue(currentTopics, bodyLength - lowerQuota);
-    const lower = takeDue(lowerTopics, bodyLength - current.length);
+      ? Math.min(coreLength - 1, PATH_LOWER_SLICE)
+      : Math.min(coreLength - 1, Math.max(2, Math.round(coreLength * LOWER_GRADE_FRACTION)));
+    const current = takeDue(currentTopics, coreLength - lowerQuota);
+    const lower = takeDue(lowerTopics, coreLength - current.length);
     picks = interleave(current, lower);
   }
-  if (picks.length < bodyLength) {
+  if (picks.length < coreLength) {
     const used = new Set(picks.map((p) => cardKey(p.topic)));
     const ranked = orderPool(all, srsMap, now, grade, mode);
     const rest = ranked.filter((t) => !used.has(cardKey(t)));
-    picks = picks.concat(assemble(rest.length ? rest : ranked, bodyLength - picks.length, rng, seen));
+    picks = picks.concat(assemble(rest.length ? rest : ranked, coreLength - picks.length, rng, seen));
   }
-  picks = picks.slice(0, bodyLength);
+  picks = picks.slice(0, coreLength);
+  picks = stretchPicks.length ? interleave(picks, stretchPicks) : picks;
   picks = auralPicks.length ? interleave(picks, auralPicks) : picks;
   return loadBalance(picks, srsMap).slice(0, length);
 }

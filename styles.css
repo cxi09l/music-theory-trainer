@@ -515,6 +515,13 @@ main { max-width: var(--maxw); margin: 0 auto; padding: clamp(18px, 3.5vw, 40px)
 .grade-suggestion > p { margin: 4px 0 14px; }
 .grade-suggestion > p:only-child { margin: 0; }
 .grade-suggestion-actions { display: flex; gap: 10px; flex-wrap: wrap; }
+.grade-change > p { margin: 4px 0 14px; }
+.grade-change > p:last-child { margin-bottom: 0; }
+.grade-change.promoted { border-left: 3px solid var(--good); }
+.stretch-tag {
+  display: inline-block; margin-left: 4px; padding: 0 6px; border-radius: 999px;
+  font-size: .75rem; background: var(--accent-soft); color: var(--accent);
+}
 
 /* Inline piano keyboard. */
 .kb-wrap { margin: 10px 0 4px; overflow-x: auto; }

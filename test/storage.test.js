@@ -131,6 +131,19 @@ describe("storage - backup / restore", () => {
     expect(s.settings.mode).toBe("daily");
   });
 
+  it("normalize keeps a clean, bounded per-grade results history", () => {
+    const long = Array(30).fill(1);
+    const h = storage.normalize({ gradeHistory: { 2: [1, 0, "1", 2], 3: long, 9: [1], x: [1], 4: "1" } }).gradeHistory;
+    expect(h).toEqual({ 2: [1, 0, 0, 0], 3: long.slice(-globalThis.MTT.autoGrade.WINDOW) });
+    expect(storage.normalize({ gradeHistory: [1] }).gradeHistory).toEqual({});
+  });
+
+  it("automatic grading defaults on and is coerced to a boolean", () => {
+    expect(storage.normalize({}).settings.autoGrade).toBe(true);
+    expect(storage.normalize({ settings: { autoGrade: false } }).settings.autoGrade).toBe(false);
+    expect(storage.normalize({ settings: { autoGrade: "no" } }).settings.autoGrade).toBe(true);
+  });
+
   it("normalize keeps a well-formed declined grade suggestion and drops anything else", () => {
     expect(storage.normalize({ settings: { gradeSuggestionDismissed: { from: 4, to: 5, x: 1 } } }).settings.gradeSuggestionDismissed)
       .toEqual({ from: 4, to: 5 });

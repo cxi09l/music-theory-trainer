@@ -13,6 +13,7 @@
  */
 import srs from "./srs.js";
 import storage from "./storage.js";
+import autoGrade from "./auto-grade.js";
 
 // Answers needed in a day before the streak is credited, whether or not a
 // session ever calls finish().
@@ -96,8 +97,10 @@ function create(opts) {
   /**
    * Record one answer. now defaults to the injected clock.
    * @param {string} objectiveId
+   * `grade`, given for answers in a mixed practice session, also feeds that
+   * grade's recent-results window (core/auto-grade.js).
    * @param {{ correct: boolean, responseMs?: number, now?: number,
-   *   quality?: number, choices?: number, confidence?: number }} result
+   *   quality?: number, choices?: number, confidence?: number, grade?: number }} result
    */
   function recordAnswer(objectiveId, result) {
     const now = result.now != null ? result.now : clock();
@@ -108,6 +111,9 @@ function create(opts) {
     if (typeof result.confidence === "number") update.confidence = result.confidence;
     state.srs[objectiveId] = srs.update(state.srs[objectiveId], update);
     state.totalAnswered = (state.totalAnswered || 0) + 1;
+    if (Number.isInteger(result.grade) && result.grade >= 1) {
+      state.gradeHistory = autoGrade.record(state.gradeHistory, result.grade, result.correct);
+    }
 
     // Streak credit for the day is earned as answers are recorded, not only
     // by finishing a session - so quitting after enough answers still
@@ -227,6 +233,23 @@ function create(opts) {
     notify();
   }
 
+  // Move the working grade as autoGrade.decide called for, or put it back.
+  // Undoing wipes the window that triggered the move, so the move has to be
+  // earned again rather than fire at the end of the next session.
+  function applyGradeChange(change) {
+    state.settings.grade = change.to;
+    state.settings.gradeChosen = true;
+    persist();
+    notify();
+  }
+
+  function undoGradeChange(change) {
+    state.settings.grade = change.from;
+    state.gradeHistory = autoGrade.clear(state.gradeHistory, change.direction === "up" ? change.to : change.from);
+    persist();
+    notify();
+  }
+
   function exportJSON() {
     return storage.exportJSON(state);
   }
@@ -234,6 +257,7 @@ function create(opts) {
   return {
     get, settings, srsMap, cardFor, subscribe,
     setSetting, recordAnswer, recordSessionDay, doneToday, recordMiss, recordMock, recordAuralTest, saveLabNote,
+    applyGradeChange, undoGradeChange,
     restore, reset, hydrate, exportJSON,
     get storageOK() { return storageOK; },
     get saveOK() { return saveOK; },
