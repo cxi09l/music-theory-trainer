@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- You can drill one skill on its own. A lesson page lists the skills it
+  covers, each with its review status and a Drill button. Where the same
+  skill is taught at earlier grades, "Across grades" mixes it with those
+  grades' versions, up to your working grade. The end of a session lists the
+  skills you missed with a button to drill each again, and each of
+  Progress's recent misses has a Drill button too.
+
 - The working grade now moves with your results. Daily and learning-path
   sessions keep a short record of recent answers at each grade. Once you're
   getting 75% or more of your grade right, questions from the next grade

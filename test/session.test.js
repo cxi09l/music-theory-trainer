@@ -1,6 +1,6 @@
 import { describe, it, expect, afterEach } from "vitest";
 
-const { content, session, rng, srs } = globalThis.MTT;
+const { content, session, rng, srs, topics } = globalThis.MTT;
 
 afterEach(() => session.setWarn(() => {})); // reset the warn sink between tests
 
@@ -480,7 +480,7 @@ describe("session - spaced repetition across days", () => {
   it("a long single-topic sitting moves each objective up at most one box", () => {
     const topic = session.gradeTopics(content, 8).find((t) => t.grade === 8);
     const srsMap = {};
-    session.buildSingle(topic, rng.create("single"), 10).forEach(({ q }, i) => {
+    session.buildSingle([topic], rng.create("single"), 10).forEach(({ q }, i) => {
       const id = q.meta.objectiveId;
       srsMap[id] = srs.update(srsMap[id], { correct: true, responseMs: 4000, now: start + i * 60000 });
     });
@@ -492,5 +492,53 @@ describe("session - spaced repetition across days", () => {
     const grades = order.map((t) => t.grade);
     expect(grades[0]).toBe(7);
     expect(grades).toEqual(grades.slice().sort((a, b) => b - a));
+  });
+});
+
+describe("session - drilling one skill", () => {
+  const topicById = (id) => topics.find(content, id);
+
+  it("objectiveUnit schedules only the named objective, and nothing for a foreign one", () => {
+    const unit = session.objectiveUnit(topicById("g3-compound"), "rhythm.barlines.g3");
+    expect(unit.scheduledObjectiveId).toBe("rhythm.barlines.g3");
+    expect(unit.scheduledObjective.title).toMatch(/bar lines/);
+    expect(session.objectiveUnit(topicById("g3-compound"), "rhythm.barlines.g1")).toBeNull();
+    expect(session.unitFor(content, session.unitRef(unit)).scheduledObjectiveId).toBe("rhythm.barlines.g3");
+    expect(session.unitFor(content, session.unitRef(topicById("g3-compound"))).scheduledObjectiveId).toBeUndefined();
+    expect(session.unitFor(content, { topicId: "gone", objectiveId: null })).toBeNull();
+    const qs = session.buildSingle([unit], rng.create("drill"), 6);
+    expect(qs.every(({ q }) => q.meta.objectiveId === "rhythm.barlines.g3")).toBe(true);
+  });
+
+  it("gradeLadder adds the same skill at lower grades, capped at the learner's grade", () => {
+    const unit = session.objectiveUnit(topicById("g3-compound"), "rhythm.barlines.g3");
+    const ids = (maxGrade) => session.gradeLadder(content, unit, maxGrade).map((u) => u.scheduledObjectiveId);
+    expect(ids(5)).toEqual(["rhythm.barlines.g1", "rhythm.barlines.g2", "rhythm.barlines.g3"]);
+    expect(ids(1)).toEqual(["rhythm.barlines.g1", "rhythm.barlines.g3"]);
+    const g1 = session.objectiveUnit(topicById("g1-time"), "rhythm.barlines.g1");
+    expect(session.gradeLadder(content, g1, 5)).toEqual([g1]);
+  });
+
+  it("gradeLadder drills an objective shared by two topics once, and skips Initial Grade", () => {
+    const tonality = topics.list(content, { curriculum: "aural", quizable: true })
+      .find((t) => t.grade === 4 && (t.objectives || []).some((o) => o.id === "aural-features.tonality.g4"));
+    const ladder = session.gradeLadder(content, session.objectiveUnit(tonality, "aural-features.tonality.g4"), 8);
+    const ids = ladder.map((u) => u.scheduledObjectiveId);
+    expect(ids).toEqual([...new Set(ids)]);
+    expect(ids).toContain("aural-features.tonality.g3");
+    const pulse = topics.list(content, { curriculum: "aural", quizable: true })
+      .find((t) => t.grade === 3 && (t.objectives || []).some((o) => o.id === "aural-rhythm.pulse.perform.g3"));
+    const grades = session.gradeLadder(content, session.objectiveUnit(pulse, "aural-rhythm.pulse.perform.g3"), 8).map((u) => u.grade);
+    expect(grades).toEqual([1, 2, 3]);
+  });
+
+  it("a ladder session draws every grade's objective and is labelled with its span", () => {
+    const unit = session.objectiveUnit(topicById("g3-compound"), "rhythm.barlines.g3");
+    const ladder = session.gradeLadder(content, unit, 4);
+    const drawn = new Set(session.buildSingle(ladder, rng.create("ladder"), 6).map(({ q }) => q.meta.objectiveId));
+    expect([...drawn].sort()).toEqual(["rhythm.barlines.g1", "rhythm.barlines.g2", "rhythm.barlines.g3"]);
+    expect(session.drillLabel(ladder)).toBe(`${unit.scheduledObjective.title}, Grades 1-3`);
+    expect(session.drillLabel([unit])).toBe(unit.scheduledObjective.title);
+    expect(session.drillLabel([topicById("g3-compound")])).toBe(topicById("g3-compound").title);
   });
 });
