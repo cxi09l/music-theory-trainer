@@ -1,4 +1,5 @@
 import { describe, it, expect } from "vitest";
+import plainData from "../src/content/aural/excerpts-data.js";
 
 const { content, auralTest, storage, state, validate } = globalThis.MTT;
 const exam = content.auralExam;
@@ -41,6 +42,7 @@ const FEATURES = {
 const shape = (tests) => Object.fromEntries(tests.map((t) => [t.id, t.parts.map((p) => [p.category, p.plays, p.again])]));
 const sig = (tests) => tests.map((t) => t.parts.map((p) => p.items.map((q) => q.prompt + "¦" + q.answer).join("|")).join("/")).join(";");
 const featurePart = (tests) => tests.flatMap((t) => t.parts).find((p) => p.features);
+const excerptById = new Map(plainData.EXCERPTS.map((ex) => [ex.id, ex]));
 const roman = (label) => label.split(" (")[0].replace(/[abc]$/, "").replace(/7$/, "").toUpperCase();
 
 describe("aural test blueprint", () => {
@@ -132,6 +134,26 @@ describe("aural test blueprint", () => {
       q.micTask.phrases.forEach((ph) => ph.targets.forEach((t) => expect(scale).toContain(t.midi % 12)));
     }));
   });
+
+  // A sitting at Grade 4 or 5 has a single features test, so the variety of
+  // real pieces it can play depends on how many scores give both features
+  // and a clap-back extract (scripts/excerpts TEST_PIECES).
+  it.each([[4, 12, 2], [5, 25, 3], [8, 30, 2]])("Grade %i's describing parts play at least %i different real pieces, from %i periods",
+    (grade, minPieces, minPeriods) => {
+      const files = new Set();
+      const periods = new Set();
+      for (let seed = 1; seed <= 150; seed++) {
+        const parts = exam.build(grade, seed).tests.flatMap((t) => t.parts).filter((p) => p.category === D);
+        for (const q of parts.flatMap((p) => p.items)) {
+          const source = excerptById.get(q.meta.stimulus.excerptId);
+          if (!source) continue;
+          files.add(source.provenance.file);
+          if (source.facts.period) periods.add(source.facts.period.name);
+        }
+      }
+      expect(files.size).toBeGreaterThanOrEqual(minPieces);
+      expect(periods.size).toBeGreaterThanOrEqual(minPeriods);
+    });
 
   it("gives the key chord or a count-in before every part marked to have one", () => {
     exam.grades().forEach((grade) => exam.build(grade, 3).tests.flatMap((t) => t.parts).filter((p) => p.lead).forEach((p) => {

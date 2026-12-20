@@ -286,6 +286,58 @@ def relation(k1, m1, k2, m2):
 
 CLAP_VALUES = {0.5, 1.0, 1.5, 2.0}
 
+
+def rhythm_variants(bar):
+    """The one-step changes to a bar's rhythm that make the wrong answers of a
+    clap-back question (rhythm.js rhythmVariants)."""
+    out = []
+    for i in range(len(bar) - 1):
+        if bar[i] != bar[i + 1]:
+            out.append(bar[:i] + [bar[i + 1], bar[i]] + bar[i + 2 :])
+        if bar[i] == 0.5 and bar[i + 1] == 0.5:
+            out.append(bar[:i] + [1.0] + bar[i + 2 :])
+    for i, d in enumerate(bar):
+        if d == 1.0:
+            out.append(bar[:i] + [0.5, 0.5] + bar[i + 1 :])
+    return out
+
+
+def clappable(clap):
+    """Whether a clap fact can make a question: every note value nameable and
+    at least two wrong answers to offer (rhythm.js clappable)."""
+    bars = clap["bars"]
+    return all(d in CLAP_VALUES for bar in bars for d in bar) and (
+        sum(len(rhythm_variants(list(bar))) for bar in bars) >= 2
+    )
+
+
+# --- Features an excerpt answers surely ----------------------------------------
+
+# The features the app asks about one excerpt at a time, and the test each
+# fact must pass to answer it beyond doubt (features.js EXCERPT_HAS).
+SURE = {
+    "dynamics": lambda f: (
+        "dynamics" in f
+        and (
+            f["dynamics"].get("change") in ("cresc", "dim")
+            or (
+                f["dynamics"].get("level") in ("p", "f")
+                and not f["dynamics"].get("change")
+            )
+        )
+    ),
+    "articulation": lambda f: f.get("articulation") in ("legato", "staccato"),
+    "tempoChange": lambda f: "tempoChange" in f,
+    "character": lambda f: "character" in f,
+    "period": lambda f: "period" in f,
+    "texture": lambda f: f.get("texture") in ("single", "accompanied", "twoLines"),
+}
+
+
+def sure_features(ex):
+    return [use for use, test in SURE.items() if test(ex["facts"])]
+
+
 # --- How many excerpts to keep for each use ----------------------------------------
 
 QUOTAS = {
@@ -299,6 +351,28 @@ QUOTAS = {
     "period": 60,
 }
 ANALYSED_QUOTAS = {"cadence": 120, "modulation": 50, "tonality": 60}
+
+# Whole test pieces, taken before the per-use quotas. From Grade 4 the exam
+# asks about two features of one piece and then has the candidate clap back
+# an extract of it (exam.js featurePiece). Each entry takes up to `quota`
+# pieces with an excerpt in simple time that answers the feature and one of
+# its `partners`, and a clap-back extract from the same score. The partners
+# are the features each grade pairs with it.
+TEST_METRES = {"2/4", "3/4", "4/4"}
+TEST_PIECES = {
+    "character": (30, ["dynamics", "articulation", "tempoChange"]),
+    "period": (40, ["dynamics", "articulation", "tempoChange", "character"]),
+    "texture": (30, ["dynamics", "articulation", "tempoChange", "character", "period"]),
+}
+
+# Periods with few scores in the corpora: every score from them is scanned
+# rather than a sample per composer.
+SCAN_ALL_PERIODS = {"Classical", "Twentieth century"}
+
+# Excerpts answering at least RICH_FEATURES features surely, for the Grade 8
+# test that asks the candidate to describe a piece's features.
+RICH = 40
+RICH_FEATURES = 4
 PER_PIECE = 2
 SONGS_PER_COMPOSER = 3
 QUARTETS_PER_COMPOSER = 2
