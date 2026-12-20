@@ -26,7 +26,9 @@
  *   - tuplet    U groups `tuplet.notes` equal values from the selected note
  *               as a tuplet, or ungroups it
  *   - keysig    # and b (or the buttons) add a sharp or flat to the key
- *               signature; ↑ ↓ move the selected sign and Delete removes it
+ *               signature after the selected sign; ↑ ↓ move the selected
+ *               sign, Shift+← → move it earlier or later in the signature
+ *               and Delete removes it
  * Bar lines, beams and tuplets may be placed on fixed notes; the other tools
  * change only editable ones.
  * play(midis) writes notes played on a piano: a chord replaces a resizable
@@ -324,8 +326,8 @@ function create(options) {
       barline: ["B adds or removes a bar line after the selected note", "Tap | to add or remove a bar line after the selected note"],
       beam: ["G beams the selected note to the next, or splits them", "Beam joins the selected note to the next, or splits them"],
       tuplet: [`U marks ${n} notes from here as a ${tupletName()}`, `The ${n} button marks ${n} notes from the selected one as a ${tupletName()}`],
-      keysig: ["# adds a sharp and b a flat to the key signature; ↑ ↓ move the selected sign, ← → move between signs, Delete removes it",
-        "♯ and ♭ add a sign to the key signature; tap a sign to select it, ▲ ▼ move it and ✕ removes it"],
+      keysig: ["# adds a sharp and b a flat to the key signature; ↑ ↓ move the selected sign, ← → move between signs, Shift+← → move it earlier or later, Delete removes it",
+        "♯ and ♭ add a sign to the key signature; tap a sign to select it, ▲ ▼ move it up or down, ⇠ ⇢ move it earlier or later and ✕ removes it"],
     };
     TOOLS.filter((t) => tools.has(t)).forEach((t) => parts.push(say(toolHelp[t][0], toolHelp[t][1])));
     return parts.join(". ") + ".";
@@ -382,6 +384,8 @@ function create(options) {
   if (tools.has("keysig")) {
     controls.appendChild(ctlBtn("▲", "Move the sign up a step", () => nudgeActive(1)));
     controls.appendChild(ctlBtn("▼", "Move the sign down a step", () => nudgeActive(-1)));
+    controls.appendChild(ctlBtn("⇠", "Move the sign earlier in the key signature", () => shiftSign(-1)));
+    controls.appendChild(ctlBtn("⇢", "Move the sign later in the key signature", () => shiftSign(1)));
     controls.appendChild(glyphBtn("sharp", "♯", "Add a sharp to the key signature", () => addSign(1)));
     controls.appendChild(glyphBtn("flat", "♭", "Add a flat to the key signature", () => addSign(-1)));
     controls.appendChild(ctlBtn("✕", "Remove the selected sign", () => removeSign()));
@@ -393,6 +397,7 @@ function create(options) {
   stage.addEventListener("keydown", onKeydown);
   stage.addEventListener("click", onClick);
   stage.addEventListener("pointerdown", onPointerDown);
+  stage.addEventListener("focusin", onFocusin);
   const resize = typeof globalThis.ResizeObserver === "function"
     ? new globalThis.ResizeObserver(() => { if (drawn.length && systemColumns() !== wrapAt) render(); }) : null;
   if (resize) resize.observe(stage);
@@ -437,17 +442,32 @@ function create(options) {
     return navSlots().findIndex((s) => sameSlot(s, active));
   }
 
+  function slotOf(el) {
+    const node = el && el.closest && el.closest(".note-slot");
+    if (!node || node.classList.contains("fixed")) return null;
+    return node.dataset.sign !== undefined ? { sign: +node.dataset.sign } : { col: +node.dataset.col, note: +node.dataset.note };
+  }
+
+  // Tabbing to a slot selects it, so the control buttons act on what has focus.
+  function onFocusin(e) {
+    const slot = slotOf(e.target);
+    if (!slot || sameSlot(slot, active)) return;
+    active = slot;
+    surface.querySelectorAll(".note-slot.active").forEach((n) => n.classList.remove("active"));
+    e.target.closest(".note-slot").classList.add("active");
+  }
+
   function onKeydown(e) {
     if (e.metaKey || e.ctrlKey || e.altKey || locked) return;
     const k = e.key;
-    const slot = e.target.closest && e.target.closest(".note-slot");
+    const slot = slotOf(e.target);
+    if (slot) active = slot;
     if (tools.has("keysig") && (k === "#" || (k === "b" && !tools.has("barline")))) {
       e.preventDefault();
       addSign(k === "#" ? 1 : -1);
       return;
     }
-    if (!slot || slot.classList.contains("fixed")) return;
-    active = slot.dataset.sign !== undefined ? { sign: +slot.dataset.sign } : { col: +slot.dataset.col, note: +slot.dataset.note };
+    if (!slot) return;
     const lower = k.length === 1 ? k.toLowerCase() : k;
     let handled = true;
     if (isSign(active) && (k === "Delete" || k === "Backspace")) removeSign();
@@ -455,8 +475,10 @@ function create(options) {
     else if (k === "ArrowUp" || k === "ArrowDown") {
       const dir = k === "ArrowUp" ? 1 : -1;
       if (e.shiftKey && noteActive()) accidentalActive(dir); else nudgeActive(dir);
-    } else if (k === "ArrowLeft") moveActive(-1);
-    else if (k === "ArrowRight") moveActive(1);
+    } else if (k === "ArrowLeft" || k === "ArrowRight") {
+      const dir = k === "ArrowLeft" ? -1 : 1;
+      if (e.shiftKey && isSign(active)) shiftSign(dir); else moveActive(dir);
+    }
     else if (lower === "r" && allowAccidentals) respellActive();
     else if ((k === "Delete" || k === "Backspace") && resizable) removeActive();
     else if ((k === "Delete" || k === "Backspace") && tools.has("insert")) removeColumn();
@@ -697,8 +719,18 @@ function create(options) {
   // A new sign starts on the middle line, so where it goes is the learner's call.
   function addSign(acc) {
     if (locked || signature.length >= MAX_SIGNS) return;
-    signature.push(withAccidental(M.fromDiatonic(N.middleLine(clef)), acc));
-    active = { sign: signature.length - 1 };
+    const at = isSign(active) ? active.sign + 1 : signature.length;
+    signature.splice(at, 0, withAccidental(M.fromDiatonic(N.middleLine(clef)), acc));
+    active = { sign: at };
+    changed();
+  }
+
+  function shiftSign(dir) {
+    if (locked || !isSign(active)) return;
+    const from = active.sign, to = from + dir;
+    if (to < 0 || to >= signature.length) return;
+    [signature[from], signature[to]] = [signature[to], signature[from]];
+    active = { sign: to };
     changed();
   }
 
@@ -1158,6 +1190,7 @@ function create(options) {
       stage.removeEventListener("keydown", onKeydown);
       stage.removeEventListener("click", onClick);
       stage.removeEventListener("pointerdown", onPointerDown);
+      stage.removeEventListener("focusin", onFocusin);
       if (resize) resize.disconnect();
     },
   };

@@ -543,6 +543,7 @@ describe("staffEditor - rhythm tools", () => {
 describe("staffEditor - key signatures", () => {
   beforeEach(() => { document.body.innerHTML = ""; });
   const signs = (ed) => [...ed.el.querySelectorAll(".key-sign-slot")];
+  const btn = (ed, label) => ed.el.querySelector(`.staff-editor-btn[aria-label="${label}"]`);
 
   function sigEditor() {
     const ed = SE.create({ clef: "treble", columns: [], tools: ["keysig"] });
@@ -570,10 +571,41 @@ describe("staffEditor - key signatures", () => {
 
   it("works from the buttons alone", () => {
     const ed = sigEditor();
-    const btn = (label) => ed.el.querySelector(`.staff-editor-btn[aria-label="${label}"]`);
-    btn("Add a flat to the key signature").click();
-    btn("Move the sign up a step").click();
+    btn(ed, "Add a flat to the key signature").click();
+    btn(ed, "Move the sign up a step").click();
     expect(ed.getModel().signature).toEqual([note("C", -1, 5)]);
+  });
+
+  it("moves the selected sign earlier or later with Shift+arrows and the buttons", () => {
+    const ed = sigEditor();
+    key(ed.el.querySelector(".staff"), "#");
+    key(signs(ed)[0], "b");
+    key(signs(ed)[1], "ArrowLeft", { shiftKey: true });
+    expect(ed.getModel().signature).toEqual([note("B", -1, 4), note("B", 1, 4)]);
+    expect(document.activeElement).toBe(signs(ed)[0]);
+    key(signs(ed)[0], "ArrowLeft", { shiftKey: true });
+    expect(ed.getModel().signature).toEqual([note("B", -1, 4), note("B", 1, 4)]);
+    btn(ed, "Move the sign later in the key signature").click();
+    expect(ed.getModel().signature).toEqual([note("B", 1, 4), note("B", -1, 4)]);
+    expect(signs(ed)[1].classList.contains("active")).toBe(true);
+  });
+
+  it("adds a new sign straight after the selected one", () => {
+    const ed = sigEditor();
+    key(ed.el.querySelector(".staff"), "#");
+    key(signs(ed)[0], "#");
+    key(signs(ed)[0], "b");
+    expect(ed.getModel().signature).toEqual([note("B", 1, 4), note("B", -1, 4), note("B", 1, 4)]);
+    expect(document.activeElement).toBe(signs(ed)[1]);
+  });
+
+  it("acts on a sign reached by Tab", () => {
+    const ed = sigEditor();
+    key(ed.el.querySelector(".staff"), "#");
+    key(signs(ed)[0], "b");
+    signs(ed)[0].focus();
+    btn(ed, "Move the sign later in the key signature").click();
+    expect(ed.getModel().signature).toEqual([note("B", -1, 4), note("B", 1, 4)]);
   });
 
   it("stops at seven signs", () => {
