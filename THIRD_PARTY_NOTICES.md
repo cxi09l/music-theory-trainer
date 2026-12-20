@@ -140,9 +140,21 @@ died in 1955 or earlier are used.
 - Licence: [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/)
 
 The cadence, key and modulation facts in `excerpts-analysed.js` are adapted
-from the Roman-numeral analyses of OpenScore Lieder songs in this corpus.
-That file, as an adaptation, is distributed under CC BY-SA 4.0. The notes it
-contains come from OpenScore Lieder (CC0).
+from this corpus's Roman-numeral analyses of OpenScore Lieder songs and of
+Haydn's string quartets Op. 20. That file, as an adaptation, is distributed
+under CC BY-SA 4.0. The notes it contains come from OpenScore Lieder and
+OpenScore String Quartets (CC0).
+
+### Haydn Op. 20 harmonic analyses
+
+- Upstream project: [haydn_op20_harm](https://github.com/napulen/haydn_op20_harm)
+  by Néstor Nápoles López, [doi:10.5281/zenodo.1095617](https://doi.org/10.5281/zenodo.1095617)
+- Licence: [Apache License 2.0](https://www.apache.org/licenses/LICENSE-2.0)
+  ([upstream copy](https://github.com/napulen/haydn_op20_harm/blob/master/LICENSE.md))
+
+When in Rome translates these analyses into RomanText; the Op. 20 facts in
+`excerpts-analysed.js` are derived from that translation. The analyses are
+modified here: only cadence types, keys and modulations are kept.
 
 ### Mutopia Project
 

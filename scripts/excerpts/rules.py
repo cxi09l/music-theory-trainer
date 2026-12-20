@@ -14,7 +14,14 @@ from music21 import pitch
 # first publication.
 LATE_COMPOSER_WORKS = {
     ("Ravel,_Maurice", "String Quartet in F major"): "first published 1904 (Durand)",
-    ("Bartók,_Béla", "String Quartet No.1, Op.7"): "first published 1911 (Rózsavölgyi)",
+    (
+        "Bartók,_Béla",
+        "String Quartet No.1, Op.7 (Sz.40)",
+    ): "first published 1911 (Rózsavölgyi)",
+    (
+        "Bartók,_Béla",
+        "String Quartet No.2, Op.17 (Sz.67)",
+    ): "first published 1920 (Universal Edition)",
 }
 
 
@@ -24,6 +31,17 @@ def public_domain(died, composer_path, work=None):
     if died <= 1930:
         return True
     return work is not None and (composer_path, work) in LATE_COMPOSER_WORKS
+
+
+# When in Rome quartet analyses usable with the OpenScore scores, by When in
+# Rome composer folder and opus: (OpenScore composer folder, analyst credit).
+# Each needs its own licence; the Op. 20 analyses are Apache-2.0.
+QUARTET_ANALYSES = {
+    ("Haydn,_Franz_Joseph", "Op20"): (
+        "Haydn,_Joseph",
+        "Néstor Nápoles López (Apache-2.0)",
+    ),
+}
 
 
 def publication_note(composer_path, work):
@@ -72,6 +90,7 @@ PERIOD = {
     "Ravel,_Maurice": "Twentieth century",
     "Bartók,_Béla": "Twentieth century",
     "Janáček,_Leoš": "Twentieth century",
+    "Boulanger,_Lili": "Twentieth century",
 }
 
 PERIOD_EVIDENCE = {
@@ -357,16 +376,16 @@ def sure_features(ex):
 # --- How many excerpts to keep for each use ----------------------------------------
 
 QUOTAS = {
-    "metre": 78,
-    "dynamics": 65,
-    "articulation": 52,
-    "tempoChange": 26,
-    "character": 39,
-    "texture": 39,
-    "clap": 78,
-    "period": 78,
+    "metre": 73,
+    "dynamics": 60,
+    "articulation": 48,
+    "tempoChange": 24,
+    "character": 36,
+    "texture": 36,
+    "clap": 73,
+    "period": 73,
 }
-ANALYSED_QUOTAS = {"cadence": 156, "modulation": 65, "tonality": 78}
+ANALYSED_QUOTAS = {"cadence": 145, "modulation": 60, "tonality": 73}
 
 # Whole test pieces, taken before the per-use quotas. From Grade 4 the exam
 # asks about two features of one piece and then has the candidate clap back
@@ -376,9 +395,9 @@ ANALYSED_QUOTAS = {"cadence": 156, "modulation": 65, "tonality": 78}
 # score.
 TEST_METRES = {"2/4", "3/4", "4/4"}
 TEST_PIECES = {
-    "character": (39, ["dynamics", "articulation", "tempoChange"]),
-    "period": (52, ["dynamics", "articulation", "tempoChange", "character"]),
-    "texture": (39, ["dynamics", "articulation", "tempoChange", "character", "period"]),
+    "character": (36, ["dynamics", "articulation", "tempoChange"]),
+    "period": (48, ["dynamics", "articulation", "tempoChange", "character"]),
+    "texture": (36, ["dynamics", "articulation", "tempoChange", "character", "period"]),
 }
 
 # Periods with few scores in the corpora: every score from them is scanned
@@ -387,7 +406,7 @@ SCAN_ALL_PERIODS = {"Classical", "Twentieth century"}
 
 # Excerpts answering at least RICH_FEATURES features surely, for the Grade 8
 # test that asks the candidate to describe a piece's features.
-RICH = 52
+RICH = 48
 RICH_FEATURES = 4
 
 PER_PIECE = 2

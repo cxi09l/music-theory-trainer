@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+- Twentieth-century music in the style question comes from 46 excerpts of
+  Janáček's and Bartók's string quartets, Lili Boulanger's songs and
+  Ravel's quartet, instead of three overlapping extracts of the Ravel, so
+  it can't be recognised by memory. Excerpts also come from every
+  movement of each string quartet, not just the first.
+- Cadence questions on real music include Haydn's Op. 20 quartets,
+  analysed by Néstor Nápoles López, which adds interrupted cadences.
+
+
 - Exams and Progress are tabs of their own. Exams gathers Mock papers and
   Aural tests with each one's latest result and any sitting left unfinished,
   and both pages lead back to it. The settings menu now holds settings only,
