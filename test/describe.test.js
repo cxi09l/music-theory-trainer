@@ -3,7 +3,7 @@ import describe from "../src/content/aural/describe.js";
 import featuresGen from "../src/content/aural/generators/features.js";
 
 const VALUES = featuresGen.DESCRIBE_VALUES;
-const [LOUD, QUIET, CRESC, DIM] = VALUES.dynamics;
+const [LOUD, QUIET, CRESC, DIM, SUB_F, SUB_P] = VALUES.dynamics;
 const read = (text, feature) => describe.interpret(text, VALUES[feature]);
 
 group("describing the music - vocabulary", () => {
@@ -32,6 +32,7 @@ group("describing the music - reading words", () => {
   it.each([
     ["loud", "dynamics", LOUD], ["Quite softly", "dynamics", QUIET], ["it got louder", "dynamics", CRESC],
     ["loud at first, then fading away", "dynamics", DIM], ["p then cresc.", "dynamics", CRESC],
+    ["quiet, then suddenly loud", "dynamics", SUB_F], ["subito p", "dynamics", SUB_P], ["it suddenly got softer", "dynamics", SUB_P],
     ["smoothly joined notes", "articulation", "Smooth (legato)"], ["short and spiky", "articulation", "Detached (staccato)"],
     ["it slows down at the end", "tempo", "Getting slower"], ["it didn't change", "tempo", "Staying the same"],
     ["steady, then speeding up", "tempo", "Getting faster"], ["MINOR", "tonality", "Minor"],
