@@ -388,10 +388,7 @@ SURE = {
     "character": lambda f: "character" in f,
     "period": lambda f: "period" in f,
     "texture": lambda f: f.get("texture") in ("single", "accompanied", "twoLines"),
-    "tonality": lambda f: (
-        "key" in f
-        or (bool(f.get("tonality")) and f.get("cadence", {}).get("type") == "perfect")
-    ),
+    "tonality": lambda f: "key" in f,
     "structure": lambda f: "structure" in f,
 }
 
@@ -447,47 +444,36 @@ PER_PIECE = 2
 MAJOR_STEPS = (0, 2, 4, 5, 7, 9, 11)
 MINOR_STEPS = (0, 2, 3, 5, 7, 8, 9, 10, 11)  # natural, harmonic and melodic
 TONICISING = {"major": {6, 8}, "minor": {6}}
-KEY_NAMES = {
-    "major": {
-        -7: "Cb",
-        -6: "Gb",
-        -5: "Db",
-        -4: "Ab",
-        -3: "Eb",
-        -2: "Bb",
-        -1: "F",
-        0: "C",
-        1: "G",
-        2: "D",
-        3: "A",
-        4: "E",
-        5: "B",
-        6: "F#",
-        7: "C#",
-    },
-    "minor": {
-        -7: "Ab",
-        -6: "Eb",
-        -5: "Bb",
-        -4: "F",
-        -3: "C",
-        -2: "G",
-        -1: "D",
-        0: "A",
-        1: "E",
-        2: "B",
-        3: "F#",
-        4: "C#",
-        5: "G#",
-        6: "D#",
-        7: "A#",
-    },
-}
-PC = {"C": 0, "D": 2, "E": 4, "F": 5, "G": 7, "A": 9, "B": 11}
+# Keys round the circle of fifths: a signature of n sharps (negative for
+# flats) names major key n + 7 and minor key n + 10.
+FIFTHS = [
+    "Cb",
+    "Gb",
+    "Db",
+    "Ab",
+    "Eb",
+    "Bb",
+    "F",
+    "C",
+    "G",
+    "D",
+    "A",
+    "E",
+    "B",
+    "F#",
+    "C#",
+    "G#",
+    "D#",
+    "A#",
+]
 
 
-def pc_of_name(name):
-    return (PC[name[0]] + name.count("#") - name.count("b")) % 12
+def key_named(sharps, mode):
+    return FIFTHS[sharps + (7 if mode == "major" else 10)]
+
+
+def pc_of(name):
+    return pitch.Pitch(name.replace("b", "-")).pitchClass
 
 
 def _sounding(cut, start, end):
@@ -533,8 +519,8 @@ def key_fact(cut, bar, beat, sharps):
         mode, third = "minor", minor
     else:
         return None
-    name = KEY_NAMES[mode][sharps]
-    if pc_of_name(name) != tonic:
+    name = key_named(sharps, mode)
+    if pc_of(name) != tonic:
         return None
     dominant, leading = (tonic + 7) % 12, (tonic + 11) % 12
     tonic_chord = {tonic, third, dominant}
@@ -585,6 +571,8 @@ def key_fact(cut, bar, beat, sharps):
 
 # --- Structure -----------------------------------------------------------------------
 
+# The forms looked for, with each one's section length in bars: 16 bars at most.
+FORM_SECTIONS = [("AABA", 4), ("ABA", 4), ("AB", 4), ("AB", 8)]
 SAME = 0.75  # share of the melody's notes two statements of A share
 DIFFERENT = 0.3  # most a B may share with A at any transposition
 MAX_STRUCTURE_SECONDS = 50

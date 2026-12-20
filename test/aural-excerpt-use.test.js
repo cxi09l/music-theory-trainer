@@ -124,9 +124,4 @@ describe("pairs of features from one real piece", () => {
     }
     expect(real).toBeGreaterThan(30);
   });
-
-  it("asks about structure with character or period only of real music", () => {
-    expect(features.clash("character", "structure")).toBe(false);
-    expect(features.clash("style", "structure")).toBe(false);
-  });
 });

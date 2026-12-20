@@ -117,7 +117,7 @@ describe("excerpt data", () => {
 
   it("keeps facts from the analyses out of the CC0 file", () => {
     for (const ex of PLAIN) for (const use of ["cadence", "modulation"]) expect(ex.facts[use], ex.id).toBeUndefined();
-    for (const ex of withFact("tonality")) expect(ex.facts.key || ex.facts.cadence, ex.id).toBeTruthy();
+    for (const ex of withFact("tonality")) expect(ex.facts.key, ex.id).toBeTruthy();
   });
 
   // The files load in the background once the app is up and the service
@@ -201,7 +201,7 @@ describe("excerpt facts match the notes", () => {
 
   it("tonality: the final tonic chord has the third of the named mode", () => {
     for (const ex of withFact("tonality")) {
-      const c = excerpts.tonalKey(ex);
+      const c = ex.facts.key;
       expect(ex.facts.tonality).toBe(c.mode);
       const third = (pcOf(c.key) + (c.mode === "major" ? 4 : 3)) % 12;
       const wrong = (pcOf(c.key) + (c.mode === "major" ? 3 : 4)) % 12;
@@ -212,7 +212,7 @@ describe("excerpt facts match the notes", () => {
   });
 
   it("tonality from the notes: they close on a perfect cadence in the key and keep to its scale", () => {
-    for (const ex of withFact("key")) {
+    for (const ex of PLAIN.filter((e) => e.facts.key)) {
       const { key, mode, chords } = ex.facts.key;
       const tonic = pcOf(key);
       const ns = notes(ex);

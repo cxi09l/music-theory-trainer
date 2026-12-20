@@ -100,10 +100,10 @@ const pulseAndTime = (grade, generator, metres) => (rng) => {
 };
 
 // Two features: the first from `firsts`, the second from `seconds`, never the
-// same feature twice and never a pair one piece cannot carry.
+// same feature twice. featurePiece redraws a pair no piece can carry.
 function chooseFeatures(rng, firsts, seconds) {
   const first = rng.pick(firsts);
-  return [first, rng.pick(seconds.filter((f) => f !== first && !featuresGen.clash(first, f)))];
+  return [first, rng.pick(seconds.filter((f) => f !== first))];
 }
 
 // Excerpts with a clap-back extract, by the score they come from.

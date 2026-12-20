@@ -24,7 +24,10 @@
  *               TPQ ticks to the quarter note
  *   marks:      dynamics, hairpins and texts with tick positions
  *   facts:      what questions may ask about it, each checked against the
- *               notes by test/excerpts.test.js (tonalKey() reads the key)
+ *               notes by test/excerpts.test.js; a tonality comes with its
+ *               key, { key, mode, chords }, the chords being the perfect
+ *               cadence that confirms it (read from the notes, or named by
+ *               a harmonic analysis)
  *   provenance: source corpus, file, licence and public-domain reason
  *
  * Default export: the module's API object.
@@ -95,15 +98,6 @@ function score(ex) {
 
 const bars = (ex) => ex.last - ex.first + 1;
 
-// The key an excerpt with a tonality fact is in, { key, mode, chords }, with
-// the two chords of the perfect cadence that confirms it: found in the
-// notes (facts.key) or named by a harmonic analysis (facts.cadence).
-function tonalKey(ex) {
-  const f = ex.facts;
-  if (!f.tonality) return null;
-  return f.key || (f.cadence && f.cadence.type === "perfect" ? f.cadence : null);
-}
-
-const api = { TPQ, SOURCES, link, load, settled, version, matching, events, score, bars, tonalKey };
+const api = { TPQ, SOURCES, link, load, settled, version, matching, events, score, bars };
 
 export default api;

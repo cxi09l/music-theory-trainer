@@ -34,7 +34,7 @@ import zipfile
 from collections import defaultdict
 
 import music21 as m21
-from music21 import converter, dynamics, expressions, pitch, roman, spanner, tempo
+from music21 import converter, dynamics, expressions, roman, spanner, tempo
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -665,11 +665,9 @@ def analysed_excerpts(piece, rns, ends):
         if first is None:
             continue
         stop = arrival_end(piece, b)
-        ex = score_excerpt(piece, first, last, USES_SCORE, stop)
+        ex = score_excerpt(piece, first, last, USES_ANALYSED, stop)
         if not ex:
             continue
-        ex["facts"].pop("tonality", None)
-        ex["facts"].pop("key", None)
         a = rns[i - 1]
         start = piece.window(first, last)[0]
         chords = [chord_span(piece, a, start), chord_span(piece, b, start)]
@@ -685,17 +683,14 @@ def analysed_excerpts(piece, rns, ends):
         }
         if kind == "perfect":
             ex["facts"]["tonality"] = b["mode"]
+            ex["facts"]["key"] = {"key": b["key"], "mode": b["mode"], "chords": chords}
         out.append(ex)
     out += modulation_excerpts(piece, rns, bar_len, ends)
     return out
 
 
-def pc_of(name):
-    return pitch.Pitch(name.replace("b", "-")).pitchClass
-
-
 def tonic_triad(key, mode):
-    t = pc_of(key)
+    t = rules.pc_of(key)
     return {t, (t + (4 if mode == "major" else 3)) % 12, (t + 7) % 12}
 
 
@@ -730,7 +725,7 @@ def cadence_heard(notes, key, mode, chords, kind):
     mode and not the other one."""
     if not all(chord_sounds(notes, c) for c in chords):
         return False
-    tonic = pc_of(key)
+    tonic = rules.pc_of(key)
     if any(
         c["bass"] == (tonic + 7) % 12 and (tonic + 11) % 12 not in c["pcs"]
         for c in chords
@@ -755,7 +750,7 @@ def cadence_heard(notes, key, mode, chords, kind):
 
 def scale_of(key, mode):
     steps = [0, 2, 4, 5, 7, 9, 11] if mode == "major" else [0, 2, 3, 5, 7, 8, 11]
-    return {(pc_of(key) + s) % 12 for s in steps}
+    return {(rules.pc_of(key) + s) % 12 for s in steps}
 
 
 def arrival_end(piece, r):
@@ -812,7 +807,7 @@ def modulation_excerpts(piece, rns, bar_len, ends):
         if any(rns[k]["bar"] not in piece.spans for k in (i, arrival - 1, arrival)):
             continue
         ex = score_excerpt(
-            piece, first, last, USES_SCORE, arrival_end(piece, rns[arrival])
+            piece, first, last, USES_ANALYSED, arrival_end(piece, rns[arrival])
         )
         if not ex:
             continue
@@ -821,8 +816,6 @@ def modulation_excerpts(piece, rns, bar_len, ends):
             chord_span(piece, rns[arrival - 1], start),
             chord_span(piece, rns[arrival], start),
         ]
-        ex["facts"].pop("tonality", None)
-        ex["facts"].pop("key", None)
         notes = notes_of(ex["n"])
         if not cadence_heard(notes, cur["key"], cur["mode"], cadence, "perfect"):
             continue
@@ -1043,6 +1036,9 @@ USES_SCORE = {
     "period",
 }
 
+# The analysed excerpts take their key from the analysis, not the notes.
+USES_ANALYSED = USES_SCORE - {"tonality"}
+
 
 def candidate_starts(piece, length):
     """Bar numbers where an excerpt of `length` bars may start: the first
@@ -1081,11 +1077,11 @@ def melody_of(piece, first, last):
     if not w:
         return None
     start, end = w
-    top = {}
-    for at, _, midi, _ in piece.between(start, end, melody_only=True):
-        t = tick(at - start)
-        top[t] = max(top.get(t, -1), midi)
-    return set(top.items())
+    melody = [
+        (tick(at - start), 0, midi, 0)
+        for at, _, midi, _ in piece.between(start, end, melody_only=True)
+    ]
+    return rules.melody_line(melody, 0, tick(end - start))
 
 
 def a_returns(piece, first, last, section):
@@ -1112,47 +1108,38 @@ def structure_excerpts(piece):
     if metre not in METRES:
         return out
     bar = tick(METRES[metre][0] * METRES[metre][1])
-    for form in ("AABA", "ABA", "AB"):
-        for section in (4, 8):
-            length = section * len(form)
-            if length > 16:
+    for form, section in rules.FORM_SECTIONS:
+        length = section * len(form)
+        found = set()
+        for first in nums:
+            last = first + length - 1
+            if last not in piece.spans or any(first <= n <= last for n in piece.voltas):
                 continue
-            found = set()
-            for first in nums:
-                last = first + length - 1
-                if last not in piece.spans or any(
-                    first <= n <= last for n in piece.voltas
-                ):
-                    continue
-                lines = [
-                    melody_of(piece, first + k * section, first + (k + 1) * section - 1)
-                    for k in range(len(form))
-                ]
-                if None in lines or not rules.form_holds(lines, bar, section, form):
-                    continue
-                found.add(first)
-                if first - 1 in found:
-                    continue
-                ex = score_excerpt(piece, first, last, USES_SCORE)
-                if not ex or not rules.form_of(
-                    ex["n"], tick(ex["beatsPerBar"] * ex["beatUnit"]), section, form
-                ):
-                    continue
-                seconds = (
-                    length
-                    * ex["beatsPerBar"]
-                    * ex["beatUnit"]
-                    * 60
-                    / ex["tempo"]["bpm"]
-                )
-                if seconds > rules.MAX_STRUCTURE_SECONDS:
-                    continue
-                if form == "AB" and (
-                    "key" not in ex["facts"] or a_returns(piece, first, last, section)
-                ):
-                    continue
-                ex["facts"]["structure"] = {"form": form, "bars": section}
-                out.append(ex)
+            lines = [
+                melody_of(piece, first + k * section, first + (k + 1) * section - 1)
+                for k in range(len(form))
+            ]
+            if None in lines or not rules.form_holds(lines, bar, section, form):
+                continue
+            found.add(first)
+            if first - 1 in found:
+                continue
+            ex = score_excerpt(piece, first, last, USES_SCORE)
+            if not ex or not rules.form_of(
+                ex["n"], tick(ex["beatsPerBar"] * ex["beatUnit"]), section, form
+            ):
+                continue
+            seconds = (
+                length * ex["beatsPerBar"] * ex["beatUnit"] * 60 / ex["tempo"]["bpm"]
+            )
+            if seconds > rules.MAX_STRUCTURE_SECONDS:
+                continue
+            if form == "AB" and (
+                "key" not in ex["facts"] or a_returns(piece, first, last, section)
+            ):
+                continue
+            ex["facts"]["structure"] = {"form": form, "bars": section}
+            out.append(ex)
     return out
 
 

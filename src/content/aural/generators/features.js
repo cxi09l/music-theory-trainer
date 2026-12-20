@@ -349,15 +349,12 @@ function tonalityEvidence(facts) {
   return `The music keeps returning to <b>${tonic}</b>, its home note.${cadence} The 3rd above ${tonic} is <b>${third}</b>, ${facts.mode === "minor" ? "a <b>minor</b> 3rd (three semitones)" : "a <b>major</b> 3rd (four semitones)"}, and that 3rd is what makes the key ${facts.mode}.`;
 }
 
-// The key of an excerpt with a tonality fact, confirmed by a perfect cadence.
-function excerptKey(ex) {
-  const k = S.excerpts.tonalKey(ex);
-  return { key: k.key, mode: k.mode, cadence: "perfect" };
-}
+// The key of an excerpt with a tonality fact, which a perfect cadence confirms.
+const excerptKey = (ex) => ({ key: ex.facts.key.key, mode: ex.facts.key.mode, cadence: "perfect" });
 
 function tonalityQuestion(grade) {
   return function (rng) {
-    const excerpts = S.excerpts.matching("tonality", (ex) => !!S.excerpts.tonalKey(ex));
+    const excerpts = S.excerpts.matching("tonality");
     const allowed = S.withTransfer(["discriminate", "generalise"].concat(grade <= 3 ? ["introduce"] : []), excerpts);
     const stage = S.chooseStage(rng, grade, allowed);
     const perf = { tempo: freeTempo(rng), articulation: freeArticulation(rng), dynamics: { level: freeLevel(rng) } };
@@ -654,12 +651,7 @@ const FEATURES = ["dynamics", "articulation", "tempo", "tonality", "character", 
 // accompaniment and tune a form would replace, and only real music has a
 // period. A piece asked about both must be an excerpt.
 const CLASHES = [["character", "structure"], ["style", "structure"]];
-const ALL_METRES = ["2/4", "3/4", "4/4", "6/8"];
 const generatedClash = (features) => CLASHES.some((pair) => pair.every((f) => features.includes(f)));
-
-// Whether no piece can answer both `a` and `b`: no generated piece can, and
-// no excerpt carries both.
-const clash = (a, b) => generatedClash([a, b]) && !excerptsFor([a, b], ALL_METRES, 8).length;
 
 // Characters a piece may take when `features` are also asked about, in one
 // of `metres`. Articulation questions ask legato or staccato, so a
@@ -675,7 +667,7 @@ const EXCERPT_HAS = {
   dynamics: (ex, grade) => dynamicsKnown(ex.facts.dynamics, grade),
   articulation: (ex) => ex.facts.articulation === "legato" || ex.facts.articulation === "staccato",
   tempo: (ex) => !!ex.facts.tempoChange,
-  tonality: (ex) => !!S.excerpts.tonalKey(ex),
+  tonality: (ex) => !!ex.facts.tonality,
   character: (ex) => !!ex.facts.character && CHARACTERS.some((c) => c.name === ex.facts.character.word),
   style: (ex) => !!ex.facts.period && PERIODS.includes(ex.facts.period.name),
   texture: (ex) => TEXTURES[ex.facts.texture] != null,
@@ -1005,6 +997,6 @@ function g0FeatureQuestion(rng) {
 
 const api = { dynamicsQuestion, articulationQuestion, tempoQuestion, tonalityQuestion, styleQuestion,
   textureQuestion, characterQuestion, structureQuestion, describeFeaturesQuestion, g0FeatureQuestion,
-  FEATURES, FEATURE_LABEL, DESCRIBE_VALUES: VALUES, DYNAMICS_ASKS, OPEN_DESCRIBE, clash, piece, ask, describeAsked, pieceAudio };
+  FEATURES, FEATURE_LABEL, DESCRIBE_VALUES: VALUES, DYNAMICS_ASKS, OPEN_DESCRIBE, generatedClash, piece, ask, describeAsked, pieceAudio };
 
 export default api;

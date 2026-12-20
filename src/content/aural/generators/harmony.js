@@ -210,28 +210,14 @@ function chordsAfterKeyChord(tonicChord, chords, singly) {
   return function () { audio().events(list, 1); };
 }
 
-// From the transfer stage the phrase is a real excerpt whose cadence is
-// one of the Grade 7 pairs, in a major or minor key.
+// The practice form of 7C(ii): the key chord, then a phrase whose closing two
+// chords are named.
 function g7ChordCadenceQuestion(rng) {
-  const real = S.excerpts.matching("cadence", (ex) => cadenceInSyllabus(ex.facts.cadence, 7) && g7PairOf(ex.facts.cadence));
-  const stage = S.chooseStage(rng, 7, S.withTransfer(["generalise"], real));
-  let key, mode, chosen, stim, perf;
-  if (stage === "transfer") {
-    let cadence;
-    ({ stim, cadence } = realCadence(rng, real));
-    ({ key, mode } = cadence);
-    chosen = g7PairOf(cadence);
-    perf = { tempo: S.excerptTempo(stim.score) };
-  } else {
-    key = pick(rng, MAJOR_KEYS);
-    mode = "major";
-    chosen = pick(rng, G7_CADENCE_PAIRS);
-    stim = S.phrase(rng, { key, mode, plan: planEnding(rng, chosen.pair), cadence: cadenceOf(chosen.pair), metre: pick(rng, ["3/4", "4/4"]), accompaniment: "block" });
-    perf = PHRASE_PERF;
-  }
+  const { stage, key, mode, chosen, stim } = g7Cadence(rng, ["major"]);
   const romans = romansIn(key, mode, chosen.pair);
   const ans = pairLabel(romans);
   const distractors = G7_CADENCE_PAIRS.filter((p) => p !== chosen).map((p) => pairLabel(romansIn(key, mode, p.pair)));
+  const perf = stage === "transfer" ? { tempo: S.excerptTempo(stim.score) } : PHRASE_PERF;
   return {
     prompt: `Listen: the key chord of <b>${key} ${mode}</b> sounds first, then a phrase. Which two chords form the cadence at its end, in order?`,
     audio: withKeyChord(tonicOf(key, mode), stim, perf),
@@ -240,6 +226,24 @@ function g7ChordCadenceQuestion(rng) {
     answer: ans,
     explanation: `That was <b>${ans}</b> - ${chosen.gloss}. In the exam you may answer with the Roman numerals (${romans[0]}-${romans[1]}), the technical names (${technicalName(romans[0])}, ${technicalName(romans[1])}), or the letter-name chords - all three are accepted.${S.credit(stim)}`,
   };
+}
+
+// A phrase closing on one of the Grade 7 cadence pairs: from the transfer
+// stage a real excerpt in either mode, otherwise a generated phrase in one
+// of `modes`.
+function g7Cadence(rng, modes) {
+  const real = S.excerpts.matching("cadence", (ex) => cadenceInSyllabus(ex.facts.cadence, 7) && g7PairOf(ex.facts.cadence));
+  const stage = S.chooseStage(rng, 7, S.withTransfer(["generalise"], real));
+  if (stage === "transfer") {
+    const { stim, cadence } = realCadence(rng, real);
+    return { stage, key: cadence.key, mode: cadence.mode, chosen: g7PairOf(cadence), stim };
+  }
+  const mode = pick(rng, modes);
+  const key = pick(rng, mode === "minor" ? MINOR_KEYS : MAJOR_KEYS);
+  const chosen = pick(rng, G7_CADENCE_PAIRS);
+  const romans = romansIn(key, mode, chosen.pair);
+  const stim = S.phrase(rng, { key, mode, plan: planEnding(rng, romans), cadence: cadenceOf(romans), metre: pick(rng, ["3/4", "4/4"]), accompaniment: "block" });
+  return { stage, key, mode, chosen, stim };
 }
 
 // The Grade 7 pair a real cadence's two chords form, if any.
@@ -251,22 +255,9 @@ function g7PairOf({ key, mode, romans }) {
 // named, then the two chords that formed it, played as a pair after the key
 // chord. The cadence and the chords are the same.
 function g7CadenceAndChords(rng) {
-  const real = S.excerpts.matching("cadence", (ex) => cadenceInSyllabus(ex.facts.cadence, 7) && g7PairOf(ex.facts.cadence));
-  const stage = S.chooseStage(rng, 7, S.withTransfer(["generalise"], real));
-  let key, mode, chosen, stim;
-  if (stage === "transfer") {
-    let cadence;
-    ({ stim, cadence } = realCadence(rng, real));
-    ({ key, mode } = cadence);
-    chosen = g7PairOf(cadence);
-  } else {
-    mode = rng.bool() ? "minor" : "major";
-    key = pick(rng, mode === "minor" ? MINOR_KEYS : MAJOR_KEYS);
-    chosen = pick(rng, G7_CADENCE_PAIRS);
-  }
+  const { stage, key, mode, chosen, stim } = g7Cadence(rng, ["major", "minor"]);
   const romans = romansIn(key, mode, chosen.pair);
   const type = cadenceOf(romans);
-  stim ||= S.phrase(rng, { key, mode, plan: planEnding(rng, romans), cadence: type, metre: pick(rng, ["3/4", "4/4"]), accompaniment: "block" });
   const ans = pairLabel(romans);
   return {
     cadence: cadenceAsked(rng, stim, key, mode, type, 3),
