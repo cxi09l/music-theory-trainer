@@ -4,6 +4,7 @@ import extractGen from "../src/content/generators/extract.js";
 import terminology from "../src/content/generators/terminology.js";
 import instruments from "../src/content/data/instruments.js";
 import phraseEngine from "../src/content/aural/phrase-engine.js";
+import realExtracts from "../src/content/generators/extract-real.js";
 import { families } from "./choice-checks.js";
 import { staffSpecsIn } from "./staff-specs.js";
 
@@ -34,11 +35,11 @@ function sets(grade) {
   return built.get(grade);
 }
 
-function buildSets(grade) {
+function buildSets(grade, seed = `extract-${grade}`, count = SETS) {
   const id = `analysis.extract.g${grade}`;
   const topic = families(content.grades).find((f) => f.id === id).topic;
-  const r = rng.create(`extract-${grade}`);
-  return Array.from({ length: SETS }, () => {
+  const r = rng.create(seed);
+  return Array.from({ length: count }, () => {
     const q = topic.questions.forObjective(id, r);
     const systems = staffSpecsIn(q.prompt);
     const staves = (systems[0].staves || [systems[0]]).map((_, k) => joinStave(systems.map((sys) => (sys.staves || [sys])[k])));
@@ -141,7 +142,7 @@ describe.each([1, 2, 3, 4, 5])("Grade %i extract sets", (grade) => {
     expect([...seen].sort()).toEqual([...section.kinds].sort());
   });
 
-  it("print eight full bars as two numbered systems of four, the melody ending on the key note", () => {
+  it("print eight full bars as two numbered systems of four, the melody's last note the key note", () => {
     all.forEach(({ q, systems, spec, staves }) => {
       const { bar } = RM.metre(spec.timeSignature);
       expect(systems).toHaveLength(2);
@@ -156,7 +157,8 @@ describe.each([1, 2, 3, 4, 5])("Grade %i extract sets", (grade) => {
         bars(s).forEach((b) => expect(spans[b[b.length - 1]][1] - spans[b[0]][0]).toBe(bar));
         s.notes.forEach((c, i) => { if (head(c).tieToNext) expect(heads(s.notes[i + 1]).map(midi)).toEqual(heads(c).map(midi)); });
       });
-      expect(M.spelledName(spec.notes[spec.notes.length - 1])).toBe(M.spelledName(M.parseSpelled(q.meta.key)));
+      const last = q.meta.excerpt ? spec.notes.filter((n) => !n.rest).pop() : spec.notes[spec.notes.length - 1];
+      expect(M.spelledName(last)).toBe(M.spelledName(M.parseSpelled(q.meta.key)));
     });
   });
 
@@ -167,10 +169,11 @@ describe.each([1, 2, 3, 4, 5])("Grade %i extract sets", (grade) => {
     });
   });
 
-  it("keep every note on its stave or a ledger line beyond it", () => {
-    all.forEach(({ staves }) => staves.forEach((s) => {
+  it("keep generated notes beside the stave, and real ones within the ledger lines the grade reads", () => {
+    all.forEach(({ q, staves }) => staves.forEach((s) => {
       const middle = { treble: 34, alto: 28, tenor: 26, bass: 22 }[s.clef];
-      s.notes.forEach((c) => heads(c).forEach((n) => { if (!n.rest) expect(Math.abs(M.diatonic(n) - middle), M.spelledName(n)).toBeLessThanOrEqual(5); }));
+      const most = q.meta.excerpt ? realExtracts.reach(grade) : 5;
+      s.notes.forEach((c) => heads(c).forEach((n) => { if (!n.rest) expect(Math.abs(M.diatonic(n) - middle), M.spelledName(n)).toBeLessThanOrEqual(most); }));
     }));
   });
 
@@ -293,7 +296,7 @@ describe.each([1, 2, 3, 4, 5])("Grade %i extract sets", (grade) => {
 
   it("name a cadence from the bass of its two bars, in a key the grade names cadences in", () => {
     const seen = new Set();
-    all.forEach(({ q, staves, parts }) => parts("cadence").forEach((p) => {
+    const check = ({ q, staves, parts }) => parts("cadence").forEach((p) => {
       expect(grade).toBe(5);
       expect(q.meta.mode).toBe("major");
       expect(SCOPE[grade].cadenceKeys).toContain(q.meta.key);
@@ -302,8 +305,13 @@ describe.each([1, 2, 3, 4, 5])("Grade %i extract sets", (grade) => {
       const name = { "5-1": "perfect", "4-1": "plagal" }[`${root(from)}-${root(to)}`] || (root(to) === 5 ? "imperfect" : null);
       seen.add(name);
       checkAgainst(p, /is an? (.+)\.$/, (v) => v === `${name} cadence`);
-    }));
-    if (grade === 5) expect([...seen].sort()).toEqual(["imperfect", "perfect", "plagal"]);
+    });
+    all.forEach(check);
+    if (grade !== 5) return;
+    // A set asks a cadence only now and then, so more are drawn until every
+    // cadence the grade names has been asked.
+    for (let batch = 0; seen.size < 3 && batch < 12; batch++) buildSets(grade, `extract-cadences-${batch}`, 50).forEach(check);
+    expect([...seen].sort()).toEqual(["imperfect", "perfect", "plagal"]);
   });
 
   it("compare the second phrase's opening with the first's, and find a bar repeated note for note", () => {
