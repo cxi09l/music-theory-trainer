@@ -18,7 +18,7 @@ const playBtn = () => [...main().querySelectorAll(".aural-test-play button")].fi
 // Answers every question on the screen: the first choice, or a self-report.
 function answerScreen() {
   main().querySelectorAll(".aural-test-item").forEach((item) => {
-    const pick = item.querySelector(".mock-choice") || item.querySelector(".aural-test-self .choice");
+    const pick = item.querySelector(".mock-choice") || item.querySelector(".aural-test-self .choice") || item.querySelector(".describe-value");
     if (pick) pick.click();
   });
 }
@@ -148,6 +148,23 @@ describe("DOM - aural test simulation", () => {
     inst.router.navigate("aural-test", { resume: true });
     expect(main().querySelector(".mock-review")).not.toBeNull();
     expect(inst.ctx.store.get().auralTests).toHaveLength(1);
+  });
+
+  it("takes Grade 4 feature answers by category, unmarked, and keeps them through a reload", () => {
+    boot(Object.assign({}, START, { settings: Object.assign({}, START.settings, { grade: 4 }) }));
+    start();
+    toTask(/^Answer questions on two features$/);
+    expect(main().querySelectorAll(".describe-cat")).toHaveLength(2);
+    const chip = main().querySelector(".describe-cat .describe-value");
+    chip.click();
+    expect(chip.getAttribute("aria-pressed")).toBe("true");
+    expect(main().querySelector(".describe-mark, .describe-model")).toBeNull();
+    const saved = localStorage.getItem(RESUME_KEY);
+    expect(JSON.parse(saved).responses[2][0][0].picks).toBeTruthy();
+    boot(Object.assign({}, START, { settings: Object.assign({}, START.settings, { grade: 4 }) }));
+    localStorage.setItem(RESUME_KEY, saved);
+    inst.router.navigate("aural-test", { resume: true });
+    expect(main().querySelector(".describe-cat .describe-value").getAttribute("aria-pressed")).toBe("true");
   });
 
   it("offers a second attempt at a sung answer, once", () => {

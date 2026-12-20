@@ -871,6 +871,21 @@ footer.note { text-align: center; color: var(--ink-faint); font-size: .82rem; pa
 .aural-test-self { margin-top: 10px; }
 .aural-test-self summary { cursor: pointer; color: var(--ink-soft); }
 .aural-test-chances { font-size: .85em; margin: 4px 0 0; }
+.describe-panel { margin-top: 16px; display: grid; gap: 12px; }
+.describe-count { margin: 0; }
+.describe-cat { border: 1px solid var(--line); border-radius: 10px; padding: 10px 14px 12px; margin: 0; }
+.describe-cat legend { font-weight: 600; padding: 0 4px; }
+.describe-cat.ok { border-color: var(--good); }
+.describe-cat.bad { border-color: var(--bad); }
+.describe-values { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
+.describe-value.on { background: var(--accent-soft); border-color: currentColor; }
+.describe-words { display: block; font-size: .85em; color: var(--ink-soft); margin-bottom: 4px; }
+.describe-text { width: 100%; box-sizing: border-box; padding: 6px 8px; font: inherit; }
+.describe-read { font-size: .85em; margin: 4px 0 0; min-height: 1.2em; }
+.describe-mark { margin: 8px 0 0; }
+.describe-actions { margin-top: 14px; }
+.describe-short { margin: 6px 0 0; }
+.describe-model { text-align: left; padding-left: 1.2em; }
 .mock-past { grid-template-columns: 48px 1fr auto auto; }
 .mock-past-actions { display: flex; gap: 6px; }
 .mock-bar {

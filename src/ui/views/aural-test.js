@@ -27,6 +27,8 @@ import "../quiz/mic-sequence.js";
 import "../quiz/multi-echo.js";
 import "../quiz/clap.js";
 import "../quiz/pulse-tap.js";
+import "../quiz/describe.js";
+import describe from "../../content/aural/describe.js";
 
 const { AGAIN } = auralTest;
 const gradeName = (g) => (g === 0 ? "Initial Grade" : `Grade ${g}`);
@@ -181,7 +183,9 @@ function render(main, ctx, arg) {
     if (sitting.at > screens.length) { slot.clear(ctx.resumeStore); landing(); return; }
     const responses = tests.map((t, ti) => t.parts.map((p, pi) => p.items.map((q, ii) => {
       const r = sitting.responses[ti] && sitting.responses[ti][pi] && sitting.responses[ti][pi][ii];
-      return r && Number.isFinite(r.credit) ? { given: String(r.given == null ? "" : r.given), credit: r.credit, self: !!r.self } : null;
+      if (!r || !Number.isFinite(r.credit)) return null;
+      const kept = { given: String(r.given == null ? "" : r.given), credit: r.credit, self: !!r.self };
+      return r.picks && typeof r.picks === "object" ? Object.assign(kept, { picks: r.picks }) : kept;
     })));
     const chances = tests.map((t, ti) => t.parts.map((p, pi) => {
       const c = sitting.chances[ti] && sitting.chances[ti][pi];
@@ -236,7 +240,7 @@ function render(main, ctx, arg) {
         + `<h1 tabindex="-1">${part.task}</h1></header>`));
       if (part.features) {
         view.appendChild(C.el(`<p class="why-box aural-test-features" role="note">The questions will be about `
-          + `<b>${part.features.map((f) => exam.FEATURE_NAMES[f]).join("</b> and then <b>")}</b>.</p>`));
+          + `<b>${part.features.map((f) => exam.FEATURE_NAMES[f].toLowerCase()).join("</b> and then <b>")}</b>.</p>`));
       }
       if (part.prepare) {
         view.appendChild(C.el(`<p class="why-box" role="note">Take a moment to look the music over, and try it aloud if you like, before you sing it for the examiner.</p>`));
@@ -286,7 +290,12 @@ function render(main, ctx, arg) {
         view.appendChild(row);
       }
 
-      part.items.forEach((q, ii) => view.appendChild(performedItem(q) ? performedArea(q, ii) : choiceArea(q, ii)));
+      part.items.forEach((q, ii) => {
+        let area = choiceArea;
+        if (performedItem(q)) area = performedArea;
+        else if (q.describe) area = describeArea;
+        view.appendChild(area(q, ii));
+      });
 
       function respond(ii, r) {
         responses[ti][pi][ii] = r;
@@ -311,6 +320,22 @@ function render(main, ctx, arg) {
         buttons.forEach((b) => b.classList.add("mock-choice"));
         mark(buttons.find((b) => current && b._choice === current.given) || null);
         if (part.items.length === 1) stops.push(modes.numberKeys(buttons, select));
+        return box;
+      }
+
+      // Nothing is marked until the end, so each change is kept as it reads.
+      function describeArea(q, ii) {
+        const box = C.el(`<div class="aural-test-item"></div>`);
+        const prompt = C.el(`<div class="quiz-prompt"></div>`);
+        prompt.innerHTML = q.prompt;
+        box.appendChild(prompt);
+        const current = responses[ti][pi][ii];
+        const stopMode = modes.forQuestion(q).render(box, q, C, ctx, (picks) => {
+          const marked = describe.mark(q.describe, picks);
+          respond(ii, auralTest.described(marked, describe.summary(marked), picks));
+        }, null,
+          { quiet: true, saved: current && current.picks });
+        stops.push(stopMode);
         return box;
       }
 

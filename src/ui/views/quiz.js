@@ -34,6 +34,7 @@ import "../quiz/multi-echo.js";
 import "../quiz/pulse-tap.js";
 import "../quiz/clap.js";
 import "../quiz/extract.js";
+import "../quiz/describe.js";
 import explainerView from "./explainer.js";
 
 function silence(ctx) { return takes.silence(ctx); }

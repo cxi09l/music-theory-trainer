@@ -51,6 +51,13 @@ function performed(q, detected, detail, quality) {
   return { given: detail || (pass ? "Matched" : "Not matched"), credit: typeof quality === "number" ? clamp01(quality) : (pass ? 1 : 0), self: false };
 }
 
+// Credit for a description by category, given its marking (content/aural/
+// describe.js mark and summary), keeping what each category read as so a
+// resumed sitting shows it again.
+function described(marked, summary, picks) {
+  return { given: summary || null, credit: marked.credit, self: false, picks: Object.assign({}, picks) };
+}
+
 // Credit when a take was self-reported because the microphone or tapping
 // could not measure it.
 function selfReported(q, choice) {
@@ -59,20 +66,27 @@ function selfReported(q, choice) {
 
 const mean = (xs) => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : 0);
 
+// A question counts once for each answer it asks for: a description, once
+// for each of its features.
+const weightOf = (q) => (q.describe ? q.describe.categories.length : 1);
+
 // The mark, band and category totals for `tests` (exam.build) given
 // `responses[t][p][i]` for test t, part p, item i (missing means unanswered).
 function score(tests, responses) {
   const categories = Object.fromEntries(CATEGORIES.map((c) => [c, { earned: 0, total: 0 }]));
   const testScores = tests.map((t, ti) => {
-    const credits = [];
+    let earned = 0;
+    let total = 0;
     t.parts.forEach((p, pi) => p.items.forEach((q, ii) => {
       const r = responses[ti] && responses[ti][pi] && responses[ti][pi][ii];
-      const credit = r ? clamp01(r.credit) : 0;
-      credits.push(credit);
+      const w = weightOf(q);
+      const credit = (r ? clamp01(r.credit) : 0) * w;
+      earned += credit;
+      total += w;
       categories[p.category].earned += credit;
-      categories[p.category].total += 1;
+      categories[p.category].total += w;
     }));
-    return mean(credits);
+    return total ? earned / total : 0;
   });
   const mark = Math.round(TOTAL_MARKS * mean(testScores));
   return { mark, band: bandOf(mark).name, categories };
@@ -104,6 +118,6 @@ function record(sitting, tests, responses, chances) {
   };
 }
 
-const api = { TOTAL_MARKS, BANDS, CATEGORIES, AGAIN, bandOf, chose, performed, selfReported, score, record };
+const api = { TOTAL_MARKS, BANDS, CATEGORIES, AGAIN, bandOf, chose, performed, described, selfReported, score, record };
 
 export default api;

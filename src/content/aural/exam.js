@@ -45,12 +45,10 @@ const { CATEGORIES, AGAIN } = auralTest;
 const [LISTENING, PERFORMING, DESCRIBING] = CATEGORIES;
 
 const SIMPLE = ["2/4", "3/4", "4/4"];
+const DESCRIBED_FROM = 4;
 const WITH_COMPOUND = SIMPLE.concat(["6/8"]);
 
-const FEATURE_NAMES = Object.freeze({
-  dynamics: "dynamics", articulation: "articulation", tempo: "tempo", tonality: "tonality",
-  character: "character", style: "style and period", texture: "texture", structure: "structure",
-});
+const FEATURE_NAMES = featuresGen.FEATURE_LABEL;
 
 // Practice objectives by item kind; a feature's objective is its name at the
 // grade, and Grade 5-7 style and period practise "style-devices".
@@ -144,10 +142,14 @@ const featureTest = (grade, pickFeatures, opts) => (rng) => {
   const metres = o.metres || SIMPLE;
   const { piece, features, clap } = featurePiece(rng, grade, pickFeatures, metres, o.clapMetres);
   const objective = (f) => (grade === 0 ? "aural-features.identify.g0" : featureObjective(f, grade));
+  // From Grade 4 the candidate describes the features in their own words,
+  // so they are answered together as one description.
+  const items = grade >= DESCRIBED_FROM
+    ? [tagged(objective(features[features.length - 1]), featuresGen.describeAsked(rng, piece, features))]
+    : features.map((f) => tagged(objective(f), featuresGen.ask(rng, piece, f)));
   const parts = [part({
     task: features.length > 1 ? "Answer questions on two features" : "Answer a question on one feature",
-    category: DESCRIBING, features, audio: featuresGen.pieceAudio(piece),
-    items: features.map((f) => tagged(objective(f), featuresGen.ask(rng, piece, f))),
+    category: DESCRIBING, features, audio: featuresGen.pieceAudio(piece), items,
   })];
   if (clap) {
     const clapMetre = clap.micTask.metre;

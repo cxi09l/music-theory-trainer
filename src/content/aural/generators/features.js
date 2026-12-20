@@ -25,12 +25,6 @@ const { MULTI_PART_SPEC } = auralData;
 
 const TEMPO_BPM = { slow: 60, moderate: 92, fast: 132 };
 
-function tempoWord(bpm) {
-  if (bpm < 76) return "slow";
-  if (bpm <= 112) return "moderate";
-  return "fast";
-}
-
 const { meta } = S;
 
 // Performance settings unrelated to the question, drawn from the rng so
@@ -541,52 +535,6 @@ function structureQuestion() {
   };
 }
 
-// --- Grade 8: several features at once ---------------------------------------
-
-const ARTIC_WORD = { legato: "smoothly connected (legato)", staccato: "crisply separated (staccato)" };
-
-function featureDescription(v) {
-  return `${v.mode === "minor" ? "Minor" : "Major"} key, ${v.tempo} tempo, ${ARTIC_WORD[v.articulation]}`;
-}
-
-function allDescriptions() {
-  const all = [];
-  ["major", "minor"].forEach(function (mode) {
-    ["slow", "moderate", "fast"].forEach(function (tempo) {
-      Object.keys(ARTIC_WORD).forEach(function (articulation) { all.push(featureDescription({ mode, tempo, articulation })); });
-    });
-  });
-  return all;
-}
-
-function describeFeaturesQuestion(grade) {
-  return function (rng) {
-    const excerpts = S.excerpts.matching("tonality", (ex) => ARTIC_WORD[ex.facts.articulation] != null);
-    const allowed = S.withTransfer(["generalise"], excerpts);
-    const stage = S.chooseStage(rng, grade, allowed);
-    let stim, v, bpm;
-    if (stage === "transfer") {
-      const ex = S.pickByAnswer(rng, excerpts, (e) => [e.facts.tonality, tempoWord(e.tempo.bpm), e.facts.articulation].join(" "));
-      stim = S.excerptStimulus(ex);
-      bpm = ex.tempo.bpm;
-      v = { mode: ex.facts.tonality, tempo: tempoWord(bpm), articulation: ex.facts.articulation };
-    } else {
-      v = { mode: pick(rng, ["major", "minor"]), tempo: pick(rng, ["slow", "moderate", "fast"]), articulation: pick(rng, Object.keys(ARTIC_WORD)) };
-      stim = S.phrase(rng, { key: pick(rng, S.PARALLEL_TONICS), mode: v.mode, bars: 8 });
-      bpm = TEMPO_BPM[v.tempo];
-    }
-    const correct = featureDescription(v);
-    return {
-      prompt: `Listen to this passage, then pick the description that matches <strong>all three</strong> of its features: key, tempo and articulation.`,
-      audio: S.playable(stim, { tempo: { bpm }, articulation: v.articulation, dynamics: { level: "mf" } }),
-      choices: choices(rng, correct, allDescriptions(), 4),
-      answer: correct,
-      explanation: `It was in a ${correct.charAt(0).toLowerCase() + correct.slice(1)}. Check each feature in turn (major or minor, how fast the beat goes, joined or separated notes) and find the option that gets all three right.${creditLine(stim)}`,
-      meta: meta(stage, stim),
-    };
-  };
-}
-
 // --- Several questions about one piece ---------------------------------------
 //
 // In a practical exam the feature questions, and the rhythm the candidate
@@ -810,10 +758,96 @@ const ASK = {
 function ask(rng, p, feature) {
   const q = ASK[feature](rng, p.facts);
   q.explanation += creditLine(p.stim);
-  return Object.assign(q, { meta: meta(p.stim.source.kind === "excerpt" ? "transfer" : "generalise", p.stim) });
+  return Object.assign(q, { meta: pieceMeta(p) });
 }
 
 function pieceAudio(p) { return S.playable(p.stim, p.perf); }
+
+// --- Describing the music in the learner's own words ------------------------
+//
+// A described question (see content/aural/describe.js) asks about several
+// features of one piece at once, each a category answered by picking or
+// typing. Every category offers all of its feature's answers, not just the
+// two or three a single question would, so the choices give nothing away.
+
+const FEATURE_LABEL = { dynamics: "Dynamics", articulation: "Articulation", tempo: "Tempo", tonality: "Tonality",
+  character: "Character", style: "Style and period", texture: "Texture", structure: "Structure" };
+
+const VALUES = {
+  dynamics: [LOUD, QUIET, CRESC, DIM],
+  articulation: [LEGATO, STACCATO],
+  tempo: Object.values(TEMPO_LABEL),
+  tonality: ["Major", "Minor"],
+  character: CHARACTERS.map((c) => c.name),
+  style: PERIODS,
+  texture: Object.values(TEXTURES),
+  structure: FORMS.map((f) => f.name),
+};
+
+// Whether a piece answers a feature as surely as a single question needs:
+// an excerpt's key only where a perfect cadence confirms it, and its
+// dynamics only where clearly loud, quiet or changing.
+const KNOWN = {
+  dynamics: (p) => !!p.facts.dynamics && (["cresc", "dim"].includes(p.facts.dynamics.change)
+    || (["p", "f"].includes(p.facts.dynamics.level) && !p.facts.dynamics.change)),
+  articulation: (p) => p.facts.articulation === "legato" || p.facts.articulation === "staccato",
+  tempo: (p) => !!p.facts.tempoChange,
+  tonality: (p) => !!p.facts.mode && (p.stim.source.kind !== "excerpt" || (!!p.facts.cadence && p.facts.cadence.type === "perfect")),
+  character: (p) => !!p.facts.character,
+  style: (p) => !!p.facts.period && PERIODS.includes(p.facts.period.name),
+  texture: (p) => TEXTURES[p.facts.texture] != null,
+  structure: (p) => !!p.facts.form,
+};
+
+// At Grade 8 the candidate chooses what to talk about, and is expected to
+// cover several features.
+const OPEN_REQUIRE = 3;
+
+const pieceMeta = (p) => meta(p.stim.source.kind === "excerpt" ? "transfer" : "generalise", p.stim);
+
+function describeCategory(rng, p, feature) {
+  const a = ASK[feature](rng, p.facts);
+  return { id: feature, label: FEATURE_LABEL[feature], values: VALUES[feature], answer: a.answer, explanation: a.explanation };
+}
+
+// A question describing `features` of `p`: every one of them, or with
+// `open`, the learner's own choice of at least OPEN_REQUIRE.
+function described(rng, p, features, open) {
+  const categories = features.map((f) => describeCategory(rng, p, f));
+  const require = open ? Math.min(OPEN_REQUIRE, categories.length) : categories.length;
+  const names = categories.map((c) => c.label.toLowerCase());
+  return {
+    prompt: open
+      ? `Listen to this piece, then describe its features in your own words. Comment on at least <strong>${require}</strong> of them.`
+      : `Listen to this piece, then describe its <strong>${names.join("</strong> and its <strong>")}</strong>.`,
+    audio: pieceAudio(p),
+    describe: { open: !!open, require, categories },
+    answer: categories.map((c) => `${c.label}: ${c.answer}`).join("; "),
+    explanation: `<ul class="describe-model">${categories.map((c) => `<li><b>${c.label}.</b> ${c.explanation}</li>`).join("")}</ul>${creditLine(p.stim)}`,
+    meta: pieceMeta(p),
+  };
+}
+
+// Questions on two or more named features of one piece, answered together.
+function describeAsked(rng, p, features) {
+  return described(rng, p, features, false);
+}
+
+// Grade 8 Test D: describe the piece, choosing which features to talk about.
+// A real excerpt needs at least OPEN_REQUIRE features it answers surely;
+// generated pieces carry five.
+const DESCRIBE_METRES = ["2/4", "3/4", "4/4", "6/8"];
+const excerptFeatures = (ex) => FEATURES.filter((f) => EXCERPT_HAS[f](ex));
+function describeFeaturesQuestion(grade) {
+  return function (rng) {
+    const pool = S.excerpts.matching("metre", (ex) => DESCRIBE_METRES.includes(ex.facts.metre) && excerptFeatures(ex).length >= OPEN_REQUIRE);
+    const stage = S.chooseStage(rng, grade, S.withTransfer(["generalise"], pool));
+    const p = stage === "transfer"
+      ? excerptPiece(rng, S.pickByAnswer(rng, pool, (ex) => excerptFeatures(ex).join(" ")))
+      : generatedPiece(rng, ["dynamics", "articulation", "tempo", "tonality", "texture"], DESCRIBE_METRES);
+    return described(rng, p, FEATURES.filter((f) => KNOWN[f](p)), true);
+  };
+}
 
 // Initial Test D: one feature question (loud/quiet or smooth/detached).
 function g0FeatureQuestion(rng) {
@@ -822,6 +856,6 @@ function g0FeatureQuestion(rng) {
 
 const api = { dynamicsQuestion, articulationQuestion, tempoQuestion, tonalityQuestion, styleQuestion,
   textureQuestion, characterQuestion, structureQuestion, describeFeaturesQuestion, g0FeatureQuestion,
-  FEATURES, clash, piece, ask, pieceAudio };
+  FEATURES, FEATURE_LABEL, DESCRIBE_VALUES: VALUES, clash, piece, ask, describeAsked, pieceAudio };
 
 export default api;

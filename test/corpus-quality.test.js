@@ -86,8 +86,11 @@ describe("corpus quality - distractor validity", () => {
   });
 });
 
+// A described question lists each feature's answers in one fixed order.
+const listed = chosen.filter((f) => !f.topic.questions.forObjective(f.id, rng.create("probe-" + f.id)).describe);
+
 describe("corpus quality - balance", () => {
-  it.each(chosen.map((f) => [f.id, f]))("%s: the answer lands evenly across positions", (id, family) => {
+  it.each(listed.map((f) => [f.id, f]))("%s: the answer lands evenly across positions", (id, family) => {
     const seen = [];
     const expected = [];
     for (const q of picked(family)) {

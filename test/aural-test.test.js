@@ -77,7 +77,12 @@ describe("aural test blueprint", () => {
       expect(part.features).toHaveLength(lists.length);
       part.features.forEach((f, i) => expect(lists[i]).toContain(f));
       expect(new Set(part.features).size).toBe(part.features.length);
-      expect(part.items).toHaveLength(part.features.length);
+      if (grade < 4) expect(part.items).toHaveLength(part.features.length);
+      else {
+        expect(part.items).toHaveLength(1);
+        expect(part.items[0].describe).toMatchObject({ open: false, require: part.features.length });
+        expect(part.items[0].describe.categories.map((c) => c.id)).toEqual(part.features);
+      }
     });
   });
 
@@ -154,8 +159,10 @@ describe("aural test marking", () => {
     const s = auralTest.score(tests, responses);
     expect(s.mark).toBe(Math.round(18 / tests.length));
     expect(s.categories.performing.earned).toBe(1);
-    const total = tests.flatMap((t) => t.parts).reduce((n, p) => n + p.items.length, 0);
+    const weight = (q) => (q.describe ? q.describe.categories.length : 1);
+    const total = tests.flatMap((t) => t.parts).flatMap((p) => p.items).reduce((n, q) => n + weight(q), 0);
     expect(Object.values(s.categories).reduce((n, c) => n + c.total, 0)).toBe(total);
+    expect(s.categories.describing.total).toBe(2);
   });
 
   it("credits a chosen answer whole or not at all, and a sung take by its quality", () => {
