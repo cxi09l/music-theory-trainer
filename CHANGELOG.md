@@ -11,6 +11,25 @@
   half the time, and the placement test screens Grades 6 to 8 with a terms
   question as well as a harmony one.
 
+- Exams and Progress are tabs of their own. Exams gathers Mock papers and
+  Aural tests with each one's latest result and any sitting left unfinished,
+  and both pages lead back to it. The settings menu now holds settings only,
+  with Your data at its foot; the level chip is gone, since Progress shows the
+  estimated level. An "auto" marker beside the grade shows while the grade
+  adjusts automatically, and opens that setting. Home replaces its links to
+  other tabs with prompts for a mock paper and the aural tests, showing the
+  latest results, and offers the placement check under the start button.
+- Aural melodies follow the practical specification more closely. Grade 6
+  to 8 sight-singing is now a four-bar melody in 2/4, 3/4 or 4/4 with mixed
+  note values, written with its time signature and bar lines, counted in
+  and sung in time; the mic scores its rhythm as well as its pitches.
+  Grade 5 sight-singing can move by a 3rd as well as by step. Echo and
+  spot-the-change phrases from Initial Grade to Grade 3 use any key with
+  up to three sharps or flats, where they used only C, F or G. Grade 3
+  echoes and Grade 4-5 memory melodies can leap by up to a 5th, and a
+  memory melody may start on the 3rd or 5th of the key. No generated
+  melody leaps by a tritone.
+
 - Aural dynamics questions at Grades 1-3 ask whether a change in loudness is
   sudden or gradual, as the specification describes, alongside loud or
   quiet; the Initial Grade keeps to loud or quiet. From Grade 4, sudden
