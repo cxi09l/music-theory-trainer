@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- The header fits every screen width without scrolling sideways. Up to 800px
+- The header fits every screen width without scrolling sideways. Up to 860px
   wide (phones, small tablets in portrait) the sections sit in the bottom tab
   bar, and on phones up to 460px wide the settings button shows its gear alone.
 

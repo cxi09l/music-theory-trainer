@@ -809,7 +809,7 @@ footer.note { text-align: center; color: var(--ink-faint); font-size: .82rem; pa
 /* On narrow phones, and where the tabs share the header bar, there is
    no room for the word, so the gear alone shows and the word stays as its
    accessible name. */
-@media (max-width: 460px), (min-width: 801px) and (max-width: 1199px) {
+@media (max-width: 460px), (min-width: 861px) and (max-width: 1199px) {
   .icon-btn.labelled { width: 44px; padding: 0; }
   .icon-btn.labelled > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 }
@@ -1265,10 +1265,10 @@ footer.note { text-align: center; color: var(--ink-faint); font-size: .82rem; pa
 }
 .metre-cell.accent { height: 44px; background: var(--accent); border-color: var(--accent); }
 
-/* --- Bottom tab bar (≤ 800 px) ------------------------------------------ */
+/* --- Bottom tab bar (≤ 860 px) ------------------------------------------ */
 /* Below this width the six destinations, brand and header tools cannot share
    one row, so the tabs move to a fixed bar along the bottom. */
-@media (max-width: 800px) {
+@media (max-width: 860px) {
   /* Remove backdrop-filter so it doesn't trap fixed-position children
    * (Chromium treats backdrop-filter as a containing block for fixed elements). */
   header.appbar {
@@ -1689,11 +1689,14 @@ nav.tabs > button, .library-toggle {
 .curriculum-activity-key { display: flex; flex-wrap: wrap; gap: 8px 20px; padding: 14px 0; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); color: var(--ink-soft); font-size: .72rem; }
 .curriculum-activity-key b { color: var(--ink); }
 
-@media (max-width: 900px) {
+@media (max-width: 960px) {
   .brand-sub, .grade-staff { display: none; }
   header.appbar { gap: 12px; }
   .brand { white-space: nowrap; }
   nav.tabs > button, .library-toggle { padding-left: 8px; padding-right: 8px; }
+}
+
+@media (max-width: 900px) {
   .home-hero { grid-template-columns: minmax(0, 1fr) minmax(310px, .9fr); gap: 30px; }
   .learn-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
@@ -1708,7 +1711,7 @@ nav.tabs > button, .library-toggle {
   .curriculum-priority-grid { grid-template-columns: 1fr; }
 }
 
-@media (max-width: 800px) {
+@media (max-width: 860px) {
   header.appbar { min-height: 58px; padding: 8px 12px; gap: 8px; }
   .brand { font-size: 1rem; }
   .header-tools { margin-left: auto; gap: 7px; }
