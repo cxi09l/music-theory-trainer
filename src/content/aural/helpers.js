@@ -100,16 +100,17 @@ function choices(rng, correct, distractors, n) {
 }
 
 // Build a targets array for a sequence micTask.
-// Each entry: { midi, name, staffHtml } — ui/quiz/mic-sequence.js uses staffHtml to show the
-// current note to sing and midi/name for pitch comparison and meter label.
+// Each entry: { midi, name, pitchName, staffHtml } — ui/quiz/mic-sequence.js uses staffHtml to show the
+// current note to sing, midi/name for pitch comparison and meter label, and
+// pitchName (no octave) to name a note any octave of which will do.
 // useFlats should be true for flat keys so note names spell correctly
 // (e.g. "B♭4" not "A♯4") in the Expected and You-sang feedback rows.
 function makeSequenceTargets(midiNotes, useFlats, spelledNotes) {
   const M = music;
   return midiNotes.map(function (midi, i) {
-    const spelled = spelledNotes && spelledNotes[i];
-    const name = spelled ? M.spelledName(spelled) + spelled.octave : M.midiToName(midi, useFlats);
-    return { midi: midi, name: name, staffHtml: sequenceStaff([spelled || M.midiToSpelled(midi, useFlats)]) };
+    const spelled = (spelledNotes && spelledNotes[i]) || M.midiToSpelled(midi, useFlats);
+    const pitchName = M.spelledName(spelled);
+    return { midi: midi, name: pitchName + spelled.octave, pitchName: pitchName, staffHtml: sequenceStaff([spelled]) };
   });
 }
 
