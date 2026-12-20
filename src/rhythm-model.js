@@ -297,8 +297,13 @@ function check(spec, model) {
 }
 
 const api = {
+<<<<<<< HEAD
   TICKS_PER_CROTCHET, VALUE_NAME, valueTicks, valueName, valueOfTicks, describeTicks, beamable, spans, metre, totalTicks,
   expectedBarlines, checkBarlines, checkBarTotals, checkGap, checkWholeBarRest, checkBeams, checkTuplets, check, unitLayouts,
+=======
+  TICKS_PER_CROTCHET, VALUE_NAME, valueTicks, valueName, beamable, spans, metre, totalTicks,
+  expectedBarlines, checkBarlines, checkBarTotals, checkGap, checkBeams, checkTuplets, check, unitLayouts, joinSet,
+>>>>>>> origin/main
 };
 
 export default api;

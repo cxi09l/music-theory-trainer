@@ -30,6 +30,8 @@
  *
  * A response is { earned, picks }: the raw marks earned, and what was given
  * for each part (one entry, or one per extract part), null where left blank.
+ * A staff answer's response also keeps the staff itself, as `staff`, so the
+ * answer can be opened again in the editor.
  *
  * Default export: the module's API object.
  */
@@ -336,8 +338,11 @@ function respond(item, picks) {
   return { picks, earned: picks.filter((x, k) => isRight(x, answers[k])).length };
 }
 
-/** The response to a staff answer, whose correctness the staff checker decides. */
-const respondStaff = (correct) => ({ picks: [ON_STAFF], earned: correct ? 1 : 0 });
+/**
+ * The response to a staff answer, whose correctness the staff checker
+ * decides; `staff` is the editor's snapshot of it.
+ */
+const respondStaff = (correct, staff) => ({ picks: [ON_STAFF], earned: correct ? 1 : 0, staff });
 
 /**
  * Whether each part of a stored item { picks, answers, earned, marks } was
