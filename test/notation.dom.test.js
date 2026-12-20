@@ -387,7 +387,6 @@ describe("notation - wrapping onto systems", () => {
 describe("notation - whole-bar rests", () => {
   const crotchets = (count) => Array.from({ length: count }, (_, i) => timed("CDEFGAB"[i], 0, 4, { duration: "q" }));
   const restWidth = () => new globalThis.VexFlow.StaveNote({ keys: ["b/4"], duration: "wr" }).getGlyphWidth();
-  const glyphX = (layout, col) => Number(layout.heads[col][0].querySelector("text").getAttribute("x"));
 
   it.each([["2/4", 2], ["3/4", 3], ["4/4", 4]])("centres a semibreve rest that fills a bar of %s between its bar lines", (sig, beats) => {
     const { host, layout } = draw({
@@ -397,8 +396,8 @@ describe("notation - whole-bar rests", () => {
     const lines = [...host.querySelectorAll(".vf-stavebarline rect")].map((r) => Number(r.getAttribute("x"))).sort((a, b) => a - b);
     expect(lines).toHaveLength(4);
     const mid = (lines[1] + lines[2]) / 2;
-    expect(glyphX(layout, beats) + restWidth() / 2).toBeCloseTo(mid, 0);
-    expect(layout.columnX[beats]).toBeCloseTo(glyphX(layout, beats), 3);
+    expect(headXs(layout, beats)[0] + restWidth() / 2).toBeCloseTo(mid, 0);
+    expect(layout.columnX[beats]).toBeCloseTo(headXs(layout, beats)[0], 3);
   });
 
   it("leaves a semibreve rest that does not fill its bar on its beat", () => {

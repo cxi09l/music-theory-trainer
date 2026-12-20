@@ -668,9 +668,8 @@ function buildStave(VF, spec) {
       tickables.push(n);
       if (v !== 0 || c >= list.length - 1) return;
       const style = (spec.barStyles || {})[c];
-      if (style) barNotes[c] = new VF.BarNote(VF.BarlineType[BAR_STYLE[style].type]);
-      else if (bars.has(c)) barNotes[c] = new VF.BarNote();
-      if (barNotes[c]) tickables.push(barNotes[c]);
+      const bar = style ? new VF.BarNote(VF.BarlineType[BAR_STYLE[style].type]) : bars.has(c) ? new VF.BarNote() : null;
+      if (bar) tickables.push(barNotes[c] = bar);
     });
     return new VF.Voice(ts).setMode(VF.Voice.Mode.SOFT).addTickables(tickables);
   });
@@ -712,11 +711,11 @@ function layOut(formatter, voices, width) {
   return used * 1.05;
 }
 
-// A rest alone in its bar that lasts at least the bar (as a semibreve rest
-// does in any shorter metre) is a whole-bar rest, engraved midway between the
-// bar lines rather than on the first beat. VexFlow's own centre alignment
-// spans the whole voice, which holds every bar, so the shift is set here once
-// the bar lines have their places.
+// On a single-voice stave, a rest alone in its bar that lasts at least the
+// bar (as a semibreve rest does in any shorter metre) is a whole-bar rest,
+// engraved midway between the bar lines rather than on the first beat.
+// VexFlow's own centre alignment spans the whole voice, which holds every
+// bar, so the shift is set here once the bar lines have their places.
 function centreWholeBarRests(b, stave) {
   if (b.notes.length !== 1 || !b.voices.length) return;
   const list = b.notes[0];
@@ -724,12 +723,13 @@ function centreWholeBarRests(b, stave) {
   const placed = (t) => t.setStave(stave).getAbsoluteX();
   list.forEach((note, c) => {
     const head = b.columns[0][c][0];
-    const alone = (c === 0 || b.barNotes[c - 1]) && (c === list.length - 1 || b.barNotes[c]);
-    if (!alone || !head.rest || head.gap || note.getTicks().value() < barTicks) return;
+    if (!head.rest || head.gap) return;
     const before = b.barNotes[c - 1], after = b.barNotes[c];
+    const alone = (c === 0 || before) && (c === list.length - 1 || after);
+    if (!alone || note.getTicks().value() < barTicks) return;
     const left = before ? placed(before) : stave.getNoteStartX();
     const right = after ? placed(after) : stave.getNoteEndX();
-    const shift = (left + right) / 2 - note.getGlyphWidth() / 2 - placed(note);
+    const shift = (left + right) / 2 - note.setStave(stave).getCenterGlyphX();
     note.setCenterAlignment(true).setCenterXShift(shift);
   });
 }
