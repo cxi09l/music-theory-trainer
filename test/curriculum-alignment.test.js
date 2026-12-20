@@ -13,7 +13,7 @@ const { LISTENING, WRITTEN_FACTS, WRITTEN_SCOPE } = globalThis.MTT.curriculum;
 const SAMPLES = 150;
 
 const normalise = (label) => plain(label).replace(/\s*\([^)]*\)/g, "").replace(/^modulates to the /, "");
-const chordsIn = (label) => plain(label).split(" - ").map((part) => part.split(" ")[0].toUpperCase());
+const chordsIn = (label) => plain(label).split(" - ").map((part) => part.split(" ")[0].replace("°", "").toUpperCase());
 const topicOf = new Map(families(content.auralGrades).map((family) => [family.id, family.topic]));
 
 function samples(task) {
