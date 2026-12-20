@@ -12,6 +12,14 @@
 - Cadence explanations give one definition of a perfect cadence: V to I with
   both chords in root position.
 
+- Test A from Grade 4 to Grade 8 (the melody from memory, and the upper,
+  lower or lowest part played back from two or three) can be played on the
+  piano instead of sung, as the exam allows. A MIDI keyboard or the
+  on-screen piano take is scored the same way as singing, in practice and in
+  the exam simulation, and names the key and first note as the examiner
+  would. Every other sung test, the Initial to Grade 3 echoes and all
+  sight-singing, is still sung only, with the piano as a practice step.
+
 - You can drill one skill on its own. A lesson page lists the skills it
   covers, each with its review status and a Drill button. Where the same
   skill is taught at earlier grades, "Across grades" mixes it with those
