@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- The excerpt survey recognises a sudden change of loudness, a new p or f
+  marking with no crescendo or diminuendo leading to it. Sudden or gradual
+  questions, and the mock tests' dynamics questions, can now be asked on
+  real music, with generated phrases only as a fallback (#251).
+
 - The header fits every screen width without scrolling sideways. Up to 860px
   wide (phones, small tablets in portrait) the sections sit in the bottom tab
   bar, and on phones up to 460px wide the settings button shows its gear alone.
