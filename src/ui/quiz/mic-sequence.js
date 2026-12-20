@@ -19,7 +19,7 @@ import takes from "./takes.js";
 import performedMode from "./performed.js";
 
 const { pianoInput, keyboardRange, capturePiano } = pianoCapture;
-const { micErrorMessage, BLEED_TEXT, watchBleed, silence, soundReady, micTake, playMusic, verdict, recordQuietly } = takes;
+const { micErrorMessage, BLEED_TEXT, watchBleed, silence, soundReady, micTake, micOff, micFirst, playMusic, verdict, recordQuietly } = takes;
 
 // Fraction of a sung phrase's notes that must match (with the final note
 // landing) for the take to count as correct - graded credit so near-success
@@ -61,13 +61,13 @@ const PARTIAL_SCORE_MIN = 0.3;
 // task.targets = [{midi, name, staffHtml}, ...]
 //
 // opts.quiet (exam conditions) records the first take without showing it,
-// and leaves out the piano practice step.
+// and leaves out the piano practice step. opts.noMic does without the
+// microphone; opts.onMicError is takes.micFirst's.
 function renderMicSequence(view, q, C, ctx, onResult, lockPlayback, opts) {
   const quiet = !!(opts && opts.quiet);
   const task = q.micTask;
   const targets = task.targets;
   const N = targets.length;
-  const ai = audioInput;
   const hasAutoPlay = !!(task.autoPlayAndRespondMs && q.audio);
 
   const SILENCE_READINGS = 15; // ~1.2 s at POLL_MS/poll, so a breath mid-phrase doesn't end the take
@@ -313,7 +313,7 @@ function renderMicSequence(view, q, C, ctx, onResult, lockPlayback, opts) {
     panel.appendChild(retryRow());
   }
 
-  if (!ai || !ai.isAvailable()) {
+  if (micOff(opts)) {
     panel.appendChild(C.el(`<p class="muted" style="font-size:.9em">Microphone not available — use self-report below.</p>`));
     view.appendChild(panel);
     return teardown;
@@ -356,7 +356,7 @@ function renderMicSequence(view, q, C, ctx, onResult, lockPlayback, opts) {
 
   // Open the mic (getUserMedia). Returns true on success, false if denied.
   function beginListening() {
-    return take.listen(function () { return ai.startPitchDetection(onPitch); }, function (err) {
+    return take.listen(function () { return audioInput.startPitchDetection(onPitch); }, function (err) {
       startBtn.disabled = false;
       lockClefChoice(false);
       startBtn.textContent = hasAutoPlay ? "▶ Hear & respond" : "🎤 Start singing";
@@ -383,7 +383,12 @@ function renderMicSequence(view, q, C, ctx, onResult, lockPlayback, opts) {
     listening = false;
 
     if (hasAutoPlay) {
-      if (!(await soundReady(ctx, statusEl))) { take.lock(false); return; }
+      if (!(await soundReady(ctx, statusEl)) || !(await micFirst(opts, statusEl))) {
+        startBtn.disabled = false;
+        lockClefChoice(false);
+        take.lock(false);
+        return;
+      }
       // Phase 1: play the phrase with the mic CLOSED. On Android, getUserMedia
       // switches the OS audio session to communication mode, which ducks/cuts
       // any sound currently playing — even on a separate AudioContext — so the

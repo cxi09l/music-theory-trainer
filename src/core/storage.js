@@ -273,7 +273,6 @@ function normalizeAuralTest(t) {
   const grade = Number.isInteger(t.grade) && t.grade >= 0 && t.grade <= 8 ? t.grade : null;
   if (grade == null) return null;
   const mark = Math.min(count(t.mark), auralTest.TOTAL_MARKS);
-  const cats = isPlainObject(t.categories) ? t.categories : {};
   return {
     grade,
     seed: t.seed,
@@ -281,11 +280,10 @@ function normalizeAuralTest(t) {
     finishedAt: Number.isFinite(t.finishedAt) ? t.finishedAt : null,
     mark,
     band: auralTest.bandOf(mark).name,
-    categories: Object.fromEntries(auralTest.CATEGORIES.map((c) => {
-      const v = Array.isArray(cats[c]) ? cats[c] : [];
-      const total = count(v[1]);
-      return [c, [Math.min(Number.isFinite(v[0]) ? Math.max(0, v[0]) : 0, total), total]];
-    })),
+    tests: (Array.isArray(t.tests) ? t.tests : []).filter(isPlainObject).map((row) => {
+      const outOf = Math.min(Number.isFinite(row.outOf) ? Math.max(0, row.outOf) : 0, auralTest.TOTAL_MARKS);
+      return { id: str(row.id), title: str(row.title), marks: Math.min(Number.isFinite(row.marks) ? Math.max(0, row.marks) : 0, outOf), outOf };
+    }),
     items: t.items.slice(0, AURAL_ITEMS_MAX).filter(isPlainObject).map((it) => ({
       test: str(it.test),
       task: str(it.task),

@@ -6,21 +6,29 @@
  *
  * Default export: the module's API object.
  */
+import audioInput from "../../audio-input.js";
 import pianoCapture from "./piano-capture.js";
 
 const { connectedPiano } = pianoCapture;
 
-// A recovery-oriented message for a getUserMedia failure, keyed on the DOM
-// exception name so the user is told what to actually do.
-function micErrorMessage(err) {
+// Why getUserMedia failed, keyed on the DOM exception name: "blocked",
+// "missing" or "other".
+function micErrorKind(err) {
   const name = err && err.name;
-  if (name === "NotAllowedError" || name === "SecurityError") {
-    return "Microphone blocked — allow mic access for this site in your browser settings, then try again. You can also self-report below.";
-  }
-  if (name === "NotFoundError" || name === "DevicesNotFoundError") {
-    return "No microphone found — connect one, or use self-report below.";
-  }
-  return "Could not access the microphone — use self-report below.";
+  if (name === "NotAllowedError" || name === "SecurityError") return "blocked";
+  if (name === "NotFoundError" || name === "DevicesNotFoundError") return "missing";
+  return "other";
+}
+
+// A recovery-oriented message for a getUserMedia failure, so the user is told
+// what to actually do.
+const MIC_ERROR_TEXT = {
+  blocked: "Microphone blocked — allow mic access for this site in your browser settings, then try again. You can also self-report below.",
+  missing: "No microphone found — connect one, or use self-report below.",
+  other: "Could not access the microphone — use self-report below.",
+};
+function micErrorMessage(err) {
+  return MIC_ERROR_TEXT[micErrorKind(err)];
 }
 
 // The microphone can't tell the learner from sound in the room, so a take
@@ -117,6 +125,25 @@ function micTake(lockPlayback, onStop) {
   return take;
 }
 
+// Whether a mode must do without the microphone: the browser has none, or
+// opts.noMic says it is not to be used.
+function micOff(opts) {
+  return !audioInput.isAvailable() || !!(opts && opts.noMic);
+}
+
+// Resolves true when a take may go on to play its music. Under exam
+// conditions (opts.quiet) every playing is counted, so the microphone is
+// opened first and a failure costs no playing: opts.onMicError(err) hears of
+// it where given, otherwise its message shows in statusEl.
+async function micFirst(opts, statusEl) {
+  if (!(opts && opts.quiet)) return true;
+  const err = await audioInput.probe();
+  if (!err) return true;
+  if (opts.onMicError) opts.onMicError(err);
+  else statusEl.textContent = micErrorMessage(err);
+  return false;
+}
+
 // Plays q.audio and returns how long its music is held back by a lead-in
 // (the exam simulation's q.audio returns { leadMs }), so a take waits for it.
 function playMusic(q) {
@@ -143,6 +170,6 @@ function recordQuietly(resultEl, startBtn, report) {
   report();
 }
 
-const api = { micErrorMessage, BLEED_TEXT, watchBleed, silence, soundReady, micTake, playMusic, verdict, recordQuietly };
+const api = { micErrorKind, micErrorMessage, BLEED_TEXT, watchBleed, silence, soundReady, micTake, micOff, micFirst, playMusic, verdict, recordQuietly };
 
 export default api;

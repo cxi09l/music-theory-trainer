@@ -9,9 +9,13 @@
  *   task      what the candidate does, in a few words
  *   category  "listening", "performing" or "describing", the three strands a
  *             result reports separately
- *   plays     how many times its music may be started: the specification's
+ *   plays     how many times its music is played: the specification's
  *             count where it gives one, one where it does not, and none for a
- *             question asked about music already heard
+ *             question asked about music already heard; for a set of echoes,
+ *             how many times each phrase is played
+ *   together  its playings run straight on from each other in one hearing,
+ *             as the question's audio sounds them (a melody played twice
+ *             over, or a phrase and then its changed version)
  *   again     the further chance the specification allows if needed:
  *             "replay" (hear it again before answering) or "attempt" (hear it
  *             again and answer again); either may lower the mark
@@ -68,7 +72,7 @@ function tagged(objectiveId, q) {
 }
 
 function part(fields) {
-  return Object.assign({ plays: 1, again: null, lead: false, prepare: false, features: null, audio: null }, fields);
+  return Object.assign({ plays: 1, together: false, again: null, lead: false, prepare: false, features: null, audio: null }, fields);
 }
 
 // --- Parts that stand alone ----------------------------------------------------
@@ -88,7 +92,7 @@ const listened = (task, objectiveId, generator, opts) => (rng) => {
 // `metres` to choose from, the time it was in.
 const pulseAndTime = (grade, generator, metres) => (rng) => {
   const pulse = generator(rng);
-  const pulsePart = part({ task: metres ? "Tap the pulse, stressing the strong beats" : "Tap the pulse", category: PERFORMING, plays: 0,
+  const pulsePart = part({ task: metres ? "Tap the pulse, stressing the strong beats" : "Tap the pulse", category: PERFORMING,
     items: [tagged(`aural-rhythm.pulse.perform.g${grade}`, pulse)] });
   if (!metres) return [pulsePart];
   return [pulsePart, part({ task: "Say the time", category: LISTENING, plays: 0,
@@ -207,28 +211,28 @@ const TESTS = Object.freeze({
   1: [
     test("A", "Pulse and time", pulseAndTime(1, rhythmGen.g1PulseTapQuestion, ["2/4", "3/4"])),
     test("B", "Sing back three phrases", performed("Sing back three phrases", "aural-pitch.echo.perform.g1", pitchGen.g1EchoMelodyQuestion, { lead: true })),
-    test("C", "Spot where a note changes", listened("Say where the note changed", "aural-pitch.change-location.g1", pitchGen.g1SpotChangeQuestion, { again: AGAIN.REPLAY, lead: true })),
+    test("C", "Spot where a note changes", listened("Say where the note changed", "aural-pitch.change-location.g1", pitchGen.g1SpotChangeQuestion, { plays: 2, together: true, again: AGAIN.REPLAY, lead: true })),
     test("D", "Two features", featureTest(1, fixed(["dynamics", "articulation"]))),
   ],
   2: [
     test("A", "Pulse and time", pulseAndTime(2, rhythmGen.g1PulseTapQuestion, ["2/4", "3/4"])),
     test("B", "Sing back three phrases", performed("Sing back three phrases", "aural-pitch.echo.perform.g2", pitchGen.g2EchoMelodyQuestion, { lead: true })),
-    test("C", "Spot a pitch or rhythm change", listened("Say what changed", "aural-pitch.change-type.g2", pitchGen.g2ChangeTypeQuestion, { again: AGAIN.REPLAY, lead: true })),
+    test("C", "Spot a pitch or rhythm change", listened("Say what changed", "aural-pitch.change-type.g2", pitchGen.g2ChangeTypeQuestion, { plays: 2, together: true, again: AGAIN.REPLAY, lead: true })),
     test("D", "Two features", featureTest(2, (rng) => [rng.pick(["dynamics", "articulation"]), "tempo"])),
   ],
   3: [
     test("A", "Pulse and time", pulseAndTime(3, rhythmGen.g3PulseTapQuestion, SIMPLE)),
     test("B", "Sing back three phrases", performed("Sing back three phrases", "aural-pitch.echo.perform.g3", pitchGen.g3EchoMelodyQuestion, { lead: true })),
-    test("C", "Spot a pitch or rhythm change", listened("Say what changed", "aural-pitch.change-type.g3", pitchGen.g3ChangeTypeQuestion, { again: AGAIN.REPLAY, lead: true })),
+    test("C", "Spot a pitch or rhythm change", listened("Say what changed", "aural-pitch.change-type.g3", pitchGen.g3ChangeTypeQuestion, { plays: 2, together: true, again: AGAIN.REPLAY, lead: true })),
     test("D", "Two features", featureTest(3, (rng) => [rng.pick(["dynamics", "articulation", "tempo"]), "tonality"])),
   ],
   4: [
-    test("A", "Sing a melody from memory", performed("Sing the melody back", "aural-pitch.memory.perform.g4", pitchGen.g4MemorySingQuestion, { again: AGAIN.ATTEMPT, lead: true })),
+    test("A", "Sing a melody from memory", performed("Sing the melody back", "aural-pitch.memory.perform.g4", pitchGen.g4MemorySingQuestion, { plays: 2, together: true, again: AGAIN.ATTEMPT, lead: true })),
     test("B", "Sight-sing five notes", performed("Sing the notes", "aural-pitch.sight-sing.perform.g4", pitchGen.g4SightSingQuestion, { lead: true })),
     test("C", "Features, then clap the rhythm", featureTest(4, (rng) => [rng.pick(["dynamics", "articulation", "tempo", "tonality"]), "character"], { clapMetres: SIMPLE })),
   ],
   5: [
-    test("A", "Sing a melody from memory", performed("Sing the melody back", "aural-pitch.memory.perform.g5", pitchGen.g5MemorySingQuestion, { again: AGAIN.ATTEMPT, lead: true })),
+    test("A", "Sing a melody from memory", performed("Sing the melody back", "aural-pitch.memory.perform.g5", pitchGen.g5MemorySingQuestion, { plays: 2, together: true, again: AGAIN.ATTEMPT, lead: true })),
     test("B", "Sight-sing six notes", performed("Sing the notes", "aural-pitch.sight-sing.perform.g5", pitchGen.g5SightSingQuestion, { lead: true })),
     test("C", "Features, then clap the rhythm", featureTest(5, (rng) => [rng.pick(["dynamics", "articulation", "tempo", "tonality", "character"]), "style"], { clapMetres: SIMPLE })),
   ],
