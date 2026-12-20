@@ -4,3 +4,5 @@ coverage/
 *.log
 .ruff_cache/
 __pycache__/
+test-results/
+playwright-report/

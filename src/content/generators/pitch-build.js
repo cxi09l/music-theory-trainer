@@ -240,8 +240,8 @@ function triadBuildQuestion(rng, grade) {
   return buildQ({
     clef,
     keySignature: sig,
-    prompt: `In <b>${label}</b>, write <b>${name}</b> in the ${clef} clef, using the key signature. Add notes with + (or click a line or space) and move them with ↑ ↓.`,
-    a11yText: `In ${label}, write ${name} in the ${clef} clef, using the key signature. Add notes with the plus button and move them with the arrow keys.`,
+    prompt: `In <b>${label}</b>, write <b>${name}</b> in the ${clef} clef, using the key signature. Add the notes and move each one to its line or space.`,
+    a11yText: `In ${label}, write ${name} in the ${clef} clef, using the key signature. Add the notes and move each one to its line or space.`,
     columns: [[middleNote(clef, sig)]],
     editableCols: [0],
     resizable: true,

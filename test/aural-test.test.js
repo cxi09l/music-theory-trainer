@@ -171,6 +171,21 @@ describe("aural test blueprint", () => {
     expect(periods.Baroque / asked).toBeGreaterThan(1 / 7);
   });
 
+  // pp. 48-52: test A from Grade 4 may be sung or played; every other pitch
+  // answer is sung.
+  it("lets only test A from Grade 4 be played back instead of sung", () => {
+    const playable = [];
+    exam.grades().forEach((grade) => exam.build(grade, 5).tests.forEach((t) => t.parts.forEach((p) => p.items.forEach((q) => {
+      if (!q.micTask) return;
+      const mayPlay = !!q.micTask.mayPlay;
+      if (mayPlay) playable.push(`${grade}${t.id}`);
+      expect(/or play/i.test(p.task), `${grade}${t.id} ${p.task}`).toBe(mayPlay);
+      expect(/or play/i.test(q.prompt), `${grade}${t.id} prompt`).toBe(mayPlay);
+      if (mayPlay) expect(q.micTask.key, `${grade}${t.id} key`).toMatch(/ (major|minor)$/);
+    }))));
+    expect(playable).toEqual(["4A", "5A", "6A", "7A", "8A"]);
+  });
+
   it("gives the key chord or a count-in before every part marked to have one", () => {
     exam.grades().forEach((grade) => exam.build(grade, 3).tests.flatMap((t) => t.parts).filter((p) => p.lead).forEach((p) => {
       expect(p.items.some((q) => q.lead)).toBe(true);

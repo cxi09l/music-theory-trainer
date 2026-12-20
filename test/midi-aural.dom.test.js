@@ -64,6 +64,73 @@ describe("piano practice on sing-back tasks", () => {
   });
 });
 
+describe("playing test A back on the piano from Grade 4", () => {
+  afterEach(() => { vi.useRealTimers(); });
+
+  async function playBack(q, press, notes) {
+    vi.useFakeTimers();
+    buttonByText(/Hear & play it back/).click();
+    await vi.advanceTimersByTimeAsync(q.micTask.autoPlayAndRespondMs + 10);
+    let t = performance.now() + 100;
+    notes.forEach((midi, i) => { press(midi, 70, t); t += q.micTask.durations[i] * 500; });
+    await vi.advanceTimersByTimeAsync(t - performance.now() + 2500);
+    vi.useRealTimers();
+  }
+
+  it("scores a melody played back from memory like a sung one", async () => {
+    const { midi, press } = await connectedPiano();
+    const inst = bootWith(midi);
+    const q = openQuestion(inst, "g4-aural-memory", (t) => t.questions(globalThis.MTT.rng.create("memory")));
+    expect(q.micTask.mayPlay).toBe(true);
+    const box = document.querySelector(".piano-practice");
+    expect(box.textContent).toMatch(/instead of singing/);
+    expect(box.textContent).toContain(`It is in ${q.micTask.key}`);
+
+    await playBack(q, press, q.micTask.targets.map((t) => t.midi + 12));
+    const result = document.querySelector(".mic-seq-result:not(.piano-practice-result)");
+    expect(result.textContent).toMatch(/You played/);
+    expect(result.querySelector(".seq-score.ok").textContent).toMatch(`All ${q.micTask.targets.length} notes correct`);
+    expect(result.textContent).toMatch(/note lengths in time/);
+    buttonByText(/Score it/).click();
+    expect(document.querySelector(".reveal").textContent).toMatch(/Correct/);
+    expect(Object.keys(inst.store.srsMap())).toContain("aural-pitch.memory.perform.g4");
+  });
+
+  it("marks a wrongly played line as a miss", async () => {
+    const { midi, press } = await connectedPiano();
+    const inst = bootWith(midi);
+    const q = openQuestion(inst, "g7-aural-sing-echo-two-part", (t) => t.questions(globalThis.MTT.rng.create("lower")));
+    await playBack(q, press, q.micTask.targets.map((t) => t.midi + 1));
+    buttonByText(/Score it/).click();
+    expect(document.querySelector(".reveal").textContent).toMatch(/Not quite/);
+  });
+
+  it("is offered on the on-screen piano when no MIDI keyboard is connected", () => {
+    const inst = bootWith(midiInput.create({ navigator: {} }));
+    openQuestion(inst, "g8-aural-sing-echo-three-part", (t) => t.questions(globalThis.MTT.rng.create("lowest")));
+    expect(buttonByText(/Hear & play it back/)).toBeTruthy();
+    expect(document.querySelector(".mic-sequence-panel").textContent).not.toMatch(/Only singing is scored/);
+  });
+
+  it("records a played take under exam conditions", async () => {
+    const { midi, press } = await connectedPiano();
+    const inst = bootApp({ seed: "play-exam", midi, state: { stateVersion: 3, srs: {}, settings: { grade: 4, gradeChosen: true, sound: false } } });
+    inst.router.navigate("aural-test");
+    buttonByText(/^Start the tests$/).click();
+    expect(document.querySelector("h1").textContent).toBe("Sing or play the melody back");
+    vi.useFakeTimers();
+    buttonByText(/Hear & play it back/).click();
+    await vi.advanceTimersByTimeAsync(20000);
+    const t = performance.now();
+    [60, 62, 64].forEach((n, i) => press(n, 70, t + i * 500));
+    await vi.advanceTimersByTimeAsync(5000);
+    vi.useRealTimers();
+    expect(document.querySelector(".mic-sequence-panel").textContent).toMatch(/Take recorded/);
+    expect(buttonByText(/Hear & play it back/).disabled).toBe(true);
+    expect(document.querySelector(".seq-compare")).toBe(null);
+  });
+});
+
 describe("piano practice on multi-phrase echo without a microphone", () => {
   it("steps through each phrase with its own piano practice", async () => {
     const { midi } = await connectedPiano();

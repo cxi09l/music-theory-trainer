@@ -134,8 +134,8 @@ function g3EchoMelodyQuestion(rng) {
   });
 }
 
-// Test 4A/5A: sing back a melody from memory. The melody is played twice, then
-// the singer reproduces it with no printed score. Octave range, major or minor
+// Test 4A/5A: sing or play back a melody from memory. The melody is played
+// twice, then the candidate reproduces it with no printed score. Octave range, major or minor
 // up to 3 sharps/flats, sung register kept within roughly A3-E5.
 const MODE_LABEL = { major: "major", minor: "minor" };
 function memorySingQuestion(rng, gradeLabel) {
@@ -149,7 +149,7 @@ function memorySingQuestion(rng, gradeLabel) {
   const spelled = spellMelody(m);
   return {
     lead: leadFor(m, m.notes[0], 2 * m.beatsPerBar, beatSec),
-    prompt: `Listen to this ${MODE_LABEL[m.mode]}-key melody, played <strong>twice</strong>. Then <strong>sing it back from memory</strong> - there is no score to read.`,
+    prompt: `Listen to this ${MODE_LABEL[m.mode]}-key melody, played <strong>twice</strong>. Then <strong>sing or play it back from memory</strong> - there is no score to read.`,
     audio: function () {
       const a = audio();
       a.sequenceRhythm(m.notes, m.durations, beatSec);
@@ -162,10 +162,11 @@ function memorySingQuestion(rng, gradeLabel) {
       durations: m.durations,
       autoPlayAndRespondMs: autoPlayAndRespondMs,
       revealStaffHtml: sequenceStaff(spelled),
+      key: keyModeLabel(m),
     },
-    choices: ["I sang it back", "I couldn't manage it"],
-    answer: "I sang it back",
-    explanation: `${gradeLabel} memory singing: a melody spanning up to an octave, major or minor (up to 3 sharps or flats), played twice. Hold the overall shape and the tonic in your head during the gap, then reproduce it - the two hearings are your only reference.`,
+    choices: ["I sang or played it back", "I couldn't manage it"],
+    answer: "I sang or played it back",
+    explanation: `${gradeLabel} melody from memory: a melody spanning up to an octave, major or minor (up to 3 sharps or flats), played twice. Hold the overall shape and the tonic in your head during the gap, then reproduce it - the two hearings are your only reference.`,
   };
 }
 function g4MemorySingQuestion(rng) { return memorySingQuestion(rng, "Grade 4"); }
@@ -226,7 +227,7 @@ function twoPartEchoQuestion(rng, voice, gradeLabel) {
   const useFlats = melodyUsesFlats(m);
   return {
     lead: leadFor(m, target[0], 2 * m.beatsPerBar, MULTI_BEAT),
-    prompt: `Listen to this two-part phrase, then sing back <strong>just the ${which} line</strong>. Your line stays hidden until afterwards - isolate it by ear.`,
+    prompt: `Listen to this two-part phrase, then sing or play back <strong>just the ${which} line</strong>. Your line stays hidden until afterwards - isolate it by ear.`,
     audio: playParts([m.notes, bottom], m.durations),
     micTask: {
       type: "sequence",
@@ -236,10 +237,11 @@ function twoPartEchoQuestion(rng, voice, gradeLabel) {
       autoPlayAndRespondMs: echoRespondMs(m.durations, MULTI_BEAT),
       toleranceSemitones: gradeLabel === "Grade 7" ? SING_TOLERANCE_ADVANCED : undefined,
       revealStaffHtml: midiStaff(target, useFlats),
+      key: keyModeLabel(m),
     },
-    choices: ["I sang the " + which + " line", "I couldn't match it"],
-    answer: "I sang the " + which + " line",
-    explanation: `${gradeLabel} echo singing: two lines play together and you sing back only the <b>${which}</b> one, ignoring the other. Listen once through for the whole texture, then lock onto your line before it starts.`,
+    choices: ["I sang or played the " + which + " line", "I couldn't match it"],
+    answer: "I sang or played the " + which + " line",
+    explanation: `${gradeLabel} two-part memory test: two lines play together and you sing or play back only the <b>${which}</b> one, ignoring the other. Listen once through for the whole texture, then lock onto your line before it starts.`,
   };
 }
 
@@ -250,7 +252,7 @@ function threePartEchoQuestion(rng) {
   const useFlats = melodyUsesFlats(m);
   return {
     lead: leadFor(m, bottom[0], 2 * m.beatsPerBar, MULTI_BEAT),
-    prompt: `Listen to this three-part phrase, then sing back <strong>just the lowest line</strong>. It stays hidden until afterwards - track it by ear.`,
+    prompt: `Listen to this three-part phrase, then sing or play back <strong>just the lowest line</strong>. It stays hidden until afterwards - track it by ear.`,
     audio: playParts([m.notes, mid, bottom], m.durations),
     micTask: {
       type: "sequence",
@@ -260,10 +262,11 @@ function threePartEchoQuestion(rng) {
       autoPlayAndRespondMs: echoRespondMs(m.durations, MULTI_BEAT),
       toleranceSemitones: SING_TOLERANCE_ADVANCED,
       revealStaffHtml: midiStaff(bottom, useFlats),
+      key: keyModeLabel(m),
     },
-    choices: ["I sang the lowest line", "I couldn't match it"],
-    answer: "I sang the lowest line",
-    explanation: `Grade 8 echo singing: three lines play together and you sing back only the <b>lowest</b> one. This is the hardest line to isolate — the ear naturally follows the top, so deliberately listen "underneath" the texture.`,
+    choices: ["I sang or played the lowest line", "I couldn't match it"],
+    answer: "I sang or played the lowest line",
+    explanation: `Grade 8 three-part memory test: three lines play together and you sing or play back only the <b>lowest</b> one. This is the hardest line to isolate — the ear naturally follows the top, so deliberately listen "underneath" the texture.`,
   };
 }
 

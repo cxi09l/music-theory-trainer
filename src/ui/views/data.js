@@ -238,7 +238,13 @@ function render(main, ctx) {
     renderGithubSync();
   }
 
+  let shownAuthError = false;
+  function renderGithubSyncIfAuthChanged() {
+    if (ctx.gist && ctx.gist.getStatus().authError !== shownAuthError) renderGithubSync();
+  }
+
   function renderGithubSync() {
+    shownAuthError = !!(ctx.gist && ctx.gist.getStatus().authError);
     const area = view.querySelector("#github-sync-area");
     C.clear(area);
     const gist = ctx.gist;
@@ -270,7 +276,7 @@ function render(main, ctx) {
         }
       }, { className: "ghost" });
       actions.appendChild(syncBtn);
-      if (gist.getStatus().authError) {
+      if (shownAuthError) {
         actions.appendChild(C.button("Connect with a new token", () => disconnectGist()));
       }
       actions.appendChild(C.button("Disconnect this device", () => {
@@ -411,7 +417,7 @@ function render(main, ctx) {
   renderFileSave();
   renderGithubSync();
 
-  const unsubscribe = ctx.subscribeSync ? ctx.subscribeSync(renderSummary) : null;
+  const unsubscribe = ctx.subscribeSync ? ctx.subscribeSync(() => { renderSummary(); renderGithubSyncIfAuthChanged(); }) : null;
   return () => { if (unsubscribe) unsubscribe(); };
 }
 

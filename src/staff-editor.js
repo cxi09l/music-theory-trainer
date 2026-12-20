@@ -33,7 +33,8 @@
  * column, otherwise each note fills the selected slot and moves to the next.
  * toggle(midi) adds or removes one pitch in a resizable column, for a piano
  * that cannot hold a chord down.
- * A compact on-screen control row mirrors those keys for touch/pointer users.
+ * A compact on-screen control row mirrors those keys for touch/pointer users,
+ * and on a touch-first device the help line names those buttons instead.
  *
  * With a `keySignature`, a step lands on the key's version of the letter, as a
  * notehead written on that line or space would read.
@@ -174,6 +175,12 @@ function slotValidity(notes, target, opts) {
 
 // --- The editor -----------------------------------------------------------
 
+// Matches the coarse-pointer rules in styles.css.
+function prefersTouch() {
+  const mq = globalThis.matchMedia;
+  return typeof mq === "function" && mq("(pointer: coarse)").matches;
+}
+
 function create(options) {
   const opts = options || {};
   const clef = opts.clef || "treble";
@@ -206,7 +213,7 @@ function create(options) {
   let marks = null; // last { columns, boundaries }, re-applied after re-render
   let layout = null;
   let focusWhenDrawn = false;
-  let coarsePointer = false;
+  let coarsePointer = prefersTouch();
   let locked = false;
 
   const el = document.createElement("div");
@@ -236,27 +243,37 @@ function create(options) {
   el.appendChild(status);
 
   function helpText() {
+    const say = (keys, taps) => (coarsePointer ? taps : keys);
     const parts = [];
     if (editableCount > 0) {
-      parts.push("Use ↑ ↓ to change pitch, ← → to move between notes"
-        + (allowAccidentals ? ", Shift+↑ ↓ for sharps & flats, R to respell (F♯ as G♭)" : ""));
+      parts.push(say(
+        "Use ↑ ↓ to change pitch, ← → to move between notes"
+          + (allowAccidentals ? ", Shift+↑ ↓ for sharps & flats, R to respell (F♯ as G♭)" : ""),
+        "Tap a note to select it. ▲ ▼ change its pitch, ◀ ▶ move between notes"
+          + (allowAccidentals ? ", ♯ ♮ ♭ set the accidental and ⇄ respells it (F♯ as G♭)" : "")));
     } else if (columns.length > 1) {
-      parts.push("Use ← → to move between notes");
+      parts.push(say("Use ← → to move between notes", "Tap a note to select it, or use ◀ ▶ to move between notes"));
     }
-    if (resizable) parts.push("Click a line or space to add a note; Delete removes the selected one");
-    if (tools.has("duration")) {
-      const keys = Object.keys(DURATION_KEYS).filter((k) => durations.includes(DURATION_KEYS[k]))
-        .sort((a, b) => Number(b) - Number(a)).map((k) => `${k} ${DURATION_GLYPH[DURATION_KEYS[k]]}`);
-      parts.push("Keys " + keys.join(", ") + " set the value");
+    if (resizable) {
+      parts.push(say("Click a line or space to add a note; Delete removes the selected one",
+        "Tap a line or space to add a note; ✕ removes the selected one"));
     }
-    if (tools.has("dot")) parts.push(". adds a dot");
-    if (tools.has("rest")) parts.push("0 swaps note and rest");
-    if (tools.has("tie")) parts.push("T ties to the next note");
-    if (tools.has("insert")) parts.push("I adds a note after this one, Delete removes it");
-    if (tools.has("barline")) parts.push("B adds or removes a bar line after the selected note");
-    if (tools.has("beam")) parts.push("G beams the selected note to the next, or splits them");
-    if (tools.has("tuplet")) parts.push(`U marks ${tupletShape.notes} notes from here as a ${tupletName()}`);
-    if (tools.has("keysig")) parts.push("# adds a sharp and b a flat to the key signature; ↑ ↓ move the selected sign, ← → move between signs, Delete removes it");
+    const n = tupletShape.notes;
+    const durationKeys = Object.keys(DURATION_KEYS).filter((k) => durations.includes(DURATION_KEYS[k]))
+      .sort((x, y) => Number(y) - Number(x)).map((k) => `${k} ${DURATION_GLYPH[DURATION_KEYS[k]]}`).join(", ");
+    const toolHelp = {
+      duration: ["Keys " + durationKeys + " set the value", "The note-value buttons set its length"],
+      dot: [". adds a dot", "• adds a dot"],
+      rest: ["0 swaps note and rest", "Rest swaps note and rest"],
+      tie: ["T ties to the next note", "⁀ ties it to the next note"],
+      insert: ["I adds a note after this one, Delete removes it", "+ adds a note after it and ✕ removes it"],
+      barline: ["B adds or removes a bar line after the selected note", "Tap | to add or remove a bar line after the selected note"],
+      beam: ["G beams the selected note to the next, or splits them", "Beam joins the selected note to the next, or splits them"],
+      tuplet: [`U marks ${n} notes from here as a ${tupletName()}`, `The ${n} button marks ${n} notes from the selected one as a ${tupletName()}`],
+      keysig: ["# adds a sharp and b a flat to the key signature; ↑ ↓ move the selected sign, ← → move between signs, Delete removes it",
+        "♯ and ♭ add a sign to the key signature; tap a sign to select it, ▲ ▼ move it and ✕ removes it"],
+    };
+    TOOLS.filter((t) => tools.has(t)).forEach((t) => parts.push(say(toolHelp[t][0], toolHelp[t][1])));
     return parts.join(". ") + ".";
   }
 
@@ -323,7 +340,12 @@ function create(options) {
   stage.addEventListener("click", onClick);
   stage.addEventListener("pointerdown", onPointerDown);
 
-  function onPointerDown(e) { coarsePointer = e.pointerType === "touch" || e.pointerType === "pen"; }
+  function onPointerDown(e) {
+    const coarse = e.pointerType === "touch" || e.pointerType === "pen";
+    if (coarse === coarsePointer) return;
+    coarsePointer = coarse;
+    help.textContent = helpText();
+  }
 
   function isRest(ci) { return !!(rhythm && rhythm[ci].rest); }
   function selectable(ci) { return editable[ci] || shapes; }

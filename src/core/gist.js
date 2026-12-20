@@ -215,6 +215,6 @@ function create(opts) {
 }
 
 const api = create();
-api.create = create;
+Object.assign(api, { create, TOKEN_KEY, GIST_ID_KEY, GIST_DESC, GIST_FILE });
 
 export default api;
