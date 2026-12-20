@@ -146,10 +146,16 @@ contains come from OpenScore Lieder (CC0).
 
 ### Mutopia Project
 
-- Upstream project: [The Mutopia Project](https://www.mutopiaproject.org/)
+- Upstream project: [The Mutopia Project](https://www.mutopiaproject.org/),
+  LilyPond sources from [MutopiaProject/MutopiaProject](https://github.com/MutopiaProject/MutopiaProject)
+  (revision `ced93cfb17f53075114cbd4e4e7d9d9505da7047`)
 - Licence: [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/), as
-  stated in each source file's header; only CC0 pieces are used
+  stated in each source file's header; only pieces whose every file says
+  CC0 are used
 
-Notes are taken from the MIDI files Mutopia generates from its LilyPond
-editions of keyboard music by J. S. Bach, G. F. Handel and D. Scarlatti. The
-pieces are listed in `scripts/excerpts/mutopia.json`.
+Thanks to the Mutopia Project and its volunteer typesetters. Notes, dynamics,
+articulation and tempo headings are read from Mutopia's LilyPond editions of
+Baroque music by `scripts/excerpts/mutopia.py`, which runs
+[LilyPond](https://lilypond.org/) 2.24 with the event logger in
+`scripts/excerpts/ly_events.ly`. The sources are listed in
+`scripts/excerpts/mutopia.json`, and each excerpt links its Mutopia page.

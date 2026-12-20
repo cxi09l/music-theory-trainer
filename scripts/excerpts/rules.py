@@ -31,6 +31,22 @@ def publication_note(composer_path, work):
     return f"; {note}" if note else ""
 
 
+# --- Voices and ids ---------------------------------------------------------
+
+
+def roles(count):
+    """Voice role of each of `count` staves or parts, top to bottom: the first
+    is the melody, the lowest the bass, everything else inner."""
+    return [
+        "melody" if i == 0 else "bass" if i == count - 1 else "inner"
+        for i in range(count)
+    ]
+
+
+def slug(text):
+    return re.sub(r"[^a-z0-9]+", "-", text.lower()).strip("-")[:60]
+
+
 # --- Period ------------------------------------------------------------------
 
 # Composers whose music sits squarely in one period. Composers who straddle two
@@ -341,16 +357,16 @@ def sure_features(ex):
 # --- How many excerpts to keep for each use ----------------------------------------
 
 QUOTAS = {
-    "metre": 60,
-    "dynamics": 50,
-    "articulation": 40,
-    "tempoChange": 20,
-    "character": 30,
-    "texture": 30,
-    "clap": 60,
-    "period": 60,
+    "metre": 78,
+    "dynamics": 65,
+    "articulation": 52,
+    "tempoChange": 26,
+    "character": 39,
+    "texture": 39,
+    "clap": 78,
+    "period": 78,
 }
-ANALYSED_QUOTAS = {"cadence": 120, "modulation": 50, "tonality": 60}
+ANALYSED_QUOTAS = {"cadence": 156, "modulation": 65, "tonality": 78}
 
 # Whole test pieces, taken before the per-use quotas. From Grade 4 the exam
 # asks about two features of one piece and then has the candidate clap back
@@ -360,9 +376,9 @@ ANALYSED_QUOTAS = {"cadence": 120, "modulation": 50, "tonality": 60}
 # score.
 TEST_METRES = {"2/4", "3/4", "4/4"}
 TEST_PIECES = {
-    "character": (30, ["dynamics", "articulation", "tempoChange"]),
-    "period": (40, ["dynamics", "articulation", "tempoChange", "character"]),
-    "texture": (30, ["dynamics", "articulation", "tempoChange", "character", "period"]),
+    "character": (39, ["dynamics", "articulation", "tempoChange"]),
+    "period": (52, ["dynamics", "articulation", "tempoChange", "character"]),
+    "texture": (39, ["dynamics", "articulation", "tempoChange", "character", "period"]),
 }
 
 # Periods with few scores in the corpora: every score from them is scanned
@@ -371,7 +387,7 @@ SCAN_ALL_PERIODS = {"Classical", "Twentieth century"}
 
 # Excerpts answering at least RICH_FEATURES features surely, for the Grade 8
 # test that asks the candidate to describe a piece's features.
-RICH = 40
+RICH = 52
 RICH_FEATURES = 4
 
 PER_PIECE = 2

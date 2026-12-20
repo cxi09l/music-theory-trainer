@@ -14,6 +14,19 @@
   "Adjust grade automatically" in Settings to get the "Ready for Grade N?"
   suggestion instead.
 
+- Baroque music now comes up in the Grade 5 style and period question as
+  well as Classical, Romantic and twentieth-century music. Baroque excerpts
+  are read from the Mutopia Project's LilyPond editions with their dynamics,
+  slurs, staccatos and tempo headings, so they can answer the second feature
+  the question pairs with style. The excerpts include pieces by Bach, Handel,
+  Corelli, Vivaldi, Telemann, Purcell, Rameau and Buxtehude. Arrangements and
+  works whose composer is in doubt are left out.
+- Listening questions draw on about a quarter more real music: about 730
+  excerpts from some 300 pieces, up from about 590.
+- Each real excerpt's explanation names the edition it came from, with its
+  licence and a link, and the harmonic analysis where one was used. The home
+  page's "About this project" note lists the sources of the real music.
+
 - Building notes on the staff (a note an interval above another, say) no
   longer colours each note right or wrong as it moves, which gave the answer
   away before it was checked. The notes are marked when Check answer is

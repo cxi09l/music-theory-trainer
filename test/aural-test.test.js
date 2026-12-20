@@ -155,6 +155,22 @@ describe("aural test blueprint", () => {
       expect(periods.size).toBeGreaterThanOrEqual(minPeriods);
     });
 
+  it("asks Grade 5's style question about Baroque music in at least one in seven sittings", () => {
+    const periods = {};
+    let asked = 0;
+    for (let seed = 1; seed <= 300; seed++) {
+      for (const p of exam.build(5, seed).tests.flatMap((t) => t.parts)) {
+        if (!(p.features || []).includes("style")) continue;
+        const source = excerptById.get(p.items[0].meta.stimulus.excerptId);
+        if (!source) continue;
+        asked++;
+        periods[source.facts.period.name] = (periods[source.facts.period.name] || 0) + 1;
+      }
+    }
+    expect(Object.keys(periods).sort()).toEqual(["Baroque", "Classical", "Romantic", "Twentieth century"]);
+    expect(periods.Baroque / asked).toBeGreaterThan(1 / 7);
+  });
+
   it("gives the key chord or a count-in before every part marked to have one", () => {
     exam.grades().forEach((grade) => exam.build(grade, 3).tests.flatMap((t) => t.parts).filter((p) => p.lead).forEach((p) => {
       expect(p.items.some((q) => q.lead)).toBe(true);
