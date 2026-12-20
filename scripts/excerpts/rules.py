@@ -310,7 +310,7 @@ def relation(k1, m1, k2, m2):
     else:
         if m2 == "major" and d == 3:
             return "relative major"
-        if m2 == "minor" and d == 7:
+        if d == 7:  # the dominant major or minor; the exam asks only for "dominant"
             return "dominant"
         if m2 == "minor" and d == 5:
             return "subdominant"

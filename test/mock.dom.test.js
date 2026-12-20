@@ -31,14 +31,20 @@ function expectNothingRevealed() {
 const savedResponses = () => JSON.parse(localStorage.getItem(RESUME_KEY)).responses;
 
 // Makes one change on the staff with its own buttons: the first that changes
-// anything, the arrows that only move the selection aside.
+// anything, moving the selection along when no tool changes the note it is on
+// (a beam tool does nothing on a note that cannot join the next).
+const MOST_NOTES_TRIED = 16;
 function editStaff() {
   const before = JSON.stringify(savedResponses());
-  const tools = [...main().querySelectorAll(".staff-editor-controls button")]
-    .filter((b) => !/^(Previous|Next) note$/.test(b.getAttribute("aria-label")));
-  for (const b of tools) {
-    b.click();
-    if (JSON.stringify(savedResponses()) !== before) return;
+  const buttons = () => [...main().querySelectorAll(".staff-editor-controls button")];
+  for (let n = 0; n < MOST_NOTES_TRIED; n++) {
+    for (const b of buttons().filter((x) => !/^(Previous|Next) note$/.test(x.getAttribute("aria-label")))) {
+      b.click();
+      if (JSON.stringify(savedResponses()) !== before) return;
+    }
+    const next = buttons().find((x) => x.getAttribute("aria-label") === "Next note");
+    if (!next) break;
+    next.click();
   }
   throw new Error("No staff tool changed the answer");
 }

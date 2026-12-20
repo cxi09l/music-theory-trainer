@@ -605,6 +605,12 @@ const grades = [
         questions: Q("harmony.modulation.principles", "Analyse closely related modulations", "harmony", "calculate", 6, modulationQuestion),
       },
       {
+        id: "g6-terms", title: "Terms in three languages",
+        why: "A direction is often a phrase rather than a single word, and the small words decide what it means: <i>sans</i>, <i>nicht</i> or <i>non</i> turns an instruction round, and <i>très</i>, <i>etwas</i> or <i>tanto</i> sets how far to go.",
+        what: "<p>More Italian words of character and pace, and the short French and German words that build longer directions: with and without, very and rather, a and not. Read a phrase one word at a time: <i>nicht zu schnell</i> is 'not too fast', <i>très doux</i> 'very sweetly'.</p>" + gradeVocabulary(6),
+        questions: termsAndSigns(6),
+      },
+      {
         id: "g6-harmony-write", title: "Harmonising a melody",
         why: "Choosing chords for a melody puts the separate rules together: each chord must contain the melody note, the progression must lead convincingly to the cadence, and every part must move smoothly. There are many good answers, which is why it is practised as writing rather than as a single-answer drill.",
         history: "Four-part writing for soprano, alto, tenor and bass is the texture of the Lutheran chorale, and Bach's chorale harmonisations have long been the standard model for it.",
@@ -639,6 +645,12 @@ const grades = [
         ], (rng) => rng.bool() ? 0 : 1),
       },
       {
+        id: "g7-terms", title: "More terms in three languages",
+        why: "Ensemble music needs directions about how the players fit together as well as how each part sounds: who follows whom, which version to play, and whether the beat keeps its speed when the metre changes.",
+        what: "<p>Italian words for working with other players and reading a part (<i>colla parte</i>, <i>ossia</i>, <i>l'istesso tempo</i>, <i>segue</i>), French directions that change the speed, and German words of feeling and tone. Several are abbreviations of words met earlier, such as <i>legg.</i> and <i>marc.</i></p>" + gradeVocabulary(7),
+        questions: termsAndSigns(7),
+      },
+      {
         id: "g7-composition", title: "Figured bass & melody writing",
         why: "Realising a figured bass turns the figures into four moving parts, and continuing a melody calls on phrase shape and cadence. Both have many good answers, so they are learned by writing, not by single-answer drills.",
         what: "<p>These are writing tasks: realise a more complex figured bass in four-part harmony, and compose or continue a melodic line with stylistic awareness. The chord-recognition and figured-bass drills here build the toolkit; guided writing practice is coming next.</p>",
@@ -663,6 +675,12 @@ const grades = [
         history: "Walter Piston popularised the term 'secondary dominant' in his 1941 textbook <i>Harmony</i>. Hugo Riemann's earlier German term, <i>Zwischendominante</i> ('in-between dominant'), is still used in German.",
         what: "<p>A <b>secondary dominant</b> is the dominant 7th (or triad) of a chord other than I, written V/x, or V7/x with the 7th. V/V resolves to V, V/ii to ii, and so on - a momentary 'mini-key' within the prevailing key. To label one, find its root: it lies a perfect 5th above the chord it resolves to, and its 3rd is usually a note outside the key.</p>",
         questions: Q("harmony.secondary-dominants", "Identify secondary dominants", "harmony", "calculate", 8, secondaryDominantQuestion),
+      },
+      {
+        id: "g8-terms", title: "Advanced terms in three languages",
+        why: "Late Romantic and early twentieth-century scores ask for fine shades of speed and character, so they need many words for pressing on, holding back and fading, each with a slightly different colour.",
+        what: "<p>Italian words for urging the speed on (<i>incalzando</i>, <i>precipitando</i>, <i>stretto</i>) or fading the sound (<i>mancando</i>, <i>estinto</i>), French and German comparatives and adverbs such as <i>peu à peu</i>, <i>schneller</i> and <i>ruhiger</i>, and <i>loco</i>, which cancels an octave sign.</p>" + gradeVocabulary(8),
+        questions: termsAndSigns(8),
       },
       {
         id: "g8-composition", title: "Stylistic composition & analysis",
