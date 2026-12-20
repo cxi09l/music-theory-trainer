@@ -14,8 +14,14 @@ from music21 import pitch
 # first publication.
 LATE_COMPOSER_WORKS = {
     ("Ravel,_Maurice", "String Quartet in F major"): "first published 1904 (Durand)",
-    ("Bartók,_Béla", "String Quartet No.1, Op.7 (Sz.40)"): "first published 1911 (Rózsavölgyi)",
-    ("Bartók,_Béla", "String Quartet No.2, Op.17 (Sz.67)"): "first published 1920 (Universal Edition)",
+    (
+        "Bartók,_Béla",
+        "String Quartet No.1, Op.7 (Sz.40)",
+    ): "first published 1911 (Rózsavölgyi)",
+    (
+        "Bartók,_Béla",
+        "String Quartet No.2, Op.17 (Sz.67)",
+    ): "first published 1920 (Universal Edition)",
 }
 
 
@@ -31,7 +37,10 @@ def public_domain(died, composer_path, work=None):
 # Rome composer folder and opus: (OpenScore composer folder, analyst credit).
 # Each needs its own licence; the Op. 20 analyses are Apache-2.0.
 QUARTET_ANALYSES = {
-    ("Haydn,_Franz_Joseph", "Op20"): ("Haydn,_Joseph", "Néstor Nápoles López (Apache-2.0)"),
+    ("Haydn,_Franz_Joseph", "Op20"): (
+        "Haydn,_Joseph",
+        "Néstor Nápoles López (Apache-2.0)",
+    ),
 }
 
 
