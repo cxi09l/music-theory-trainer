@@ -1,18 +1,12 @@
 // @vitest-environment jsdom
 import { describe, it, expect, beforeEach } from "vitest";
-import fs from "node:fs";
-import path from "node:path";
-import { fakeStore } from "./app-harness.js";
+import { fakeStore, pageBody } from "./app-harness.js";
 
 const { app, midiInput, quizResume } = globalThis.MTT;
 
-// The page's own <body>, so boot runs against the markup a browser loads
-// (scripts set through innerHTML do not run).
-const html = fs.readFileSync(path.join(__dirname, "..", "index.html"), "utf8");
-const body = html.slice(html.indexOf("<body>") + "<body>".length, html.indexOf("</body>"));
 
 beforeEach(() => {
-  document.body.innerHTML = body;
+  document.body.innerHTML = pageBody;
   localStorage.removeItem(quizResume.KEY);
   window.location.hash = "";
 });
