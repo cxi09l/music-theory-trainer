@@ -192,6 +192,12 @@ describe("music - scales", () => {
     expect(aug2).toMatchObject({ number: 2, quality: "augmented" });
   });
 
+  it("melodic minor is written with its raised 6th and 7th going up and as the natural minor coming down", () => {
+    const names = (descending) => M.scaleInDirection("E", "melodicMinor", descending).map((n) => M.spelledName(n, { unicode: false }));
+    expect(names(false)).toEqual(["E", "F#", "G", "A", "B", "C#", "D#", "E"]);
+    expect(names(true)).toEqual(["E", "D", "C", "B", "A", "G", "F#", "E"]);
+  });
+
   it("every scale uses each of the seven letters once (correct enharmonic spelling)", () => {
     for (const key of ["C", "G", "D", "A", "E", "B", "F#", "Db", "Eb", "Ab"]) {
       const letters = M.scale(key, "major").slice(0, 7).map((n) => n.letter);

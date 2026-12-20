@@ -223,25 +223,6 @@ function buildIntervalQ(rng, low, high, context) {
   });
 }
 
-// "Raise the 7th to make <root> harmonic minor" - the natural minor scale is
-// shown with only its 7th degree editable.
-function buildHarmonicSeventhQuestion(rng) {
-  const root = pickGradeMinor(rng, 3);
-  const natural = M.scale(root, "naturalMinor");
-  const target = M.scale(root, "harmonicMinor");
-  return buildQ({
-    prompt: `This is the <b>${root} natural minor</b> scale. Raise its <b>7th</b> a semitone to make <b>${root} harmonic minor</b> (Shift+↑ raises the note).`,
-    a11yText: `The ${root} natural minor scale is shown. Raise the seventh degree a semitone to make ${root} harmonic minor.`,
-    columns: natural.map((n) => [n]),
-    editableCols: [6],
-    target,
-    spelling: "exact",
-    ordered: true,
-    explanation: `Harmonic minor raises the 7th to <b>${M.spelledName(target[6])}</b>, a leading note a semitone below the tonic.` + staffBlock({ clef: "treble", notes: target }),
-    audio: () => audio.sequence(target),
-  });
-}
-
 // "Build the dominant 7th (V7) of <key> major" - four notes, any voicing.
 function buildDominantSeventhQuestion(rng, keys) {
   const key = pick(rng, keys);
@@ -263,7 +244,7 @@ function buildDominantSeventhQuestion(rng, keys) {
 }
 
 const api = { EDITOR_RANGE, inRange, readableBeatSec, rhythmAudio, playModel, buildQ, rhythmBuildQ, buildNoteQuestion, keyLabel, gradeKeys, pickScopeKey, pickInScope, pickGradeKey, pickGradeMinor, scopeChords, KEY_FORMS, buildTonicTriadQuestion,
-  intervalAboveTonic, buildIntervalAboveQuestion, buildIntervalQ, buildHarmonicSeventhQuestion,
+  intervalAboveTonic, buildIntervalAboveQuestion, buildIntervalQ,
   buildDominantSeventhQuestion };
 
 export default api;

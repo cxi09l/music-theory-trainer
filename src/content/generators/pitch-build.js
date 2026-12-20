@@ -225,20 +225,28 @@ function transposeMelodyQuestion(rng) {
 // --- Scales ----------------------------------------------------------------
 
 const STEP_WORD = { 1: "semitone", 2: "tone", 3: "tone-and-a-half" };
-const SCALE_NAME = { major: "major", harmonicMinor: "harmonic minor" };
+const SCALE_NAME = { major: "major", harmonicMinor: "harmonic minor", melodicMinor: "melodic minor" };
+
+function scaleExplanation(type, descending, notes) {
+  const lead = type !== "melodicMinor"
+    ? `Going up, a ${SCALE_NAME[type]} scale steps ${M.SCALE_STEPS[type].map((s) => STEP_WORD[s]).join(", ")}, using every letter once.`
+    : descending
+      ? "Coming down, melodic minor drops the raised 6th and 7th it uses going up, so it is spelled like the natural minor, following the key signature."
+      : "Going up, melodic minor raises both the 6th and the 7th: the 7th to give a leading note, the 6th to avoid the augmented 2nd of harmonic minor.";
+  return `${lead} From ${M.spelledName(notes[0])} that gives <b>${notes.map(M.spelledName).join(" ")}</b>.`;
+}
 
 // One octave, up or down, written with accidentals rather than a key
 // signature. The first note is given and the rest start on their letters, so
 // the task is the sharps and flats; a scale with none would start solved.
-function scaleBuildQuestion(rng, grade, type) {
-  const key = pickInScope(rng, grade, type === "major" ? "majorKeys" : "minorKeys", (k) => M.scale(k, type).some((n) => n.accidental));
-  const clef = pick(rng, SCOPE[grade].clefs);
-  const notes = centreOn(M.scale(key, type, 4), clef);
+function scaleBuildQuestion(rng, grade, types) {
+  const type = pick(rng, types);
   const descending = rng.bool();
-  const target = descending ? notes.slice().reverse() : notes;
+  const key = pickInScope(rng, grade, type === "major" ? "majorKeys" : "minorKeys", (k) => M.scaleInDirection(k, type, descending).some((n) => n.accidental));
+  const clef = pick(rng, SCOPE[grade].clefs);
+  const target = centreOn(M.scaleInDirection(key, type, descending), clef);
   const label = `${keyName(key)} ${SCALE_NAME[type]}`;
   const way = descending ? "descending" : "ascending";
-  const pattern = M.SCALE_STEPS[type].map((s) => STEP_WORD[s]).join(", ");
   return buildQ({
     clef,
     prompt: `Write one octave of the <b>${label}</b> scale, <b>${way}</b>, in the ${clef} clef. Use accidentals, not a key signature. The first note is given and the others are on their letters; add the sharps or flats.`,
@@ -247,8 +255,7 @@ function scaleBuildQuestion(rng, grade, type) {
     editableCols: target.map((_, i) => i).slice(1),
     target,
     check: { check: "notes", target },
-    explanation: `Going up, a ${SCALE_NAME[type]} scale steps ${pattern}, using every letter once. From ${M.spelledName(notes[0])} that gives <b>${notes.map(M.spelledName).join(" ")}</b>.`
-      + staffBlock({ clef, notes: target, accidentals: "all" }),
+    explanation: scaleExplanation(type, descending, target) + staffBlock({ clef, notes: target, accidentals: "all" }),
     audio: () => audio.sequence(target),
   });
 }

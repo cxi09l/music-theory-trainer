@@ -18,7 +18,6 @@ const GENERATORS = [
   ["buildNoteQuestion", (r) => H.buildNoteQuestion(r), false],
   ["buildTonicTriadQuestion", (r) => H.buildTonicTriadQuestion(r, 2), true],
   ["buildIntervalAboveQuestion", (r) => H.buildIntervalAboveQuestion(r, 3), false],
-  ["buildHarmonicSeventhQuestion", (r) => H.buildHarmonicSeventhQuestion(r), false],
   ["buildDominantSeventhQuestion", (r) => H.buildDominantSeventhQuestion(r, ["C", "G", "F", "D"]), true],
 ];
 

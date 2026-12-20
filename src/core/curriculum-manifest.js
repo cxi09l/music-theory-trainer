@@ -425,7 +425,7 @@ const MANIFEST = Object.freeze([
     implementations: [
       family("keys.minor-scale.forms", "recognise"),
       family("keys.minor-scale.melodic-descending", "recognise"),
-      family("keys.minor-scale.construct-leading-note", "construct"),
+      family("keys.scale.construct.minor.g3", "construct"),
     ],
     status: "implemented",
   }),
