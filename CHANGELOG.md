@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+- Aural dynamics questions at Grades 1-3 ask whether a change in loudness is
+  sudden or gradual, as the specification describes, alongside loud or
+  quiet; the Initial Grade keeps to loud or quiet. From Grade 4, sudden
+  changes join crescendo and diminuendo among the answers. The Grade 8
+  description test now plays pieces whose texture, structure, character or
+  style and period can be described, at least two of them per piece, and
+  lists those first. The Grade 7 time question offers "6/8 time", and the
+  Initial Grade echo-singing notes say the examiner plays the phrases.
+
 - The working grade now moves with your results. Daily and learning-path
   sessions keep a short record of recent answers at each grade. Once you're
   getting 75% or more of your grade right, questions from the next grade
