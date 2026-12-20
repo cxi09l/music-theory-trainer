@@ -37,12 +37,14 @@ const scale = (key, mode) => new Set((mode === "major" ? MAJOR : HARMONIC_MINOR)
 const tonicTriad = (key, mode) => [0, mode === "major" ? 4 : 3, 7].map((s) => (pcOf(key) + s) % 12);
 
 // [{ at, length, midi, voice }] in ticks, decoded independently of excerpts.js.
+const DIGITS = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz-_";
 function notes(ex) {
+  const nums = ex.n.match(/../g).map((d) => DIGITS.indexOf(d[0]) * 64 + DIGITS.indexOf(d[1]));
   const out = [];
   let at = 0;
-  for (let i = 0; i < ex.n.length; i += 4) {
-    at += ex.n[i];
-    out.push({ at, length: ex.n[i + 1], midi: ex.n[i + 2], voice: ex.n[i + 3] });
+  for (let i = 0; i < nums.length; i += 3) {
+    at += nums[i];
+    out.push({ at, length: nums[i + 1], midi: nums[i + 2] % 128, voice: Math.floor(nums[i + 2] / 128) });
   }
   return out;
 }
@@ -72,10 +74,9 @@ describe("excerpt data", () => {
     for (const v of [plainData.VERSION, analysedData.VERSION]) expect(v).toMatch(/^[0-9a-f]{12}$/);
   });
 
-  it("encodes notes as four non-negative integers each, in range", () => {
+  it("encodes notes as six base-64 digits each, in range", () => {
     for (const ex of ALL) {
-      expect(ex.n.length % 4, ex.id).toBe(0);
-      expect(ex.n.every(Number.isInteger), ex.id).toBe(true);
+      expect(ex.n, ex.id).toMatch(/^(?:[0-9A-Za-z_-]{6})+$/);
       for (const n of notes(ex)) {
         expect(n.length, ex.id).toBeGreaterThan(0);
         expect(n.midi >= 21 && n.midi <= 108, ex.id).toBe(true);
@@ -94,6 +95,7 @@ describe("excerpt data", () => {
         expect(e.at * TPQ).toBe(mine[i].at);
         expect(e.beats * TPQ).toBe(mine[i].length);
         expect(e.notes).toEqual([mine[i].midi]);
+        expect(e.voice).toBe(["melody", "inner", "bass"][mine[i].voice]);
       });
     }
   });
@@ -117,6 +119,7 @@ describe("excerpt data", () => {
     for (const ex of PLAIN) for (const use of ["cadence", "modulation", "tonality"]) expect(ex.facts[use], ex.id).toBeUndefined();
   });
 
+  // Raw size bounds parse time and memory on a tablet; gzipped size bounds the download.
   it("stays within its size budget", () => {
     const files = ["excerpts-data.js", "excerpts-analysed.js"].map((f) => fs.readFileSync(path.join(root, "src/content/aural", f)));
     const raw = files.reduce((s, b) => s + b.length, 0);

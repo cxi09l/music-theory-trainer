@@ -753,20 +753,27 @@ def slug(text):
     return re.sub(r"[^a-z0-9]+", "-", text.lower()).strip("-")[:60]
 
 
-def delta_encode(notes):
-    """[onset, length, midi, voice] rows as one flat list, each onset stored
-    as the gap since the previous note's onset."""
-    flat = []
+PACK = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz-_"
+
+
+def pack_notes(notes):
+    """[onset, length, midi, voice] rows as one string of six characters a
+    note: the gap since the previous note's onset, the length, and the MIDI
+    number plus 128 times the voice, each as two base-64 digits."""
+    out = []
     prev = 0
     for at, length, midi, voice in sorted(notes):
-        flat += [at - prev, length, midi, voice]
+        for v in (at - prev, length, midi + 128 * voice):
+            if not 0 <= v < 64 * 64:
+                raise ValueError(f"{v} does not fit two base-64 digits")
+            out.append(PACK[v >> 6] + PACK[v & 63])
         prev = at
-    return flat
+    return "".join(out)
 
 
 def finish(ex, piece):
     meta = piece.meta
-    ex["n"] = delta_encode(ex["n"])
+    ex["n"] = pack_notes(ex["n"])
     ex["id"] = (
         f"{meta['corpus']}-{slug(meta['composer'])}-{slug(meta['work'])}-m{ex['first']}-{ex['last']}"
         + (f"-{ex.pop('kind')}" if "kind" in ex else "")
