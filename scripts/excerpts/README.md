@@ -32,8 +32,16 @@ page's "About this project" note lists the sources.
 ### Licence and attribution rules
 
 - **Public domain.** A composer must have died in 1955 or earlier (UK, life +
-  70). The work must also have been published before 1931 (US); see
+  70). The work must also have been published before 1931 (US). Songs by a
+  composer who died after 1930 are left out; a quartet by one needs an
+  entry, with its first publication, in `rules.LATE_COMPOSER_WORKS`. See
   `rules.public_domain`.
+- **Analyses need their own licence.** When in Rome's CC BY-SA covers its
+  own analyses; ones it imported keep their upstream terms. Only the
+  OpenScore Lieder analyses and Néstor Nápoles López's Haydn Op. 20
+  analyses (Apache-2.0, credited per excerpt) are used
+  (`rules.QUARTET_ANALYSES`). Tymoczko's Op. 74 analyses have no stated
+  licence, and the DCML corpora are NonCommercial.
 - **CC0 only in `excerpts-data.js`.** A Mutopia source is accepted only when
   every LilyPond file in its folder states `license = "CC0-1.0"`. Facts taken
   from When in Rome go only into `excerpts-analysed.js`, which is CC BY-SA 4.0
@@ -47,6 +55,11 @@ page's "About this project" note lists the sources.
   folder's composer, or names them jointly (`DOUBTFUL`, `not_only_by`).
   BWV 508 (*Bist du bei mir*) is by Stölzel, and BWV Anh. 114 (the G major
   Minuet) is attributed to Petzold.
+- **Period labels must not be arguable.** `rules.PERIOD` holds only
+  composers whose whole output in the corpora sits in one period. Debussy
+  and Satie are left out: their songs and Debussy's quartet span 1885 to
+  1920. So are Warlock and Butterworth, whose modal, tonal songs could be
+  heard as Romantic.
 - **Lyrics are not taken.**
 
 ### Sources checked and not used
@@ -135,18 +148,29 @@ npm run check
 
 Selection is deterministic: candidates are sorted by id before choosing.
 
+## Reading the OpenScore scores
+
+music21 cannot read a metronome mark with an empty
+beat unit, which some MuseScore files contain; `build.read_score` strips
+those marks and keeps the tempo word. A staff with under 1% of the
+busiest staff's notes (a divisi or ossia staff) is dropped. Each
+movement of a multi-movement file is scanned separately, split where the
+bar numbers start again.
+
 ## Known gaps
 
 Issue #219 tracks sources that could fill these.
 
-- **Twentieth century.** Every twentieth-century candidate comes from one
-  work, Ravel's string quartet. The Janáček quartets fail to parse in music21,
-  the Bartók quartet gives no excerpt that passes the checks, and Busoni is
-  left out of the period table because his music straddles two periods. So
-  that period comes up in about one Grade 5 style question in twenty.
+- **Twentieth century.** Excerpts come from Ravel's, Janáček's and Bartók's
+  quartets and Lili Boulanger's songs. Few other composers are both public
+  domain and squarely twentieth century (see the period rule above).
+  Mutopia's CC0 twentieth-century sources add only early Debussy and the
+  Gymnopédies.
 - **Baroque marks.** Few Mutopia Baroque sources mark dynamics or
   articulation. Those that do include Corelli's Op. 6 No. 8, Bach's violin
   concertos and cello suites, Vivaldi's RV 540 and Telemann's duets. Most
   Baroque marks are editorial anyway.
-- **Analysed excerpts.** There are few interrupted and plagal cadences and
-  few modulations.
+- **Analysed excerpts.** Interrupted and plagal cadences and modulations
+  stay scarce: no other licence-clear analysis aligns with a CC0 score.
+  The modulation rule (a related key confirmed by a perfect cadence within
+  five bars) rarely fires.
