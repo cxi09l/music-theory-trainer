@@ -22,6 +22,7 @@ let master = null;
 let enabled = true;
 let lastPlay = null; // a thunk replaying the previous sound
 let scheduled = []; // pending setTimeout ids for multi-phase playback
+const voices = new Set(); // synth oscillators that have not yet ended
 
 // While the sampled piano decodes, sounds wait for it rather than switching
 // timbre mid-exercise; the synth is used only if it never becomes ready.
@@ -107,6 +108,8 @@ function tone(freq, when, dur = 0.6, gain = 0.25, type = "triangle") {
     env.gain.setValueAtTime(gain, when + Math.max(a, dur - rel));
     env.gain.linearRampToValueAtTime(0, when + dur);
     osc.connect(env).connect(master);
+    osc.onended = () => voices.delete(osc);
+    voices.add(osc);
     osc.start(when);
     osc.stop(when + dur + 0.02);
   } catch {
@@ -333,7 +336,11 @@ function replay() {
   }
 }
 
-function setEnabled(on) { enabled = !!on; }
+function setEnabled(on) {
+  const was = enabled;
+  enabled = !!on;
+  if (was && !enabled) cancel();
+}
 function isEnabled() { return enabled; }
 
 // Schedule the second (or later) phase of a multi-part stimulus. Unlike a bare
@@ -349,11 +356,15 @@ function after(fn, ms) {
   return id;
 }
 
-// Silence everything: clear pending scheduled phases and cancel any notes the
-// sampled-piano engine has queued on the audio clock. Called on navigation.
+// Silence everything: clear pending scheduled phases, stop synth notes already
+// sounding or queued on the audio clock, and cancel the sampled piano's queue.
 function cancel() {
   scheduled.forEach((id) => globalThis.clearTimeout(id));
   scheduled = [];
+  voices.forEach((osc) => {
+    try { osc.stop(0); osc.disconnect(); } catch { /* already stopped */ }
+  });
+  voices.clear();
   pendingSound = null;
   globalThis.clearInterval(waitTimer);
   waitTimer = null;
