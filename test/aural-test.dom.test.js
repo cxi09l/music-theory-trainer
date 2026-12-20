@@ -169,7 +169,7 @@ describe("DOM - aural test simulation", () => {
   it("offers a second attempt at a sung answer, once", () => {
     boot(Object.assign({}, START, { settings: Object.assign({}, START.settings, { grade: 4 }) }));
     start();
-    expect(heading()).toBe("Sing the melody back");
+    expect(heading()).toBe("Sing or play the melody back");
     main().querySelector(".aural-test-self .choice").click();
     expect(main().textContent).toMatch(/Answer recorded/);
     button(/^Ask for a second attempt$/).click();

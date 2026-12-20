@@ -112,7 +112,7 @@ function render(main, ctx, arg) {
           <p class="muted mock-label">Grade</p>
           <div class="grade-picker mock-grades" role="group" aria-label="Grade of the tests"></div>
           <div class="aural-test-rules"></div>
-          <p class="muted aural-test-mic">Singing and clapping use the microphone. Without one, you report how each went yourself.</p>
+          <p class="muted aural-test-mic">Singing and clapping use the microphone. From Grade 4, test A can be played back on the piano instead of sung. Otherwise, without a microphone, you report how each went yourself.</p>
           <div class="start-action"></div>
         </div>
         <div id="aural-test-history"></div>
