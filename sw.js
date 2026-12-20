@@ -132,6 +132,7 @@ const SHELL = [
   "src/ui/views/progress.js",
   "src/ui/views/reference.js",
   "src/ui/views/aural.js",
+  "src/ui/views/exams.js",
   "src/ui/app/header.js",
   "src/ui/app/midi.js",
   "src/ui/app/theme.js",

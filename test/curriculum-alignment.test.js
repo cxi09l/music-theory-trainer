@@ -28,6 +28,17 @@ function sungLines(question) {
   return [task.targets.map((target) => target.midi)];
 }
 
+// The key a sung question is in, read from the key chord its lead plays. A
+// major key's sharps or flats count its fifths from C, the shorter way round.
+const pcOf = (midi) => ((midi % 12) + 12) % 12;
+function keyOfLead(question) {
+  const [root, third] = question.lead.chord;
+  const mode = third - root === 3 ? "minor" : "major";
+  const tonic = pcOf(root);
+  const fifths = ((mode === "minor" ? tonic + 3 : tonic) * 7) % 12;
+  return { tonic, mode, accidentals: Math.min(fifths, 12 - fifths) };
+}
+
 describe("listening tasks match the practical specification", () => {
   it("lists every aural question family exactly once", () => {
     const listed = LISTENING.map((task) => task.id);
@@ -48,6 +59,25 @@ describe("listening tasks match the practical specification", () => {
       questions.forEach((q) => sungLines(q).forEach((line) =>
         expect(Math.max(...line) - Math.min(...line), line.join(" ")).toBeLessThanOrEqual(params.maxRange)));
     }
+    if (params.modes) {
+      expect(new Set(questions.map((q) => keyOfLead(q).mode))).toEqual(new Set(params.modes));
+    }
+    if (params.maxAccidentals != null) {
+      questions.forEach((q) => expect(keyOfLead(q).accidentals).toBeLessThanOrEqual(params.maxAccidentals));
+    }
+    if (params.startsOnTonic || params.endsOnTonic || params.maxInterval) questions.forEach((q) => {
+      const { tonic } = keyOfLead(q);
+      const lines = sungLines(q);
+      if (params.startsOnTonic) expect(pcOf(lines[0][0])).toBe(tonic);
+      if (params.endsOnTonic) expect(pcOf(lines[0][lines[0].length - 1])).toBe(tonic);
+      if (params.maxInterval) {
+        lines.forEach((line) => line.slice(1).forEach((note, i) => {
+          const rise = note - line[i];
+          const fourthToTonic = params.risingFourthToTonic && rise === 5 && pcOf(note) === tonic;
+          if (!fourthToTonic) expect(Math.abs(rise), line.join(" ")).toBeLessThanOrEqual(params.maxInterval);
+        }));
+      }
+    });
     if (params.metres) {
       expect(new Set(questions.map((q) => q.micTask.metre))).toEqual(new Set(params.metres));
     }

@@ -57,8 +57,8 @@ const PARTIAL_SCORE_MIN = 0.3;
 // If not set (sight-singing): a plain "Start singing" button opens the mic.
 //
 // Segmentation and scoring live in sing-grade.js. When task.durations is set
-// (echo and memory tasks, where the phrase was heard), rhythm is graded
-// alongside pitch; sight-singing tasks are graded on pitch only.
+// (echo, memory and metred sight-singing tasks), rhythm is graded alongside
+// pitch; free-time sight-singing is graded on pitch only.
 //
 // task.targets = [{midi, name, staffHtml}, ...]
 //
@@ -100,11 +100,9 @@ function renderMicSequence(view, q, C, ctx, onResult, lockPlayback, opts) {
     const clefs = task.notation.clefs || ["treble"];
 
     function selectClef(clef) {
-      staff.innerHTML = notation.staffHTML({
-        clef: clef,
-        keySignature: task.notation.keySignature || null,
-        notes: task.notation.notes,
-      });
+      const shown = Object.assign({}, task.notation, { clef: clef, keySignature: task.notation.keySignature || null });
+      delete shown.clefs;
+      staff.innerHTML = notation.staffHTML(shown);
       clefButtons.forEach(function (button) {
         const selected = button.dataset.clef === clef;
         button.classList.toggle("on", selected);
