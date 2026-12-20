@@ -18,14 +18,14 @@ function pct(x) { return Math.round((x || 0) * 100); }
 
 // A miss's staves go under its prompt, and the learner's own staff, for a
 // written answer, under what they said.
-function addMissStaves(row, m) {
+function addMissStaves(C, row, m) {
   let after = row.querySelector(".miss-prompt");
   (m.staves || []).forEach((spec) => {
     const staff = notation.staff(spec);
     after.after(staff);
     after = staff;
   });
-  if (m.attempt) row.appendChild(notation.staff(Object.assign({}, m.attempt, { label: "Your answer: " + m.yourAnswer })));
+  if (m.attempt) row.appendChild(C.attemptStaff(m.attempt, m.yourAnswer));
 }
 
 function render(main, ctx) {
@@ -174,7 +174,7 @@ function render(main, ctx) {
             <p class="miss-prompt">${C.escapeHtml(m.prompt)}</p>
             <p class="miss-answers">You said: <b>${C.escapeHtml(m.yourAnswer)}</b> · Correct: <b>${C.escapeHtml(m.correctAnswer)}</b></p>
           </div>`);
-      addMissStaves(row, m);
+      addMissStaves(C, row, m);
       const unit = ctx.session.unitFor(ctx.content, m);
       if (unit) {
         row.appendChild(C.button("Drill", () => ctx.router.navigate("quiz", { single: unit }),

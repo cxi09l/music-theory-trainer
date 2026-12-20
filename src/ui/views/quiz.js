@@ -333,18 +333,13 @@ function render(main, ctx, arg) {
       view.appendChild(newTopicBanner);
     }
 
-    const prompt = C.el(`<div class="quiz-prompt"></div>`);
+    let prompt;
     try {
-      prompt.innerHTML = q.prompt;
+      prompt = promptEl(q);
     } catch {
       // Bad prompt markup: skip this question rather than break the session.
       idx++;
       return nextQuestion();
-    }
-    // Screen-reader text alternative for notation-bearing prompts.
-    if (q.a11yText) {
-      prompt.setAttribute("aria-label", q.a11yText);
-      prompt.setAttribute("role", "group");
     }
     view.appendChild(prompt);
 
@@ -429,7 +424,7 @@ function render(main, ctx, arg) {
         const yourAnswer = mode.yourAnswer(kind, pickedBtn, scoreDetail);
         const correctAnswerText = mode.correctAnswer(q);
         const attempt = answer.attempt ? answer.attempt() : null;
-        const staves = staffSpecs(q.prompt);
+        const staves = notation.staffSpecs(q.prompt);
         missedQuestions.push({ idx, yourAnswer, correctAnswer: correctAnswerText, attempt });
         const counts = ctx.store.recordMiss({
           topicId: topic.id,
@@ -437,7 +432,7 @@ function render(main, ctx, arg) {
           objectiveId: q.meta.objectiveId,
           objectiveTitle: (topic.objectives || []).find((objective) => objective.id === q.meta.objectiveId)?.title || topic.title,
           grade: topic.grade,
-          prompt: notation.plainText(q.prompt, staves.length > 0) || "(notation-based question)",
+          prompt: stripTags(q.prompt, staves.length > 0) || "(notation-based question)",
           staves,
           attempt,
           yourAnswer,
@@ -584,17 +579,18 @@ function render(main, ctx, arg) {
       const grade = C.gradeLabel(topic.grade);
       const objective = (topic.objectives || []).find((o) => o.id === q.meta.objectiveId);
       const item = C.el(`<details class="miss-review-item"><summary>Question ${m.idx + 1} · ${grade} · ${(objective || topic).title}</summary></details>`);
-      const body = C.el(`<div class="miss-review-body"></div>`);
-      const prompt = C.el(`<div class="quiz-prompt"></div>`);
-      prompt.innerHTML = q.prompt;
-      if (q.a11yText) { prompt.setAttribute("aria-label", q.a11yText); prompt.setAttribute("role", "group"); }
-      body.appendChild(prompt);
-      if (q.audio) body.appendChild(C.playButton("Hear it", () => playQuestionAudio(q)));
-      body.appendChild(C.el(`<p class="miss-answers">You said: <b>${C.escapeHtml(m.yourAnswer)}</b></p>`));
-      if (m.attempt) body.appendChild(notation.staff(Object.assign({}, m.attempt, { label: "Your answer: " + m.yourAnswer })));
-      body.appendChild(C.el(`<p class="miss-answers">Correct: <b>${C.escapeHtml(m.correctAnswer)}</b></p>`));
-      if (q.explanation) body.appendChild(C.el(`<div class="why-line">${q.explanation}</div>`));
-      item.appendChild(body);
+      // Filled on first opening, so closed items draw no staves.
+      item.addEventListener("toggle", () => {
+        if (!item.open || item.querySelector(".miss-review-body")) return;
+        const body = C.el(`<div class="miss-review-body"></div>`);
+        body.appendChild(promptEl(q));
+        if (q.audio) body.appendChild(C.playButton("Hear it", () => playQuestionAudio(q)));
+        body.appendChild(C.el(`<p class="miss-answers">You said: <b>${C.escapeHtml(m.yourAnswer)}</b></p>`));
+        if (m.attempt) body.appendChild(C.attemptStaff(m.attempt, m.yourAnswer));
+        body.appendChild(C.el(`<p class="miss-answers">Correct: <b>${C.escapeHtml(m.correctAnswer)}</b></p>`));
+        if (q.explanation) body.appendChild(C.el(`<div class="why-line">${q.explanation}</div>`));
+        item.appendChild(body);
+      });
       card.appendChild(item);
     });
     return card;
@@ -606,11 +602,18 @@ function render(main, ctx, arg) {
   function safeDiagnose(q, picked) {
     try { return ctx.diagnose.diagnose(q, picked); } catch { return null; }
   }
-  function stripTags(html) {
-    return modes.stripTags(html);
+  function stripTags(html, skipStaves) {
+    return modes.stripTags(html, skipStaves);
   }
-  function staffSpecs(html) {
-    try { return notation.staffSpecs(html); } catch { return []; }
+  // The question's prompt, with its text alternative for screen readers.
+  function promptEl(q) {
+    const prompt = C.el(`<div class="quiz-prompt"></div>`);
+    prompt.innerHTML = q.prompt;
+    if (q.a11yText) {
+      prompt.setAttribute("aria-label", q.a11yText);
+      prompt.setAttribute("role", "group");
+    }
+    return prompt;
   }
   function topicUnseen(topic, q) {
     const ids = (topic.objectives || []).map((o) => o.id).concat(q.meta.objectiveId);

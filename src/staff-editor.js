@@ -447,14 +447,14 @@ function create(options) {
     const d = layout.diatonicAt(y);
     const gap = (i) => Math.abs(M.diatonic(columns[col][i]) - d);
     const nearest = columns[col].reduce((b, _, i) => (gap(i) < gap(b) ? i : b), 0);
-    const snap = coarsePointer ? TOUCH_SNAP_STEPS : 0;
-    if (resizable && gap(nearest) > snap) {
+    const offNote = gap(nearest) > (coarsePointer ? TOUCH_SNAP_STEPS : 0);
+    if (resizable && offNote) {
       addNote(col, M.fromDiatonic(d));
       return;
     }
     active = { col, note: nearest };
     focusActive();
-    if (!resizable && gap(nearest) > snap) setActiveNote(stepNote(M.fromDiatonic(d), 0, keySignature));
+    if (offNote) setActiveNote(stepNote(M.fromDiatonic(d), 0, keySignature));
   }
 
   function changed() {
@@ -785,9 +785,9 @@ function create(options) {
 
   // --- Drawing -------------------------------------------------------------
 
-  function beamRanges() {
+  function beamRanges(gaps = joins) {
     const out = [];
-    [...joins].sort((a, b) => a - b).forEach((i) => {
+    [...gaps].sort((a, b) => a - b).forEach((i) => {
       const last = out[out.length - 1];
       if (last && last[1] === i) last[1] = i + 1; else out.push([i, i + 1]);
     });
@@ -798,18 +798,7 @@ function create(options) {
   // group is drawn with the beam broken there. Where the learner writes the
   // beams, they are drawn as written, mistakes included.
   function beamsWithinBars() {
-    if (tools.has("beam")) return beamRanges();
-    const out = [];
-    beamRanges().forEach(([a, b]) => {
-      let start = a;
-      for (let i = a; i < b; i++) {
-        if (!barlines.has(i)) continue;
-        if (i > start) out.push([start, i]);
-        start = i + 1;
-      }
-      if (b > start) out.push([start, b]);
-    });
-    return out;
+    return tools.has("beam") ? beamRanges() : beamRanges([...joins].filter((i) => !barlines.has(i)));
   }
 
   function staffSpec() {

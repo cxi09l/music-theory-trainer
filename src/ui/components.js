@@ -81,12 +81,11 @@ function visibleBand() {
 // `keep` (the learner's answer) above the visible band, unless that would
 // leave the beginning of `start` hidden.
 function scrollToShow(start, end, keep) {
-  if (!start) return;
   const band = visibleBand();
   const s = start.getBoundingClientRect();
-  const needed = (end || start).getBoundingClientRect().bottom - band.bottom;
+  const needed = end.getBoundingClientRect().bottom - band.bottom;
   if (needed <= 0) return;
-  const room = keep ? keep.getBoundingClientRect().top - band.top : needed;
+  const room = keep.getBoundingClientRect().top - band.top;
   const glimpse = s.top + Math.min(s.height, 96) - band.bottom;
   const delta = Math.max(Math.min(needed, room), glimpse);
   if (delta > 0) page().scrollTop += delta;
@@ -282,10 +281,15 @@ function resumeBox(heading, line, actions) {
   return panel;
 }
 
+// The learner's own staff for a written answer, labelled with what they said.
+function attemptStaff(spec, yourAnswer) {
+  return notationApi.staff(Object.assign({}, spec, { label: "Your answer: " + yourAnswer }));
+}
+
 function gradeLabel(grade) {
   return grade === 0 ? "Initial Grade" : `Grade ${grade}`;
 }
 
-const api = { el, escapeHtml, gradeLabel, clear, announce, ensureLiveRegion, focus, scrollToTop, scrollToShow, cardButton, button, playButton, openExplainerModal, closeModals, pitchMeter, scoreRow, resumeBox };
+const api = { el, escapeHtml, gradeLabel, attemptStaff, clear, announce, ensureLiveRegion, focus, scrollToTop, scrollToShow, cardButton, button, playButton, openExplainerModal, closeModals, pitchMeter, scoreRow, resumeBox };
 
 export default api;

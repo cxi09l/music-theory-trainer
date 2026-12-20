@@ -173,19 +173,7 @@ function create(opts) {
   // misconceptions go to their own longer log; returns how often each of
   // this answer's now appears there.
   function recordMiss(entry) {
-    const record = {
-      topicId: entry.topicId,
-      topicTitle: entry.topicTitle,
-      objectiveId: entry.objectiveId,
-      objectiveTitle: entry.objectiveTitle,
-      grade: entry.grade,
-      prompt: entry.prompt,
-      yourAnswer: entry.yourAnswer,
-      correctAnswer: entry.correctAnswer,
-      staves: (entry.staves || []).slice(0, storage.MISS_STAVES_MAX),
-      attempt: entry.attempt || null,
-      at: entry.at != null ? entry.at : clock(),
-    };
+    const record = storage.normalizeMiss(Object.assign({}, entry, { at: entry.at != null ? entry.at : clock() }));
     state.misses = [record].concat(state.misses || []).slice(0, storage.MISS_LOG_MAX);
     const ids = entry.misconceptions || [];
     const counts = {};
