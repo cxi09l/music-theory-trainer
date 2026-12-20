@@ -46,13 +46,12 @@ beforeEach(() => { localStorage.removeItem(RESUME_KEY); });
 afterEach(() => { vi.restoreAllMocks(); localStorage.removeItem(RESUME_KEY); });
 
 describe("DOM - aural test simulation", () => {
-  it("is set apart from training, and lists the chosen grade's tests", () => {
+  it("is set apart from Aural practice, and lists the chosen grade's tests", () => {
     boot();
     inst.router.navigate("aural");
     button(/^Sit the aural tests$/).click();
-    expect(heading()).toBe("Aural test");
-    expect(main().textContent).toMatch(/Training/);
-    expect(main().textContent).toMatch(/Simulation/);
+    expect(heading()).toBe("Aural tests");
+    expect(main().querySelector(".mock-compare").textContent).toMatch(/Aural practice[\s\S]*Aural tests/);
     const grade1 = main().querySelector('.mock-grades button[aria-pressed="true"]');
     expect(grade1.textContent).toBe("1");
     expect(main().querySelectorAll(".aural-test-list li")).toHaveLength(4);

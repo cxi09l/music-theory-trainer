@@ -273,7 +273,8 @@ or hand-edited state is merged onto defaults so no key is ever missing.
   piano piece.
 - **Two modes**: *Daily mix* (spaced review across the current grade and below) and a
   *Learning path* that leads with the current grade's new material.
-- **Mock papers** for Grades 1-5 work like the online exam instead. Each grade's
+- **Mock papers** for Grades 1-5, under the Exams tab with the Aural tests, work
+  like the online exam instead. Each grade's
   paper follows the exam's blueprint: seven sections in the exam's order and with
   its titles, a question for every 5 marks of a section, staff-writing and choice
   mixed, and a set of questions on one printed extract for music in context. A
@@ -302,8 +303,8 @@ or hand-edited state is merged onto defaults so no key is ever missing.
   directly to a relevant lab or explainer.
 - **First-run onboarding** (a one-step grade picker) and a per-topic **finish-screen
   breakdown** so a session opens and closes with structure.
-- **Progress view** (open the header level chip): estimated level, overall accuracy,
-  per-grade mastery bars, and tappable weak-area shortcuts.
+- **Progress tab**: estimated level, overall accuracy, per-grade mastery bars, and
+  tappable weak-area shortcuts.
 - **Reference tab**: every fact in look-up form (key signatures, clefs, intervals,
   scales & modes, chord types, cadences, figured bass, time signatures, tuplets, a
   large tempo/dynamics/articulation/expression glossary incl. French & German,
