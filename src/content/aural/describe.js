@@ -30,6 +30,8 @@ const VOCABULARY = {
   "Quiet (piano)": ["quiet", "soft", "piano", "p", "pp", "pianissimo", "gentle", "hushed", "delicate"],
   "Getting louder (crescendo)": ["louder", "crescendo", "cresc", "growing", "builds", "building", "swelling", "swells"],
   "Getting quieter (diminuendo)": ["quieter", "softer", "diminuendo", "dim", "decrescendo", "fading", "fades", "dying away"],
+  "Suddenly louder (subito forte)": ["suddenly louder", "suddenly loud", "sudden forte", "subito f", "suddenly got louder", "suddenly became loud", "jumps to loud", "jumped to loud", "suddenly forte"],
+  "Suddenly quieter (subito piano)": ["suddenly quieter", "suddenly quiet", "suddenly soft", "suddenly softer", "sudden piano", "subito p", "suddenly got quieter", "suddenly got softer", "suddenly became quiet", "drops to quiet", "dropped to quiet", "suddenly piano"],
   "Smooth (legato)": ["smooth", "legato", "joined", "connected", "slurred"],
   "Detached (staccato)": ["detached", "staccato", "short", "spiky", "separated", "bouncy", "crisp", "clipped"],
   "Getting faster": ["faster", "quicker", "accelerando", "accel", "speeds up", "speeding up", "pushes on", "hurries"],
@@ -57,6 +59,8 @@ const VOCABULARY = {
 const OUTRANKS = {
   "Getting louder (crescendo)": ["Loud (forte)", "Quiet (piano)"],
   "Getting quieter (diminuendo)": ["Loud (forte)", "Quiet (piano)"],
+  "Suddenly louder (subito forte)": ["Loud (forte)", "Quiet (piano)", "Getting louder (crescendo)"],
+  "Suddenly quieter (subito piano)": ["Loud (forte)", "Quiet (piano)", "Getting quieter (diminuendo)"],
   "Getting faster": ["Staying the same"],
   "Getting slower": ["Staying the same"],
 };
