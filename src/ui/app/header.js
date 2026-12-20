@@ -146,6 +146,14 @@ function create({ doc, store, router, navButtons, getResumeStore }) {
     });
   }
 
+  const autoGradeToggle = doc.getElementById("auto-grade-toggle");
+  if (autoGradeToggle) {
+    autoGradeToggle.checked = store.settings().autoGrade;
+    autoGradeToggle.addEventListener("change", () => {
+      store.setSetting("autoGrade", autoGradeToggle.checked);
+    });
+  }
+
   // Session length selector.
   const sessionLengthSelect = doc.getElementById("session-length-select");
   if (sessionLengthSelect) {
@@ -192,6 +200,7 @@ function create({ doc, store, router, navButtons, getResumeStore }) {
       gradeStaff.dataset.grade = String(grade);
     }
     if (soundToggle) soundToggle.checked = store.settings().sound;
+    if (autoGradeToggle) autoGradeToggle.checked = store.settings().autoGrade;
     if (sessionLengthSelect) sessionLengthSelect.value = String(store.settings().sessionLength || 10);
     if (streakChip) streakChip.textContent = "🔥 " + store.get().streak;
     if (levelChip) {

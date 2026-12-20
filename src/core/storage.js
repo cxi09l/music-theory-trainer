@@ -20,6 +20,7 @@ import srs from "./srs.js";
 import legacyTopicObjectives from "./legacy-topic-objectives.js";
 import mock from "./mock.js";
 import auralTest from "./aural-test.js";
+import autoGrade from "./auto-grade.js";
 
 const KEY = "mtt.v1";
 const PROBE = "mtt.probe";
@@ -51,11 +52,13 @@ function defaultState() {
     // record), likewise kept apart from the SRS.
     auralTests: [],
     srs: {}, // objectiveId -> Card (see core/srs.js)
+    // grade -> recent mixed-practice results, oldest first (see core/auto-grade.js).
+    gradeHistory: {},
     legacyTopicSrs: {},
     labNotes: {},
     // gradeChosen: false marks a brand-new learner, so the home screen can show
     // a first-run grade picker instead of a cold dashboard.
-    settings: { sound: true, grade: 4, mode: "daily", reducedMotion: false, theme: "system", gradeChosen: false, sessionLength: 10, midi: false, gradeSuggestionDismissed: null },
+    settings: { sound: true, grade: 4, mode: "daily", reducedMotion: false, theme: "system", gradeChosen: false, sessionLength: 10, midi: false, autoGrade: true, gradeSuggestionDismissed: null },
   };
 }
 
@@ -314,6 +317,7 @@ function normalizeClean(data) {
   out.srs = isPlainObject(data.srs) ? data.srs : {};
   Object.keys(out.srs).forEach((id) => { out.srs[id] = srs.normalizeCard(isPlainObject(out.srs[id]) ? out.srs[id] : {}); });
   out.legacyTopicSrs = isPlainObject(data.legacyTopicSrs) ? data.legacyTopicSrs : {};
+  out.gradeHistory = autoGrade.normalize(data.gradeHistory);
   out.labNotes = {};
   if (isPlainObject(data.labNotes)) {
     Object.keys(data.labNotes).forEach((id) => {
@@ -335,7 +339,7 @@ function normalizeClean(data) {
   if (out.settings.mode !== "path") out.settings.mode = "daily";
   if (!["light", "dark", "system"].includes(out.settings.theme)) out.settings.theme = "system";
   if (![5, 10, 20].includes(out.settings.sessionLength)) out.settings.sessionLength = 10;
-  ["sound", "reducedMotion", "midi"].forEach((k) => {
+  ["sound", "reducedMotion", "midi", "autoGrade"].forEach((k) => {
     if (typeof out.settings[k] !== "boolean") out.settings[k] = defaultState().settings[k];
   });
   const dismissed = out.settings.gradeSuggestionDismissed;

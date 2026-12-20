@@ -28,6 +28,7 @@ function scaffold() {
       <span id="level">·</span>
       <span id="streak">🔥 0</span>
       <input type="checkbox" id="sound-toggle" checked>
+      <input type="checkbox" id="auto-grade-toggle" checked>
       <button id="theme-toggle" type="button">🌗</button>
       <select id="session-length-select">
         <option value="5">5</option>
@@ -409,6 +410,14 @@ describe("DOM - settings", () => {
     t.checked = false;
     t.dispatchEvent(new window.Event("change"));
     expect(instance.store.settings().sound).toBe(false);
+  });
+
+  it("toggling automatic grading updates state", () => {
+    const t = document.getElementById("auto-grade-toggle");
+    expect(t.checked).toBe(true);
+    t.checked = false;
+    t.dispatchEvent(new window.Event("change"));
+    expect(instance.store.settings().autoGrade).toBe(false);
   });
 
   it("the theme toggle cycles and persists the theme + sets data-theme", () => {

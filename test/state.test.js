@@ -18,6 +18,28 @@ describe("state - store", () => {
     expect(store.cardFor("g1-notes").avgMs).toBe(1200);
   });
 
+  it("feeds an answer's grade into that grade's recent results", () => {
+    const store = state.create({ storage: fakeStore(), now: () => 0 });
+    store.recordAnswer("g1-notes", { correct: true, now: 0 });
+    expect(store.get().gradeHistory).toEqual({});
+    store.recordAnswer("g1-notes", { correct: true, now: 0, grade: 2 });
+    store.recordAnswer("g1-notes", { correct: false, now: 0, grade: 2 });
+    expect(store.get().gradeHistory).toEqual({ 2: [1, 0] });
+  });
+
+  it("applies a grade change and undoes it by wiping the evidence behind it", () => {
+    const store = state.create({ storage: fakeStore(), now: () => 0 });
+    store.restore({ gradeHistory: { 2: [1], 3: [1] }, settings: { grade: 2, gradeChosen: false } });
+    const up = { direction: "up", from: 2, to: 3 };
+    store.applyGradeChange(up);
+    expect(store.settings()).toMatchObject({ grade: 3, gradeChosen: true });
+    store.undoGradeChange(up);
+    expect(store.settings().grade).toBe(2);
+    expect(store.get().gradeHistory).toEqual({ 2: [1] });
+    store.undoGradeChange({ direction: "down", from: 2, to: 1 });
+    expect(store.get().gradeHistory).toEqual({});
+  });
+
   it("forwards graded quality to the SRS card: a partial take holds the box instead of promoting", () => {
     const store = state.create({ storage: fakeStore(), now: () => 0 });
     store.recordAnswer("g1-notes", { correct: true, quality: 0.6, now: 0 });

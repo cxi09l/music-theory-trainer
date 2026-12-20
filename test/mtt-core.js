@@ -19,6 +19,7 @@ import singGrade from "../src/sing-grade.js";
 import srs from "../src/core/srs.js";
 import curriculum from "../src/core/curriculum-manifest.js";
 import analytics from "../src/core/analytics.js";
+import autoGrade from "../src/core/auto-grade.js";
 import storage from "../src/core/storage.js";
 import quizResume from "../src/core/quiz-resume.js";
 import persist from "../src/core/persist.js";
@@ -35,6 +36,6 @@ import state from "../src/core/state.js";
 export default {
   rng, music, topics, objectives, validate, diagnose, notation, staffEditor,
   audio, audioPiano, audioInput, midiInput, rhythmGrade, singGrade, srs, curriculum,
-  analytics, storage, quizResume, persist, gist, labs, auralGen, content, session,
+  analytics, autoGrade, storage, quizResume, persist, gist, labs, auralGen, content, session,
   placement, mock, auralTest, state,
 };

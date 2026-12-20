@@ -2,6 +2,18 @@
 
 ## Unreleased
 
+- The working grade now moves with your results. Daily and learning-path
+  sessions keep a short record of recent answers at each grade. Once you're
+  getting 75% or more of your grade right, questions from the next grade
+  start to appear, marked "stretch". The share rises from about one in ten
+  to four in ten as your accuracy climbs. Get 80% of at least 12 recent
+  stretch questions right while your own grade stays solid and you move up.
+  Get fewer than half of 12 or more recent questions at your grade right and
+  you step back one. Either move is announced at the end of the session with
+  a button to undo it. Progress says how close the next move is. Turn off
+  "Adjust grade automatically" in Settings to get the "Ready for Grade N?"
+  suggestion instead.
+
 - Baroque music now comes up in the Grade 5 style and period question as
   well as Classical, Romantic and twentieth-century music. Baroque excerpts
   are read from the Mutopia Project's LilyPond editions with their dynamics,

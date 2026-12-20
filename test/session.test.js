@@ -158,6 +158,36 @@ describe("session - assembly", () => {
   });
 });
 
+describe("session - stretch questions from the grade above", () => {
+  const build = (stretch, grade = 3, length = 10) => session.build({
+    content, settings: { grade, mode: "daily" }, srsMap: {}, rng: rng.create("stretch"), now: 0, length, stretch,
+  });
+
+  it("draws the asked-for share of the session from the next grade, and nothing above it", () => {
+    const s = build(0.3);
+    expect(s.filter((x) => x.topic.grade === 4)).toHaveLength(3);
+    expect(s.filter((x) => x.stretch).map((x) => x.topic.grade)).toEqual([4, 4, 4]);
+    expect(s.some((x) => x.topic.grade > 4)).toBe(false);
+    expect(s.length).toBe(10);
+  });
+
+  it("assembles exactly the plain session when the share is zero", () => {
+    const plain = session.build({ content, settings: { grade: 3, mode: "daily" }, srsMap: {}, rng: rng.create("stretch"), now: 0 });
+    expect(build(0).map((x) => session.qSig(x.q))).toEqual(plain.map((x) => session.qSig(x.q)));
+  });
+
+  it("always keeps a slot for the working grade", () => {
+    const s = build(1, 3, 5);
+    expect(s.filter((x) => x.topic.grade === 4)).toHaveLength(4);
+    expect(s.some((x) => x.topic.grade <= 3)).toBe(true);
+  });
+
+  it("has nothing to stretch to at the top grade", () => {
+    const top = Math.max(...session.quizableTopics(content).map((t) => t.grade));
+    expect(build(0.4, top).every((x) => x.topic.grade <= top)).toBe(true);
+  });
+});
+
 describe("session - answering on the staff", () => {
   const onStaff = (pick) => !!pick.q.buildTask;
 
