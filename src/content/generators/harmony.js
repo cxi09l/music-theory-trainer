@@ -90,7 +90,8 @@ function chordIdQuestion(rng) {
 const CADENCE_KEYS = SCOPE[5].cadenceKeys;
 const INTERRUPTED = CADENCES.find((c) => c.name === "interrupted");
 const G5_CADENCES = CADENCES.filter((c) => SCOPE[5].cadences.includes(c.name));
-const BEYOND_G5 = '<span class="pill outline">Beyond Grade 5</span> ';
+const BEYOND_G5_NOTE = "An extra that goes past what Grade 5 asks for, as a look ahead.";
+const BEYOND_G5 = `<p class="beyond-note"><span class="pill outline">Beyond Grade 5</span> <span class="muted">${BEYOND_G5_NOTE}</span></p>`;
 function cadenceQuestion(rng, c, pool) {
   const key = pick(rng, CADENCE_KEYS);
   // Imperfect cadences can end on V from I, ii, or IV; vary the starting chord.
@@ -116,6 +117,7 @@ function g5CadenceQuestion(rng) {
 }
 function beyondGrade5(q) {
   q.prompt = BEYOND_G5 + q.prompt;
+  if (q.a11yText) q.a11yText = `Beyond Grade 5. ${BEYOND_G5_NOTE} ${q.a11yText}`;
   return q;
 }
 function interruptedCadenceQuestion(rng) {

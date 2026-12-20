@@ -12,8 +12,21 @@
  */
 import autoGrade from "../auto-grade.js";
 import gradeSuggestion from "../grade-suggestion.js";
+import notation from "../../notation.js";
 
 function pct(x) { return Math.round((x || 0) * 100); }
+
+// A miss's staves go under its prompt, and the learner's own staff, for a
+// written answer, under what they said.
+function addMissStaves(C, row, m) {
+  let after = row.querySelector(".miss-prompt");
+  (m.staves || []).forEach((spec) => {
+    const staff = notation.staff(spec);
+    after.after(staff);
+    after = staff;
+  });
+  if (m.attempt) row.appendChild(C.attemptStaff(m.attempt, m.yourAnswer));
+}
 
 function render(main, ctx) {
   const C = ctx.C;
@@ -163,6 +176,7 @@ function render(main, ctx) {
             <p class="miss-prompt">${C.escapeHtml(m.prompt)}</p>
             <p class="miss-answers">You said: <b>${C.escapeHtml(m.yourAnswer)}</b> · Correct: <b>${C.escapeHtml(m.correctAnswer)}</b></p>
           </div>`);
+      addMissStaves(C, row, m);
       const unit = ctx.session.unitFor(ctx.content, m);
       if (unit) {
         row.appendChild(C.button("Drill", () => ctx.router.navigate("quiz", { single: unit }),
