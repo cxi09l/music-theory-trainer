@@ -62,6 +62,38 @@ function chordFit(ns, span) {
   return { fit: total ? fit / total : 0, lowest };
 }
 
+// The dynamics as heard (rules.written_once): a mark repeated within a beat
+// counts once, a level mark restating the level in force not at all, an
+// opening accent leaves the level before it in force, and crescendos (or
+// diminuendos) starting within a beat of each other are one change.
+const LOUDNESS = ["ppp", "pp", "p", "mp", "mf", "f", "ff", "fff"];
+const ACCENTS = new Set(["sf", "sfz", "sffz", "fz", "rf", "rfz"]);
+function heardDynamics(ex) {
+  const beat = ex.beatUnit * TPQ;
+  const kept = [];
+  for (const [a, v] of ex.marks.dynamics) if (!kept.some(([b, w]) => w === v && a - b <= beat)) kept.push([a, v]);
+  const opening = [...new Set(kept.filter(([a, v]) => a <= 0 && !ACCENTS.has(v)).map(([, v]) => v))];
+  const level = opening.length === 0 ? ex.marks.before : opening.length === 1 ? opening[0] : null;
+  const later = [];
+  let current = level;
+  for (const [a, v] of kept) {
+    if (a > 0 && v !== current) {
+      later.push([a, v]);
+      if (!ACCENTS.has(v)) current = v;
+    }
+  }
+  const changes = ex.marks.hairpins.map(([a, b, kind]) => [a, b, kind])
+    .concat(ex.marks.texts.filter((t) => /\b(cresc|decresc|dim)/i.test(t[1])).map(([a, t]) => [a, null, /\bcresc/i.test(t) ? "cresc" : "dim"]))
+    .sort((x, y) => x[0] - y[0]);
+  const merged = [];
+  for (const [a, b, kind] of changes) {
+    const same = merged.find((m) => m[2] === kind && a - m[0] <= beat);
+    if (same) same[1] = same[1] == null || b == null ? null : Math.max(same[1], b);
+    else merged.push([a, b, kind]);
+  }
+  return { level, later, changes: merged.map((m) => m[2]) };
+}
+
 const monophonic = (ns) => {
   const s = [...ns].sort((a, b) => a.at - b.at);
   return s.every((n, i) => i === 0 || s[i - 1].at + s[i - 1].length <= n.at);
@@ -181,6 +213,20 @@ describe("excerpt facts match the notes", () => {
     }
   });
 
+  it("cadence: the chord before it sounds as analysed and leads straight into the cadence", () => {
+    const approached = withFact("cadence").filter((ex) => ex.facts.cadence.approach);
+    expect(approached.length).toBeGreaterThan(0);
+    for (const ex of approached) {
+      const { approach, chords } = ex.facts.cadence;
+      expect(approach.roman, ex.id).toBeTruthy();
+      expect(approach.at, ex.id).toBeGreaterThanOrEqual(0);
+      expect(approach.at + approach.length, ex.id).toBe(chords[0].at);
+      const { fit, lowest } = chordFit(notes(ex), approach);
+      expect(fit, `${ex.id} ${approach.pcs}`).toBeGreaterThanOrEqual(0.6);
+      expect(lowest % 12, `${ex.id} bass`).toBe(approach.bass);
+    }
+  });
+
   it("cadence: the chords are the ones the cadence type names", () => {
     const DEGREES = { perfect: [7, 0], plagal: [5, 0], interrupted: [7, null] };
     for (const ex of withFact("cadence")) {
@@ -291,30 +337,43 @@ describe("excerpt facts match the notes", () => {
     const LEVEL = { ppp: "p", pp: "p", p: "p", f: "f", ff: "f", fff: "f" };
     for (const ex of withFact("dynamics")) {
       const d = ex.facts.dynamics;
-      expect(["p", "f"], ex.id).toContain(d.level);
-      const changes = ex.marks.hairpins.map((h) => h[2]).concat(ex.marks.texts.filter((t) => /\b(cresc|decresc|dim)/i.test(t[1])).map((t) => (/\bcresc/i.test(t[1]) ? "cresc" : "dim")));
-      const inside = ex.marks.dynamics.filter((m) => m[0] > 0);
+      const { level, later, changes } = heardDynamics(ex);
+      expect(LEVEL[level], ex.id).toBe(d.level);
       if (d.change === "sudden") {
         expect(changes, ex.id).toEqual([]);
-        expect(inside.length, ex.id).toBe(1);
-        expect(LEVEL[inside[0][1]], ex.id).toBe(d.to);
+        expect(later.length, ex.id).toBe(1);
+        expect(LEVEL[later[0][1]], ex.id).toBe(d.to);
         expect(d.to, ex.id).not.toBe(d.level);
         expect(d.from >= 0.25 && d.from <= 0.75, ex.id).toBe(true);
       } else if (d.change) {
         expect(changes, ex.id).toEqual([d.change]);
         expect(d.from).toBeGreaterThanOrEqual(0);
         expect(d.from).toBeLessThanOrEqual(0.6);
+        const steps = [level, ...later.map(([, v]) => v)].map((v) => LOUDNESS.indexOf(v));
+        for (let i = 1; i < steps.length; i += 1) {
+          expect(steps[i], `${ex.id} a level mark goes the way of the ${d.change}`).toBeGreaterThanOrEqual(0);
+          expect((steps[i] - steps[i - 1]) * (d.change === "cresc" ? 1 : -1), `${ex.id} ${later[i - 1]}`).toBeGreaterThan(0);
+        }
       } else {
         expect(changes, ex.id).toEqual([]);
-        expect(inside, ex.id).toEqual([]);
+        expect(later, ex.id).toEqual([]);
       }
     }
   });
 
-  it("articulation: legato or staccato over a melody long enough to hear it", () => {
+  it("articulation: the melody's slurs and staccatos make it legato or staccato, over a melody long enough to hear it", () => {
     for (const ex of withFact("articulation")) {
-      expect(["legato", "staccato"], ex.id).toContain(ex.facts.articulation);
-      expect(notes(ex).filter((n) => n.voice === 0).length, ex.id).toBeGreaterThanOrEqual(6);
+      const melody = notes(ex).filter((n) => n.voice === 0);
+      expect(melody.length, ex.id).toBeGreaterThanOrEqual(6);
+      // One mark per melody onset: "~" slurred, "." staccato, "+" both, "-" neither.
+      const marks = ex.marks.articulation;
+      expect(marks, ex.id).toMatch(/^[~.+-]+$/);
+      expect(marks.length, ex.id).toBe(new Set(melody.map((n) => n.at)).size);
+      const share = (chars) => [...marks].filter((c) => chars.includes(c)).length / marks.length;
+      const slur = share("~+");
+      const stacc = share(".+");
+      const heard = stacc >= 0.7 && slur <= 0.1 ? "staccato" : slur >= 0.85 && stacc === 0 ? "legato" : null;
+      expect(heard, ex.id).toBe(ex.facts.articulation);
     }
   });
 

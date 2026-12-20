@@ -29,6 +29,7 @@ import json
 import os
 import re
 import sys
+import unicodedata
 import xml.etree.ElementTree as ET
 import zipfile
 from collections import defaultdict
@@ -113,9 +114,30 @@ def note_events(score, roles):
     return events
 
 
+def slurs_and_staccatos(part):
+    """Onsets of the part's slurred notes (a slur starts on it, ends on it
+    or spans it) and of its staccato notes."""
+    slurred, staccato = set(), set()
+    open_slurs = 0
+    for n in part.flatten().notes:
+        slurs = [sp for sp in n.getSpannerSites() if isinstance(sp, spanner.Slur)]
+        starts = sum(1 for sp in slurs if sp.isFirst(n))
+        ends = sum(1 for sp in slurs if sp.isLast(n))
+        if slurs or open_slurs > 0:
+            slurred.add(q(n.offset))
+        open_slurs += starts - ends
+        if any(
+            isinstance(a, (m21.articulations.Staccato, m21.articulations.Staccatissimo))
+            for a in n.articulations
+        ):
+            staccato.add(q(n.offset))
+    return slurred, staccato
+
+
 def markings(score):
-    """Dynamics, hairpins, text expressions and the melody's slurs and
-    staccatos, with positions in quarter lengths."""
+    """Dynamics, hairpins, text expressions, headings (rules.tempo_headings)
+    and the slurs and staccatos of the melody and of the staff below it,
+    with positions in quarter lengths."""
     flat = score.flatten()
     dyns = [(q(d.offset), d.value) for d in flat.getElementsByClass(dynamics.Dynamic)]
     hairpins = []
@@ -151,31 +173,31 @@ def markings(score):
         for t in flat.getElementsByClass(tempo.MetronomeMark)
         if t.number
     ]
-
-    # A melody note is slurred when a slur starts on it, ends on it or spans it.
-    slurred = set()
-    staccato = set()
-    melody_notes = list(score.parts[0].flatten().notes)
-    open_slurs = 0
-    for n in melody_notes:
-        slurs = [sp for sp in n.getSpannerSites() if isinstance(sp, spanner.Slur)]
-        starts = sum(1 for sp in slurs if sp.isFirst(n))
-        ends = sum(1 for sp in slurs if sp.isLast(n))
-        if slurs or open_slurs > 0:
-            slurred.add(q(n.offset))
-        open_slurs += starts - ends
-        if any(
-            isinstance(a, (m21.articulations.Staccato, m21.articulations.Staccatissimo))
-            for a in n.articulations
-        ):
-            staccato.add(q(n.offset))
+    melody = score.parts[0]
+    bar_lines = {q(m.offset) for m in melody.getElementsByClass("Measure")}
+    headings = [
+        (q(t.offset), t.text.strip())
+        for t in flat.getElementsByClass((tempo.MetronomeMark, tempo.TempoText))
+        if t.text
+    ] + [
+        (q(t.offset), t.content.strip())
+        for t in melody.flatten().getElementsByClass(expressions.TextExpression)
+        if t.content and q(t.offset) in bar_lines
+    ]
+    slurred, staccato = slurs_and_staccatos(melody)
+    upper_slurred, upper_staccato = (
+        slurs_and_staccatos(score.parts[1]) if len(score.parts) > 1 else (set(), set())
+    )
     return {
         "dynamics": sorted(dyns),
         "hairpins": sorted(hairpins),
         "texts": sorted(texts),
+        "headings": sorted(headings),
         "bpm": sorted(bpm),
         "slurred": slurred,
         "staccato": staccato,
+        "upperSlurred": upper_slurred,
+        "upperStaccato": upper_staccato,
     }
 
 
@@ -331,6 +353,40 @@ class Piece:
         self.marks = fields["marks"]
         self.ts, self.ks = fields["ts"], fields["ks"]
         self.voltas = fields.get("voltas")
+        self.fields = fields
+
+    def piano(self):
+        """The song as its piano plays it, the right hand as the melody, for
+        the bars where the voice rests; None for anything but a song for one
+        voice and piano. The right hand never stands in while the voice
+        sings: the app plays only the melody detached, so a sung line would
+        sound staccato."""
+        if self.meta.get("corpus") != "lieder" or len(self.roles) != 3:
+            return None
+        marks = self.marks
+        return Piece(
+            self.path,
+            self.meta,
+            dict(
+                self.fields,
+                events=[
+                    (a, d, m, "melody" if r == "inner" else r)
+                    for a, d, m, r in self.events
+                    if r != "melody"
+                ],
+                marks=dict(
+                    marks,
+                    slurred=marks["upperSlurred"],
+                    staccato=marks["upperStaccato"],
+                ),
+                voltas=None,
+            ),
+        )
+
+    def rests(self, first, last):
+        """Whether bars first..last exist and the melody is silent in them."""
+        w = self.window(first, last)
+        return w is not None and not self.between(*w, melody_only=True)
 
     def window(self, first, last):
         """(start, end) offsets of measures first..last, or None."""
@@ -386,7 +442,7 @@ class Piece:
                 [rel(a), v] for a, v in m["dynamics"] if start - 1e-6 <= a < end - 1e-6
             ],
             "before": value_at(
-                [(a, v) for a, v in m["dynamics"] if v in rules.LEVELS], start
+                [(a, v) for a, v in m["dynamics"] if v in rules.LOUDNESS], start
             ),
             "hairpins": [
                 [rel(a), rel(min(b, end)), k]
@@ -397,8 +453,7 @@ class Piece:
                 [rel(a), t] for a, t in m["texts"] if start - 1e-6 <= a < end - 1e-6
             ],
             "tempoText": value_at(
-                [(a, t) for a, t in m["texts"] if rules.is_tempo_heading(t)],
-                start + 1e-6,
+                rules.tempo_headings(m["texts"], m["headings"]), start + 1e-6
             ),
             "bpm": value_at(m["bpm"], start + 1e-6),
         }
@@ -408,17 +463,19 @@ class Piece:
 
 
 def melody_articulation(piece, start, end):
+    """The melody's marks (rules.ARTICULATION_MARKS) from start to end, one
+    per onset, and the articulation they make, or None for a melody of
+    under six notes."""
     notes = piece.between(start, end, melody_only=True)
     if len(notes) < 6:
         return None
-    onsets = sorted({e[0] for e in notes})
-    slur = sum(1 for o in onsets if o in piece.marks["slurred"]) / len(onsets)
-    stacc = sum(1 for o in onsets if o in piece.marks["staccato"]) / len(onsets)
-    if stacc >= 0.7 and slur <= 0.1:
-        return "staccato"
-    if slur >= 0.85 and stacc == 0:
-        return "legato"
-    return None
+    m = piece.marks
+    marks = "".join(
+        rules.ARTICULATION_MARKS[(o in m["slurred"], o in m["staccato"])]
+        for o in sorted({e[0] for e in notes})
+    )
+    kind = rules.articulation_of(marks)
+    return (kind, marks) if kind else None
 
 
 def clap_bars(piece, first, metre):
@@ -512,13 +569,13 @@ def score_excerpt(piece, first, last, uses, stop=None):
     if "metre" in uses:
         facts["metre"] = metre
     if "dynamics" in uses:
-        d = rules.dynamics_fact(marks, tick(end - start))
+        d = rules.dynamics_fact(marks, tick(end - start), tick(METRES[metre][1]))
         if d:
             facts["dynamics"] = d
     if "articulation" in uses:
         art = melody_articulation(piece, start, end)
         if art:
-            facts["articulation"] = art
+            facts["articulation"], marks["articulation"] = art
     if "tempoChange" in uses:
         t = rules.tempo_change_fact(marks, tick(end - start))
         if t:
@@ -555,7 +612,11 @@ def score_excerpt(piece, first, last, uses, stop=None):
         "beatsPerBar": beats,
         "beatUnit": unit,
         "tempo": rules.tempo_of(marks["tempoText"], marks["bpm"]),
-        "marks": {k: marks[k] for k in ("dynamics", "hairpins", "texts", "before")},
+        "marks": {
+            k: marks[k]
+            for k in ("dynamics", "hairpins", "texts", "before", "articulation")
+            if k in marks
+        },
         "n": cut,
         "facts": facts,
     }
@@ -681,12 +742,37 @@ def analysed_excerpts(piece, rns, ends):
             "romans": [a["figure"], b["figure"]],
             "chords": chords,
         }
+        approach = approach_chord(piece, rns, i, start, ex["n"], chords[0])
+        if approach:
+            ex["facts"]["cadence"]["approach"] = approach
         if kind == "perfect":
             ex["facts"]["tonality"] = b["mode"]
             ex["facts"]["key"] = {"key": b["key"], "mode": b["mode"], "chords": chords}
         out.append(ex)
     out += modulation_excerpts(piece, rns, bar_len, ends)
     return out
+
+
+def approach_chord(piece, rns, i, start, cut, first):
+    """The chord before the cadence ending at rns[i], for naming all three
+    chords of a cadential progression: in the cadence's key, not borrowed
+    from another key, sounding as analysed and leading straight into the
+    cadence's first chord. None when it is not."""
+    if i < 2:
+        return None
+    r, a = rns[i - 2], rns[i - 1]
+    if (r["key"], r["mode"]) != (a["key"], a["mode"]) or r["secondary"]:
+        return None
+    if r["bar"] not in piece.spans:
+        return None
+    span = chord_span(piece, r, start)
+    if (
+        span["at"] < 0
+        or span["at"] + span["length"] != first["at"]
+        or not chord_sounds(notes_of(cut), span)
+    ):
+        return None
+    return {"roman": r["figure"], **span}
 
 
 def tonic_triad(key, mode):
@@ -940,7 +1026,8 @@ def lieder_pieces(root, wir_root, analysed_only):
             continue
         parts = rel.split(os.sep)
         c = dates.get(parts[0])
-        if not c or not rules.public_domain(c["died"], parts[0]):
+        work = song_set(parts)
+        if not c or not rules.public_domain(c["died"], parts[0], work):
             continue
         yield (
             os.path.join(dirpath, mxl[0]),
@@ -957,11 +1044,20 @@ def lieder_pieces(root, wir_root, analysed_only):
                     if len(parts) > 2 and pretty(parts[1]).strip(" _")
                     else ""
                 ),
-                "publicDomain": f"composer died {c['died']}",
-                "period": rules.period_of(parts[0]),
+                "publicDomain": f"composer died {c['died']}"
+                + rules.publication_note(parts[0], work),
+                "period": rules.period_of(parts[0], work),
                 "analyses": {1: analysed[rel]} if rel in analysed else {},
             },
         )
+
+
+def song_set(parts):
+    """The set a song belongs to, or the song itself when it stands alone
+    (in a `_` folder), as rules.LATE_COMPOSER_WORKS and rules.PERIOD_OF_WORK
+    name it."""
+    named = len(parts) > 2 and pretty(parts[1]).strip(" _")
+    return unicodedata.normalize("NFC", pretty(parts[1] if named else parts[-1]))
 
 
 WHEN_IN_ROME = "When in Rome (Mark Gotham et al.), CC BY-SA 4.0"
@@ -1015,7 +1111,7 @@ def quartet_pieces(root, wir_root=None):
                 "work": pretty(parts[1]),
                 "publicDomain": f"composer died {c['died']}"
                 + rules.publication_note(parts[0], pretty(parts[1])),
-                "period": rules.period_of(parts[0]),
+                "period": rules.period_of(parts[0], pretty(parts[1])),
                 "analyses": found,
                 "analyst": analyst,
             },
@@ -1174,9 +1270,13 @@ def scan(job):
             except Exception as err:  # noqa: BLE001 - unusable analysis is skipped
                 print("skip analysis", analysis, err, file=sys.stderr)
         windows = {}
+        piano = piece.piano()
         for length in (4, 8):
             for first in candidate_starts(piece, length):
-                ex = score_excerpt(piece, first, first + length - 1, USES_SCORE)
+                last = first + length - 1
+                ex = score_excerpt(piece, first, last, USES_SCORE)
+                if not ex and piano and piece.rests(first, last):
+                    ex = score_excerpt(piano, first, last, USES_SCORE)
                 if ex and ex["facts"]:
                     windows[(ex["first"], ex["last"])] = ex
         for ex in structure_excerpts(piece):

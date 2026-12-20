@@ -12,7 +12,7 @@ own notes by `test/excerpts.test.js`. The scripts only propose facts.
 | `rules.py` | The rules that turn score markings into facts, the licence and period tables, and the quotas. |
 | `select_excerpts.py` | Chooses the excerpts: whole test pieces for each pair of features first, then rich excerpts, then each use's quota. |
 | `mutopia.py` | Finds the Mutopia Project's CC0 Baroque sources (`survey`), reads them through LilyPond (`dump`), and turns LilyPond's output into what `build.py` reads (`read`, `jobs`). |
-| `ly_events.ly` | A LilyPond engraver that logs every note, slur, articulation, dynamic, hairpin, text, tempo, bar line, key and movement heading, with its moment, to a `.events` file. |
+| `ly_events.ly` | A LilyPond engraver that logs every note, slur, articulation, dynamic, hairpin, text, tempo, bar line, repeat sign, first- and second-time bracket, key and movement heading, with its moment, to a `.events` file. |
 | `mutopia.json` | The Mutopia sources `survey` accepted. It is generated, but kept in the repo so changes to it show up in review. |
 
 ## Sources
@@ -32,9 +32,9 @@ page's "About this project" note lists the sources.
 ### Licence and attribution rules
 
 - **Public domain.** A composer must have died in 1955 or earlier (UK, life +
-  70). The work must also have been published before 1931 (US). Songs by a
-  composer who died after 1930 are left out; a quartet by one needs an
-  entry, with its first publication, in `rules.LATE_COMPOSER_WORKS`. See
+  70). The work must also have been published before 1931 (US). A song set
+  or quartet by a composer who died after 1930 needs an entry, with its
+  first publication, in `rules.LATE_COMPOSER_WORKS`. See
   `rules.public_domain`.
 - **Analyses need their own licence.** When in Rome's CC BY-SA covers its
   own analyses; ones it imported keep their upstream terms. Only the
@@ -56,10 +56,17 @@ page's "About this project" note lists the sources.
   BWV 508 (*Bist du bei mir*) is by Stölzel, and BWV Anh. 114 (the G major
   Minuet) is attributed to Petzold.
 - **Period labels must not be arguable.** `rules.PERIOD` holds only
-  composers whose whole output in the corpora sits in one period. Debussy
-  and Satie are left out: their songs and Debussy's quartet span 1885 to
-  1920. So are Warlock and Butterworth, whose modal, tonal songs could be
-  heard as Romantic.
+  composers whose whole output in the corpora sits in one period.
+  Debussy's and Satie's songs span 1882 to 1923, so only the sets that are
+  twentieth century by both date and style are labelled, by work, in
+  `rules.PERIOD_OF_WORK`: Debussy's *Trois Chansons de France* (1904),
+  Satie's *Socrate*, *Quatre petites mélodies* and *Ludions* (1917-23) and
+  Webern's Op. 3 and Op. 4 songs (1908-09). Satie's cabaret songs are left
+  unlabelled: they are twentieth century by date but not by style. So are
+  Warlock and Butterworth, whose modal, tonal songs could be heard as
+  Romantic, and the songs of Elgar, Delius, Ives and Berg in the corpus,
+  which are late Romantic by composers who lived well into the twentieth
+  century.
 - **Lyrics are not taken.**
 
 ### Sources checked and not used
@@ -164,6 +171,34 @@ start again.
 `build.load_analysis` drops a stray colon after a bar number (`m13: I`) and
 takes each chord's bar from the measure that holds it (see its comments).
 
+## Facts from the marks
+
+The tests check these against the marks stored with each excerpt.
+
+- **Dynamics (`rules.dynamics_fact`).** The marks are read as a listener
+  hears them (`rules.written_once`). A mark repeated on another staff within
+  a beat counts once. A level mark that restates the level in force doesn't
+  count. Crescendos (or diminuendos) starting within a beat of each other
+  are one change. An excerpt that opens on an accent (sf, fz) keeps the
+  level in force before it. A crescendo or diminuendo may pass level marks
+  only in its own direction.
+- **Character (`rules.tempo_headings`).** A character word counts only in a
+  heading: a tempo mark, the movement's title, or a text in the melody's
+  part at the start of a bar. A *scherzando* partway through a phrase, or
+  *cantabile* in one inner part, describes only that line.
+- **Articulation (`build.melody_articulation`).** Each excerpt with an
+  articulation fact stores one mark per melody onset (slurred, staccato,
+  both or neither), and the test recomputes the fact from them. Where a
+  song's voice rests for the whole excerpt (an introduction, interlude or
+  postlude), the piano's right hand is the melody. It never is while the
+  voice sings: the app plays only the melody detached, so a sung line would
+  sound staccato.
+- **Cadence approach (`build.approach_chord`).** An analysed cadence also
+  stores the chord before it, when that chord is in the cadence's key,
+  sounds as analysed and leads straight into it. The Grade 8 questions that
+  name all three chords of a cadential progression use the real cadences
+  whose three chords form one of the progressions they ask about.
+
 ## Facts the notes decide
 
 Most facts come from the composer's marks. Three are read from the notes and
@@ -193,8 +228,8 @@ are checked against them again by `test/excerpts.test.js`.
   it, so no return of A is cut off. Of overlapping passages with one form,
   only the first is kept. Passages under first- and second-time brackets
   are left out, since the written order isn't the order they're played in.
-  For the same reason Mutopia sources give no structure: their dumps don't
-  record the brackets.
+  `ly_events.ly` logs the Mutopia sources' brackets, and `mutopia.read`
+  turns them into the bars they span.
 - **Tempo change (`rules.tempo_change_fact`).** A rit. or accel. must come a
   quarter to three quarters of the way in. A repeat of the same mark (on
   another staff, say) is fine. Any other text from there on must be a
@@ -206,8 +241,9 @@ are checked against them again by `test/excerpts.test.js`.
 Issue #219 tracks sources that could fill these.
 
 - **Twentieth century.** Excerpts come from Ravel's, Janáček's and Bartók's
-  quartets and Lili Boulanger's songs. Few other composers are both public
-  domain and squarely twentieth century (see the period rule above).
+  quartets, Lili Boulanger's and Webern's songs, and the Debussy and Satie
+  sets labelled by work. Few other composers are both public domain and
+  squarely twentieth century (see the period rule above).
   Mutopia's CC0 twentieth-century sources add only early Debussy and the
   Gymnopédies.
 - **Baroque marks.** Few Mutopia Baroque sources mark dynamics or
@@ -221,6 +257,6 @@ Issue #219 tracks sources that could fill these.
 - **Structure with a tempo change.** Only one passage in the corpora has a
   form and a rit. or accel. in its middle, so that pair of features is
   asked only of composed music.
-- **Lieder articulation.** A song's melody is its voice, which carries a
-  syllable on most notes rather than slurs, so few songs give an
-  articulation fact.
+- **Lieder articulation.** A sung line carries a syllable on most notes
+  rather than slurs, so songs give articulation facts mostly where the
+  voice rests and the piano plays alone.

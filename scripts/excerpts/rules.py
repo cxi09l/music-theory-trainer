@@ -14,6 +14,30 @@ from music21 import pitch
 # first publication.
 LATE_COMPOSER_WORKS = {
     ("Ravel,_Maurice", "String Quartet in F major"): "first published 1904 (Durand)",
+    ("Berg,_Alban", "frühe Lieder"): "first published 1928 (Universal Edition)",
+    (
+        "Webern,_Anton",
+        "Lieder aus “Der siebente Ring”, Op.3",
+    ): "first published 1919 (Verein für musikalische Privataufführungen)",
+    (
+        "Webern,_Anton",
+        "Lieder nach Gedichten von Stefan George, Op.4",
+    ): "first published 1923 (Universal Edition)",
+    (
+        "Ives,_Charles",
+        "Songs",
+    ): "first published 1922, in 114 Songs (privately printed)",
+    ("Elgar,_Edward", "Songs, Op.60"): "first published 1910 (Novello)",
+    ("Elgar,_Edward", "Lieder"): "first published 1907 (Ascherberg), as Seven Lieder",
+    ("Elgar,_Edward", "Is She Not Passing Fair"): "first published 1908 (Boosey)",
+    (
+        "Delius,_Frederick",
+        "Songs, RT V16",
+    ): "first published 1896 (Grus, and the journal L'Aube)",
+    (
+        "Delius,_Frederick",
+        "Old English Lyrics",
+    ): "first published 1919 (Winthrop Rogers)",
     (
         "Bartók,_Béla",
         "String Quartet No.1, Op.7 (Sz.40)",
@@ -101,17 +125,35 @@ PERIOD_EVIDENCE = {
 }
 
 
-def period_of(composer_path):
-    for prefix, period in PERIOD.items():
-        if composer_path.startswith(prefix):
-            return {"name": period, "evidence": PERIOD_EVIDENCE[period]}
-    return None
+# Works whose composer's output spans two periods, labelled where both the
+# date and the style leave no doubt.
+PERIOD_OF_WORK = {
+    ("Debussy,_Claude", "Chansons de France"): "Twentieth century",  # 1904
+    ("Satie,_Erik", "Socrate"): "Twentieth century",  # 1917-18
+    ("Satie,_Erik", "Petites mélodies"): "Twentieth century",  # 1920
+    ("Satie,_Erik", "Ludions"): "Twentieth century",  # 1923
+    ("Webern,_Anton", "Lieder aus “Der siebente Ring”, Op.3"): "Twentieth century",
+    (
+        "Webern,_Anton",
+        "Lieder nach Gedichten von Stefan George, Op.4",
+    ): "Twentieth century",
+}
+
+
+def period_of(composer_path, work=None):
+    period = PERIOD_OF_WORK.get((composer_path, work)) or next(
+        (p for prefix, p in PERIOD.items() if composer_path.startswith(prefix)), None
+    )
+    return period and {"name": period, "evidence": PERIOD_EVIDENCE[period]}
 
 
 # --- Dynamics, tempo and character -------------------------------------------
 
 LEVELS = {"ppp": "p", "pp": "p", "p": "p", "f": "f", "ff": "f", "fff": "f"}
 MID_LEVELS = {"mp", "mf"}
+LOUDNESS = ["ppp", "pp", "p", "mp", "mf", "f", "ff", "fff"]
+# Accents mark one note, not the level the music goes on at.
+ACCENTS = {"sf", "sfz", "sffz", "fz", "rf", "rfz"}
 CRESC_WORDS = re.compile(r"\b(cresc|decresc|dim)", re.IGNORECASE)
 RIT_WORDS = re.compile(
     r"\b(rit|ritard|ritardando|riten|ritenuto|rall|rallentando|allarg|allargando)\b",
@@ -120,22 +162,62 @@ RIT_WORDS = re.compile(
 ACCEL_WORDS = re.compile(r"\b(accel|accelerando|string|stringendo)\b", re.IGNORECASE)
 
 
-def dynamics_fact(marks, length):
-    """A loudness fact for an excerpt: a steady p or f with nothing changing
-    it; one crescendo or diminuendo from a marked level; or a sudden change,
-    one new level mark of the other kind (p to f or f to p, subito or not)
-    with nothing gradual leading to it, far enough in to hear both sides."""
-    inside = [(a, v) for a, v in marks["dynamics"] if a > 1e-6]
-    at_start = [v for a, v in marks["dynamics"] if a <= 1e-6]
-    level = at_start[-1] if at_start else marks["before"]
-    texts = [(a, t) for a, t in marks["texts"] if CRESC_WORDS.search(t)]
-    hairpins = marks["hairpins"]
+def written_once(marks, beat):
+    """The excerpt's dynamics as heard: (starting level, later marks,
+    changes). A mark the same as one within the beat before it is the same
+    mark on another staff, and a level mark the same as the level in force
+    restates it, so neither counts. Crescendos (or diminuendos) starting
+    within a beat of each other are one change, from the first start to the
+    last end. Where the excerpt opens on an accent, the level is the one in
+    force before it. The starting level is None when the marks at the start
+    disagree or name no level."""
+    kept = []
+    for a, v in marks["dynamics"]:
+        if not any(v == w and a - b <= beat for b, w in kept):
+            kept.append((a, v))
+    opening = {v for a, v in kept if a <= 0} - ACCENTS
+    level = (
+        marks["before"] if not opening else opening.pop() if len(opening) == 1 else None
+    )
+    later, current = [], level
+    for a, v in kept:
+        if a > 0 and v != current:
+            later.append((a, v))
+            if v not in ACCENTS:
+                current = v
+    changes = sorted(
+        [tuple(h) for h in marks["hairpins"]]
+        + [
+            (a, None, "cresc" if re.search(r"\bcresc", t, re.IGNORECASE) else "dim")
+            for a, t in marks["texts"]
+            if CRESC_WORDS.search(t)
+        ],
+        key=lambda c: c[0],
+    )
+    merged = []
+    for a, b, kind in changes:
+        same = next((m for m in merged if m[2] == kind and a - m[0] <= beat), None)
+        if same:
+            same[1] = None if None in (same[1], b) else max(same[1], b)
+        else:
+            merged.append([a, b, kind])
+    return level, later, [tuple(m) for m in merged]
+
+
+def dynamics_fact(marks, length, beat):
+    """A loudness fact for an excerpt (marks read as written_once gives
+    them): a steady p or f with nothing changing it; one crescendo or
+    diminuendo from a marked level, with any later level mark in its
+    direction; or a sudden change, one new level mark of the other kind (p
+    to f or f to p, subito or not) with nothing gradual leading to it, far
+    enough in to hear both sides."""
+    level, later, changes = written_once(marks, beat)
     if level not in LEVELS:
         return None
-    if not inside and not hairpins and not texts:
+    if not later and not changes:
         return {"level": LEVELS[level]}
-    if not hairpins and not texts and len(inside) == 1:
-        a, to = inside[0]
+    if not changes and len(later) == 1:
+        a, to = later[0]
         if (
             to in LEVELS
             and LEVELS[to] != LEVELS[level]
@@ -148,19 +230,18 @@ def dynamics_fact(marks, length):
                 "from": round(a / length, 3),
             }
         return None
-    changes = [(a, b, k) for a, b, k in hairpins]
-    for a, t in texts:
-        changes.append(
-            (a, length, "cresc" if re.search(r"\bcresc", t, re.IGNORECASE) else "dim")
-        )
     if len(changes) != 1:
         return None
     a, b, kind = changes[0]
+    b = length if b is None else b
     if (b - a) < length / 3 or a > length * 0.6:
         return None
-    later = [v for at, v in inside if at < b - 1e-6]
-    if later:
-        return None
+    step = 1 if kind == "cresc" else -1
+    current = LOUDNESS.index(level)
+    for _, v in later:
+        if v not in LOUDNESS or (LOUDNESS.index(v) - current) * step <= 0:
+            return None
+        current = LOUDNESS.index(v)
     return {"level": LEVELS[level], "change": kind, "from": round(a / length, 3)}
 
 
@@ -204,7 +285,7 @@ CHARACTER_WORDS = [
     (
         "march-like",
         re.compile(
-            r"\b(alla marcia|tempo di marcia|marcia|marziale|marschm[aä]ssig|im marschtempo)\b",
+            r"\b(alla marcia|tempo di marcia|marcia|marziale|marche|in march time|marschm[aä]ssig|im marschtempo)\b",
             re.IGNORECASE,
         ),
         "in the manner of a march",
@@ -225,7 +306,8 @@ CHARACTER_WORDS = [
     (
         "solemn",
         re.compile(
-            r"\b(grave|solenne|feierlich|mesto|lugubre|funebre)\b", re.IGNORECASE
+            r"\b(grave|gravement|solenne|solennel|religioso|feierlich|mesto|lugubre|funebre)\b",
+            re.IGNORECASE,
         ),
         "solemn, grave",
     ),
@@ -278,11 +360,19 @@ TEMPO_WORDS = [
 ]
 
 
-def is_tempo_heading(text):
-    """True for a tempo or character heading, as opposed to other score text."""
-    return (
-        any(re.search(p, text, re.IGNORECASE) for p, _ in TEMPO_WORDS)
-        or character_fact(text) is not None
+def names_tempo(text):
+    return any(re.search(p, text, re.IGNORECASE) for p, _ in TEMPO_WORDS)
+
+
+def tempo_headings(texts, headings):
+    """The texts that set the tempo or character from where they stand: any
+    text naming a tempo, and a heading (a tempo mark, the movement's title,
+    or the melody's text at the start of a bar) naming a character. A
+    character word elsewhere, such as scherzando partway through a phrase or
+    cantabile in one inner part, describes only that line."""
+    return sorted(
+        [(a, t) for a, t in texts if names_tempo(t)]
+        + [(a, t) for a, t in headings if character_fact(t) and not names_tempo(t)]
     )
 
 
@@ -336,6 +426,29 @@ def relation(k1, m1, k2, m2):
             return "dominant"
         if m2 == "minor" and d == 5:
             return "subdominant"
+    return None
+
+
+# --- Articulation ----------------------------------------------------------------
+
+# One mark per melody onset: (slurred, staccato) -> character.
+ARTICULATION_MARKS = {
+    (False, False): "-",
+    (True, False): "~",
+    (False, True): ".",
+    (True, True): "+",
+}
+
+
+def articulation_of(marks):
+    """Legato when nearly every onset is slurred and none staccato;
+    staccato when most are staccato and hardly any slurred."""
+    share = lambda *cs: sum(marks.count(c) for c in cs) / len(marks)
+    slur, stacc = share("~", "+"), share(".", "+")
+    if stacc >= 0.7 and slur <= 0.1:
+        return "staccato"
+    if slur >= 0.85 and stacc == 0:
+        return "legato"
     return None
 
 
