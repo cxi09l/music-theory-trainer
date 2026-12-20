@@ -1762,7 +1762,7 @@ nav.tabs > button, .library-toggle {
 @media (pointer: coarse) {
   .btn, .mode-toggle button, .seg button { min-height: 44px; }
   .settings-menu .menu-row { min-height: 48px; }
-  .settings-menu .btn { min-height: 44px; padding: 8px 14px; }
+  .settings-menu .btn { padding: 8px 14px; }
   .settings-menu select { min-height: 44px; min-width: 64px; }
   .settings-menu input[type="checkbox"] { width: 22px; height: 22px; }
   .staff-editor-controls { gap: 10px; }

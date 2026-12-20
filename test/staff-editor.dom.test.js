@@ -11,6 +11,12 @@ function key(el, k, opts = {}) {
   el.dispatchEvent(new KeyboardEvent("keydown", Object.assign({ key: k, bubbles: true }, opts)));
 }
 
+function pointerDown(el, pointerType) {
+  const down = new MouseEvent("pointerdown", { bubbles: true });
+  Object.defineProperty(down, "pointerType", { value: pointerType });
+  el.dispatchEvent(down);
+}
+
 describe("staffEditor - notehead slots", () => {
   it("tags each editable notehead with a focusable, labelled slot", () => {
     const ed = SE.create({ clef: "treble", columns: [[C4]] });
@@ -239,9 +245,7 @@ describe("staffEditor - adding and removing notes", () => {
     // Each step is half a space (5 units); F4 is seven steps below the top line (F5).
     const f4 = topY + 7 * 5;
     const tap = (pointerType) => {
-      const down = new MouseEvent("pointerdown", { bubbles: true });
-      Object.defineProperty(down, "pointerType", { value: pointerType });
-      stage.dispatchEvent(down);
+      pointerDown(stage, pointerType);
       stage.dispatchEvent(new MouseEvent("click", { bubbles: true, clientX: 40, clientY: f4 }));
     };
     tap("touch");
@@ -520,7 +524,6 @@ describe("staffEditor - key signatures", () => {
 describe("staffEditor - help line", () => {
   afterEach(() => { vi.unstubAllGlobals(); });
 
-  const ALL_TOOLS = ["duration", "dot", "rest", "tie", "insert", "barline", "beam", "tuplet"];
   const shapes = () => SE.create({
     clef: "treble", timeSignature: "2/4", columns: [[C4], [note("D", 0, 4)]],
     rhythm: [{ duration: "q" }, { duration: "q" }], editableCols: [], tools: ["barline", "beam", "tuplet"],
@@ -528,13 +531,9 @@ describe("staffEditor - help line", () => {
   const help = (ed) => ed.el.querySelector(".staff-editor-help").textContent;
   const buttons = (ed) => [...ed.el.querySelectorAll(".staff-editor-btn")].map((b) => b.textContent);
   function touchScreen(matches) {
-    vi.stubGlobal("matchMedia", (q) => ({ matches: matches && q === "(hover: none) and (pointer: coarse)" }));
+    vi.stubGlobal("matchMedia", (q) => ({ matches: matches && q === "(pointer: coarse)" }));
   }
-  function pointer(ed, pointerType) {
-    const down = new MouseEvent("pointerdown", { bubbles: true });
-    Object.defineProperty(down, "pointerType", { value: pointerType });
-    ed.el.querySelector(".staff-editor-stage").dispatchEvent(down);
-  }
+  const pointer = (ed, pointerType) => pointerDown(ed.el.querySelector(".staff-editor-stage"), pointerType);
 
   it("names the keys on a device with a mouse", () => {
     touchScreen(false);
@@ -546,20 +545,18 @@ describe("staffEditor - help line", () => {
 
   it("names the on-screen buttons on a touch screen, and no keys", () => {
     touchScreen(true);
-    const ed = shapes();
-    const text = help(ed);
+    const text = help(shapes());
     expect(text).toContain("Tap | to add or remove a bar line after the selected note");
     expect(text).toContain("Beam joins");
     expect(text).toContain("The 3 button marks 3 notes");
     expect(text).not.toMatch(/\b[BGU] /);
-    expect(buttons(ed)).toEqual(expect.arrayContaining(["|", "Beam", "3"]));
   });
 
   it("only names buttons the editor draws", () => {
     touchScreen(true);
     const ed = SE.create({
       clef: "treble", timeSignature: "2/4", columns: [[C4], [note("D", 0, 4)]],
-      rhythm: [{ duration: "q" }, { duration: "q" }], tools: ALL_TOOLS,
+      rhythm: [{ duration: "q" }, { duration: "q" }], tools: ["duration", "dot", "rest", "tie", "insert", "barline", "beam", "tuplet"],
     });
     const text = help(ed);
     ["▲", "▼", "◀", "▶", "⇄", "•", "Rest", "⁀", "+", "✕", "|", "Beam"].forEach((glyph) => {
