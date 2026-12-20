@@ -10,7 +10,7 @@
  *
  * Usage:
  *   import mic from "./audio-input.js";
- *   const ok = await mic.requestPermission();   // returns true/false
+ *   const err = await mic.probe();              // null when the mic can be used
  *   const stop = mic.startPitchDetection(({ midi, cents, clarity }) => { … });
  *   stop(); // stop the detector
  */
@@ -122,15 +122,17 @@ function detectPitch(buf, sampleRate) {
 
 // --- Permission + stream management -------------------------------------
 
-async function requestPermission() {
-  if (!isAvailable()) return false;
+// Opens the microphone and releases it at once, resolving to null when it can
+// be used, or to why not: the getUserMedia failure, or an Error when the
+// browser has no microphone access at all.
+async function probe() {
+  if (!isAvailable()) return new Error("Microphone not available in this browser.");
   try {
     const s = await globalThis.navigator.mediaDevices.getUserMedia({ audio: true, video: false });
-    // We got it — but release immediately; the real stream opens on start.
     s.getTracks().forEach((t) => t.stop());
-    return true;
-  } catch {
-    return false;
+    return null;
+  } catch (err) {
+    return err;
   }
 }
 
@@ -284,7 +286,7 @@ function startOnsetDetection(onFrame, opts) {
 
 const api = {
   isAvailable,
-  requestPermission,
+  probe,
   startPitchDetection,
   startOnsetDetection,
   stop,

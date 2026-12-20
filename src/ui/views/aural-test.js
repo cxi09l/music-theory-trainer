@@ -11,6 +11,16 @@
  * The result (core/aural-test.js) is stored with store.recordAuralTest and
  * reviewed part by part.
  *
+ * How often each part's music plays is said once, from the part's `plays`,
+ * `together` and `again`, in the same words on the landing page and in the
+ * test, and the count of playings left follows from the same fields. Where
+ * the answer mode plays the music and then listens, its playings all come
+ * when the answer is started, so there is one way to begin listening.
+ * Starting checks the microphone, and a mode under exam conditions opens it
+ * before playing, so a microphone that fails spends no playing; without one,
+ * sung and clapped answers are reported by the learner. Moving on from a part
+ * with a question unanswered asks first.
+ *
  * The sitting is saved under its own resume key after every answer and before
  * every hearing, so a reload carries on with the hearings already spent.
  *
@@ -22,6 +32,7 @@
 import auralTest from "../../core/aural-test.js";
 import audioInput from "../../audio-input.js";
 import modes from "../quiz/answer-modes.js";
+import takes from "../quiz/takes.js";
 import leadIn from "../quiz/lead-in.js";
 import "../quiz/mic-sequence.js";
 import "../quiz/multi-echo.js";
@@ -31,7 +42,8 @@ import "../quiz/describe.js";
 import describe from "../../content/aural/describe.js";
 
 const { AGAIN } = auralTest;
-const CATEGORY_TITLES = { listening: "Listening", performing: "Singing, clapping and tapping", describing: "Describing the music" };
+// The pause between playings that run on from each other.
+const REPEAT_GAP_MS = 900;
 
 const isValidSitting = (s, exam) => !!(s && Number.isFinite(s.seed) && Number.isInteger(s.grade) && exam.TESTS[s.grade]
   && Number.isFinite(s.startedAt) && Number.isInteger(s.at) && s.at >= 0
@@ -43,12 +55,25 @@ function screensOf(tests) {
   return out;
 }
 
-// What a part's rules allow, in a few words, for the landing page's list.
-function rulesText(part) {
-  const plays = part.plays === 0 ? "asked about the music just heard" : `played ${part.plays === 1 ? "once" : "twice"}`;
-  const again = { [AGAIN.REPLAY]: "one more hearing if needed", [AGAIN.ATTEMPT]: "a second attempt if needed" }[part.again];
-  return [plays, again, part.prepare ? "time to prepare" : ""].filter(Boolean).join(", ");
+// Phrases in a set of echoes, each played on its own; one for any other part.
+const phrasesOf = (part) => Math.max(1, ...part.items.map((q) => (q.micTask && q.micTask.phrases ? q.micTask.phrases.length : 1)));
+const times = (n) => ({ 1: "once", 2: "twice" })[n] || `${n} times`;
+
+// How often a part's music plays and the further chance it allows, in a few
+// words.
+function playsText(part) {
+  if (part.plays === 0) return "about the music just heard";
+  const again = { [AGAIN.REPLAY]: "one more hearing if needed", [AGAIN.ATTEMPT]: "played again for a second attempt if needed" }[part.again];
+  return [`${phrasesOf(part) > 1 ? "each phrase " : ""}played ${times(part.plays)}`, again].filter(Boolean).join(", ");
 }
+const rulesText = (part) => [playsText(part), part.prepare ? "time to prepare" : ""].filter(Boolean).join(", ");
+const sentence = (text) => text.charAt(0).toUpperCase() + text.slice(1) + ".";
+
+const MIC_PROBLEM = {
+  blocked: "The browser has blocked the microphone for this site.",
+  missing: "No microphone was found.",
+  other: "The microphone could not be opened.",
+};
 
 const performedItem = (q) => !!q.micTask;
 // Modes that play the music themselves while the answer is taken.
@@ -112,7 +137,7 @@ function render(main, ctx, arg) {
           <p class="muted mock-label">Grade</p>
           <div class="grade-picker mock-grades" role="group" aria-label="Grade of the tests"></div>
           <div class="aural-test-rules"></div>
-          <p class="muted aural-test-mic">Singing and clapping use the microphone. From Grade 4, test A can be played back on the piano instead of sung. Otherwise, without a microphone, you report how each went yourself.</p>
+          <p class="muted aural-test-mic"></p>
           <div class="start-action"></div>
         </div>
         <div id="aural-test-history"></div>
@@ -143,10 +168,29 @@ function render(main, ctx, arg) {
           + t.parts.map((p) => `${p.task} (${rulesText(p)})`).join("; ") + ".</li>").join("") + "</ol>";
     }
     paint();
-    view.querySelector(".start-action").appendChild(C.button("Start the tests", () => {
-      slot.clear(ctx.resumeStore);
-      start(grade, ctx.seed);
-    }));
+    // The microphone is tried before anything plays, while the learner can
+    // still put it right or choose to go without it.
+    const micNote = view.querySelector(".aural-test-mic");
+    const startRow = view.querySelector(".start-action");
+    micNote.textContent = audioInput.isAvailable()
+      ? "Singing and clapping use the microphone, which is checked before the tests start. From Grade 4, test A can be played back on the piano instead of sung. Otherwise, without a microphone, you report how each went yourself."
+      : "This browser gives no access to a microphone. From Grade 4, test A can be played back on the piano instead of sung; otherwise you report how your singing and clapping went yourself.";
+    const begin = (mic) => { slot.clear(ctx.resumeStore); start(grade, ctx.seed, mic); };
+    const startBtn = C.button("Start the tests", async () => {
+      if (!audioInput.isAvailable()) { begin(false); return; }
+      startBtn.disabled = true;
+      micNote.textContent = "Checking the microphone…";
+      const err = await audioInput.probe();
+      if (!startBtn.isConnected) return;
+      if (!err) { begin(true); return; }
+      startBtn.disabled = false;
+      startBtn.textContent = "Check again and start";
+      micNote.textContent = `${MIC_PROBLEM[takes.micErrorKind(err)]} Put it right and check again, or start without it and report how your singing and clapping went yourself.`;
+      if (!startRow.querySelector(".aural-test-nomic")) {
+        startRow.appendChild(C.button("Start without the microphone", () => begin(false), { className: "ghost aural-test-nomic" }));
+      }
+    });
+    startRow.appendChild(startBtn);
 
     const sitting = savedSitting(ctx);
     if (sitting) view.querySelector("#aural-test-resume").appendChild(resumePanel(ctx, sitting, () => sit(sitting)));
@@ -172,9 +216,9 @@ function render(main, ctx, arg) {
 
   // --- Sitting -------------------------------------------------------------
 
-  function start(grade, seed) {
+  function start(grade, seed, mic) {
     const built = exam.build(grade, seed);
-    sit({ seed: built.seed, corpus: ctx.excerpts.version(), grade, startedAt: ctx.now(), at: 0, responses: [], chances: [] }, built.tests);
+    sit({ seed: built.seed, corpus: ctx.excerpts.version(), grade, mic, startedAt: ctx.now(), at: 0, responses: [], chances: [] }, built.tests);
   }
 
   function sit(sitting, built) {
@@ -193,12 +237,23 @@ function render(main, ctx, arg) {
     }));
     let at = sitting.at;
     let leave = null;
+    let micProblem = "";
+    const micOn = () => !takes.micOff({ noMic: sitting.mic === false });
 
     stop();
     teardown = () => { if (leave) { leave(); leave = null; } };
 
     function save() {
       slot.save(Object.assign({}, sitting, { savedAt: ctx.now(), at, responses, chances }), ctx.resumeStore);
+    }
+
+    // A microphone that fails during the sitting is set aside for the rest
+    // of it, and the part shown again without it.
+    function micFailed(err) {
+      sitting.mic = false;
+      micProblem = MIC_PROBLEM[takes.micErrorKind(err)];
+      save();
+      paint();
     }
 
     function finish() {
@@ -227,9 +282,9 @@ function render(main, ctx, arg) {
 
     function partScreen({ ti, pi, test, part }) {
       const used = chances[ti][pi];
-      // Each phrase of a set of echoes is a playing of its own.
-      const phrases = part.items.reduce((n, q) => n + (q.micTask && q.micTask.phrases ? q.micTask.phrases.length : 1), 0);
-      const allowed = () => part.plays * phrases + (used.again ? 1 : 0);
+      // How many of the part's playings one hearing sounds.
+      const each = part.together ? part.plays : 1;
+      const allowed = () => part.plays * phrasesOf(part) + (used.again ? each : 0);
       const left = () => Math.max(0, allowed() - used.plays);
       const stops = [];
       const view = C.el(`<div class="view mock-sitting aural-test-sitting"></div>`);
@@ -238,6 +293,9 @@ function render(main, ctx, arg) {
         + `<span class="muted">${at + 1} of ${screens.length}</span></div>`));
       view.appendChild(C.el(`<header class="page-heading"><p class="eyebrow">Test ${test.id}: ${test.title}</p>`
         + `<h1 tabindex="-1">${part.task}</h1></header>`));
+      if (micProblem && part.items.some(performedItem)) {
+        view.appendChild(C.el(`<p class="why-box aural-test-nomic-note" role="note">${micProblem} Report how each sung or clapped answer went yourself.</p>`));
+      }
       if (part.features) {
         view.appendChild(C.el(`<p class="why-box aural-test-features" role="note">The questions will be about `
           + `<b>${part.features.map((f) => exam.FEATURE_NAMES[f].toLowerCase()).join("</b> and then <b>")}</b>.</p>`));
@@ -246,26 +304,36 @@ function render(main, ctx, arg) {
         view.appendChild(C.el(`<p class="why-box" role="note">Take a moment to look the music over, and try it aloud if you like, before you sing it for the examiner.</p>`));
       }
 
-      // Every playing of the part's music goes through here, so a hearing is
-      // counted and saved before it sounds. The lead comes before the first,
-      // and { leadMs } tells a mode that listens afterwards to wait for it.
-      function hear(play) {
-        if (left() <= 0) return null;
+      // Every playing of the part's music goes through here, so it is
+      // counted and saved before it sounds: `hearings` hearings of `play`,
+      // one after another `gapMs` apart. The lead comes before the first,
+      // and { leadMs } tells a mode that listens afterwards how long to wait
+      // beyond one hearing.
+      function hear(play, hearings = 1, gapMs = 0) {
+        const n = Math.min(hearings, Math.floor(left() / each));
+        if (n <= 0) return null;
         const first = used.plays === 0;
-        used.plays += 1;
+        used.plays += n * each;
         save();
         paintHearings();
         const leadMs = first && part.lead && lead ? leadIn.play(ctx.audio, lead) : 0;
-        if (leadMs) ctx.audio.after(play, leadMs); else play();
-        return { leadMs };
+        for (let k = 0; k < n; k++) {
+          const delay = leadMs + k * gapMs;
+          if (delay) ctx.audio.after(play, delay); else play();
+        }
+        return { leadMs: leadMs + (n - 1) * gapMs };
       }
       const lead = part.items.map((q) => q.lead).find(Boolean);
       const audioOf = (q) => (q.micTask ? q.audio : part.audio);
+      // With the microphone, a mode that plays and then listens is the one
+      // way to hear its part's music.
+      const answerPlays = micOn() && part.items.some(listensAfter);
 
+      const playsEl = C.el(`<p class="aural-test-plays">${sentence(part.plays === 0 ? `This question is ${playsText(part)}` : playsText(part))}</p>`);
+      view.appendChild(playsEl);
       const hearingsEl = C.el(`<p class="aural-test-hearings muted" aria-live="polite"></p>`);
       const playBtn = C.button("▶ Play", () => {
-        const q = part.items[0];
-        const play = audioOf(q);
+        const play = audioOf(part.items[0]);
         if (play) hear(() => play());
       });
       const againBtn = part.again === AGAIN.REPLAY ? C.button("Ask to hear it again", () => {
@@ -274,20 +342,22 @@ function render(main, ctx, arg) {
         paintHearings();
         C.announce("One more hearing allowed.");
       }, { className: "ghost" }) : null;
-      const answerPlays = part.items.some(listensAfter) && audioInput.isAvailable();
       function paintHearings() {
         const n = left();
-        hearingsEl.textContent = n ? `${n} ${n === 1 ? "hearing" : "hearings"} left${answerPlays ? ", the last as you answer" : ""}.` : "No hearings left.";
-        playBtn.disabled = n <= (answerPlays ? 1 : 0);
+        if (answerPlays) hearingsEl.textContent = n ? "The music plays when you start your answer, then your answer is taken." : "No playings left.";
+        else hearingsEl.textContent = n ? `${n} ${n === 1 ? "playing" : "playings"} left.` : "No playings left.";
+        playBtn.disabled = n < each;
         if (againBtn) againBtn.hidden = used.again || n > 0;
       }
-      const offerPlay = part.plays > 0 && !part.items.some(playsItself) && part.items.some(audioOf);
+      const offerPlay = part.plays > 0 && !answerPlays && !part.items.some(playsItself) && part.items.some(audioOf);
       if (offerPlay) {
         const row = C.el(`<div class="button-row aural-test-play"></div>`);
         row.appendChild(playBtn);
         if (againBtn) row.appendChild(againBtn);
         row.appendChild(hearingsEl);
         view.appendChild(row);
+      } else if (answerPlays) {
+        view.appendChild(hearingsEl);
       }
 
       part.items.forEach((q, ii) => {
@@ -351,6 +421,7 @@ function render(main, ctx, arg) {
         const status = C.el(`<p class="muted aural-test-taken" aria-live="polite"></p>`);
         box.appendChild(status);
         const self = C.el(`<details class="aural-test-self"><summary>Report how it went yourself</summary></details>`);
+        self.open = !micOn();
         modes.choiceButtons(self, C, q.choices, (choice) => {
           respond(ii, auralTest.selfReported(q, choice));
           taken();
@@ -364,7 +435,12 @@ function render(main, ctx, arg) {
           stopMode = modes.forQuestion(q).render(host, limited(q), C, ctx, (detected, detail, quality) => {
             respond(ii, auralTest.performed(q, detected, detail, quality));
             taken();
-          }, null, { quiet: true });
+          }, null, {
+            quiet: true,
+            noMic: !micOn(),
+            onMicError: micFailed,
+            onProgress: (detected, detail, quality) => respond(ii, auralTest.performed(q, detected, detail, quality)),
+          });
         }
         function taken() {
           status.textContent = "Answer recorded.";
@@ -392,10 +468,15 @@ function render(main, ctx, arg) {
       }
 
       // The question as its answer mode sees it, with its music played
-      // through hear().
+      // through hear(): a mode that listens afterwards gets every playing
+      // left, one after another.
       function limited(q) {
         const out = Object.assign({}, q);
-        if (q.audio) out.audio = () => hear(() => q.audio());
+        if (q.audio) {
+          out.audio = listensAfter(q)
+            ? () => hear(() => q.audio(), Infinity, q.micTask.autoPlayAndRespondMs + REPEAT_GAP_MS)
+            : () => hear(() => q.audio());
+        }
         if (q.micTask && q.micTask.phrases) {
           out.micTask = Object.assign({}, q.micTask, {
             phrases: q.micTask.phrases.map((ph) => Object.assign({}, ph, { audioFn: () => hear(() => ph.audioFn()) })),
@@ -406,7 +487,24 @@ function render(main, ctx, arg) {
 
       paintHearings();
       const nav = C.el(`<div class="button-row mock-nav"></div>`);
-      nav.appendChild(C.button(at === screens.length - 1 ? "Finish the tests" : "Next →", next, { className: "mock-next" }));
+      const last = at === screens.length - 1;
+      const unanswered = () => part.items.some((q, ii) => !responses[ti][pi][ii]);
+      function navigation() {
+        C.clear(nav);
+        nav.appendChild(C.button(last ? "Finish the tests" : "Next →", () => (unanswered() ? confirmLeave() : next()), { className: "mock-next" }));
+      }
+      // There is no way back, so leaving a question unanswered is asked first.
+      function confirmLeave() {
+        C.clear(nav);
+        const text = "There is no going back, and an unanswered question scores nothing.";
+        const ask = C.el(`<p class="mock-confirm" tabindex="-1"><b>${last ? "Finish" : "Move on"} without answering?</b> ${text}</p>`);
+        nav.appendChild(ask);
+        nav.appendChild(C.button(last ? "Yes, finish" : "Yes, move on", next));
+        nav.appendChild(C.button("Stay", () => { navigation(); C.focus(nav.querySelector("button")); }, { className: "ghost" }));
+        C.focus(ask);
+        C.announce(`${last ? "Finish" : "Move on"} without answering? ${text}`);
+      }
+      navigation();
       view.appendChild(nav);
       return { view, cleanup: () => stops.forEach((f) => { try { f(); } catch { /* ok */ } }) };
     }
@@ -430,15 +528,15 @@ function render(main, ctx, arg) {
         <div class="finish-score"><b>${rec.mark}</b><span>/ ${auralTest.TOTAL_MARKS}</span></div>
         <h1 tabindex="-1" class="mock-review-title">${C.gradeLabel(rec.grade)} aural: ${band.name}</h1>
         ${bands}
-        <p class="muted mock-review-note">An estimate only: examiners mark the aural tests as a whole, and a further hearing or attempt may lower the mark. Each test counts equally here. This result is kept apart from your Aural practice.</p>
+        <p class="muted mock-review-note">An estimate only: examiners mark the aural tests as a whole, and a further hearing or attempt may lower the mark. Here each test is worth an equal share of the ${auralTest.TOTAL_MARKS} marks and earns it for how well its questions went; a question left unanswered earns nothing. This result is kept apart from your Aural practice.</p>
       </div>`));
 
-    const cats = C.el(`<div class="card"><h2 class="card-title">By kind of task</h2><div class="breakdown"></div></div>`);
-    auralTest.CATEGORIES.forEach((c) => {
-      const [earned, total] = rec.categories[c];
-      if (total) cats.querySelector(".breakdown").appendChild(C.scoreRow(CATEGORY_TITLES[c], Math.round(earned * 10) / 10, total));
-    });
-    view.appendChild(cats);
+    if (rec.tests.length) {
+      const byTest = C.el(`<div class="card"><h2 class="card-title">By test</h2><div class="breakdown"></div></div>`);
+      rec.tests.forEach((t) => byTest.querySelector(".breakdown")
+        .appendChild(C.scoreRow(`Test ${C.escapeHtml(t.id)}: ${C.escapeHtml(t.title)}`, t.marks, t.outOf)));
+      view.appendChild(byTest);
+    }
 
     const list = C.el(`<div class="card"><h2 class="card-title">Your answers</h2></div>`);
     rec.items.forEach((it) => list.appendChild(reviewItem(it)));
@@ -454,7 +552,7 @@ function render(main, ctx, arg) {
 
   function reviewItem(it) {
     const right = it.credit >= 1;
-    const chancesText = [it.plays ? `heard ${it.plays === 1 ? "once" : `${it.plays} times`}` : "", it.again ? "further chance used" : "", it.self ? "self-reported" : ""]
+    const chancesText = [it.plays ? `heard ${times(it.plays)}` : "", it.again ? "further chance used" : "", it.self ? "self-reported" : ""]
       .filter(Boolean).join(", ");
     const box = C.el(`<section class="mock-item ${right ? "ok" : "bad"}"></section>`);
     box.appendChild(C.el(`<h3 class="mock-item-head"><span>Test ${C.escapeHtml(it.test)} · ${C.escapeHtml(it.task)}</span>`

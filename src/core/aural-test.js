@@ -2,21 +2,21 @@
  *
  * The tests and their questions come from content/aural/exam.js. Examiners
  * mark the aural component as a whole, out of TOTAL_MARKS, rather than test
- * by test, so the mark here is a rough guide: each test counts equally, a
- * test scores the average credit of its questions, and the share of the
- * total that earns is set against the component's result bands
- * (qualification specification, marking criteria, p. 60).
+ * by test, so the mark here is a rough guide: each test is worth an equal
+ * share of TOTAL_MARKS and earns the average credit of its questions, a
+ * question left unanswered earning none (so an unanswered test earns none of
+ * its share). The rounded total is set against the component's result bands
+ * (qualification specification, marking criteria, p. 60), and is shared out
+ * among the tests in half marks so that the tests' marks add up to it.
  *
  * A response to one question is { given, credit, self }: what was given
  * (an answer, or a summary of a sung or clapped take), credit from 0 to 1,
  * and whether it was self-reported rather than measured. A sung take earns
  * its graded quality, so a nearly right phrase earns most of the credit.
  *
- * Results are reported by category as well (listening, performing and
- * describing), and record which further chances were taken, since the
- * specification warns that they may affect the mark. Nothing here touches
- * the SRS: a sitting is kept apart from practice (core/state.js
- * recordAuralTest).
+ * Results record which further chances were taken, since the specification
+ * warns that they may affect the mark. Nothing here touches the SRS: a
+ * sitting is kept apart from practice (core/state.js recordAuralTest).
  *
  * Default export: the module's API object.
  */
@@ -64,32 +64,43 @@ function selfReported(q, choice) {
   return { given: choice, credit: choice === q.answer ? 1 : 0, self: true };
 }
 
-const mean = (xs) => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : 0);
-
 // A question counts once for each answer it asks for: a description, once
 // for each of its features.
 const weightOf = (q) => (q.describe ? q.describe.categories.length : 1);
 
-// The mark, band and category totals for `tests` (exam.build) given
-// `responses[t][p][i]` for test t, part p, item i (missing means unanswered).
+// `mark` shared out in half marks among rows whose exact shares are `exact`
+// (adding up to `mark` before rounding), none above its `outOf`: each row
+// rounds down, then the half marks left over go to the rows that lost most
+// by it. Floating-point error can leave one half mark too many, taken back
+// from the row that lost least.
+function apportion(mark, exact, outOf) {
+  const halves = exact.map((x) => Math.floor(x * 2 + 1e-9));
+  let spare = mark * 2 - halves.reduce((a, b) => a + b, 0);
+  const byLoss = exact.map((x, i) => i).sort((a, b) => (exact[b] * 2 - halves[b]) - (exact[a] * 2 - halves[a]));
+  byLoss.forEach((i) => { if (spare > 0 && halves[i] + 1 <= outOf[i] * 2) { halves[i]++; spare--; } });
+  byLoss.reverse().forEach((i) => { if (spare < 0 && halves[i] > 0) { halves[i]--; spare++; } });
+  return halves.map((h) => h / 2);
+}
+
+// The mark and band for `tests` (exam.build) given `responses[t][p][i]` for
+// test t, part p, item i (missing means unanswered), and each test's share
+// of the mark as { id, title, marks, outOf }.
 function score(tests, responses) {
-  const categories = Object.fromEntries(CATEGORIES.map((c) => [c, { earned: 0, total: 0 }]));
-  const testScores = tests.map((t, ti) => {
+  const share = tests.length ? TOTAL_MARKS / tests.length : 0;
+  const exact = tests.map((t, ti) => {
     let earned = 0;
     let total = 0;
     t.parts.forEach((p, pi) => p.items.forEach((q, ii) => {
       const r = responses[ti] && responses[ti][pi] && responses[ti][pi][ii];
       const w = weightOf(q);
-      const credit = (r ? clamp01(r.credit) : 0) * w;
-      earned += credit;
+      earned += (r ? clamp01(r.credit) : 0) * w;
       total += w;
-      categories[p.category].earned += credit;
-      categories[p.category].total += w;
     }));
-    return total ? earned / total : 0;
+    return total ? share * earned / total : 0;
   });
-  const mark = Math.round(TOTAL_MARKS * mean(testScores));
-  return { mark, band: bandOf(mark).name, categories };
+  const mark = Math.round(exact.reduce((a, b) => a + b, 0));
+  const marks = apportion(mark, exact, tests.map(() => share));
+  return { mark, band: bandOf(mark).name, tests: tests.map((t, i) => ({ id: t.id, title: t.title, marks: marks[i], outOf: share })) };
 }
 
 const plain = (html) => (html == null ? "" : N.plainText(html));
@@ -112,12 +123,11 @@ function record(sitting, tests, responses, chances) {
   })));
   return {
     grade: sitting.grade, seed: sitting.seed, startedAt: sitting.startedAt, finishedAt: sitting.finishedAt,
-    mark: s.mark, band: s.band,
-    categories: Object.fromEntries(CATEGORIES.map((c) => [c, [s.categories[c].earned, s.categories[c].total]])),
+    mark: s.mark, band: s.band, tests: s.tests,
     items,
   };
 }
 
-const api = { TOTAL_MARKS, BANDS, CATEGORIES, AGAIN, bandOf, chose, performed, described, selfReported, score, record };
+const api = { TOTAL_MARKS, BANDS, CATEGORIES, AGAIN, bandOf, chose, performed, described, selfReported, apportion, score, record };
 
 export default api;

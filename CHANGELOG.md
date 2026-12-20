@@ -2,6 +2,20 @@
 
 ## Unreleased
 
+- The aural test simulation is clearer about listening and fairer in its
+  marking. Each test says how many times its music is played in the same
+  words on the start page and in the test, following the exam's rules (the
+  Grade 4 and 5 memory melody is played twice, as the exam plays it), and
+  the count of playings left agrees with it. Where you answer by singing or
+  clapping, one button plays the music and then listens, so there is no
+  separate Play button to puzzle over. Starting the tests checks the
+  microphone first; if it is blocked or missing you can put it right or go
+  on without it, and a microphone that fails later never uses up a playing.
+  Moving on from a question you have not answered asks first, since there
+  is no going back. The result lists each test's share of the 18 marks, and
+  the shares add up to the total: an unanswered question earns nothing, and
+  a set of echoes left part-way keeps the credit for the phrases you sang.
+
 - A rest that fills a whole bar is drawn midway between the bar lines, as
   it is engraved, on read-only staves and in the staff editor, instead of on
   the bar's first beat.

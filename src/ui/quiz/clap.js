@@ -16,7 +16,7 @@ import takes from "./takes.js";
 import performedMode from "./performed.js";
 
 const { pianoInput, capturePiano } = pianoCapture;
-const { micErrorMessage, BLEED_TEXT, watchBleed, silence, soundReady, micTake, playMusic, verdict, recordQuietly } = takes;
+const { BLEED_TEXT, watchBleed, silence, soundReady, micTake, micOff, reportMicError, micFirst, playMusic, verdict, recordQuietly } = takes;
 
 // Clap-back variant (type "clap"): play a target rhythm, then open the mic and
 // grade the clapped-back rhythm against the target inter-onset intervals via
@@ -26,7 +26,9 @@ const { micErrorMessage, BLEED_TEXT, watchBleed, silence, soundReady, micTake, p
 //
 // task = { type:"clap", targetIOIs, beatsPerBar, autoPlayAndRespondMs }; the
 // rhythm plays via the question's top-level q.audio. opts.quiet (exam
-// conditions) records the first take without showing it.
+// conditions) records the first take without showing it; opts.noMic does
+// without the microphone; opts.onMicError takes a microphone failure
+// (takes.micFirst).
 function renderClap(view, q, C, ctx, onResult, lockPlayback, opts) {
   const quiet = !!(opts && opts.quiet);
   const task = q.micTask;
@@ -101,7 +103,7 @@ function renderClap(view, q, C, ctx, onResult, lockPlayback, opts) {
     return wrap;
   }
 
-  if (!ai || !ai.isAvailable()) {
+  if (micOff(opts)) {
     panel.appendChild(C.el(`<p class="muted" style="font-size:.9em">Microphone not available, so tap it on the piano or pick the matching rhythm below instead.</p>`));
     panel.appendChild(pianoTapBtn());
     panel.appendChild(statusEl);
@@ -143,7 +145,7 @@ function renderClap(view, q, C, ctx, onResult, lockPlayback, opts) {
     return take.listen(function () { return ai.startOnsetDetection(onFrame); }, function (err) {
       startBtn.disabled = false;
       startBtn.textContent = "▶ Hear & clap back";
-      statusEl.textContent = micErrorMessage(err);
+      reportMicError(opts, statusEl, err);
     });
   }
 
@@ -154,7 +156,11 @@ function renderClap(view, q, C, ctx, onResult, lockPlayback, opts) {
     take.finished = false; listening = false; hasClapped = false;
     maxEnergy = 0; frames = []; lastLoudT = 0;
     resultEl.hidden = true;
-    if (!(await soundReady(ctx, statusEl))) { take.lock(false); return; }
+    if (!(await soundReady(ctx, statusEl)) || !(await micFirst(opts, statusEl))) {
+      startBtn.disabled = false;
+      take.lock(false);
+      return;
+    }
     startBtn.textContent = "▶ Playing…";
     statusEl.textContent = "Listen carefully…";
     silence(ctx);

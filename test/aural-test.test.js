@@ -1,4 +1,5 @@
 import { describe, it, expect } from "vitest";
+import fc from "fast-check";
 import plainData from "../src/content/aural/excerpts-data.js";
 
 const { content, auralTest, storage, state, validate } = globalThis.MTT;
@@ -15,11 +16,12 @@ const L = "listening";
 const D = "describing";
 
 // Piano Practical Grades qualification specification 2025-26, aural tests
-// pp. 45-52: each test's parts as [category, playings, further chance].
+// pp. 45-52: each test's parts as [category, playings, further chance], with
+// "together" where the playings run on from each other in one hearing.
 const SPEC = {
-  0: { A: [[P, 0, null]], B: [[P, 1, null], [P, 1, null]], C: [[P, 1, null]], D: [[D, 1, null]] },
-  1: { A: [[P, 0, null], [L, 0, null]], B: [[P, 1, null]], C: [[L, 1, "replay"]], D: [[D, 1, null]] },
-  4: { A: [[P, 1, "attempt"]], B: [[P, 1, null]], C: [[D, 1, null], [P, 2, null], [L, 0, null]] },
+  0: { A: [[P, 1, null]], B: [[P, 1, null], [P, 1, null]], C: [[P, 1, null]], D: [[D, 1, null]] },
+  1: { A: [[P, 1, null], [L, 0, null]], B: [[P, 1, null]], C: [[L, 2, "replay", "together"]], D: [[D, 1, null]] },
+  4: { A: [[P, 2, "attempt", "together"]], B: [[P, 1, null]], C: [[D, 1, null], [P, 2, null], [L, 0, null]] },
   6: { A: [[P, 2, "attempt"]], B: [[P, 1, "attempt"]], C: [[L, 2, null]], D: [[D, 1, null], [P, 2, null], [L, 0, null]] },
   7: { A: [[P, 2, "attempt"]], B: [[P, 1, "attempt"]], C: [[L, 2, null], [L, 1, null], [L, 1, null]], D: [[D, 1, null], [P, 2, null], [L, 0, null]] },
   8: { A: [[P, 2, "attempt"], [L, 2, null], [L, 1, null]], B: [[P, 1, "attempt"]], C: [[L, 1, null], [L, 1, null]], D: [[D, 1, null]] },
@@ -39,7 +41,7 @@ const FEATURES = {
   6: [["texture", "structure"], BASIC.concat(["character", "style", "texture", "structure"])],
 };
 
-const shape = (tests) => Object.fromEntries(tests.map((t) => [t.id, t.parts.map((p) => [p.category, p.plays, p.again])]));
+const shape = (tests) => Object.fromEntries(tests.map((t) => [t.id, t.parts.map((p) => [p.category, p.plays, p.again].concat(p.together ? ["together"] : []))]));
 const sig = (tests) => tests.map((t) => t.parts.map((p) => p.items.map((q) => q.prompt + "¦" + q.answer).join("|")).join("/")).join(";");
 const featurePart = (tests) => tests.flatMap((t) => t.parts).find((p) => p.features);
 const excerptById = new Map(plainData.EXCERPTS.map((ex) => [ex.id, ex]));
@@ -222,16 +224,37 @@ describe("aural test marking", () => {
     expect(auralTest.BANDS.map((b) => [b.min, b.max])).toEqual([[17, 18], [15, 16], [12, 14], [0, 11]]);
   });
 
-  it("counts each test equally and reports each kind of task", () => {
-    const responses = all(0);
-    responses[0][0][0] = { given: "x", credit: 1, self: false };
+  it("counts each test equally, an unanswered test earning none of its share", () => {
+    const responses = [];
+    responses[0] = [[{ given: "x", credit: 1, self: false }]];
     const s = auralTest.score(tests, responses);
-    expect(s.mark).toBe(Math.round(18 / tests.length));
-    expect(s.categories.performing.earned).toBe(1);
-    const weight = (q) => (q.describe ? q.describe.categories.length : 1);
-    const total = tests.flatMap((t) => t.parts).flatMap((p) => p.items).reduce((n, q) => n + weight(q), 0);
-    expect(Object.values(s.categories).reduce((n, c) => n + c.total, 0)).toBe(total);
-    expect(s.categories.describing.total).toBe(2);
+    expect(s.mark).toBe(18 / tests.length);
+    expect(s.tests.map((t) => [t.id, t.marks, t.outOf])).toEqual([["A", 6, 6], ["B", 0, 6], ["C", 0, 6]]);
+  });
+
+  it("gives each test's mark in half marks, adding up to the mark", () => {
+    const g1 = exam.build(1, 4).tests;
+    const half = (credit) => g1.map((t) => t.parts.map((p) => p.items.map(() => ({ given: "x", credit, self: false }))));
+    const s = auralTest.score(g1, half(0.5));
+    expect(s.mark).toBe(9);
+    expect(s.tests.map((t) => t.outOf)).toEqual([4.5, 4.5, 4.5, 4.5]);
+    expect(s.tests.reduce((n, t) => n + t.marks, 0)).toBe(9);
+    s.tests.forEach((t) => expect([2, 2.5]).toContain(t.marks));
+  });
+
+  it("shares any mark out among three or four tests without passing a test's share", () => {
+    fc.assert(fc.property(fc.array(fc.double({ min: 0, max: 1, noNaN: true }), { minLength: 3, maxLength: 4 }), (credits) => {
+      const outOf = credits.map(() => 18 / credits.length);
+      const exact = credits.map((c, i) => c * outOf[i]);
+      const mark = Math.round(exact.reduce((a, b) => a + b, 0));
+      const rows = auralTest.apportion(mark, exact, outOf);
+      expect(rows.reduce((a, b) => a + b, 0)).toBe(mark);
+      rows.forEach((r, i) => {
+        expect(r * 2).toBe(Math.round(r * 2));
+        expect(r).toBeLessThanOrEqual(outOf[i]);
+        expect(Math.abs(r - exact[i])).toBeLessThanOrEqual(1);
+      });
+    }));
   });
 
   it("credits a chosen answer whole or not at all, and a sung take by its quality", () => {
@@ -262,9 +285,10 @@ describe("aural test storage", () => {
     expect(storage.normalizeAuralTest(rec)).toEqual(rec);
     expect(storage.normalizeAuralTest(null)).toBeNull();
     expect(storage.normalizeAuralTest(Object.assign({}, rec, { grade: 12 }))).toBeNull();
-    const odd = storage.normalizeAuralTest(Object.assign({}, rec, { mark: 99, items: [{ credit: 7, category: "nope" }] }));
-    expect(odd).toMatchObject({ mark: 18, band: "Distinction" });
+    const odd = storage.normalizeAuralTest(Object.assign({}, rec, { mark: 99, items: [{ credit: 7, category: "nope" }], tests: [{ id: "A", marks: 9, outOf: 4.5 }, "x"] }));
+    expect(odd).toMatchObject({ mark: 18, band: "Distinction", tests: [{ id: "A", title: "", marks: 4.5, outOf: 4.5 }] });
     expect(odd.items[0]).toMatchObject({ credit: 1, category: "listening" });
+    expect(storage.normalizeAuralTest(Object.assign({}, rec, { tests: undefined })).tests).toEqual([]);
   });
 
   it("stores results apart from the SRS, newest first, and keeps them through a reload", () => {

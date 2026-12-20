@@ -8,7 +8,6 @@
  *
  * Default export: the registered mode.
  */
-import audioInput from "../../audio-input.js";
 import SG from "../../sing-grade.js";
 import answerModes from "./answer-modes.js";
 import takes from "./takes.js";
@@ -25,12 +24,14 @@ function sequenceMode() { return answerModes.byId("sequence"); }
 //   toleranceSemitones, useFlats, revealStaffHtml }
 //
 // opts.quiet (exam conditions) records each phrase's first take without
-// showing it and moves straight on to the next phrase.
+// showing it and moves straight on to the next phrase; until the last,
+// opts.onProgress(answer, detail, quality) reports the set so far, the
+// phrases still to come counting as missed. Other opts go to the sung-phrase
+// mode.
 function renderMultiEcho(view, q, C, ctx, onResult, lockPlayback, opts) {
   const quiet = !!(opts && opts.quiet);
   const phrases = q.micTask.phrases;
   const N = phrases.length;
-  const ai = audioInput;
 
   const panel = C.el(`<div class="mic-panel mic-multi-echo-panel"></div>`);
   view.appendChild(panel);
@@ -57,7 +58,7 @@ function renderMultiEcho(view, q, C, ctx, onResult, lockPlayback, opts) {
     return C.el(`<p class="mic-echo-counter muted" style="font-size:.85em;margin:0 0 .4em">Phrase ${idx + 1} of ${N}</p>`);
   }
 
-  if (!ai || !ai.isAvailable()) {
+  if (takes.micOff(opts)) {
     // Without a mic the phrases can still be practised on the piano in turn;
     // self-report below scores the question.
     let stopPractice = null;
@@ -65,7 +66,7 @@ function renderMultiEcho(view, q, C, ctx, onResult, lockPlayback, opts) {
       if (stopPractice) stopPractice();
       panel.innerHTML = "";
       panel.appendChild(phraseCounter(idx));
-      stopPractice = sequenceMode().render(panel, phraseQuestion(idx), C, ctx, function () {}, lockPlayback);
+      stopPractice = sequenceMode().render(panel, phraseQuestion(idx), C, ctx, function () {}, lockPlayback, { noMic: true });
       if (idx < N - 1) {
         const row = C.el(`<div class="seq-btn-row"></div>`);
         row.appendChild(C.button(`Phrase ${idx + 2} of ${N} →`, function () { practise(idx + 1); }, { className: "ghost" }));
@@ -98,9 +99,15 @@ function renderMultiEcho(view, q, C, ctx, onResult, lockPlayback, opts) {
       stopActive();
 
       if (quiet) {
-        if (idx < N - 1) { showPhrase(idx + 1); return; }
-        const { pass, quality } = SG.gradePhrases(phraseResults, { passFraction: sequenceMode().passFraction });
-        const details = phraseResults.map(function (r, i) { return "Phrase " + (i + 1) + ": " + (r.scoreDetail || "matched"); }).join("; ");
+        const missed = phrases.slice(phraseResults.length).map(function () { return { correct: false, scoreDetail: "not sung", quality: 0 }; });
+        const all = phraseResults.concat(missed);
+        const { pass, quality } = SG.gradePhrases(all, { passFraction: sequenceMode().passFraction });
+        const details = all.map(function (r, i) { return "Phrase " + (i + 1) + ": " + (r.scoreDetail || "matched"); }).join("; ");
+        if (idx < N - 1) {
+          if (opts.onProgress) opts.onProgress(takes.verdict(q, pass), details, quality);
+          showPhrase(idx + 1);
+          return;
+        }
         onResult(takes.verdict(q, pass), details, quality);
         return;
       }
