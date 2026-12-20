@@ -29,6 +29,9 @@ const forward = (q) => q.prompt.startsWith("What does") || q.prompt.startsWith("
 const termOf = (q) => (q.prompt.startsWith("What does")
   ? byTerm.get(strip(q.prompt).match(/^What does (.+) \(\w+\.\) mean\?$/)[1])
   : byMeaning(q.answer)[0]);
+const ranking = (q) => /Which of these is/.test(q.prompt);
+// The term a question asks about, whichever way round it asks.
+const askedTerm = (q) => (forward(q) ? termOf(q) : byTerm.get(q.answer));
 
 describe("terms - vocabulary", () => {
   it("gives every term its own note about the word itself", () => {
@@ -210,9 +213,8 @@ describe("terms - questions", () => {
   });
 
   it.each(SPEC_GRADES)("Grade %i never offers a synonym of the answer as a wrong choice", (grade) => {
-    for (const q of sample(grade, "terms")) {
-      if (/Which of these is/.test(q.prompt)) continue;
-      const t = forward(q) ? termOf(q) : byTerm.get(q.answer);
+    for (const q of sample(grade, "terms").filter((x) => !ranking(x))) {
+      const t = askedTerm(q);
       for (const c of q.choices.filter((x) => x !== q.answer)) {
         const others = forward(q) ? byMeaning(c) : [byTerm.get(c)];
         expect(others.length, c).toBeGreaterThan(0);
@@ -222,8 +224,7 @@ describe("terms - questions", () => {
   });
 
   it.each(SPEC_GRADES.slice(1))("Grade %i asks mostly the terms it adds", (grade) => {
-    const asked = sample(grade, "terms").filter((q) => !/Which of these is/.test(q.prompt))
-      .map((q) => (forward(q) ? termOf(q) : byTerm.get(q.answer)));
+    const asked = sample(grade, "terms").filter((q) => !ranking(q)).map(askedTerm);
     expect(asked.filter((t) => t.lvl === grade).length / asked.length).toBeGreaterThan(0.4);
   });
 

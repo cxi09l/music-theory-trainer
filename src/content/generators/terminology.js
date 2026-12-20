@@ -87,14 +87,16 @@ function ornamentSignQuestion(rng) {
   };
 }
 // Each grade's list is shared between callers, so it is frozen.
-function upToGrade(list) {
+function byGrade(list, keep) {
   const cache = new Map();
-  return (maxLvl) => {
-    if (!cache.has(maxLvl)) cache.set(maxLvl, Object.freeze(list.filter((x) => x.lvl <= maxLvl)));
-    return cache.get(maxLvl);
+  return (lvl) => {
+    if (!cache.has(lvl)) cache.set(lvl, Object.freeze(list.filter((x) => keep(x.lvl, lvl))));
+    return cache.get(lvl);
   };
 }
+const upToGrade = (list) => byGrade(list, (x, lvl) => x <= lvl);
 const termsUpTo = upToGrade(TERMS);
+const termsAt = byGrade(TERMS, (x, lvl) => x === lvl);
 const groupsOf = (t) => [].concat(t.same || []);
 const synonyms = (a, b) => a === b || a.meaning === b.meaning || groupsOf(a).some((g) => groupsOf(b).indexOf(g) !== -1);
 
@@ -191,7 +193,7 @@ function termQuestion(rng, maxLvl) {
     const q = extremeQuestion(rng, pool, rng.bool() ? "pace" : "loud");
     if (q) return q;
   }
-  const t = pickAdded(rng, pool, pool.filter((x) => x.lvl === maxLvl));
+  const t = pickAdded(rng, pool, termsAt(maxLvl));
   if (roll < 0.35 && CONTEXT_CATS.indexOf(t.cat) !== -1) return termInContextQuestion(rng, t, pool);
   if (roll < 0.65) return meaningTermQuestion(rng, t, pool);
   return termMeaningQuestion(rng, t, pool);

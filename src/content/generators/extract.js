@@ -1356,14 +1356,15 @@ function scaledRhythmFact(rng, ext) {
   const options = [scaledOption(answer, scaling), { evs, clef: ext.clef, beams: barBeams(ext, b) }];
   const scaledOther = scale(evs, other);
   if (scaledOther) options.push(scaledOption(scaledOther, other));
-  const swaps = range(0, evs.length - 2).filter((k) => RM.valueName(answer[k]) !== RM.valueName(answer[k + 1]));
-  if (swaps.length) {
-    const k = pick(rng, swaps);
+  const swapAt = (k) => {
     const swapped = answer.slice();
     swapped[k] = withValue(answer[k], answer[k + 1]);
     swapped[k + 1] = withValue(answer[k + 1], answer[k]);
-    if (swapped.every(inScope)) options.push(scaledOption(swapped, scaling));
-  }
+    return swapped;
+  };
+  const swaps = range(0, evs.length - 2).filter((k) => RM.valueName(answer[k]) !== RM.valueName(answer[k + 1])
+    && swapAt(k).every(inScope));
+  if (swaps.length) options.push(scaledOption(swapAt(pick(rng, swaps)), scaling));
   const changes = [...new Map(evs.map((e, k) => [RM.valueName(e), valueChange(e, answer[k])])).values()];
   return notatedFact(rng, ext, {
     topic: "scaled-rhythm",
