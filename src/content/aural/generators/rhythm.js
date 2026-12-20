@@ -37,7 +37,7 @@ function metreStimulus(rng, grade, metres) {
   const stage = S.chooseStage(rng, grade, S.withTransfer(["generalise"], excerpts));
   if (stage === "transfer") {
     const ex = S.pickByAnswer(rng, excerpts, (e) => e.facts.metre);
-    return { stage, stim: S.excerptStimulus(ex), metre: ex.facts.metre, bpm: ex.tempo.bpm, bars: ex.last - ex.first + 1 };
+    return { stage, stim: S.excerptStimulus(ex), metre: ex.facts.metre, bpm: ex.tempo.bpm, bars: S.excerpts.bars(ex) };
   }
   const metre = pick(rng, metres);
   return { stage, stim: S.phrase(rng, { metre, bars: 4 }), metre, bpm: metre === "6/8" ? rng.int(56, 72) : rng.int(88, 112), bars: 4 };
@@ -100,15 +100,15 @@ function metreAskedQuestion(rng, metre, options) {
 function pulseTapQuestion(rng, grade, beatOptions, gradeAccents) {
   const { stage, stim, metre, bpm, bars } = metreStimulus(rng, grade, beatOptions.map((b) => `${b}/4`));
   const beats = Number(metre.split("/")[0]);
-  const beatSec = 60 / Math.min(120, Math.max(60, bpm));
+  const tapBpm = Math.min(120, Math.max(60, bpm));
   const count = beats === 2 ? "ONE two" : (beats === 3 ? "ONE two three" : "ONE two THREE four");
   const accentsRequired = gradeAccents !== false;
   return {
     prompt: accentsRequired
       ? `Tap along with the music: a steady <strong>tap on every beat</strong>, and a firmer <strong>accent tap on the first beat of each bar</strong>. Keep the gaps even.`
       : `Tap along with the <strong>steady pulse</strong> of the music. Tap every beat and keep the gaps even.`,
-    micTask: { type: "pulse", beatsPerBar: beats, totalBeats: beats * bars, beatMs: beatSec * 1000, gradeAccents: accentsRequired,
-      playFn: S.playable(stim, { tempo: { bpm: 60 / beatSec }, articulation: "detached", dynamics: { level: "mf" } }) },
+    micTask: { type: "pulse", beatsPerBar: beats, totalBeats: beats * bars, beatMs: 60000 / tapBpm, gradeAccents: accentsRequired,
+      playFn: S.playable(stim, { tempo: { bpm: tapBpm }, articulation: "detached", dynamics: { level: "mf" } }) },
     choices: ["I tapped the pulse", "I lost the pulse"],
     answer: "I tapped the pulse",
     explanation: (accentsRequired

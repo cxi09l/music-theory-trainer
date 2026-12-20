@@ -82,6 +82,8 @@ function keyChord(key, mode, roman, position) {
   return midis(build(key, mode, M.romanDegree(roman), inversion, placeTonic(key, TONIC_FLOOR[mode]).octave));
 }
 
+const tonicOf = (key, mode) => keyChord(key, mode, M.romanNumeral(key, mode, 1));
+
 // exam-board chord-answer vocabulary: every naming (Roman numeral, technical name)
 // is accepted in the exam, so labels carry both.
 function technicalName(roman) {
@@ -130,18 +132,18 @@ function cadencesIn(key, mode) {
   });
 }
 
-// Shared cadence-ID generator: pick from the first `count` cadence types
-// (perfect/imperfect at Grade 6, +interrupted at 7, +plagal at 8), in a
-// major or minor key, as a phrase that ends on the cadence. At Grade 8 the
-// chord before the cadence may stand in inversion, so recognising the
-// cadence has to survive a moving bass. From the transfer stage the phrase is
-// a real excerpt whose cadence a human analysis labels.
 // Whether a real cadence keeps to the chords the exam allows: root position
 // at Grades 6 and 7; at Grade 8, the triads in G8_CHORD_POSITIONS and a root
 // position dominant 7th. Positions come from each chord's sounding bass.
 const G8_TRIAD_INVERSIONS = Object.fromEntries(Object.entries(G8_CHORD_POSITIONS)
   .filter(([roman]) => roman !== "V7")
-  .map(([roman, positions]) => [M.romanDegree(roman), positions.map((p) => POSITIONS.indexOf(p))]));
+  .map(([roman, positions]) => [M.romanDegree(roman), positions.map((p) => POSITION_INVERSION[p])]));
+// A real cadence from `pool`, each cadence type equally likely.
+function realCadence(rng, pool) {
+  const ex = S.pickByAnswer(rng, pool, (e) => e.facts.cadence.type);
+  return { stim: S.excerptStimulus(ex), cadence: ex.facts.cadence };
+}
+
 function cadenceInSyllabus(cadence, grade) {
   return cadence.chords.every((c, i) => {
     if (grade < 8) return c.inversion === 0;
@@ -151,31 +153,31 @@ function cadenceInSyllabus(cadence, grade) {
   });
 }
 
+// Shared cadence-ID generator: pick from the first `count` cadence types
+// (perfect/imperfect at Grade 6, +interrupted at 7, +plagal at 8), in a
+// major or minor key, as a phrase that ends on the cadence. At Grade 8 the
+// chord before the cadence may stand in inversion, so recognising the
+// cadence has to survive a moving bass. From the transfer stage the phrase is
+// a real excerpt whose cadence a human analysis labels.
 function auralCadenceQuestion(rng, count, grade) {
   const types = AURAL_CADENCES.slice(0, count).map((c) => c.type);
   const excerpts = S.excerpts.matching("cadence",
     (ex) => types.includes(ex.facts.cadence.type) && cadenceInSyllabus(ex.facts.cadence, grade));
   const stage = S.chooseStage(rng, grade, S.withTransfer(["generalise"], excerpts));
-  let stim, key, mode, type;
   if (stage === "transfer") {
-    const ex = S.pickByAnswer(rng, excerpts, (e) => e.facts.cadence.type);
-    stim = S.excerptStimulus(ex);
-    key = ex.facts.cadence.key;
-    mode = ex.facts.cadence.mode;
-    type = ex.facts.cadence.type;
-  } else {
-    const minor = rng.bool();
-    mode = minor ? "minor" : "major";
-    key = pick(rng, minor ? MINOR_KEYS : MAJOR_KEYS);
-    type = pick(rng, types);
-    const degrees = CADENCE_DEGREES[type];
-    const approach = degrees[0] == null ? pick(rng, [1, 4, 2]) : degrees[0];
-    const romans = [approach, degrees[1]].map((d) => (mode === "minor" && d === 2 ? 4 : d)).map((d) => (d === 5 ? "V" : M.romanNumeral(key, mode, d)));
-    const plan = planEnding(rng, romans);
-    if (count === 4 && rng.bool(0.5)) plan[1] = Object.assign({}, plan[1], { inversion: 1 });
-    stim = S.phrase(rng, { key, mode, plan, cadence: type, metre: pick(rng, ["3/4", "4/4"]), accompaniment: "block" });
+    const { stim, cadence } = realCadence(rng, excerpts);
+    return cadenceAsked(rng, stim, cadence.key, cadence.mode, cadence.type, count);
   }
-  return cadenceAsked(rng, stim, key, mode, type, count, stage);
+  const mode = rng.bool() ? "minor" : "major";
+  const key = pick(rng, mode === "minor" ? MINOR_KEYS : MAJOR_KEYS);
+  const type = pick(rng, types);
+  const degrees = CADENCE_DEGREES[type];
+  const approach = degrees[0] == null ? pick(rng, [1, 4, 2]) : degrees[0];
+  const romans = [approach, degrees[1]].map((d) => (mode === "minor" && d === 2 ? 4 : d)).map((d) => (d === 5 ? "V" : M.romanNumeral(key, mode, d)));
+  const plan = planEnding(rng, romans);
+  if (count === 4 && rng.bool(0.5)) plan[1] = Object.assign({}, plan[1], { inversion: 1 });
+  const stim = S.phrase(rng, { key, mode, plan, cadence: type, metre: pick(rng, ["3/4", "4/4"]), accompaniment: "block" });
+  return cadenceAsked(rng, stim, key, mode, type, count);
 }
 
 // exam-board 7C(ii): a cadence is played, then the candidate names the TWO chords
@@ -227,23 +229,23 @@ function g7ChordCadenceQuestion(rng) {
   };
 }
 
-// exam-board 7C(i)-(ii): one phrase in a major or minor key whose cadence is
-// named, then the two chords that formed it, played as a pair after the key
-// chord. The cadence and the chords are the same.
 // The Grade 7 pair a real cadence's two chords form, if any.
 function g7PairOf({ key, mode, romans }) {
   return G7_CADENCE_PAIRS.find((p) => romansIn(key, mode, p.pair).join() === romans.join());
 }
 
+// exam-board 7C(i)-(ii): one phrase in a major or minor key whose cadence is
+// named, then the two chords that formed it, played as a pair after the key
+// chord. The cadence and the chords are the same.
 function g7CadenceAndChords(rng) {
   const real = S.excerpts.matching("cadence", (ex) => cadenceInSyllabus(ex.facts.cadence, 7) && g7PairOf(ex.facts.cadence));
   const stage = S.chooseStage(rng, 7, S.withTransfer(["generalise"], real));
   let key, mode, chosen, stim;
   if (stage === "transfer") {
-    const ex = S.pickByAnswer(rng, real, (e) => e.facts.cadence.type);
-    ({ key, mode } = ex.facts.cadence);
-    chosen = g7PairOf(ex.facts.cadence);
-    stim = S.excerptStimulus(ex);
+    let cadence;
+    ({ stim, cadence } = realCadence(rng, real));
+    ({ key, mode } = cadence);
+    chosen = g7PairOf(cadence);
   } else {
     mode = rng.bool() ? "minor" : "major";
     key = pick(rng, mode === "minor" ? MINOR_KEYS : MAJOR_KEYS);
@@ -252,13 +254,12 @@ function g7CadenceAndChords(rng) {
   const romans = romansIn(key, mode, chosen.pair);
   const type = cadenceOf(romans);
   stim ||= S.phrase(rng, { key, mode, plan: planEnding(rng, romans), cadence: type, metre: pick(rng, ["3/4", "4/4"]), accompaniment: "block" });
-  const tonicChord = keyChord(key, mode, M.romanNumeral(key, mode, 1));
   const ans = pairLabel(romans);
   return {
-    cadence: cadenceAsked(rng, stim, key, mode, type, 3, stage),
+    cadence: cadenceAsked(rng, stim, key, mode, type, 3),
     chords: {
       prompt: `The key chord of <b>${key} ${mode}</b> sounds, then the two chords that formed that cadence, as a pair. Name both chords, in order.`,
-      audio: chordsAfterKeyChord(tonicChord, romans.map((r) => keyChord(key, mode, r)), false),
+      audio: chordsAfterKeyChord(tonicOf(key, mode), romans.map((r) => keyChord(key, mode, r)), false),
       choices: choices(rng, ans, G7_CADENCE_PAIRS.filter((p) => p !== chosen).map((p) => pairLabel(romansIn(key, mode, p.pair))), 4),
       answer: ans,
       explanation: `That was <b>${ans}</b> - ${chosen.gloss}, the same two chords that closed the phrase.`,
@@ -270,13 +271,14 @@ function g7CadenceAndChords(rng) {
 // A cadence question on a phrase in `key` and `mode`, from the first
 // `count` cadence types, with the key chord played first. A real excerpt
 // plays at its own tempo and is credited.
-function cadenceAsked(rng, stim, key, mode, type, count, stage) {
+function cadenceAsked(rng, stim, key, mode, type, count) {
   const pool = cadencesIn(key, mode).slice(0, count);
   const c = pool.find((x) => x.type === type);
-  const tonicChord = keyChord(key, mode, M.romanNumeral(key, mode, 1));
+  const real = stim.source.kind === "excerpt";
+  const stage = real ? "transfer" : "generalise";
   return {
     prompt: `Listen: the key chord of <b>${key} ${mode}</b> sounds first, then a phrase. Which <strong>cadence</strong> ends it?`,
-    audio: withKeyChord(tonicChord, stim, stage === "transfer" ? { tempo: S.excerptTempo(stim.score) } : PHRASE_PERF),
+    audio: withKeyChord(tonicOf(key, mode), stim, real ? { tempo: S.excerptTempo(stim.score) } : PHRASE_PERF),
     choices: choices(rng, c.label, pool.map((x) => x.label), count),
     answer: c.label,
     explanation: c.explanation + S.credit(stim),
@@ -326,7 +328,9 @@ function modulationsForKey(key) {
 // excerpt whose modulation a human analysis labels and that starts in
 // `mode`; otherwise a generated passage from one of `homeKeys`. `movesFor`
 // lists the possible moves from a key, each with its `relation` and its
-// `to` key and `pivot` for a generated passage.
+// `to` key and `pivot` for a generated passage; its second argument is the
+// mode of the key a real passage moves to, since a minor key's dominant may
+// be major or minor.
 function modulationStimulus(rng, grade, mode, homeKeys, movesFor) {
   const excerpts = S.excerpts.matching("modulation", (ex) => ex.facts.modulation.from.mode === mode);
   const stage = S.chooseStage(rng, grade, S.withTransfer(["generalise"], excerpts));
@@ -481,7 +485,7 @@ function g8CadenceAndChords(rng) {
   const tonicChord = keyChord(prog.key, "major", "I");
   const chords = prog.chosen.seq.map((r, i) => keyChord(prog.key, "major", r, prog.positions[i]));
   return {
-    cadence: cadenceAsked(rng, prog.stim, prog.key, "major", cadenceOf(prog.chosen.seq), 4, "generalise"),
+    cadence: cadenceAsked(rng, prog.stim, prog.key, "major", cadenceOf(prog.chosen.seq), 4),
     chords: Object.assign({
       prompt: `The key chord of <b>${prog.key} major</b> sounds, then the three chords that closed that phrase, in sequence and then one at a time. Name all three, with their positions.`,
       audio: chordsAfterKeyChord(tonicChord, chords, true),

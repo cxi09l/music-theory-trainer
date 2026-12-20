@@ -76,10 +76,10 @@ describe("tap-the-pulse appears in Grade 1A", () => {
     .find((ag) => ag.grade === 1).topics.find((t) => t.id === "g1-aural-time");
 
   it("produces pulse-tap questions across a run of seeds", () => {
-    const r2 = rng.create("g1-time-mix-2");
+    const r = rng.create("g1-time-mix");
     let pulses = 0;
     for (let i = 0; i < 200; i++) {
-      const q = g1time.questions(r2);
+      const q = g1time.questions(r);
       if (q.micTask && q.micTask.type === "pulse") pulses++;
     }
     expect(pulses).toBeGreaterThan(0);

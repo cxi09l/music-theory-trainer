@@ -112,8 +112,9 @@ const MIN_PER_ANSWER = 3;
 function pickByAnswer(rng, pool, answerOf) {
   const pieces = new Map();
   for (const ex of pool) {
-    if (!pieces.has(answerOf(ex))) pieces.set(answerOf(ex), new Set());
-    pieces.get(answerOf(ex)).add(ex.provenance.file);
+    const answer = answerOf(ex);
+    if (!pieces.has(answer)) pieces.set(answer, new Set());
+    pieces.get(answer).add(ex.provenance.file);
   }
   const deep = [...pieces.keys()].filter((a) => pieces.get(a).size >= MIN_PER_ANSWER);
   const answer = rng.pick((deep.length ? deep : [...pieces.keys()]).sort());

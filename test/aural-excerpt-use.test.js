@@ -56,7 +56,7 @@ describe("the pulse test", () => {
       real += 1;
       const ex = excerptOf(q);
       expect(q.micTask.beatsPerBar).toBe(ex.beatsPerBar);
-      expect(q.micTask.totalBeats).toBe(ex.beatsPerBar * (ex.last - ex.first + 1));
+      expect(q.micTask.totalBeats).toBe(ex.beatsPerBar * excerpts.bars(ex));
     }
     expect(real).toBeGreaterThan(30);
   });
