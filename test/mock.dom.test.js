@@ -1,8 +1,9 @@
 // @vitest-environment jsdom
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import { bootApp, buttonByText, fakeStore } from "./app-harness.js";
+import staffCheck from "../src/staff-check.js";
 
-const { app, midiInput, mock } = globalThis.MTT;
+const { app, midiInput, mock, staffEditor } = globalThis.MTT;
 const RESUME_KEY = globalThis.MTT.quizResume.MOCK_KEY;
 const START = { stateVersion: 3, srs: {}, settings: { grade: 1, gradeChosen: true, sound: false } };
 
@@ -27,17 +28,25 @@ function expectNothingRevealed() {
   ["✓", "✗", "Right.", "Wrong.", "Not quite", "Distinction", "Merit", "out of 75"].forEach((t) => expect(text).not.toContain(t));
 }
 
-// Picks the first choice (or submits the staff as it stands) and moves on.
+const savedResponses = () => JSON.parse(localStorage.getItem(RESUME_KEY)).responses;
+
+// Makes one change on the staff with its own buttons: the first that changes
+// anything, the arrows that only move the selection aside.
+function editStaff() {
+  const before = JSON.stringify(savedResponses());
+  const tools = [...main().querySelectorAll(".staff-editor-controls button")]
+    .filter((b) => !/^(Previous|Next) note$/.test(b.getAttribute("aria-label")));
+  for (const b of tools) {
+    b.click();
+    if (JSON.stringify(savedResponses()) !== before) return;
+  }
+  throw new Error("No staff tool changed the answer");
+}
+
+// Picks the first choice (or makes an edit on the staff) and moves on.
 function answerScreen() {
-  if (main().querySelector(".build-panel")) {
-    button(/^Submit answer$/).click();
-    return;
-  }
-  if (main().querySelector(".mock-staff-saved")) {
-    button(/^Next →$|^Overview →$/).click();
-    return;
-  }
-  choices()[0].click();
+  if (main().querySelector(".build-panel")) editStaff();
+  else choices()[0].click();
   main().querySelector(".mock-next").click();
 }
 
@@ -50,6 +59,9 @@ function answerAll() {
   for (let guard = 0; guard < 80 && !onOverview(); guard++) answerScreen();
   handIn();
 }
+
+// The staff as drawn: each slot's label, in order.
+const staffSlots = () => [...main().querySelectorAll(".build-panel .note-slot")].map((n) => n.getAttribute("aria-label"));
 
 // Moves forward to the first screen answered by choosing.
 function toChoiceScreen() {
@@ -231,28 +243,49 @@ describe("DOM - mock papers", () => {
     expect(inst.store.get().mocks[0].earned).toBe(0);
   });
 
-  it("keeps a staff answer through navigation without reopening or marking it", () => {
+  it("keeps a staff answer from its first edit, through navigation, without marking it", () => {
     boot();
     startPaper();
     while (!main().querySelector(".build-panel")) button(/^Next →$/).click();
+    expect(buttonByText(/^Submit answer$/)).toBeFalsy();
     const at = where();
-    button(/^Submit answer$/).click();
-    expect(where()).not.toBe(at);
+    const fresh = staffSlots();
+    editStaff();
+    const edited = staffSlots();
+    expect(edited).not.toEqual(fresh);
+    expectNothingRevealed();
+    button(/^Next →$/).click();
     button(/^← Previous$/).click();
     expect(where()).toBe(at);
-    expect(main().querySelector(".build-panel")).toBeNull();
-    expect(main().querySelector(".mock-staff-saved").textContent).toContain("Your answer on the staff is saved");
+    expect(staffSlots()).toEqual(edited);
     expectNothingRevealed();
-    button(/^Start this answer again$/).click();
-    expect(main().querySelector(".build-panel")).toBeTruthy();
-    expect(main().textContent).toContain("Your saved answer stands until you submit a new one");
     button(/^Overview$/).click();
     expect(main().textContent).toContain("1 answered");
-    main().querySelectorAll(".mock-jump")[mock.screens(paper()).findIndex((s) => paper().items[s.item].q.buildTask)].click();
+    const k = mock.screens(paper()).findIndex((s) => paper().items[s.item].q.buildTask);
+    main().querySelectorAll(".mock-jump")[k].click();
+    expect(staffSlots()).toEqual(edited);
     button(/^Clear answer$/).click();
-    expect(main().querySelector(".build-panel")).toBeTruthy();
+    expect(staffSlots()).toEqual(fresh);
     button(/^Overview$/).click();
     expect(main().textContent).toContain("0 answered");
+  });
+
+  it("marks a staff answer at hand-in from the staff as it was left", () => {
+    boot();
+    startPaper();
+    while (!main().querySelector(".build-panel")) button(/^Next →$/).click();
+    editStaff();
+    const i = savedResponses().findIndex(Boolean);
+    const { staff } = savedResponses()[i];
+    const task = paper().items[i].q.buildTask;
+    const right = task.check ? staffCheck.check(task.check, staff).correct
+      : staffEditor.grade(staff.events.flatMap((e) => (e.rest ? e.notes.slice(0, 1) : e.notes)), task.target, task);
+    button(/^Overview$/).click();
+    handIn();
+    const item = inst.store.get().mocks[0].items[i];
+    expect(item.picks).toEqual(["(written on the staff)"]);
+    expect(item.earned).toBe(right ? 1 : 0);
+    expect(item).not.toHaveProperty("staff");
   });
 
   it("marks the whole paper out of 75 at the end and keeps it out of practice", () => {
@@ -338,6 +371,30 @@ describe("DOM - mock papers", () => {
     const recs = inst.store.get().mocks;
     expect(recs).toHaveLength(1);
     expect(recs[0].items.filter((it) => it.picks.some((x) => x != null)).length).toBeGreaterThanOrEqual(2);
+  });
+
+  it("reopens a staff answer as it was left after a reload", () => {
+    const storage = fakeStore({ state: START });
+    const bootWith = () => {
+      inst = app.boot({ document, storage, seed: "mock-dom", now: () => clock, midi: midiInput.create({ navigator: {} }) });
+    };
+    bootApp({ seed: "mock-dom" });
+    bootWith();
+    startPaper();
+    while (!main().querySelector(".build-panel")) button(/^Next →$/).click();
+    const fresh = staffSlots();
+    editStaff();
+    const edited = staffSlots();
+    const at = where();
+
+    bootWith();
+    expect(main().querySelector(".mock-resume").textContent).toContain("1 of");
+    button(/^Carry on$/).click();
+    expect(where()).toBe(at);
+    expect(staffSlots()).toEqual(edited);
+    expect(staffSlots()).not.toEqual(fresh);
+    button(/^Overview$/).click();
+    expect(main().textContent).toContain("1 answered");
   });
 
   it("times the paper to the grade's limit by default and hands it in when time runs out", () => {

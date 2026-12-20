@@ -58,3 +58,52 @@ test("the aural test simulation plays a test, falls silent when left, and can be
   await goTab(page, "aural");
   await expect(page.locator("#main .mock-resume")).toContainText("Carry on your aural tests");
 });
+
+test("a mock paper keeps a staff answer from its first edit", async ({ page }) => {
+  await open(page, "mock");
+  await page.getByRole("button", { name: /^Start/ }).first().click();
+  const panel = page.locator("#main .build-panel");
+  for (let i = 0; i < 40 && !(await panel.count()); i++) await page.locator("#main .mock-next").click();
+  await expect(panel).toBeVisible();
+  const where = await page.locator("#main .mock-where").textContent();
+  const labels = () => panel.locator(".note-slot").evaluateAll((els) => els.map((e) => e.getAttribute("aria-label")));
+  const before = await labels();
+  const tools = panel.locator(".staff-editor-controls button:not([aria-label$=' note'])");
+  for (let i = 0; i < (await tools.count()) && JSON.stringify(await labels()) === JSON.stringify(before); i++) await tools.nth(i).click();
+  const edited = await labels();
+  expect(edited).not.toEqual(before);
+  await page.locator("#main .mock-next").click();
+  await page.getByRole("button", { name: "← Previous" }).click();
+  await expect(page.locator("#main .mock-where")).toHaveText(where);
+  expect(await labels()).toEqual(edited);
+});
+
+test("a long melody in the staff editor wraps onto systems with room to tap", async ({ page }) => {
+  await open(page, "play");
+  const gaps = await page.evaluate(async () => {
+    const N = (await import("/src/notation.js")).default;
+    const SE = (await import("/src/staff-editor.js")).default;
+    await N.load();
+    const letters = ["C", "D", "E", "F", "G", "A", "B"];
+    const columns = Array.from({ length: 65 }, (_, i) => [{ letter: letters[i % 7], accidental: 0, octave: 4 + (Math.floor(i / 7) % 2) }]);
+    const ed = SE.create({
+      clef: "treble", timeSignature: "7/4", columns, editableCols: [], tools: ["barline"],
+      rhythm: columns.map((_, i) => ({ duration: i % 3 ? "8" : "q" })),
+    });
+    const main = document.getElementById("main");
+    main.prepend(ed.el);
+    await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+    const width = ed.el.getBoundingClientRect().width;
+    return [...ed.el.querySelectorAll(".staff-system")].map((sys) => {
+      const xs = [...sys.querySelectorAll(".note-slot")].map((s) => s.getBoundingClientRect().left);
+      const box = sys.querySelector("svg").getBoundingClientRect();
+      return { fits: box.width <= width + 1, height: box.height, gap: Math.min(...xs.slice(1).map((x, i) => x - xs[i])) };
+    });
+  });
+  expect(gaps.length).toBeGreaterThan(1);
+  gaps.forEach((g) => {
+    expect(g.fits).toBe(true);
+    expect(g.height).toBeGreaterThan(90);
+    expect(g.gap).toBeGreaterThan(28);
+  });
+});

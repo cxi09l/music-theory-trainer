@@ -43,11 +43,15 @@
  * individual notes (e.g. flag a wrong interval red, marked ✗ and labelled)
  * for a real-time feedback loop; `setMarks` marks whole events and the gaps
  * between them. `destroy()` freezes the editor once the question is answered,
- * leaving the staff visible.
+ * leaving the staff visible. `snapshot()` reads the answer as plain data and
+ * the `restore` option starts an editor from it, so work can outlive a screen.
+ *
+ * A melody too long for the stage wraps onto several systems, each holding
+ * as many columns as the stage's width leaves a comfortable spacing for.
  *
  * Default export: the module's API object.
- *   create(options) -> { el, getNotes, getModel, setValidity, setMarks, focusFirst,
- *                        play, toggle, takesChord, destroy }
+ *   create(options) -> { el, getNotes, getModel, snapshot, setValidity, setMarks,
+ *                        focusFirst, play, toggle, takesChord, destroy }
  *   grade(notes, target, opts) -> boolean
  *   slotValidity(notes, target, opts) -> ("ok"|"error")[]
  *
@@ -59,7 +63,8 @@
  *   rhythm?: Beat[], timeSignature?: string, barlines?: number[],
  *   beams?: number[][], tuplets?: number[][], tools?: string[],
  *   durations?: string[], maxDots?: number,
- *   tuplet?: { notes: number, occupied: number }, endBar?: string }} EditorOptions
+ *   tuplet?: { notes: number, occupied: number }, endBar?: string,
+ *   restore?: object|null }} EditorOptions
  * `resizable` lets editable columns gain and lose notes (one to MAX_PER_COLUMN);
  * it defaults to true when exactly one column is editable, i.e. a chord.
  * `rhythm` gives each column a value; without it every column is a crotchet.
@@ -71,6 +76,10 @@ import RM from "./rhythm-model.js";
 
 const MAX_PER_COLUMN = 6;
 const MAX_COLUMNS = 24;
+const MAX_SYSTEM_COLUMNS = 16;
+const MIN_SYSTEM_COLUMNS = 6;
+const COLUMN_PX = 48; // on screen, per column
+const SYSTEM_HEADER_PX = 150; // clef, key and time signatures
 const TOUCH_SNAP_STEPS = 1;
 const SVG_NS = "http://www.w3.org/2000/svg";
 const VALIDITY_LABEL = { ok: "fits the answer", error: "not in the answer" };
@@ -172,6 +181,40 @@ function slotValidity(notes, target, opts) {
   });
 }
 
+// --- Saved answers --------------------------------------------------------
+
+const isInt = Number.isInteger;
+const validNote = (n) => !!n && M.LETTERS.includes(n.letter) && isInt(n.accidental) && Math.abs(n.accidental) <= 2
+  && isInt(n.octave) && n.octave >= 0 && n.octave <= 9;
+const validBeat = (e) => !!DURATION_GLYPH[e.duration] && isInt(e.dots) && e.dots >= 0 && e.dots <= 2
+  && typeof e.rest === "boolean" && typeof e.tie === "boolean";
+const validRanges = (list, n, width) => Array.isArray(list) && list.every((r) => Array.isArray(r) && r.length >= 2
+  && r.length <= width && r.every(isInt) && r[0] >= 0 && r[0] <= r[1] && r[1] < n);
+
+// A saved answer (see snapshot()) the editor seeded with `columns` and
+// `editable` can take up: well formed, and keeping the seed's fixed notes in
+// order. A saved copy may be stale or corrupt, so anything else is refused
+// and the editor starts from its seed.
+function restorable(state, columns, editable, rhythmic) {
+  if (!state || !Array.isArray(state.events) || !Array.isArray(state.editable)) return null;
+  const { events } = state;
+  const n = events.length;
+  if (!n || n > Math.max(MAX_COLUMNS, columns.length) || state.editable.length !== n) return null;
+  if (!rhythmic && n !== columns.length) return null;
+  const wellFormed = events.every((e) => e && Array.isArray(e.notes) && e.notes.length >= 1
+    && e.notes.length <= MAX_PER_COLUMN && e.notes.every(validNote) && validBeat(e))
+    && state.editable.every((x) => typeof x === "boolean")
+    && Array.isArray(state.barlines) && state.barlines.every((i) => isInt(i) && i >= 0 && i < n)
+    && validRanges(state.beams, n, 2) && validRanges(state.tuplets, n, 3)
+    && Array.isArray(state.signature) && state.signature.every(validNote);
+  if (!wellFormed) return null;
+  const fixed = (cols, flags) => cols.filter((_, i) => !flags[i]);
+  const seedFixed = fixed(columns, editable);
+  const savedFixed = fixed(events.map((e) => e.notes), state.editable);
+  const same = seedFixed.length === savedFixed.length && seedFixed.every((col, i) => sameNotes(col, savedFixed[i]));
+  return same ? state : null;
+}
+
 // --- The editor -----------------------------------------------------------
 
 function create(options) {
@@ -200,11 +243,24 @@ function create(options) {
   (opts.beams || []).forEach(([a, b]) => { for (let i = a; i < b; i++) joins.add(i); });
   let tuplets = (opts.tuplets || []).map((t) => [t[0], t[1], t[2] || 2]);
   const signature = [];
+  const saved = restorable(opts.restore, columns, editable, rhythmic);
+  if (saved) {
+    columns.splice(0, columns.length, ...saved.events.map((e) => e.notes.map(copyNote)));
+    editable.splice(0, editable.length, ...saved.editable);
+    if (rhythm) rhythm.splice(0, rhythm.length, ...saved.events.map(copyBeat));
+    barlines.clear();
+    saved.barlines.forEach((i) => barlines.add(i));
+    joins.clear();
+    saved.beams.forEach(([a, b]) => { for (let i = a; i < b; i++) joins.add(i); });
+    tuplets = saved.tuplets.map((t) => [t[0], t[1], t[2] || 2]);
+    if (tools.has("keysig")) signature.push(...saved.signature.slice(0, MAX_SIGNS).map(copyNote));
+  }
 
   let active = null;
   let validity = null; // last flat "ok"/"error" array, re-applied after re-render
   let marks = null; // last { columns, boundaries }, re-applied after re-render
-  let layout = null;
+  let drawn = []; // one { first, last, layout } per system, columns first..last
+  let wrapAt = 0;
   let focusWhenDrawn = false;
   let coarsePointer = false;
   let locked = false;
@@ -322,6 +378,9 @@ function create(options) {
   stage.addEventListener("keydown", onKeydown);
   stage.addEventListener("click", onClick);
   stage.addEventListener("pointerdown", onPointerDown);
+  const resize = typeof globalThis.ResizeObserver === "function"
+    ? new globalThis.ResizeObserver(() => { if (drawn.length && systemColumns() !== wrapAt) render(); }) : null;
+  if (resize) resize.observe(stage);
 
   function onPointerDown(e) { coarsePointer = e.pointerType === "touch" || e.pointerType === "pen"; }
 
@@ -396,21 +455,24 @@ function create(options) {
   // Maps a click to a staff position: the nearest selectable column, and the
   // diatonic step under the pointer.
   function onClick(e) {
-    const svg = surface.querySelector("svg");
-    if (!layout || !svg || locked) return;
-    const box = svg.getBoundingClientRect();
+    if (!drawn.length || locked) return;
+    const boxes = drawn.map((sys) => sys.layout.svg.getBoundingClientRect());
+    const off = (b) => (e.clientY < b.top ? b.top - e.clientY : Math.max(0, e.clientY - b.top - b.height));
+    const at = boxes.reduce((best, b, i) => (off(b) < off(boxes[best]) ? i : best), 0);
+    const { first, layout } = drawn[at];
+    const box = boxes[at];
     if (!box.width || !box.height) return;
     const x = (e.clientX - box.left) * (layout.width / box.width);
     const y = (e.clientY - box.top) * (layout.height / box.height);
-    if (signature.length && (!columns.length || x < layout.columnX[0] - 8)) {
+    if (at === 0 && signature.length && (!columns.length || x < layout.columnX[0] - 8)) {
       const near = layout.signX.reduce((b, sx, i) => (Math.abs(sx - x) < Math.abs(layout.signX[b] - x) ? i : b), 0);
       active = { sign: near };
       focusActive();
       return;
     }
     let col = -1, best = Infinity;
-    layout.columnX.forEach((cx, ci) => {
-      if (selectable(ci) && Math.abs(cx - x) < best) { best = Math.abs(cx - x); col = ci; }
+    layout.columnX.forEach((cx, k) => {
+      if (selectable(first + k) && Math.abs(cx - x) < best) { best = Math.abs(cx - x); col = first + k; }
     });
     if (col === -1) return;
     if (isRest(col) || rhythmic) {
@@ -783,11 +845,39 @@ function create(options) {
     return spec;
   }
 
+  // Columns a system holds at the stage's width, so a long melody wraps at
+  // a size that stays readable and leaves a finger's width between notes.
+  function systemColumns() {
+    const width = stage.clientWidth;
+    if (!width) return MAX_SYSTEM_COLUMNS;
+    const fit = Math.floor((width - SYSTEM_HEADER_PX) / COLUMN_PX);
+    return Math.max(MIN_SYSTEM_COLUMNS, Math.min(MAX_SYSTEM_COLUMNS, fit));
+  }
+
+  function systemOf(ci) { return drawn.find((sys) => ci <= sys.last) || drawn[drawn.length - 1]; }
+  function headAt(ci, ni) {
+    const sys = systemOf(ci);
+    const col = sys && sys.layout.heads[ci - sys.first];
+    return (col && col[ni]) || null;
+  }
+  function xOf(ci) { const sys = systemOf(ci); return sys.layout.columnX[ci - sys.first]; }
+
   function render() {
     if (!N.isReady()) return;
-    layout = N.render(surface, staffSpec());
+    wrapAt = systemColumns();
+    const parts = N.wrap(staffSpec(), wrapAt);
+    surface.innerHTML = "";
+    drawn = parts.map((part) => {
+      const host = document.createElement("div");
+      host.className = "staff-system";
+      surface.appendChild(host);
+      const layout = N.render(host, part.spec);
+      layout.svg.removeAttribute("aria-hidden");
+      return { first: part.first, last: part.last, layout };
+    });
+    const signs = drawn[0].layout;
     flatSlots().forEach(({ col: ci, note: ni }) => {
-      const head = layout.heads[ci][ni];
+      const head = headAt(ci, ni);
       if (!head) return;
       head.classList.add("note-slot");
       head.dataset.col = String(ci);
@@ -802,7 +892,7 @@ function create(options) {
       head.setAttribute("aria-label", slotLabel(ci, ni));
       if (active && active.col === ci && active.note === ni) head.classList.add("active");
     });
-    layout.signHeads.forEach((g, i) => {
+    signs.signHeads.forEach((g, i) => {
       g.classList.add("note-slot", "key-sign-slot");
       g.dataset.sign = String(i);
       g.setAttribute("tabindex", locked ? "-1" : "0");
@@ -810,7 +900,6 @@ function create(options) {
       g.setAttribute("aria-label", signLabel(i));
       if (sameSlot(active, { sign: i })) g.classList.add("active");
     });
-    layout.svg.removeAttribute("aria-hidden");
     if (validity) applyValidity(validity);
     if (marks) applyMarks();
     if (focusWhenDrawn) { focusWhenDrawn = false; focusActive(); }
@@ -859,7 +948,7 @@ function create(options) {
 
   function focusActive() {
     if (!active) return;
-    if (!layout) { focusWhenDrawn = true; return; }
+    if (!drawn.length) { focusWhenDrawn = true; return; }
     surface.querySelectorAll(".note-slot.active").forEach((n) => n.classList.remove("active"));
     const node = slotEl(active);
     if (node) {
@@ -880,55 +969,62 @@ function create(options) {
   // Colour alone can't carry right/wrong: a wrong note is also marked ✗
   // beside its head and named in its label.
   function applyValidity(arr) {
-    if (!layout) return;
-    const old = layout.svg.querySelector(".validity-marks");
-    if (old) old.remove();
-    const group = document.createElementNS(SVG_NS, "g");
-    group.setAttribute("class", "validity-marks");
-    group.setAttribute("aria-hidden", "true");
+    if (!drawn.length) return;
+    const groups = markGroups("validity-marks");
     flatSlots().forEach((s, i) => {
-      const node = layout.heads[s.col][s.note];
+      const node = headAt(s.col, s.note);
       if (!node) return;
       node.classList.remove("error", "ok");
       if (arr[i] === "error" || arr[i] === "ok") node.classList.add(arr[i]);
       node.setAttribute("aria-label", slotLabel(s.col, s.note, arr[i]));
       if (arr[i] !== "error") return;
-      const y = isRest(s.col) ? layout.topY + 2 * MARK_DY : layout.yForDiatonic(M.diatonic(columns[s.col][s.note])) + MARK_DY;
-      group.appendChild(markText(layout.columnX[s.col] + MARK_DX, y, "validity-mark"));
+      const sys = systemOf(s.col);
+      const y = isRest(s.col) ? sys.layout.topY + 2 * MARK_DY : sys.layout.yForDiatonic(M.diatonic(columns[s.col][s.note])) + MARK_DY;
+      groups.get(sys).appendChild(markText(xOf(s.col) + MARK_DX, y, "validity-mark"));
     });
-    layout.svg.appendChild(group);
+  }
+
+  // An empty group of marks in each system, replacing any earlier one.
+  function markGroups(cls) {
+    return new Map(drawn.map((sys) => {
+      const old = sys.layout.svg.querySelector("." + cls);
+      if (old) old.remove();
+      const group = document.createElementNS(SVG_NS, "g");
+      group.setAttribute("class", cls);
+      group.setAttribute("aria-hidden", "true");
+      sys.layout.svg.appendChild(group);
+      return [sys, group];
+    }));
   }
 
   // Marks whole events (a ✗ above the column) and the gaps between them (a ✗
   // above the gap), each also named in the neighbouring slot's label.
   function applyMarks() {
-    if (!layout) return;
-    const old = layout.svg.querySelector(".rhythm-marks");
-    if (old) old.remove();
-    const group = document.createElementNS(SVG_NS, "g");
-    group.setAttribute("class", "rhythm-marks");
-    group.setAttribute("aria-hidden", "true");
-    const y = layout.topY - MARK_ABOVE;
-    Object.keys(marks.columns).forEach((i) => {
-      const node = layout.heads[i] && layout.heads[i][0];
+    if (!drawn.length) return;
+    const groups = markGroups("rhythm-marks");
+    const markAt = (sys, x, cls) => groups.get(sys).appendChild(markText(x, sys.layout.topY - MARK_ABOVE, cls));
+    Object.keys(marks.columns).forEach((k) => {
+      const i = +k;
+      const node = headAt(i, 0);
       if (node) node.classList.add("error");
-      group.appendChild(markText(layout.columnX[i] + 2, y, "validity-mark"));
+      markAt(systemOf(i), xOf(i) + 2, "validity-mark");
     });
+    const signs = drawn[0].layout;
     Object.keys(marks.signs || {}).forEach((i) => {
-      const node = layout.signHeads[i];
+      const node = signs.signHeads[i];
       if (node) { node.classList.add("error"); node.setAttribute("aria-label", signLabel(+i)); }
-      if (layout.signX[i] !== undefined) group.appendChild(markText(layout.signX[i], y, "validity-mark"));
+      if (signs.signX[i] !== undefined) markAt(drawn[0], signs.signX[i], "validity-mark");
     });
     Object.keys(marks.boundaries).forEach((k) => {
       const i = +k;
-      const x = layout.columnX[i + 1] !== undefined ? (layout.columnX[i] + layout.columnX[i + 1]) / 2 + MARK_DX / 2 : layout.columnX[i] + MARK_DX;
-      group.appendChild(markText(x, y, "validity-mark gap-mark"));
+      const sys = systemOf(i);
+      const x = i + 1 <= sys.last ? (xOf(i) + xOf(i + 1)) / 2 + MARK_DX / 2 : xOf(i) + MARK_DX;
+      markAt(sys, x, "validity-mark gap-mark");
     });
     flatSlots().forEach((s) => {
-      const node = layout.heads[s.col][s.note];
+      const node = headAt(s.col, s.note);
       if (node) node.setAttribute("aria-label", slotLabel(s.col, s.note));
     });
-    layout.svg.appendChild(group);
   }
 
   // Names the selected note's verdict, so a screen reader hears what the
@@ -966,6 +1062,9 @@ function create(options) {
     el,
     getNotes,
     getModel,
+    // The answer as plain data: getModel() and which columns are editable.
+    // create({ restore }) takes it up again.
+    snapshot() { return Object.assign(getModel(), { editable: editable.slice() }); },
     play,
     toggle,
     takesChord: resizable,
@@ -995,6 +1094,7 @@ function create(options) {
       stage.removeEventListener("keydown", onKeydown);
       stage.removeEventListener("click", onClick);
       stage.removeEventListener("pointerdown", onPointerDown);
+      if (resize) resize.disconnect();
     },
   };
 }

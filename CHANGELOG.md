@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- In a mock paper, work on the staff is kept as soon as you make a change,
+  just as a tapped choice is. Moving to another question, opening the
+  overview or reloading the page no longer loses it: coming back reopens
+  the staff as you left it, and it is marked when you hand the paper in.
+  "Clear answer" starts the staff again. A long melody, such as the bar-line
+  question's, now wraps onto several lines at a readable size, with room to
+  tap each note.
+
 - The working grade now moves with your results. Daily and learning-path
   sessions keep a short record of recent answers at each grade. Once you're
   getting 75% or more of your grade right, questions from the next grade
