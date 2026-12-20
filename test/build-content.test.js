@@ -47,9 +47,11 @@ describe("content - build-task generators", () => {
 
         // Fixed (non-editable) notes must already equal the target at their
         // positions, so editing only the editable slots can complete the task.
+        // A chord column may start with fewer notes and gain the rest.
         const editable = new Set(bt.editableCols);
         const start = flatWithCols(bt.columns);
-        expect(start.length).toBe(bt.target.length);
+        if (chord) expect(start.length).toBeLessThanOrEqual(bt.target.length);
+        else expect(start.length).toBe(bt.target.length);
         start.forEach((slot, k) => {
           if (!editable.has(slot.col)) {
             expect(M.spelledName(slot.n) + slot.n.octave).toBe(M.spelledName(bt.target[k]) + bt.target[k].octave);
@@ -57,6 +59,7 @@ describe("content - build-task generators", () => {
         });
 
         expect(bt.resizable).toBe(chord);
+        expect(SE.grade(start.map((slot) => slot.n), bt.target, opts), "starts solved").toBe(false);
 
         // The target grades itself as correct under its own policy.
         expect(SE.grade(bt.target, bt.target, opts)).toBe(true);

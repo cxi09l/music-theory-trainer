@@ -16,7 +16,7 @@ import rhythmBuild from "./rhythm-build.js";
 import notationData from "../data/notation.js";
 import notationGen from "./notation.js";
 
-const { pick, staffBlock, keyName, aOrAn, cap, stepInKey, keyPitches, keyWalk } = helpers;
+const { pick, staffBlock, keyName, aOrAn, cap, stepInKey, keyPitches, keyWalk, diatonicShift } = helpers;
 const { buildQ, pickGradeKey, pickInScope, scopeChords, rhythmAudio, EDITOR_RANGE } = buildTasks;
 const { composeBar, flatten } = rhythmBuild;
 const { ENHARM, LEDGER_NOTES, READ_RANGES } = notationData;
@@ -228,9 +228,10 @@ const STEP_WORD = { 1: "semitone", 2: "tone", 3: "tone-and-a-half" };
 const SCALE_NAME = { major: "major", harmonicMinor: "harmonic minor" };
 
 // One octave, up or down, written with accidentals rather than a key
-// signature. The first note is given; the rest start on it.
-function scaleBuildQuestion(rng, grade, type, skip = []) {
-  const key = pickInScope(rng, grade, type === "major" ? "majorKeys" : "minorKeys", (k) => !skip.includes(k));
+// signature. The first note is given and the rest start on their letters, so
+// the task is the sharps and flats; a scale with none would start solved.
+function scaleBuildQuestion(rng, grade, type) {
+  const key = pickInScope(rng, grade, type === "major" ? "majorKeys" : "minorKeys", (k) => M.scale(k, type).some((n) => n.accidental));
   const clef = pick(rng, SCOPE[grade].clefs);
   const notes = centreOn(M.scale(key, type, 4), clef);
   const descending = rng.bool();
@@ -240,9 +241,9 @@ function scaleBuildQuestion(rng, grade, type, skip = []) {
   const pattern = M.SCALE_STEPS[type].map((s) => STEP_WORD[s]).join(", ");
   return buildQ({
     clef,
-    prompt: `Write one octave of the <b>${label}</b> scale, <b>${way}</b>, in the ${clef} clef. Use accidentals, not a key signature. The first note is given; place each of the others with ↑ ↓ and add sharps or flats with Shift+↑ ↓.`,
-    a11yText: `Write one octave of the ${label} scale, ${way}, in the ${clef} clef, using accidentals. The first note is given.`,
-    columns: target.map(() => [target[0]]),
+    prompt: `Write one octave of the <b>${label}</b> scale, <b>${way}</b>, in the ${clef} clef. Use accidentals, not a key signature. The first note is given and the others are on their letters; add the sharps or flats.`,
+    a11yText: `Write one octave of the ${label} scale, ${way}, in the ${clef} clef, using accidentals. The first note is given and the others are placed without accidentals; add sharps or flats with Shift and the arrows.`,
+    columns: target.map((n, i) => [i ? diatonicShift(n, 0) : n]),
     editableCols: target.map((_, i) => i).slice(1),
     target,
     check: { check: "notes", target },
