@@ -12,15 +12,17 @@ function boot() {
     state: {
       stateVersion: 3,
       srs: masterUpTo(session.quizableTopics(content), 4),
-      settings: { grade: 2, gradeChosen: true, sound: false, sessionLength: 5 },
+      settings: { grade: 2, gradeChosen: true, sound: false, sessionLength: 5, autoGrade: false },
     },
   });
 }
 
 function playSession(inst, arg) {
   inst.router.navigate("quiz", arg);
+  const tags = [];
   for (let guard = 0; guard < 30; guard++) {
-    if (document.querySelector(".finish-card")) return;
+    if (document.querySelector(".finish-card")) return tags;
+    if (document.querySelector(".stretch-tag")) tags.push(document.querySelector(".topic-label").textContent);
     const choice = document.querySelector(".choice:not(:disabled)");
     const idk = document.querySelector(".idk-btn:not(:disabled)");
     if (choice) choice.click();
@@ -76,5 +78,78 @@ describe("grade suggestion", () => {
     inst.router.navigate("progress");
     buttonByText(/Re-check my level/).click();
     expect(inst.router.getCurrent()).toBe("placement");
+  });
+});
+
+const ones = (n) => Array(n).fill(1);
+
+function bootAuto(settings, gradeHistory, srs = {}) {
+  return bootApp({
+    seed: "auto-grade",
+    now: () => 1700000000000,
+    state: {
+      stateVersion: 3,
+      srs,
+      gradeHistory,
+      settings: Object.assign({ gradeChosen: true, sound: false, sessionLength: 5 }, settings),
+    },
+  });
+}
+
+describe("automatic grading", () => {
+  it("mixes in tagged next-grade questions and moves up, with a way back", () => {
+    const app = bootAuto({ grade: 2 }, { 2: ones(20), 3: ones(12) });
+    const tags = playSession(app);
+    expect(tags).toHaveLength(2);
+    tags.forEach((label) => expect(label).toMatch(/^Grade 3 ·.*stretch$/));
+
+    const card = document.querySelector(".grade-change");
+    expect(card.querySelector("h2").textContent).toBe("🎉 You've moved up to Grade 3");
+    expect(app.store.settings().grade).toBe(3);
+    expect(document.getElementById("grade-select").value).toBe("3");
+    expect(document.querySelector(".grade-suggestion")).toBeNull();
+
+    buttonByText(/Stay on Grade 2 for now/).click();
+    expect(app.store.settings().grade).toBe(2);
+    expect(app.store.get().gradeHistory[3]).toBeUndefined();
+    expect(card.textContent).toMatch(/Staying on Grade 2/);
+  });
+
+  it("reports stretch progress when the move up is not yet earned", () => {
+    const app = bootAuto({ grade: 2 }, { 2: ones(20) });
+    playSession(app);
+    expect(app.store.settings().grade).toBe(2);
+    expect(document.querySelector(".grade-change h2").textContent).toBe("Grade 3 stretch");
+  });
+
+  it("steps down after a run of poor answers", () => {
+    const app = bootAuto({ grade: 3 }, { 3: Array(12).fill(0) });
+    expect(playSession(app)).toHaveLength(0);
+    expect(document.querySelector(".grade-change h2").textContent).toBe("Back to Grade 2 for a while");
+    expect(app.store.settings().grade).toBe(2);
+    buttonByText(/Keep Grade 3/).click();
+    expect(app.store.settings().grade).toBe(3);
+    expect(app.store.get().gradeHistory[3]).toBeUndefined();
+  });
+
+  it("does nothing on its own when switched off", () => {
+    const app = bootAuto({ grade: 2, autoGrade: false }, { 2: ones(20), 3: ones(12) });
+    expect(playSession(app)).toHaveLength(0);
+    expect(app.store.settings().grade).toBe(2);
+    expect(document.querySelector(".grade-change")).toBeNull();
+  });
+
+  it("leaves single-topic practice out of the results", () => {
+    const app = bootAuto({ grade: 2 }, {});
+    playSession(app, { single: content.grades[0].topics[0] });
+    expect(app.store.get().gradeHistory).toEqual({});
+    expect(document.querySelector(".grade-change")).toBeNull();
+  });
+
+  it("says where things stand on Progress", () => {
+    const app = bootAuto({ grade: 2 }, { 2: ones(20), 3: [1, 0] }, masterUpTo(session.quizableTopics(content), 1));
+    app.router.navigate("progress");
+    expect(document.querySelector("#main").textContent)
+      .toMatch(/adjusts automatically.*About 40% of each session is now Grade 3 stretch questions. You've got 1 of your last 2 Grade 3 questions right/);
   });
 });

@@ -10,6 +10,7 @@
  *
  * Default export: the module's API object.
  */
+import autoGrade from "../auto-grade.js";
 import gradeSuggestion from "../grade-suggestion.js";
 
 function pct(x) { return Math.round((x || 0) * 100); }
@@ -50,9 +51,11 @@ function render(main, ctx) {
       </div>`));
   view.appendChild(C.el(`<p class="muted" style="margin:-8px 0 18px">${est.detail}</p>`));
 
-  const suggestion = gradeSuggestion.card(ctx, { onAccept: () => ctx.router.refresh() });
+  const suggestion = !autoGrade.on(ctx) && gradeSuggestion.card(ctx, { onAccept: () => ctx.router.refresh() });
   if (suggestion) view.appendChild(suggestion);
-  const recheck = C.el(`<p class="muted" style="margin:0 0 18px">Working at Grade ${st.settings.grade}. </p>`);
+  const autoStatus = autoGrade.status(ctx);
+  const recheck = C.el(`<p class="muted" style="margin:0 0 18px"></p>`);
+  recheck.textContent = `Working at Grade ${st.settings.grade}. ${autoStatus ? autoStatus + " " : ""}`;
   recheck.appendChild(recheckButton());
   view.appendChild(recheck);
 
