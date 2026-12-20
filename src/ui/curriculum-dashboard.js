@@ -1,5 +1,6 @@
 /* ui/curriculum-dashboard.js - shared Learn and Aural curriculum navigator. */
 import analyticsApi from "../core/analytics.js";
+import components from "./components.js";
 import icons from "./icons.js";
 
 const THEORY_STRANDS = [
@@ -18,10 +19,6 @@ const AURAL_STRANDS = [
   { id: "harmony-tonality", label: "Harmony & tonality" },
   { id: "musical-features", label: "Musical features" },
 ];
-
-function gradeLabel(grade) {
-  return grade === 0 ? "Initial Grade" : `Grade ${grade}`;
-}
 
 function shortTitle(topic) {
   return topic.title.replace(/^Aural:\s*/i, "");
@@ -191,7 +188,7 @@ function render(root, options) {
   if (recommendation) {
     recommendationHeading.textContent = shortTitle(recommendation.topic);
     recommendationReasonEl.textContent = recommendationReason(recommendation);
-    recommendationMeta.textContent = `${gradeLabel(recommendation.grade)} · ${statusDetail(recommendation.progress)}`;
+    recommendationMeta.textContent = `${components.gradeLabel(recommendation.grade)} · ${statusDetail(recommendation.progress)}`;
     const practise = prefersPractice(recommendation, kind);
     recommendationAction.appendChild(C.button(
       practise ? "Start practice" : "Open lesson",
@@ -223,7 +220,7 @@ function render(root, options) {
       const detail = count === "weak" && entry.progress.status !== "needs-work"
         ? (entry.progress.weak === 1 ? "1 skill needs work" : `${entry.progress.weak} skills need work`)
         : statusDetail(entry.progress);
-      button.innerHTML = `<span><b>${shortTitle(entry.topic)}</b><small>${detail}</small></span><span>${gradeLabel(entry.grade)} <span aria-hidden="true">→</span></span>`;
+      button.innerHTML = `<span><b>${shortTitle(entry.topic)}</b><small>${detail}</small></span><span>${components.gradeLabel(entry.grade)} <span aria-hidden="true">→</span></span>`;
       button.addEventListener("click", () => {
         const open = availableForRecommendation(entry.topic) ? options.onPractice : options.onLesson;
         open(entry.topic, entry.grade);
@@ -241,7 +238,7 @@ function render(root, options) {
     button.type = "button";
     button.className = "grade-rail-button";
     button.dataset.curriculumGrade = String(gradeGroup.grade);
-    button.setAttribute("aria-label", `Show ${gradeLabel(gradeGroup.grade)} curriculum`);
+    button.setAttribute("aria-label", `Show ${components.gradeLabel(gradeGroup.grade)} curriculum`);
     button.innerHTML = `<span>${gradeGroup.grade === 0 ? "I" : gradeGroup.grade}</span>${gradeGroup.grade === options.currentGrade ? "<small>Your grade</small>" : ""}`;
     button.addEventListener("click", () => {
       selectedGrade = gradeGroup.grade;
@@ -284,7 +281,7 @@ function render(root, options) {
     const card = C.el(
       `<article class="card topic curriculum-topic-card" data-curriculum-topic="${topic.id}">`
       + `<div class="topic-head">${icon}<h3>${shortTitle(topic)}</h3>${progress}</div>`
-      + `<div class="curriculum-card-meta"><span>${gradeLabel(entry.grade)}</span><span>${formats.join(" · ")}</span></div>`
+      + `<div class="curriculum-card-meta"><span>${components.gradeLabel(entry.grade)}</span><span>${formats.join(" · ")}</span></div>`
       + `<div class="why">${topic.why || ""}</div>`
       + `<div class="curriculum-objective-progress">${coming ? "Guided practice is planned." : statusDetail(entry.progress)}</div>`
       + `<div class="curriculum-card-actions" role="group" aria-label="Study ${shortTitle(topic)}"></div>`
@@ -329,7 +326,7 @@ function render(root, options) {
     C.clear(results);
     const heading = C.el(`<div class="learn-grade-heading"><div><p class="eyebrow"></p><h2 tabindex="-1"></h2></div><p></p></div>`);
     heading.querySelector(".eyebrow").textContent = query ? "Across every grade" : "Selected curriculum";
-    heading.querySelector("h2").textContent = query ? "Search results" : gradeLabel(selectedGrade);
+    heading.querySelector("h2").textContent = query ? "Search results" : components.gradeLabel(selectedGrade);
     heading.lastElementChild.textContent = `${matches.length} ${matches.length === 1 ? "topic" : "topics"}`;
     results.appendChild(heading);
     if (!matches.length) {
@@ -341,7 +338,7 @@ function render(root, options) {
     }
     if (moveFocus) {
       C.focus(heading.querySelector("h2"));
-      C.announce(`${gradeLabel(selectedGrade)} curriculum shown.`);
+      C.announce(`${components.gradeLabel(selectedGrade)} curriculum shown.`);
     } else if (query || selectedStrand !== "all") {
       C.announce(`${matches.length} curriculum ${matches.length === 1 ? "topic" : "topics"} shown.`);
     }
@@ -354,7 +351,6 @@ function render(root, options) {
 const api = {
   THEORY_STRANDS,
   AURAL_STRANDS,
-  gradeLabel,
   theoryTopicStrands,
   auralTopicStrands,
   topicFormats,

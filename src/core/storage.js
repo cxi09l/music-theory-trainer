@@ -226,7 +226,7 @@ function normalizeMiss(m) {
     prompt: str(m.prompt),
     yourAnswer: str(m.yourAnswer),
     correctAnswer: str(m.correctAnswer),
-    staves: Array.isArray(m.staves) ? m.staves.slice(0, MISS_STAVES_MAX).map(staffSpecOrNull).filter(Boolean) : [],
+    staves: Array.isArray(m.staves) ? m.staves.map(staffSpecOrNull).filter(Boolean).slice(0, MISS_STAVES_MAX) : [],
     attempt: staffSpecOrNull(m.attempt),
     at: Number.isFinite(m.at) ? m.at : null,
   };

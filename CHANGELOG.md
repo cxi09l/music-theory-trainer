@@ -2,6 +2,35 @@
 
 ## Unreleased
 
+- Reviewing mistakes is easier. The session summary says how the session
+  went in plain terms ("A tough session" at 3 out of 10, not "Nice work") and
+  lists every question you missed, with its staff, your answer (your own
+  staff for a written one), the correct answer and the explanation. Recent
+  misses on Progress draw the staves too.
+- Checking an answer scrolls only as far as the feedback, keeping your staff
+  below the header, and each new question opens at the top with the counter
+  in view. Once answered, a staff's controls and the on-screen piano are put
+  away and Check answer greys out.
+- On a staff with a fixed number of notes, clicking or tapping a line or
+  space moves the selected note there, in the key.
+- A misplaced or missing bar line is shaded on the staff, and a beam is
+  drawn broken at a bar line placed inside it.
+- Smaller fixes: the header hides the grade picker until you have chosen a
+  grade; the settings button is labelled; the save-status line on Home wraps
+  instead of being cut off; the placement check says roughly how many
+  questions are left instead of a total that shrinks; the "New topic" note
+  shows once per topic in a session and is shorter on a phone; Learn's
+  "Needs work" list includes weak skills that are also due; the activity key
+  no longer calls exam simulations "coming next"; and the "Beyond Grade 5"
+  tag says what it means.
+
+- You can drill one skill on its own. A lesson page lists the skills it
+  covers, each with its review status and a Drill button. Where the same
+  skill is taught at earlier grades, "Across grades" mixes it with those
+  grades' versions, up to your working grade. The end of a session lists the
+  skills you missed with a button to drill each again, and each of
+  Progress's recent misses has a Drill button too.
+
 - The working grade now moves with your results. Daily and learning-path
   sessions keep a short record of recent answers at each grade. Once you're
   getting 75% or more of your grade right, questions from the next grade

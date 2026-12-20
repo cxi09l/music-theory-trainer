@@ -192,6 +192,24 @@ describe("DOM - quiz flow & feedback", () => {
     expect(instance.store.get().streak).toBe(1); // first session today
     expect(document.getElementById("streak").textContent).toBe("🔥 1");
   });
+
+  it("names a weak session plainly and lists every missed question for review", () => {
+    instance.router.navigate("quiz");
+    const topicsShown = new Set();
+    let banners = 0;
+    for (let guard = 0; guard < 60 && !document.querySelector("#main .finish-card"); guard++) {
+      if (document.querySelector("#main .new-topic-banner")) banners++;
+      topicsShown.add(document.querySelector("#main .topic-label").textContent);
+      document.querySelector("#main .idk-btn:not(:disabled)").click();
+      [...document.querySelectorAll("#main .btn")].pop().click();
+    }
+    expect(banners).toBeLessThanOrEqual(topicsShown.size);
+    expect(document.querySelector(".finish-card h1").textContent).toBe("A tough session");
+    expect(document.querySelectorAll(".miss-review-item").length).toBe(10);
+    const review = buttonByText(/Review the 10 questions you missed/);
+    review.click();
+    expect(document.activeElement).toBe(document.getElementById("miss-review-heading"));
+  });
 });
 
 describe("DOM - quiz session resume", () => {
@@ -1510,5 +1528,90 @@ describe("DOM - repeated misconceptions (issue #77)", () => {
     const idk = document.querySelector(".idk-btn");
     if (idk) idk.click();
     expect(instance.store.get().misconceptionLog).toEqual([]);
+  });
+});
+
+describe("DOM - drilling one skill", () => {
+  const BARLINES = ["rhythm.barlines.g1", "rhythm.barlines.g2", "rhythm.barlines.g3"];
+  const skillRow = (re) => [...document.querySelectorAll(".skills-card .skill-row")].find((r) => re.test(r.textContent));
+  const rowButton = (row, text) => [...row.querySelectorAll("button")].find((b) => b.textContent === text);
+  const answeredIds = (inst) => Object.keys(inst.store.srsMap()).sort();
+
+  it("lists a lesson's skills with their review status and drills just the one picked", () => {
+    instance.router.navigate("learn", "g3-compound");
+    const card = document.querySelector(".skills-card");
+    expect(card.querySelector("h2.card-title").textContent).toBe("Skills in this topic");
+    const row = skillRow(/Add bar lines in compound time/);
+    expect(row.querySelector(".pill").textContent).toBe("New");
+    rowButton(row, "Drill").click();
+    expect(instance.router.getCurrent()).toBe("quiz");
+    finishSession();
+    expect(answeredIds(instance)).toEqual(["rhythm.barlines.g3"]);
+  });
+
+  it("shows an objective's own SRS status", () => {
+    scaffold();
+    const due = { box: 1, seen: 3, correct: 1, streak: 0, lapses: 2, avgMs: 1500, lastSeen: 0, dueAt: 0 };
+    app.boot({ document, storage: fakeStore(Object.assign({}, RETURNING, { stateVersion: 3, srs: { "rhythm.barlines.g3": due } })), now: () => NOW, seed: "s" })
+      .router.navigate("learn", "g3-compound");
+    expect(skillRow(/Add bar lines in compound time/).querySelector(".pill").textContent).toBe("Due");
+    expect(skillRow(/Beam/).querySelector(".pill").textContent).toBe("New");
+  });
+
+  it("drills a skill across the grades up to this one, and offers each missed objective again", () => {
+    instance.router.navigate("learn", "g3-compound");
+    const across = rowButton(skillRow(/Add bar lines in compound time/), "Across grades");
+    expect(across.getAttribute("aria-label")).toMatch(/Grades 1-3: drill across grades$/);
+    across.click();
+    finishSession();
+    expect(answeredIds(instance)).toEqual(BARLINES);
+
+    const missed = document.querySelector(".drill-again-card");
+    expect(missed.querySelector("h2.card-title").textContent).toBe("Skills you missed");
+    const again = [...missed.querySelectorAll("button")].find((b) => /Add bar lines in simple time/.test(b.getAttribute("aria-label")));
+    expect(again.textContent).toBe("Drill again");
+    again.click();
+    expect(instance.router.getCurrent()).toBe("quiz");
+    expect(document.querySelector(".topic-label").textContent).toMatch(/^Grade 1/);
+  });
+
+  it("resumes a cross-grade drill with the same objectives, not their whole topics", () => {
+    instance.router.navigate("learn", "g3-compound");
+    rowButton(skillRow(/Add bar lines in compound time/), "Across grades").click();
+    answerCurrent();
+    [...document.querySelectorAll("#main .btn")].pop().click();
+
+    scaffold();
+    const reloaded = app.boot({ document, storage: fakeStore(instance.store.get()), now: () => NOW, seed: "other" });
+    expect(document.querySelector("#main").textContent).toMatch(/Add bar lines in compound time, Grades 1-3/);
+    buttonByText(/^Resume$/).click();
+    expect(document.querySelector(".progress-count").textContent).toBe("2 / 10");
+    finishSession();
+    expect(answeredIds(reloaded)).toEqual(BARLINES);
+  });
+
+  it("offers a drill on an aural lesson's skills too", () => {
+    instance.router.navigate("aural", "g4-aural-time");
+    const rows = document.querySelectorAll(".skills-card .skill-row");
+    expect(rows.length).toBeGreaterThan(0);
+    rowButton(rows[0], "Drill").click();
+    expect(instance.router.getCurrent()).toBe("quiz");
+  });
+
+  it("drills a recent miss's objective from Progress", () => {
+    scaffold();
+    const miss = {
+      topicId: "g3-compound", topicTitle: "Compound time", objectiveId: "rhythm.barlines.g3",
+      objectiveTitle: "Add bar lines in compound time", grade: 3, prompt: "Add the bar lines.",
+      yourAnswer: "x", correctAnswer: "y", at: NOW, misconceptions: [],
+    };
+    const seen = { box: 1, seen: 1, correct: 0, streak: 0, lapses: 1, avgMs: 1500, lastSeen: 0, dueAt: NOW + 1e9 };
+    const state = Object.assign({}, RETURNING, { stateVersion: 3, srs: { "rhythm.barlines.g3": seen }, misses: [miss] });
+    const inst = app.boot({ document, storage: fakeStore(state), now: () => NOW, seed: "m" });
+    inst.router.navigate("progress");
+    const drill = document.querySelector(".misses-card button[aria-label='Drill Add bar lines in compound time']");
+    drill.click();
+    finishSession();
+    expect(answeredIds(inst)).toEqual(["rhythm.barlines.g3"]);
   });
 });

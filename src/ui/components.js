@@ -282,6 +282,10 @@ function resumeBox(heading, line, actions) {
   return panel;
 }
 
-const api = { el, escapeHtml, clear, announce, ensureLiveRegion, focus, scrollToTop, scrollToShow, cardButton, button, playButton, openExplainerModal, closeModals, pitchMeter, scoreRow, resumeBox };
+function gradeLabel(grade) {
+  return grade === 0 ? "Initial Grade" : `Grade ${grade}`;
+}
+
+const api = { el, escapeHtml, gradeLabel, clear, announce, ensureLiveRegion, focus, scrollToTop, scrollToShow, cardButton, button, playButton, openExplainerModal, closeModals, pitchMeter, scoreRow, resumeBox };
 
 export default api;
