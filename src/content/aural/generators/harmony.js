@@ -12,7 +12,7 @@ import auralHelpers from "../helpers.js";
 import stimulus from "../stimulus.js";
 import performance from "../performance.js";
 
-const { pick, placeFrom } = helpers;
+const { pick, placeFrom, tieredChoices } = helpers;
 const { auralAudio: audio, auralChoices: choices } = auralHelpers;
 const { CADENCES } = chordsData;
 const S = stimulus;
@@ -66,11 +66,8 @@ const TONIC_FLOOR = { major: M.spelled("C", 0, 4), minor: M.spelled("A", 0, 3) }
 const midis = (notes) => notes.map(M.spelledToMidi);
 const placeTonic = (key, floor) => placeFrom([M.parseSpelled(key)], floor)[0];
 
-// The Grade 8 chord vocabulary adds inversions, labelled a (root
-// position), b (first inversion, 3rd in the bass) and c (second inversion,
-// 5th in the bass). Only I and V are tested in all three positions; ii adds
-// first inversion; IV, V7 and vi stay root position only.
-const G8_CHORD_POSITIONS = { I: ["a", "b", "c"], ii: ["a", "b"], IV: ["a"], V: ["a", "b", "c"], V7: ["a"], vi: ["a"] };
+// Chord positions: a (root position), b (first inversion, 3rd in the bass)
+// and c (second inversion, 5th in the bass).
 const POSITIONS = ["a", "b", "c", "d"];
 const POSITION_NAME = { a: "root position", b: "first inversion", c: "second inversion" };
 
@@ -398,15 +395,10 @@ function g8CadenceQuestion(rng) { return auralCadenceQuestion(rng, 4, 8); }
 
 // exam-board 8A(iii): name all three chords of a cadential progression (approach
 // chord + the two cadence chords), drawn from the Grade 8 vocabulary. Each
-// progression is written for a major key with its positions fixed, so the
-// voice leading is idiomatic and the cadence is the one its gloss names: V
-// and I stand in root position wherever they form a perfect or interrupted
-// cadence, Ic always resolves to V over the same bass note, and Vb and Vc
-// only lead into the tonic before an imperfect cadence. A minor key's
-// supertonic is diminished, so there it stands only in first inversion;
-// `majorOnly` marks the progressions with a root-position supertonic.
+// progression is written for a major key with its positions fixed, so its
+// voice leading is idiomatic and its gloss names the cadence it forms.
 const G8_CADENTIAL_PROGRESSIONS = [
-  { seq: ["ii", "V", "I"], positions: "aaa", majorOnly: true, gloss: "a perfect cadence approached from the supertonic" },
+  { seq: ["ii", "V", "I"], positions: "aaa", gloss: "a perfect cadence approached from the supertonic" },
   { seq: ["ii", "V", "I"], positions: "baa", gloss: "a perfect cadence approached from the supertonic in first inversion" },
   { seq: ["ii", "V7", "I"], positions: "baa", gloss: "a perfect cadence with a dominant 7th, approached from the supertonic in first inversion" },
   { seq: ["IV", "V", "I"], positions: "aaa", gloss: "a perfect cadence approached from the subdominant" },
@@ -416,7 +408,7 @@ const G8_CADENTIAL_PROGRESSIONS = [
   { seq: ["I", "V7", "I"], positions: "caa", gloss: "a perfect cadence with a dominant 7th, prepared by a cadential 6-4 over the same bass note" },
   { seq: ["I", "IV", "V"], positions: "aaa", gloss: "an imperfect cadence approached from the tonic" },
   { seq: ["I", "IV", "V"], positions: "baa", gloss: "an imperfect cadence approached from the tonic in first inversion, the bass rising by step" },
-  { seq: ["I", "ii", "V"], positions: "aaa", majorOnly: true, gloss: "an imperfect cadence approached from the tonic" },
+  { seq: ["I", "ii", "V"], positions: "aaa", gloss: "an imperfect cadence approached from the tonic" },
   { seq: ["I", "ii", "V"], positions: "aba", gloss: "an imperfect cadence from the supertonic in first inversion" },
   { seq: ["vi", "ii", "V"], positions: "aba", gloss: "an imperfect cadence from the supertonic in first inversion, approached from the submediant" },
   { seq: ["IV", "I", "V"], positions: "aca", gloss: "an imperfect cadence through a cadential 6-4: the tonic in second inversion moves to the dominant over the same bass note" },
@@ -432,6 +424,13 @@ const G8_CADENTIAL_PROGRESSIONS = [
   { seq: ["vi", "IV", "I"], positions: "aaa", gloss: "a plagal cadence approached from the submediant" },
 ];
 
+// A minor key's supertonic is diminished, so there it stands only in first
+// inversion.
+const G8_PROGRESSIONS_IN = {
+  major: G8_CADENTIAL_PROGRESSIONS,
+  minor: G8_CADENTIAL_PROGRESSIONS.filter((p) => p.seq.every((r, i) => r !== "ii" || p.positions[i] === "b")),
+};
+
 function positionedProgressionLabel(seq, positions) {
   return seq.map((r, i) => positionedChordLabel(r, positions[i])).join(" - ");
 }
@@ -439,28 +438,27 @@ function positionedProgressionLabel(seq, positions) {
 function g8Progression(rng) {
   const mode = rng.bool() ? "minor" : "major";
   const key = pick(rng, mode === "minor" ? MINOR_KEYS : MAJOR_KEYS);
-  const pool = G8_CADENTIAL_PROGRESSIONS.filter((p) => mode === "major" || !p.majorOnly);
-  const chosen = pick(rng, pool);
+  const chosen = pick(rng, G8_PROGRESSIONS_IN[mode]);
   const romans = romansIn(key, mode, chosen.seq);
   const type = cadenceOf(romans);
   const plan = [{ degree: 1 }].concat(romans.map((r, i) => chordFromRoman(r, chosen.positions[i])));
   const stim = S.phrase(rng, { key, mode, plan, cadence: type, metre: pick(rng, ["3/4", "4/4"]), accompaniment: "block" });
-  return { key, mode, chosen, pool, romans, type, stim };
+  const tonicChord = keyChord(key, mode, M.romanNumeral(key, mode, 1));
+  return { key, mode, chosen, romans, type, stim, tonicChord };
 }
 
 // Naming a progression's three chords with their positions: the answer,
-// choices and explanation. Distractors end with the same cadence where there
-// are enough, so the question turns on the chords and their positions.
-function progressionNamed(rng, { key, mode, chosen, pool, romans, type }) {
+// choices and explanation. Distractors ending with the same cadence come
+// first, so the question turns on the chords and their positions.
+function progressionNamed(rng, { key, mode, chosen, romans, type }) {
   const ans = positionedProgressionLabel(romans, chosen.positions);
-  const others = pool.filter((p) => p !== chosen).map((p) => {
+  const same = [], other = [];
+  G8_PROGRESSIONS_IN[mode].forEach((p) => {
     const rs = romansIn(key, mode, p.seq);
-    return { label: positionedProgressionLabel(rs, p.positions), same: cadenceOf(rs) === type };
+    (cadenceOf(rs) === type ? same : other).push(positionedProgressionLabel(rs, p.positions));
   });
-  const distractors = rng.shuffle(others.filter((o) => o.same)).concat(rng.shuffle(others.filter((o) => !o.same)))
-    .slice(0, 3).map((o) => o.label);
   return {
-    choices: choices(rng, ans, distractors, 4),
+    choices: tieredChoices(rng, ans, [same, other]),
     answer: ans,
     explanation: `That was <b>${ans}</b> - ${chosen.gloss}. Follow the bass note of each chord: if it's the chord's root that's root position (a); the 3rd above the root is first inversion (b); the 5th above is second inversion (c). You may answer with Roman numeral + position letter (e.g. "Vb"), technical name + position (e.g. "dominant, first inversion"), or the letter-name chord + position - all are accepted.`,
   };
@@ -470,7 +468,7 @@ function g8ChordProgressionQuestion(rng) {
   const prog = g8Progression(rng);
   return Object.assign({
     prompt: `Listen: the key chord of <b>${prog.key} ${prog.mode}</b> sounds first, then a phrase. Name the <strong>last three chords</strong> in order, including each chord's position (root position, or first/second inversion).`,
-    audio: withKeyChord(keyChord(prog.key, prog.mode, M.romanNumeral(prog.key, prog.mode, 1)), prog.stim, PHRASE_PERF),
+    audio: withKeyChord(prog.tonicChord, prog.stim, PHRASE_PERF),
     meta: meta("generalise", prog.stim),
   }, progressionNamed(rng, prog));
 }
@@ -480,8 +478,7 @@ function g8ChordProgressionQuestion(rng) {
 // then one at a time.
 function g8CadenceAndChords(rng) {
   const prog = g8Progression(rng);
-  const { key, mode } = prog;
-  const tonicChord = keyChord(key, mode, M.romanNumeral(key, mode, 1));
+  const { key, mode, tonicChord } = prog;
   const chords = prog.romans.map((r, i) => keyChord(key, mode, r, prog.chosen.positions[i]));
   return {
     cadence: cadenceAsked(rng, prog.stim, key, mode, prog.type, 4, tonicChord),
@@ -498,6 +495,6 @@ function g8ModulationQuestion(rng) { return rng.bool() ? minorModulationQuestion
 
 const api = { g7ChordCadenceQuestion, g6CadenceQuestion, g7CadenceQuestion,
   g7ModulationQuestion, g8CadenceQuestion, g8ChordProgressionQuestion, g8ModulationQuestion,
-  g7CadenceAndChords, g8CadenceAndChords, modulationQuestion, minorModulationQuestion, G8_CHORD_POSITIONS };
+  g7CadenceAndChords, g8CadenceAndChords, modulationQuestion, minorModulationQuestion };
 
 export default api;

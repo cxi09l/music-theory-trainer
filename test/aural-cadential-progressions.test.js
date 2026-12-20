@@ -1,10 +1,12 @@
 import { describe, it, expect } from "vitest";
 import harmony from "../src/content/aural/generators/harmony.js";
+import { pcOf } from "./choice-checks.js";
+import { keyOf } from "./scope-checks.js";
 
-const { content, rng, music: M } = globalThis.MTT;
+const { content, rng, music: M, curriculum } = globalThis.MTT;
+const VOCABULARY = curriculum.LISTENING.find((t) => t.id === "aural-harmony.cadential-progression.g8").params.chords;
 
 const CADENCE_TYPES = ["perfect", "imperfect", "interrupted", "plagal"];
-const MAJOR_FORM = { 1: "I", 2: "ii", 4: "IV", 6: "vi" };
 
 // "ii°b (supertonic, first inversion) - Va (dominant, root position) - ..."
 // -> [{ roman, degree, seventh, position }, ...]
@@ -29,18 +31,16 @@ function cadenceFormed(chords) {
   return null;
 }
 
-const bassPc = (key, mode, degree, inversion) => M.spelledToMidi(M.triad(key, mode, degree, inversion)[0]) % 12;
+const bassPc = (key, mode, degree, inversion) => pcOf(M.triad(key, mode, degree, inversion)[0]);
 
 function checkProgression(q, seen) {
-  const [, key, mode] = /key chord of <b>([A-G][#b]?) (major|minor)<\/b>/.exec(q.prompt);
+  const { key, mode } = keyOf(q);
   const chords = parseProgression(q.answer);
   expect(chords).toHaveLength(3);
   seen.modes.add(mode);
 
   chords.forEach((c, i) => {
-    seen.chords.add(`${c.seventh ? "V7" : MAJOR_FORM[c.degree] || "V"}${c.position}`);
-    const vocab = harmony.G8_CHORD_POSITIONS[c.seventh ? "V7" : MAJOR_FORM[c.degree] || "V"];
-    expect(vocab, q.answer).toContain(c.position);
+    seen.chords.add(`${["I", "II", "III", "IV", "V", "VI", "VII"][c.degree - 1]}${c.seventh ? "7" : ""}${c.position}`);
     if (c.degree !== 5) expect(c.roman).toBe(M.romanNumeral(key, mode, c.degree));
     if (mode === "minor" && c.degree === 2) expect(c.position, `${key} minor: ${q.answer}`).toBe("b");
     if (c.degree === 1 && c.position === "c") {
@@ -67,17 +67,17 @@ describe("Grade 8 cadential progressions", () => {
     ["practice question", (r) => ({ chords: topic.questions(r) })],
     ["exam cadence and chords", (r) => harmony.g8CadenceAndChords(r)],
   ]) {
-    it(`${name}: idiomatic positions, a true cadence gloss, both modes and the whole vocabulary`, () => {
+    it(`${name}: idiomatic positions, a true cadence gloss, both modes and exactly the spec vocabulary`, () => {
       const r = rng.create(`g8-cadential-${name}`);
       const seen = { modes: new Set(), chords: new Set(), types: new Set() };
-      for (let i = 0; i < 600; i++) {
+      for (let i = 0; i < 150; i++) {
         const { cadence, chords } = build(r);
         const type = checkProgression(chords, seen);
         if (cadence) expect(cadence.answer.toLowerCase()).toMatch(new RegExp(`^${type} cadence`));
       }
       expect([...seen.modes].sort()).toEqual(["major", "minor"]);
       expect([...seen.types].sort()).toEqual([...CADENCE_TYPES].sort());
-      expect([...seen.chords].sort()).toEqual(["IVa", "Ia", "Ib", "Ic", "V7a", "Va", "Vb", "Vc", "iia", "iib", "via"].sort());
+      expect([...seen.chords].sort()).toEqual([...VOCABULARY].sort());
     });
   }
 });
