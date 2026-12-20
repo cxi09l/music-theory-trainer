@@ -239,6 +239,21 @@ describe("staffEditor - adding and removing notes", () => {
     expect(names()).toEqual(["C4", "B4"]);
   });
 
+  it("moves a single note to the line or space clicked, in the key", () => {
+    mount({ columns: [[C4]], resizable: false, keySignature: M.keySignature("D", "major") });
+    const click = (steps) => {
+      const { stage, topY } = stageAt();
+      stage.dispatchEvent(new MouseEvent("click", { bubbles: true, clientX: 40, clientY: topY + 5 * steps }));
+    };
+    // The top line is F5, which D major sharpens; two steps down is D5.
+    click(0);
+    expect(names()).toEqual(["F#5"]);
+    click(2);
+    expect(names()).toEqual(["D5"]);
+    expect(onChange).toHaveBeenLastCalledWith(ed.getNotes());
+    expect(ed.el.querySelector(".staff-editor-help").textContent).toMatch(/Click a line or space to move the selected note there/);
+  });
+
   it("selects the nearest note on a touch a step off, where a mouse click adds one", () => {
     mount({ columns: [[note("E", 0, 4)]] });
     const { stage, topY } = stageAt();
@@ -429,6 +444,23 @@ describe("staffEditor - rhythm tools", () => {
     expect(ed.getModel().beams).toEqual([]);
   });
 
+  it("draws a beam broken at a bar line placed inside it, and keeps the beam in the model", () => {
+    const ed = rhythmEditor({
+      tools: ["barline"], editableCols: [], beams: [[0, 3]],
+      columns: [[n("C")], [n("D")], [n("E")], [n("F")]],
+      rhythm: [{ duration: "8" }, { duration: "8" }, { duration: "8" }, { duration: "8" }],
+    });
+    press(ed, 1, "b");
+    expect(ed.getModel().beams).toEqual([[0, 3]]);
+    expect(ed.getStaffSpec().beams).toEqual([[0, 1], [2, 3]]);
+  });
+
+  it("draws the beams the learner writes as written, across a bar line too", () => {
+    const ed = rhythmEditor({ tools: ["beam"], editableCols: [], barlines: [1] });
+    press(ed, 1, "g");
+    expect(ed.getStaffSpec().beams).toEqual([[1, 2]]);
+  });
+
   it("selects fixed notes for shape tools but never changes their pitch or value", () => {
     const ed = rhythmEditor({ tools: ["barline", "duration"], editableCols: [] });
     expect(slots(ed).every((s) => s.getAttribute("tabindex") === "0")).toBe(true);
@@ -455,6 +487,7 @@ describe("staffEditor - rhythm tools", () => {
     const ed = rhythmEditor({ tools: ["barline"] });
     ed.setMarks({ columns: { 2: "this goes past the end of the bar" }, boundaries: { 0: "a bar line is missing here" } }, "Not yet");
     expect(ed.el.querySelectorAll(".rhythm-marks .validity-mark").length).toBe(2);
+    expect(ed.el.querySelectorAll(".rhythm-marks .gap-band").length).toBe(1);
     expect(slots(ed)[2].getAttribute("aria-label")).toMatch(/goes past the end of the bar/);
     expect(slots(ed)[0].getAttribute("aria-label")).toMatch(/after it, a bar line is missing here/);
     expect(ed.el.querySelector("[aria-live]").textContent).toBe("Not yet");

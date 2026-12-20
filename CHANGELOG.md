@@ -11,6 +11,30 @@
   half the time, and the placement test screens Grades 6 to 8 with a terms
   question as well as a harmony one.
 
+- Reviewing mistakes is easier. The session summary says how the session
+  went in plain terms ("A tough session" at 3 out of 10, not "Nice work") and
+  lists every question you missed, with its staff, your answer (your own
+  staff for a written one), the correct answer and the explanation. Recent
+  misses on Progress draw the staves too.
+
+- Checking an answer scrolls only as far as the feedback, keeping your staff
+  below the header, and each new question opens at the top with the counter
+  in view. Once answered, a staff's controls and the on-screen piano are put
+  away and Check answer greys out.
+
+- On a staff with a fixed number of notes, clicking or tapping a line or
+  space moves the selected note there, in the key.
+
+- A misplaced or missing bar line is shaded on the staff, and a beam is
+  drawn broken at a bar line placed inside it.
+
+- Smaller fixes: the settings button is labelled; the save-status line on
+  Home wraps instead of being cut off; the placement check says roughly how
+  many questions are left instead of a total that shrinks; the "New topic"
+  note shows once per topic in a session and is shorter on a phone; Learn's
+  "Needs work" list includes weak skills that are also due; and the "Beyond
+  Grade 5" tag says what it means.
+
 - Twentieth-century music in the style question comes from 46 excerpts of
   Janáček's and Bartók's string quartets, Lili Boulanger's songs and
   Ravel's quartet, instead of three overlapping extracts of the Ravel, so
