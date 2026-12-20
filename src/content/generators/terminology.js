@@ -15,7 +15,7 @@ import signsData from "../data/signs.js";
 import instrumentsData from "../data/instruments.js";
 import buildTasks from "../build-tasks.js";
 
-const { pick, choices, tieredChoices, staffBlock, a11y, aOrAn, andList, clefWalk, cap, noteList, stepInKey, phrase,
+const { pick, pickAdded, choices, tieredChoices, staffBlock, a11y, aOrAn, andList, clefWalk, cap, noteList, stepInKey, phrase,
   tieSpec } = helpers;
 const { pickScopeKey } = buildTasks;
 const { ORNAMENTS, ORNAMENT_HISTORY } = ornamentsData;
@@ -87,14 +87,16 @@ function ornamentSignQuestion(rng) {
   };
 }
 // Each grade's list is shared between callers, so it is frozen.
-function upToGrade(list) {
+function byGrade(list, keep) {
   const cache = new Map();
-  return (maxLvl) => {
-    if (!cache.has(maxLvl)) cache.set(maxLvl, Object.freeze(list.filter((x) => x.lvl <= maxLvl)));
-    return cache.get(maxLvl);
+  return (lvl) => {
+    if (!cache.has(lvl)) cache.set(lvl, Object.freeze(list.filter((x) => keep(x.lvl, lvl))));
+    return cache.get(lvl);
   };
 }
+const upToGrade = (list) => byGrade(list, (x, lvl) => x <= lvl);
 const termsUpTo = upToGrade(TERMS);
+const termsAt = byGrade(TERMS, (x, lvl) => x === lvl);
 const groupsOf = (t) => [].concat(t.same || []);
 const synonyms = (a, b) => a === b || a.meaning === b.meaning || groupsOf(a).some((g) => groupsOf(b).indexOf(g) !== -1);
 
@@ -112,11 +114,13 @@ function relatedTerms(t, pool) {
 // How a term appears on a score: the abbreviation or dynamic letters where
 // there are some, and expression words in lower case.
 function writtenForm(t) {
+  if (t.written) return t.written;
   const m = /^(.*?) \((.+)\)$/.exec(t.term);
   let word = t.term;
   if (m) {
     if (N.isDynamicLetters(m[1])) return m[1];
-    word = /\.$|^mouvt$/.test(m[2]) ? m[2] : m[1];
+    const abbreviation = m[2].split(", ")[0];
+    word = /\.$/.test(abbreviation) ? abbreviation : m[1];
   }
   return t.cat === "tempo" ? word : word[0].toLowerCase() + word.slice(1);
 }
@@ -189,7 +193,7 @@ function termQuestion(rng, maxLvl) {
     const q = extremeQuestion(rng, pool, rng.bool() ? "pace" : "loud");
     if (q) return q;
   }
-  const t = pick(rng, pool);
+  const t = pickAdded(rng, pool, termsAt(maxLvl));
   if (roll < 0.35 && CONTEXT_CATS.indexOf(t.cat) !== -1) return termInContextQuestion(rng, t, pool);
   if (roll < 0.65) return meaningTermQuestion(rng, t, pool);
   return termMeaningQuestion(rng, t, pool);

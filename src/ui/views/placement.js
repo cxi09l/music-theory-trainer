@@ -69,6 +69,13 @@ function render(main, ctx) {
     }
   }
 
+  // The check stops once it has found a level, so how many questions are
+  // left changes with each answer: say so rather than give a fixed total.
+  function toGo(remaining) {
+    if (remaining <= 1) return "may be the last";
+    return `about ${remaining - 1} more to go, depending on your answers`;
+  }
+
   function renderQuestion(step, q) {
     detach();
     C.clear(main);
@@ -86,7 +93,7 @@ function render(main, ctx) {
         </div>`));
     view.appendChild(C.el(
       `<div class="topic-label">Grade ${anchor.grade} · ${anchor.unit.title}`
-      + `<span class="muted placement-progress"> (question ${asked + 1} of about ${asked + remaining})</span></div>`));
+      + `<span class="muted placement-progress"> (question ${asked + 1}, ${toGo(remaining)})</span></div>`));
 
     const prompt = C.el(`<div class="quiz-prompt"></div>`);
     prompt.innerHTML = q.prompt;

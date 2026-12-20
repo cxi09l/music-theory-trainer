@@ -14,9 +14,10 @@
  *   glyphBeside(name)      -> the same, for a sign printed beside its name
  *   glyphNames()           -> every name glyph() accepts
  *   describe(spec)         -> plain-text alternative (pure)
- *   plainText(html)        -> html as text, each staff placeholder read as its
- *                             label (pure)
+ *   plainText(html, skipStaves) -> html as text, each staff placeholder read
+ *                             as its label, or left out (pure)
  *   isStaffHTML(html)      -> true if html holds a staff placeholder (pure)
+ *   staffSpecs(html)       -> the spec of each staff placeholder in html (pure)
  *   staff(spec)            -> placeholder element, hydrating
  *   hydrate(root)          -> Promise; draws unrendered placeholders under root
  *   autoHydrate(root)      -> hydrate now and whenever staves are added
@@ -427,8 +428,14 @@ const unescapeAttr = (s) => s.replace(/&quot;/g, '"').replace(/&lt;/g, "<").repl
 
 function isStaffHTML(html) { return STAFF_PLACEHOLDER.test(String(html)); }
 
-function plainText(html) {
-  return String(html).replace(TAG_OR_STAFF, (_, label) => (label === undefined ? "" : ` ${unescapeAttr(label)} `))
+const STAFF_DATA = /<div class="staff"[^>]* data-staff="([^"]*)"/g;
+
+function staffSpecs(html) {
+  return [...String(html).matchAll(STAFF_DATA)].map((m) => JSON.parse(unescapeAttr(m[1])));
+}
+
+function plainText(html, skipStaves) {
+  return String(html).replace(TAG_OR_STAFF, (_, label) => (label === undefined || skipStaves ? "" : ` ${unescapeAttr(label)} `))
     .replace(/\s+/g, " ").trim();
 }
 
@@ -951,7 +958,7 @@ function keyboardHTML(midiSet) {
 }
 
 const api = {
-  staff, staffHTML, plainText, isStaffHTML, glyph, glyphBeside, glyphNames, describe, hydrate, autoHydrate, load, isReady, render, wrap,
+  staff, staffHTML, plainText, isStaffHTML, staffSpecs, glyph, glyphBeside, glyphNames, describe, hydrate, autoHydrate, load, isReady, render, wrap,
   noteName, keyboardHTML, isDynamicLetters, keySignatureNotes, topLine, middleLine,
 };
 
