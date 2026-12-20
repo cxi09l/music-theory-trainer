@@ -216,12 +216,7 @@ function render(main, ctx) {
       const pct = w.accuracy == null ? "" : ` · ${Math.round(w.accuracy * 100)}%`;
       chip.innerHTML = `${w.title}<span class="muted"> (Grade ${w.grade}${pct})</span>`;
       chip.setAttribute("aria-label", `Practise ${w.title}, Grade ${w.grade}`);
-      chip.addEventListener("click", () => ctx.router.navigate("quiz", {
-        single: Object.assign({}, topic, {
-          scheduledObjectiveId: w.id,
-          scheduledObjective: (topic.objectives || []).find((objective) => objective.id === w.id),
-        }),
-      }));
+      chip.addEventListener("click", () => ctx.router.navigate("quiz", { single: ctx.session.objectiveUnit(topic, w.id) }));
       row.appendChild(chip);
     });
     panel.appendChild(row);

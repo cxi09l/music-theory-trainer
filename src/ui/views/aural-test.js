@@ -31,7 +31,6 @@ import "../quiz/describe.js";
 import describe from "../../content/aural/describe.js";
 
 const { AGAIN } = auralTest;
-const gradeName = (g) => (g === 0 ? "Initial Grade" : `Grade ${g}`);
 const CATEGORY_TITLES = { listening: "Listening", performing: "Singing, clapping and tapping", describing: "Describing the music" };
 
 const isValidSitting = (s, exam) => !!(s && Number.isFinite(s.seed) && Number.isInteger(s.grade) && exam.TESTS[s.grade]
@@ -128,7 +127,7 @@ function render(main, ctx, arg) {
       b.className = "grade-pick";
       b.dataset.value = String(g);
       b.textContent = g === 0 ? "Initial" : String(g);
-      b.setAttribute("aria-label", gradeName(g));
+      b.setAttribute("aria-label", C.gradeLabel(g));
       b.addEventListener("click", () => { grade = g; paint(); });
       gradeRow.appendChild(b);
     });
@@ -139,7 +138,7 @@ function render(main, ctx, arg) {
         b.setAttribute("aria-pressed", String(on));
       });
       const { tests } = exam.build(grade, 1);
-      rules.innerHTML = `<p class="muted">${gradeName(grade)}: ${tests.length} tests.</p><ol class="aural-test-list">`
+      rules.innerHTML = `<p class="muted">${C.gradeLabel(grade)}: ${tests.length} tests.</p><ol class="aural-test-list">`
         + tests.map((t) => `<li><b>Test ${t.id}: ${t.title}.</b> `
           + t.parts.map((p) => `${p.task} (${rulesText(p)})`).join("; ") + ".</li>").join("") + "</ol>";
     }
@@ -159,10 +158,10 @@ function render(main, ctx, arg) {
       records.forEach((rec, i) => {
         const when = rec.finishedAt ? new Date(rec.finishedAt).toLocaleDateString() : "";
         const row = C.el(`<div class="breakdown-row mock-past">`
-          + `<span class="breakdown-title">${gradeName(rec.grade)} · ${rec.band}${when ? " · " + C.escapeHtml(when) : ""}</span>`
+          + `<span class="breakdown-title">${C.gradeLabel(rec.grade)} · ${rec.band}${when ? " · " + C.escapeHtml(when) : ""}</span>`
           + `<span class="breakdown-score">${rec.mark}/${auralTest.TOTAL_MARKS}</span></div>`);
         const actions = C.el(`<span class="mock-past-actions"></span>`);
-        actions.appendChild(C.button("Review", () => review(rec), { className: "ghost", ariaLabel: `Review ${gradeName(rec.grade)} result ${i + 1}` }));
+        actions.appendChild(C.button("Review", () => review(rec), { className: "ghost", ariaLabel: `Review ${C.gradeLabel(rec.grade)} result ${i + 1}` }));
         row.appendChild(actions);
         list.appendChild(row);
       });
@@ -235,7 +234,7 @@ function render(main, ctx, arg) {
       const stops = [];
       const view = C.el(`<div class="view mock-sitting aural-test-sitting"></div>`);
       const where = `Test ${test.id}${test.parts.length > 1 ? `, part ${pi + 1} of ${test.parts.length}` : ""}`;
-      view.appendChild(C.el(`<div class="mock-bar"><span class="mock-where"><b>${gradeName(sitting.grade)} aural</b> · ${where}</span>`
+      view.appendChild(C.el(`<div class="mock-bar"><span class="mock-where"><b>${C.gradeLabel(sitting.grade)} aural</b> · ${where}</span>`
         + `<span class="muted">${at + 1} of ${screens.length}</span></div>`));
       view.appendChild(C.el(`<header class="page-heading"><p class="eyebrow">Test ${test.id}: ${test.title}</p>`
         + `<h1 tabindex="-1">${part.task}</h1></header>`));
@@ -429,7 +428,7 @@ function render(main, ctx, arg) {
     view.appendChild(C.el(`
       <div class="card finish-card">
         <div class="finish-score"><b>${rec.mark}</b><span>/ ${auralTest.TOTAL_MARKS}</span></div>
-        <h1 tabindex="-1" class="mock-review-title">${gradeName(rec.grade)} aural: ${band.name}</h1>
+        <h1 tabindex="-1" class="mock-review-title">${C.gradeLabel(rec.grade)} aural: ${band.name}</h1>
         ${bands}
         <p class="muted mock-review-note">An estimate only: examiners mark the aural tests as a whole, and a further hearing or attempt may lower the mark. Each test counts equally here. This result is kept apart from your Aural practice.</p>
       </div>`));
@@ -467,12 +466,11 @@ function render(main, ctx, arg) {
     if (chancesText) box.appendChild(C.el(`<p class="muted aural-test-chances">${chancesText}</p>`));
     const found = ctx.topics.locate(ctx.content, it.topicId, { quizable: true });
     if (!right && found) {
-      const objective = (found.topic.objectives || []).find((o) => o.id === it.objectiveId);
-      if (objective) {
+      const unit = ctx.session.objectiveUnit(found.topic, it.objectiveId);
+      if (unit) {
         const study = C.el(`<div class="mock-study"></div>`);
-        study.appendChild(C.button(`Practise: ${objective.title}`, () => ctx.router.navigate("quiz", {
-          single: Object.assign({}, found.topic, { scheduledObjectiveId: objective.id, scheduledObjective: objective }),
-        }), { className: "ghost" }));
+        study.appendChild(C.button(`Practise: ${unit.scheduledObjective.title}`,
+          () => ctx.router.navigate("quiz", { single: unit }), { className: "ghost" }));
         box.appendChild(study);
       }
     }
@@ -483,7 +481,7 @@ function render(main, ctx, arg) {
 /** A panel offering to carry on the saved sitting `saved`. */
 function resumePanel(ctx, saved, onResume) {
   const C = ctx.C;
-  const panel = C.resumeBox("Carry on your aural tests", `${gradeName(saved.grade)} · part ${saved.at + 1}.`, [
+  const panel = C.resumeBox("Carry on your aural tests", `${C.gradeLabel(saved.grade)} · part ${saved.at + 1}.`, [
     ["Carry on", onResume],
     ["Abandon", () => { ctx.auralTestResume.clear(ctx.resumeStore); panel.remove(); }, "ghost"],
   ]);
@@ -493,8 +491,9 @@ function resumePanel(ctx, saved, onResume) {
 
 /** "Grade 4: 14/18, Merit" for the newest finished sitting, or null before the first. */
 function lastResult(ctx) {
+  const C = ctx.C;
   const rec = ctx.store.get().auralTests[0];
-  return rec ? `${gradeName(rec.grade)}: ${rec.mark}/${auralTest.TOTAL_MARKS}, ${rec.band}` : null;
+  return rec ? `${C.gradeLabel(rec.grade)}: ${rec.mark}/${auralTest.TOTAL_MARKS}, ${rec.band}` : null;
 }
 
 /** The saved sitting, or null when there is none worth carrying on. */
