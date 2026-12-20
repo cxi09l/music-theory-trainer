@@ -195,6 +195,9 @@ function create({ doc, store, router, navButtons, getResumeStore }) {
   function syncHeader() {
     const grade = store.settings().grade;
     if (gradeSelect) gradeSelect.value = String(grade);
+    // Until the learner picks a grade, the default would read as their choice.
+    const gradePicker = gradeSelect && gradeSelect.closest(".grade-select");
+    if (gradePicker) gradePicker.hidden = !store.settings().gradeChosen;
     if (gradeStaff) {
       gradeStaff.style.setProperty("--grade-index", String(grade - 1));
       gradeStaff.dataset.grade = String(grade);

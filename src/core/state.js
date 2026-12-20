@@ -182,6 +182,8 @@ function create(opts) {
       prompt: entry.prompt,
       yourAnswer: entry.yourAnswer,
       correctAnswer: entry.correctAnswer,
+      staves: (entry.staves || []).slice(0, storage.MISS_STAVES_MAX),
+      attempt: entry.attempt || null,
       at: entry.at != null ? entry.at : clock(),
     };
     state.misses = [record].concat(state.misses || []).slice(0, storage.MISS_LOG_MAX);

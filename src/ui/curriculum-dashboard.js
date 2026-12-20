@@ -62,7 +62,6 @@ function topicFormats(topic, hasLesson) {
   if (hasLesson) formats.push("Lesson");
   if (typeof topic.questions === "function") formats.push("Practice");
   if (topic.lab) formats.push("Lab");
-  if ((topic.tags || []).includes("simulation")) formats.push("Simulation");
   return formats;
 }
 
@@ -180,7 +179,6 @@ function render(root, options) {
           <span><b>Lesson</b> explanation</span>
           <span><b>Practice</b> immediate feedback</span>
           <span><b>Lab</b> hands-on experiment</span>
-          <span class="muted"><b>Simulation</b> exam-style conditions, coming next</span>
         </div>
       </div>`);
   root.appendChild(dashboard);
@@ -204,12 +202,15 @@ function render(root, options) {
     recommendationReasonEl.textContent = "Select a grade below to begin.";
   }
 
+  // A topic is listed under each signal it shows: one with a weak skill that
+  // is also due appears in both lists.
   function renderPriority(status, emptyText) {
     const list = dashboard.querySelector(`[data-priority-list="${status}"]`);
-    const matches = entries.filter((entry) => entry.progress.status === status)
+    const count = status === "due" ? "due" : "weak";
+    const matches = entries.filter((entry) => entry.progress[count] > 0)
       .sort((a, b) => {
         const gradeOrder = Math.abs(a.grade - options.currentGrade) - Math.abs(b.grade - options.currentGrade);
-        return gradeOrder || b.progress[status === "due" ? "due" : "weak"] - a.progress[status === "due" ? "due" : "weak"] || a.order - b.order;
+        return gradeOrder || b.progress[count] - a.progress[count] || a.order - b.order;
       }).slice(0, 3);
     if (!matches.length) {
       list.appendChild(C.el(`<p class="curriculum-priority-empty">${emptyText}</p>`));
@@ -219,7 +220,10 @@ function render(root, options) {
       const button = document.createElement("button");
       button.type = "button";
       button.className = "curriculum-priority-item";
-      button.innerHTML = `<span><b>${shortTitle(entry.topic)}</b><small>${statusDetail(entry.progress)}</small></span><span>${gradeLabel(entry.grade)} <span aria-hidden="true">→</span></span>`;
+      const detail = count === "weak" && entry.progress.status !== "needs-work"
+        ? (entry.progress.weak === 1 ? "1 skill needs work" : `${entry.progress.weak} skills need work`)
+        : statusDetail(entry.progress);
+      button.innerHTML = `<span><b>${shortTitle(entry.topic)}</b><small>${detail}</small></span><span>${gradeLabel(entry.grade)} <span aria-hidden="true">→</span></span>`;
       button.addEventListener("click", () => {
         const open = availableForRecommendation(entry.topic) ? options.onPractice : options.onLesson;
         open(entry.topic, entry.grade);
@@ -228,7 +232,7 @@ function render(root, options) {
     });
   }
   renderPriority("due", "Nothing is due. New review items appear after practice.");
-  renderPriority("needs-work", "No weak skills yet. This fills in as you practise.");
+  renderPriority("needs-work", "No weak skills in this section yet. This fills in as you practise.");
 
   const gradeRail = dashboard.querySelector(".grade-rail");
   gradeRail.setAttribute("aria-label", kind === "aural" ? "Choose listening curriculum by grade" : "Choose lessons by grade");

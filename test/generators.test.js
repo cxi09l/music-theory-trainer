@@ -495,6 +495,8 @@ describe("Grade 5 written scope", () => {
   it("labels building the dominant seventh as beyond Grade 5 and keeps it out of the manifest", () => {
     const q = g5("g5-chords").questions.forObjective("harmony.dominant-seventh.construct", rng.create("g5-v7"));
     expect(q.prompt).toContain("Beyond Grade 5");
+    expect(q.prompt).toMatch(/Beyond Grade 5<\/span> <span class="muted">An extra/);
+    expect(q.a11yText).toMatch(/^Beyond Grade 5\. An extra/);
     const mapped = globalThis.MTT.curriculum.MANIFEST.flatMap((e) => e.implementations.map((f) => f.objectiveId));
     expect(mapped).not.toContain("harmony.dominant-seventh.construct");
   });

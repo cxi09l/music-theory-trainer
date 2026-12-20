@@ -186,7 +186,7 @@ describe("DOM - quiz flow & feedback", () => {
     instance.router.navigate("quiz");
     finishSession();
     const finishText = document.querySelector("#main").textContent;
-    expect(finishText).toMatch(/Nice work/);
+    expect(document.querySelector(".finish-card h1").textContent).toMatch(/^(Full marks|Strong session|Getting there|A tough session)$/);
     expect(finishText).toMatch(/By topic/); // per-topic breakdown closes the loop
     expect(instance.store.get().totalAnswered).toBe(10);
     expect(instance.store.get().streak).toBe(1); // first session today
@@ -590,8 +590,9 @@ describe("DOM - adaptive placement", () => {
     const inst = startPlacement("place-beginner");
     expect(inst.router.getCurrent()).toBe("placement");
     expect(document.activeElement).toBe(document.querySelector(".placement-view h1"));
-    expect(document.querySelector(".placement-progress").textContent).toMatch(/question 1 of about \d+/);
+    expect(document.querySelector(".placement-progress").textContent).toMatch(/question 1, about \d+ more to go/);
     for (let i = 0; i < 2; i++) {
+      if (i === 1) expect(document.querySelector(".placement-progress").textContent).toMatch(/question 2, may be the last/);
       document.querySelector(".placement-skip").click();
       expect(document.querySelector(".reveal").textContent).toMatch(/Not learnt yet/);
       [...document.querySelectorAll("#main .btn")].pop().click();
@@ -1234,7 +1235,9 @@ describe("DOM - focused curriculum dashboard", () => {
     expect(filters).toContain("Singing from notation");
     expect(filters).toContain("Harmony & tonality");
     expect(filters).toContain("Musical features");
-    expect(document.querySelector(".curriculum-activity-key").textContent).toMatch(/Lesson.*Practice.*Lab.*Simulation/s);
+    const key = document.querySelector(".curriculum-activity-key").textContent;
+    expect(key).toMatch(/Lesson.*Practice.*Lab/s);
+    expect(key).not.toMatch(/coming next/);
   });
 
   it("offers separate lesson and practice routes from a theory card", () => {

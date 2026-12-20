@@ -105,7 +105,7 @@ describe("axe rule sweep - returning learner", () => {
   it("the end-of-session summary", async () => {
     inst.router.navigate("quiz");
     finishSession();
-    expect(document.getElementById("main").textContent).toMatch(/Nice work/);
+    expect(document.querySelector("#main .finish-card")).toBeTruthy();
     expect(await violations()).toEqual([]);
   });
 

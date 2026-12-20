@@ -21,6 +21,7 @@
  */
 import audio from "../../audio.js";
 import audioPiano from "../../audio-piano.js";
+import notation from "../../notation.js";
 import srs from "../../core/srs.js";
 import labs from "../../labs.js";
 import autoGrade from "../auto-grade.js";
@@ -225,6 +226,11 @@ function render(main, ctx, arg) {
   // never fires for a completed session's summary screen.
   let sessionLive = true;
   const tally = (resuming && saved.tally && typeof saved.tally === "object") ? Object.assign({}, saved.tally) : {};
+  // Each wrong answer, by question index, for the summary's review list.
+  const missed = (resuming && Array.isArray(saved.missed) ? saved.missed : [])
+    .filter((m) => m && Number.isInteger(m.idx) && m.idx >= 0 && m.idx < session.length);
+  // Topics this session has already shown, so a "New topic" note appears once.
+  const introduced = new Set(Object.keys(tally));
 
   // A small toast confirming the interrupted session is safe to resume -
   // shown on navigating away mid-quiz, since the resume mechanism (issue
@@ -268,6 +274,7 @@ function render(main, ctx, arg) {
       idx: atIdx,
       score,
       tally,
+      missed,
       label: sessionLabel,
       total: session.length,
     }, ctx.resumeStore);
@@ -310,14 +317,16 @@ function render(main, ctx, arg) {
 
     // First-ever exposure to this topic (no recorded attempts yet): a bare
     // exam-style question is demoralising as an introduction, so show a
-    // primer above it. Repeat exposures (card already has attempts) skip
-    // this so the pretesting effect isn't lost.
-    if (srs.evidence(ctx.store.cardFor(q.meta.objectiveId)) === 0) {
+    // primer above it, once per session. Repeat exposures skip it so the
+    // pretesting effect isn't lost.
+    const firstMeeting = !introduced.has(topic.id) && topicUnseen(topic, q);
+    introduced.add(topic.id);
+    if (firstMeeting) {
       newTopicBanner = C.el(`
           <div class="why-box new-topic-banner" role="note">
-            <p style="margin:0 0 8px"><strong>New topic</strong>${topic.why ? " — " + topic.why : ""}</p>
+            <p class="new-topic-why"><strong>New topic</strong>${topic.why ? " - " + topic.why : ""}</p>
           </div>`);
-      const bannerRow = C.el(`<div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center"></div>`);
+      const bannerRow = C.el(`<div class="new-topic-actions"></div>`);
       const lessonBtn = makeDigDeeperButton(topic, "Read the lesson first");
       if (lessonBtn) bannerRow.appendChild(lessonBtn);
       bannerRow.appendChild(C.button("Dismiss", () => { if (newTopicBanner) newTopicBanner.remove(); newTopicBanner = null; }, { className: "ghost" }));
@@ -386,7 +395,8 @@ function render(main, ctx, arg) {
     // Move focus to the question so keyboard/screen-reader users land on the
     // new content each time (the prior focus target was just cleared away).
     prompt.setAttribute("tabindex", "-1");
-    C.focus(prompt);
+    C.focus(prompt, { preventScroll: true });
+    C.scrollToTop();
 
     // Keyboard shortcuts: 1-9 pick a choice while unanswered (only for standard
     // choice questions). The listener lives on `document`, not the view element,
@@ -419,13 +429,18 @@ function render(main, ctx, arg) {
       if (!correct) {
         const yourAnswer = mode.yourAnswer(kind, pickedBtn, scoreDetail);
         const correctAnswerText = mode.correctAnswer(q);
+        const attempt = answer.attempt ? answer.attempt() : null;
+        const staves = staffSpecs(q.prompt);
+        missed.push({ idx, yourAnswer, correctAnswer: correctAnswerText, attempt });
         const counts = ctx.store.recordMiss({
           topicId: topic.id,
           topicTitle: topic.title,
           objectiveId: q.meta.objectiveId,
           objectiveTitle: (topic.objectives || []).find((objective) => objective.id === q.meta.objectiveId)?.title || topic.title,
           grade: topic.grade,
-          prompt: stripTags(q.prompt) || "(notation-based question)",
+          prompt: notation.plainText(q.prompt, staves.length > 0) || "(notation-based question)",
+          staves,
+          attempt,
           yourAnswer,
           correctAnswer: correctAnswerText,
           at: ctx.now(),
@@ -475,7 +490,8 @@ function render(main, ctx, arg) {
       const next = C.button(last ? "Finish" : "Next", () => { idx++; nextQuestion(); });
       next.style.marginTop = "16px";
       view.appendChild(next);
-      C.focus(next);
+      C.focus(next, { preventScroll: true });
+      C.scrollToShow(revealEl, next, answer.keep || prompt);
     }
   }
 
@@ -491,12 +507,21 @@ function render(main, ctx, arg) {
     const streakLine = `🔥 ${C.escapeHtml(st.streak)}-day streak` + (first ? " (counted today)" : "");
 
     const view = C.el(`<div class="view"></div>`);
-    view.appendChild(C.el(`
+    const verdict = finishVerdict(score, session.length);
+    const finishCard = view.appendChild(C.el(`
         <div class="card finish-card">
           <div class="finish-score"><b>${score}</b><span>/ ${session.length}</span></div>
-          <h1 style="margin:6px 0 2px">Nice work</h1>
+          <h1 style="margin:6px 0 2px">${verdict.title}</h1>
+          <p class="finish-note">${verdict.note}</p>
           <p class="muted" style="margin:0">${streakLine}</p>
         </div>`));
+    const review = missed.length ? missReview() : null;
+    if (review) {
+      const n = missed.length;
+      finishCard.appendChild(C.button(`Review the ${n === 1 ? "question" : n + " questions"} you missed`, () => {
+        C.focus(review.querySelector("h2"));
+      }, { className: "ghost finish-review-link" }));
+    }
 
     // Per-topic breakdown closes the loop: where you were strong / shaky.
     const rows = Object.values(tally).sort((a, b) => a.grade - b.grade || a.title.localeCompare(b.title));
@@ -513,6 +538,8 @@ function render(main, ctx, arg) {
       view.appendChild(card);
     }
 
+    if (review) view.appendChild(review);
+
     if (!single) {
       const gradeCard = autoGrade.on(ctx)
         ? autoGrade.afterSession(ctx, session.filter((p) => p.stretch).length)
@@ -528,6 +555,32 @@ function render(main, ctx, arg) {
     C.announce(`Session complete. You scored ${score} out of ${session.length}.`, true);
   }
 
+  // Every missed question as it was asked, with the learner's answer (their
+  // staff too, for a written one) and the correct one.
+  function missReview() {
+    const card = C.el(`<section class="card miss-review" aria-labelledby="miss-review-heading">`
+      + `<h2 class="card-title" id="miss-review-heading" tabindex="-1">Questions you missed</h2></section>`);
+    missed.forEach((m) => {
+      const { topic, q } = session[m.idx];
+      const grade = topic.grade === 0 ? "Initial Grade" : `Grade ${topic.grade}`;
+      const objective = (topic.objectives || []).find((o) => o.id === q.meta.objectiveId);
+      const item = C.el(`<details class="miss-review-item"><summary>Question ${m.idx + 1} · ${grade} · ${(objective || topic).title}</summary></details>`);
+      const body = C.el(`<div class="miss-review-body"></div>`);
+      const prompt = C.el(`<div class="quiz-prompt"></div>`);
+      prompt.innerHTML = q.prompt;
+      if (q.a11yText) { prompt.setAttribute("aria-label", q.a11yText); prompt.setAttribute("role", "group"); }
+      body.appendChild(prompt);
+      if (q.audio) body.appendChild(C.playButton("Hear it", () => playQuestionAudio(q)));
+      body.appendChild(C.el(`<p class="miss-answers">You said: <b>${C.escapeHtml(m.yourAnswer)}</b></p>`));
+      if (m.attempt) body.appendChild(notation.staff(Object.assign({}, m.attempt, { label: "Your answer: " + m.yourAnswer })));
+      body.appendChild(C.el(`<p class="miss-answers">Correct: <b>${C.escapeHtml(m.correctAnswer)}</b></p>`));
+      if (q.explanation) body.appendChild(C.el(`<div class="why-line">${q.explanation}</div>`));
+      item.appendChild(body);
+      card.appendChild(item);
+    });
+    return card;
+  }
+
   function safe(fn) {
     try { fn(); } catch { /* audio/render failures must not break the quiz */ }
   }
@@ -537,6 +590,22 @@ function render(main, ctx, arg) {
   function stripTags(html) {
     return modes.stripTags(html);
   }
+  function staffSpecs(html) {
+    try { return notation.staffSpecs(html); } catch { return []; }
+  }
+  function topicUnseen(topic, q) {
+    const ids = (topic.objectives || []).map((o) => o.id).concat(q.meta.objectiveId);
+    return ids.every((id) => srs.evidence(ctx.store.cardFor(id)) === 0);
+  }
+}
+
+// A heading and a line for the summary that match how the session went.
+function finishVerdict(score, total) {
+  const ratio = total ? score / total : 0;
+  if (ratio === 1) return { title: "Full marks", note: "Every answer right." };
+  if (ratio >= 0.8) return { title: "Strong session", note: "Most of this is secure." };
+  if (ratio >= 0.5) return { title: "Getting there", note: "Some of this is secure and some needs more work." };
+  return { title: "A tough session", note: "Most of these need more work, which is what practice is for." };
 }
 
 // The placement diagnostic asks build questions with the same staff panel.

@@ -51,12 +51,45 @@ function announce(message, assertive) {
   else set();
 }
 
-function focus(node) {
+function focus(node, options) {
   if (!node) return;
   if (!node.hasAttribute("tabindex") && !/^(A|BUTTON|INPUT|SELECT|TEXTAREA)$/.test(node.tagName)) {
     node.setAttribute("tabindex", "-1");
   }
-  try { node.focus(); } catch { /* focus can throw on detached nodes */ }
+  try { node.focus(options); } catch { /* focus can throw on detached nodes */ }
+}
+
+function page() { return document.scrollingElement || document.documentElement; }
+
+function scrollToTop() { page().scrollTop = 0; }
+
+// The part of the window that sticky and fixed bars leave uncovered: the
+// header at the top and, on a phone, the tab bar at the bottom.
+function visibleBand() {
+  const height = globalThis.innerHeight || 0;
+  let top = 0, bottom = height;
+  document.querySelectorAll("header.appbar, nav.tabs").forEach((bar) => {
+    const r = bar.getBoundingClientRect();
+    if (!r.height) return;
+    if (r.top < height / 2) top = Math.max(top, r.bottom);
+    else bottom = Math.min(bottom, r.top);
+  });
+  return { top: top + 8, bottom: bottom - 8 };
+}
+
+// Scrolls down just far enough to show `start` through `end`, without pushing
+// `keep` (the learner's answer) above the visible band, unless that would
+// leave the beginning of `start` hidden.
+function scrollToShow(start, end, keep) {
+  if (!start) return;
+  const band = visibleBand();
+  const s = start.getBoundingClientRect();
+  const needed = (end || start).getBoundingClientRect().bottom - band.bottom;
+  if (needed <= 0) return;
+  const room = keep ? keep.getBoundingClientRect().top - band.top : needed;
+  const glimpse = s.top + Math.min(s.height, 96) - band.bottom;
+  const delta = Math.max(Math.min(needed, room), glimpse);
+  if (delta > 0) page().scrollTop += delta;
 }
 
 // A clickable card rendered as a real <button>, so it is keyboard-operable and
@@ -249,6 +282,6 @@ function resumeBox(heading, line, actions) {
   return panel;
 }
 
-const api = { el, escapeHtml, clear, announce, ensureLiveRegion, focus, cardButton, button, playButton, openExplainerModal, closeModals, pitchMeter, scoreRow, resumeBox };
+const api = { el, escapeHtml, clear, announce, ensureLiveRegion, focus, scrollToTop, scrollToShow, cardButton, button, playButton, openExplainerModal, closeModals, pitchMeter, scoreRow, resumeBox };
 
 export default api;

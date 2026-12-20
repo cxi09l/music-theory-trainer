@@ -103,7 +103,7 @@ export async function finishSession(page) {
   const main = page.locator("#main");
   const answer = main.locator(".choice:not(:disabled), .idk-btn:not(:disabled), .mic-self-report button:not(:disabled)").first();
   for (let answered = 0; answered < 60; answered++) {
-    if (/Nice work/.test(await main.textContent())) return answered;
+    if (await main.locator(".finish-card").count()) return answered;
     await answer.click();
     await main.locator(".btn").last().click();
   }

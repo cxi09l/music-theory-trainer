@@ -77,6 +77,7 @@ const VALIDITY_LABEL = { ok: "fits the answer", error: "not in the answer" };
 const MARK_DX = 16; // clears a notehead and its stem
 const MARK_DY = 4; // centres the glyph on the line or space
 const MARK_ABOVE = 14; // a column or gap mark, above the top line
+const GAP_BAND_HALF = 7;
 const DURATION_KEYS = { 8: "breve", 7: "w", 6: "h", 5: "q", 4: "8", 3: "16", 2: "32" };
 const DURATION_GLYPH = RM.VALUE_NAME;
 const RHYTHM_TOOLS = ["duration", "dot", "rest", "tie", "insert", "barline", "beam", "tuplet"];
@@ -244,6 +245,7 @@ function create(options) {
       parts.push("Use ← → to move between notes");
     }
     if (resizable) parts.push("Click a line or space to add a note; Delete removes the selected one");
+    else if (editableCount > 0 && !rhythmic) parts.push("Click a line or space to move the selected note there");
     if (tools.has("duration")) {
       const keys = Object.keys(DURATION_KEYS).filter((k) => durations.includes(DURATION_KEYS[k]))
         .sort((a, b) => Number(b) - Number(a)).map((k) => `${k} ${DURATION_GLYPH[DURATION_KEYS[k]]}`);
@@ -423,10 +425,11 @@ function create(options) {
     const nearest = columns[col].reduce((b, _, i) => (gap(i) < gap(b) ? i : b), 0);
     if (resizable && gap(nearest) > (coarsePointer ? TOUCH_SNAP_STEPS : 0)) {
       addNote(col, M.fromDiatonic(d));
-    } else {
-      active = { col, note: nearest };
-      focusActive();
+      return;
     }
+    active = { col, note: nearest };
+    focusActive();
+    if (!resizable && gap(nearest) > 0) setActiveNote(stepNote(M.fromDiatonic(d), 0, keySignature));
   }
 
   function changed() {
@@ -766,6 +769,24 @@ function create(options) {
     return out;
   }
 
+  // A beam never crosses a bar line, so a bar line placed inside a beamed
+  // group is drawn with the beam broken there. Where the learner writes the
+  // beams, they are drawn as written, mistakes included.
+  function beamsWithinBars() {
+    if (tools.has("beam")) return beamRanges();
+    const out = [];
+    beamRanges().forEach(([a, b]) => {
+      let start = a;
+      for (let i = a; i < b; i++) {
+        if (!barlines.has(i)) continue;
+        if (i > start) out.push([start, i]);
+        start = i + 1;
+      }
+      if (b > start) out.push([start, b]);
+    });
+    return out;
+  }
+
   function staffSpec() {
     const spec = { clef, keySignature, accidentals: rhythmic ? "bar" : "all" };
     if (tools.has("keysig")) Object.assign(spec, { signature: signature.map(copyNote), signatureRoom: MAX_SIGNS });
@@ -777,7 +798,7 @@ function create(options) {
     });
     if (timeSignature) spec.timeSignature = timeSignature;
     spec.barlines = [...barlines].sort((a, b) => a - b);
-    spec.beams = beamRanges();
+    spec.beams = beamsWithinBars();
     spec.tuplets = tuplets.map((t) => t.slice());
     if (opts.endBar) spec.endBar = opts.endBar;
     return spec;
@@ -877,6 +898,21 @@ function create(options) {
     return t;
   }
 
+  // A tinted strip down the staff at a wrong gap (a misplaced or missing bar
+  // line), wide enough to see at a glance.
+  function gapBand(cx) {
+    const top = layout.topY - 4;
+    const bottom = layout.yForDiatonic(N.topLine(clef) - 8) + 4;
+    const r = document.createElementNS(SVG_NS, "rect");
+    r.setAttribute("x", String(cx - GAP_BAND_HALF));
+    r.setAttribute("y", String(top));
+    r.setAttribute("width", String(2 * GAP_BAND_HALF));
+    r.setAttribute("height", String(bottom - top));
+    r.setAttribute("rx", "3");
+    r.setAttribute("class", "gap-band");
+    return r;
+  }
+
   // Colour alone can't carry right/wrong: a wrong note is also marked ✗
   // beside its head and named in its label.
   function applyValidity(arr) {
@@ -922,6 +958,7 @@ function create(options) {
     Object.keys(marks.boundaries).forEach((k) => {
       const i = +k;
       const x = layout.columnX[i + 1] !== undefined ? (layout.columnX[i] + layout.columnX[i + 1]) / 2 + MARK_DX / 2 : layout.columnX[i] + MARK_DX;
+      group.appendChild(gapBand(x + 5));
       group.appendChild(markText(x, y, "validity-mark gap-mark"));
     });
     flatSlots().forEach((s) => {
@@ -969,6 +1006,7 @@ function create(options) {
     play,
     toggle,
     takesChord: resizable,
+    getStaffSpec() { return JSON.parse(JSON.stringify(staffSpec())); },
     // Accepts a flat "ok"/"error"/"" array aligned to getNotes() order.
     setValidity(arr) {
       validity = arr ? arr.slice() : null;

@@ -76,7 +76,7 @@
 }
 
 * { box-sizing: border-box; }
-html { scroll-behavior: smooth; }
+html { scroll-behavior: smooth; scroll-padding-top: 76px; }
 
 body {
   margin: 0;
@@ -142,6 +142,7 @@ nav.tabs button.active { color: var(--ink); font-weight: 600; box-shadow: inset 
   display: inline-flex; align-items: center; gap: 7px;
   font-size: .82rem; font-weight: 500; color: var(--ink-soft);
 }
+.grade-select[hidden] { display: none; }
 .grade-select select, .pg-field select {
   font: inherit; font-weight: 600; color: var(--ink);
   background: var(--paper); border: 1px solid var(--line-strong);
@@ -188,6 +189,7 @@ main { max-width: var(--maxw); margin: 0 auto; padding: clamp(18px, 3.5vw, 40px)
 .btn.ghost { background: transparent; color: var(--ink); border-color: var(--line-strong); }
 @media (hover: hover) { .btn.ghost:hover { background: var(--hover); filter: none; border-color: var(--ink-faint); } }
 .btn.secondary { background: var(--accent-soft); color: var(--accent); }
+.btn:disabled { opacity: .45; cursor: default; filter: none; transform: none; }
 
 .pill {
   display: inline-block; font-size: .68rem; font-weight: 600; text-transform: uppercase;
@@ -497,7 +499,10 @@ main { max-width: var(--maxw); margin: 0 auto; padding: clamp(18px, 3.5vw, 40px)
 .staff .note-slot.error { color: var(--bad); }
 .staff .note-slot.ok { color: var(--good); }
 .staff .validity-mark { fill: var(--bad); font: bold 11px system-ui, sans-serif; }
+.staff .gap-mark { font-size: 15px; }
+.staff .gap-band { fill: var(--bad); fill-opacity: .22; stroke: var(--bad); stroke-width: 1; stroke-dasharray: 3 2; }
 .staff-editor.locked .staff-editor-stage { cursor: default; }
+.staff-editor.locked .staff-editor-controls, .staff-editor.locked .staff-editor-help { display: none; }
 .staff-editor-btn:disabled { opacity: .45; cursor: default; }
 
 .staff-editor-controls { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; }
@@ -1007,6 +1012,24 @@ footer.note { text-align: center; color: var(--ink-faint); font-size: .82rem; pa
 
 /* --- Finish screen ------------------------------------------------------ */
 .finish-card { text-align: center; }
+.finish-note { margin: 4px 0 6px; color: var(--ink-soft); }
+.finish-review-link { margin-top: 14px; }
+.miss-review-item { border-top: 1px solid var(--line); padding: 10px 0; }
+.miss-review-item:first-of-type { border-top: 0; }
+.miss-review-item > summary { cursor: pointer; font-weight: 500; }
+.miss-review-body { padding-top: 8px; }
+.miss-review-body .miss-answers { margin: 10px 0 4px; }
+.new-topic-why { margin: 0 0 8px; }
+.beyond-note { margin: 0 0 8px; font-size: .88rem; }
+.new-topic-actions { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+@media (max-width: 600px) {
+  .new-topic-banner { padding: 10px 12px; margin: 10px 0; }
+  .new-topic-why {
+    display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; line-clamp: 3; overflow: hidden;
+    font-size: .9rem;
+  }
+  .new-topic-actions .btn { padding: 7px 12px; font-size: .85rem; }
+}
 .finish-score { font-variant-numeric: tabular-nums; }
 .finish-score b { font-size: 2.6rem; font-weight: 800; letter-spacing: -0.03em; }
 .finish-score span { font-size: 1.2rem; color: var(--ink-soft); margin-left: 6px; }
@@ -1466,7 +1489,7 @@ nav.tabs > button, .library-toggle {
 .home-data-status[data-tone="warning"] .home-data-dot { background: var(--bad); box-shadow: 0 0 0 4px var(--bad-soft); }
 .home-data-copy { display: flex; flex-direction: column; min-width: 0; }
 .home-data-copy b { color: var(--ink); font-size: .84rem; }
-.home-data-copy small { overflow: hidden; color: var(--ink-soft); font-size: .75rem; text-overflow: ellipsis; white-space: nowrap; }
+.home-data-copy small { color: var(--ink-soft); font-size: .75rem; line-height: 1.45; }
 .home-data-status .linkish { font-size: .78rem; white-space: nowrap; }
 
 /* --- Data settings ----------------------------------------------------- */

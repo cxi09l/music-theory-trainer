@@ -19,7 +19,8 @@ const { IDK_TEXT } = answerModes;
 
 // Constructed-answer questions (q.buildTask): the learner builds the answer on
 // an interactive staff instead of choosing from a list.
-// `onResult(correct, detail)` is called when they press "Check answer", and
+// `onResult(correct, detail, attempt)` is called when they press "Check
+// answer", with the learner's staff as a notation.js spec, and
 // only then are the notes marked right or wrong: marking them as they move
 // would give the answer away. A task with a `check` spec is graded by
 // staff-check.js, which marks where each error is; one without is graded
@@ -42,12 +43,12 @@ function renderBuildTask(view, q, C, ctx, onResult, lockPlayback, opts) {
     if (!task.check) {
       const notes = editor.getNotes();
       if (!quiet) editor.setValidity(SE.slotValidity(notes, task.target, gradeOpts));
-      onResult(SE.grade(notes, task.target, gradeOpts), null);
+      onResult(SE.grade(notes, task.target, gradeOpts), null, editor.getStaffSpec());
       return;
     }
     const result = staffCheck.check(task.check, editor.getModel());
     if (!quiet) editor.setMarks(result.correct ? null : result.marks, result.message);
-    onResult(result.correct, result.message || null);
+    onResult(result.correct, result.message || null, editor.getStaffSpec());
   });
   actionRow.appendChild(checkBtn);
   panel.appendChild(actionRow);
@@ -121,9 +122,7 @@ function buildFromPiano(panel, editor, task, C, ctx) {
   return function () {
     if (unsubscribe) unsubscribe();
     unsubscribe = null;
-    box.querySelectorAll("button").forEach((b) => { b.disabled = true; });
-    piano.host.hidden = true;
-    hint.hidden = true;
+    box.hidden = true;
   };
 }
 
@@ -133,7 +132,9 @@ const mode = answerModes.register({
   claims: function (q) { return !!q.buildTask; },
   render: renderBuildTask,
   mount: function (view, q, C, ctx, reveal) {
-    const stop = renderBuildTask(view, q, C, ctx, function (correct, detail) {
+    let attempt = null;
+    const stop = renderBuildTask(view, q, C, ctx, function (correct, detail, staff) {
+      attempt = staff;
       reveal(correct ? "correct" : "wrong", null, detail || null);
     });
     const idkBtn = document.createElement("button");
@@ -142,7 +143,7 @@ const mode = answerModes.register({
     idkBtn.textContent = "I don't know - show me";
     idkBtn.addEventListener("click", () => reveal("idk", null));
     view.appendChild(idkBtn);
-    return { stop, choiceButtons: [], idkBtn };
+    return { stop, choiceButtons: [], idkBtn, keep: view.querySelector(".build-panel"), attempt: () => attempt };
   },
   slowReplay: false,
   numberKeys: false,

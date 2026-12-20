@@ -12,8 +12,21 @@
  */
 import autoGrade from "../auto-grade.js";
 import gradeSuggestion from "../grade-suggestion.js";
+import notation from "../../notation.js";
 
 function pct(x) { return Math.round((x || 0) * 100); }
+
+// A miss's staves go under its prompt, and the learner's own staff, for a
+// written answer, under what they said.
+function addMissStaves(row, m) {
+  let after = row.querySelector(".miss-prompt");
+  (m.staves || []).forEach((spec) => {
+    const staff = notation.staff(spec);
+    after.after(staff);
+    after = staff;
+  });
+  if (m.attempt) row.appendChild(notation.staff(Object.assign({}, m.attempt, { label: "Your answer: " + m.yourAnswer })));
+}
 
 function render(main, ctx) {
   const C = ctx.C;
@@ -160,12 +173,14 @@ function render(main, ctx) {
     const mc = C.el(`<div class="card misses-card"><h2 class="card-title">Recent misses</h2><p class="muted" style="margin-top:0">Questions you got wrong recently - worth another look.</p></div>`);
     const list = C.el(`<div class="miss-list"></div>`);
     misses.forEach((m) => {
-      list.appendChild(C.el(`
+      const row = C.el(`
           <div class="miss-row">
             <div class="miss-row-head"><span>Grade ${C.escapeHtml(m.grade)} · ${C.escapeHtml(m.objectiveTitle || m.topicTitle)}</span></div>
             <p class="miss-prompt">${C.escapeHtml(m.prompt)}</p>
             <p class="miss-answers">You said: <b>${C.escapeHtml(m.yourAnswer)}</b> · Correct: <b>${C.escapeHtml(m.correctAnswer)}</b></p>
-          </div>`));
+          </div>`);
+      addMissStaves(row, m);
+      list.appendChild(row);
     });
     mc.appendChild(list);
     view.appendChild(mc);
