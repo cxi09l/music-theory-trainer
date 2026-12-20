@@ -24,42 +24,58 @@ const { IDK_TEXT } = answerModes;
 // only then are the notes marked right or wrong: marking them as they move
 // would give the answer away. A task with a `check` spec is graded by
 // staff-check.js, which marks where each error is; one without is graded
-// note by note against `target`. `opts.quiet` (a mock paper) marks nothing,
-// and the button submits rather than checks. Returns a teardown that destroys
-// the editor.
+// note by note against `target`. `opts.quiet` (a mock paper) marks nothing
+// and has no button: `onResult(correct, null, snapshot)` follows every edit,
+// with the editor's snapshot, and `opts.restore` takes a snapshot up again.
+// Returns a teardown that destroys the editor.
 function renderBuildTask(view, q, C, ctx, onResult, lockPlayback, opts) {
   const task = q.buildTask;
-  const SE = staffEditor;
   const quiet = !!(opts && opts.quiet);
-  const gradeOpts = { spelling: task.spelling, ignoreOctave: task.ignoreOctave, ordered: task.ordered };
 
   const panel = C.el(`<div class="build-panel"></div>`);
-  const editor = SE.create(task);
+  const editor = staffEditor.create(Object.assign({}, task, quiet ? {
+    restore: opts.restore,
+    onChange: (notes) => {
+      const snapshot = editor.snapshot();
+      onResult(judge(task, snapshot, notes).correct, null, snapshot);
+    },
+  } : {}));
   panel.appendChild(editor.el);
   const stopPiano = task.piano === false ? function () {} : buildFromPiano(panel, editor, task, C, ctx);
 
-  const actionRow = C.el(`<div class="build-actions"></div>`);
-  const checkBtn = C.button(quiet ? "Submit answer" : "Check answer", function () {
-    if (!task.check) {
+  let checkBtn = null;
+  if (!quiet) {
+    const actionRow = C.el(`<div class="build-actions"></div>`);
+    checkBtn = C.button("Check answer", function () {
       const notes = editor.getNotes();
-      if (!quiet) editor.setValidity(SE.slotValidity(notes, task.target, gradeOpts));
-      onResult(SE.grade(notes, task.target, gradeOpts), null, editor.getStaffSpec());
-      return;
-    }
-    const result = staffCheck.check(task.check, editor.getModel());
-    if (!quiet) editor.setMarks(result.correct ? null : result.marks, result.message);
-    onResult(result.correct, result.message || null, editor.getStaffSpec());
-  });
-  actionRow.appendChild(checkBtn);
-  panel.appendChild(actionRow);
+      const verdict = judge(task, editor.getModel(), notes);
+      if (!task.check) editor.setValidity(staffEditor.slotValidity(notes, task.target, gradeOptions(task)));
+      else editor.setMarks(verdict.correct ? null : verdict.marks, verdict.message);
+      onResult(verdict.correct, verdict.message || null, editor.getStaffSpec());
+    });
+    actionRow.appendChild(checkBtn);
+    panel.appendChild(actionRow);
+  }
   view.appendChild(panel);
   editor.focusFirst();
 
   return function () {
     stopPiano();
-    checkBtn.disabled = true;
+    if (checkBtn) checkBtn.disabled = true;
     try { editor.destroy(); } catch { /* ok */ }
   };
+}
+
+function gradeOptions(task) {
+  return { spelling: task.spelling, ignoreOctave: task.ignoreOctave, ordered: task.ordered };
+}
+
+// Grades a staff answer from the editor's getModel() (or snapshot()) and
+// getNotes(). A task with a `check` spec gives staff-check.js's
+// { correct, marks, message }; one without gives { correct }.
+function judge(task, model, notes) {
+  if (task.check) return staffCheck.check(task.check, model);
+  return { correct: staffEditor.grade(notes, task.target, gradeOptions(task)) };
 }
 
 // Notes struck within this window are one chord.

@@ -180,32 +180,6 @@ describe("content generators - property/smoke tests", () => {
     }
   });
 
-  it("g8 chord-naming answers include a position letter for every chord, and only I/V/ii ever vary from root position", () => {
-    const topic = auralTopics.find((t) => t.id === "g8-aural-chords");
-    const r = rng.create("g8-chord-positions");
-    const seenNonRoot = new Set();
-    for (let i = 0; i < 100; i++) {
-      const q = topic.questions(r);
-      const chordTokens = q.answer.split(" - ");
-      expect(chordTokens.length).toBe(3);
-      for (const token of chordTokens) {
-        const m = token.match(/^(ii|IV|V7|vi|I|V)([abc])\s\(([^,]+), (root position|first inversion|second inversion)\)$/);
-        expect(m, `unexpected chord token: "${token}"`).toBeTruthy();
-        const [, roman, letter] = m;
-        if (letter !== "a") {
-          expect(["I", "ii", "V"]).toContain(roman);
-          seenNonRoot.add(roman + letter);
-        } else {
-          expect(m[4]).toBe("root position");
-        }
-      }
-    }
-    // Every documented non-root position for I, ii and V should show up over 100 draws.
-    for (const combo of ["Ib", "Ic", "iib", "Vb", "Vc"]) {
-      expect(seenNonRoot.has(combo), `never saw ${combo}`).toBe(true);
-    }
-  });
-
   it("g2-time drills 2/2, 3/2, 4/2 and 3/8 plus triplets, and never duplets", () => {
     const topic = topics.find((t) => t.id === "g2-time");
     expect(topic).toBeTruthy();

@@ -626,3 +626,119 @@ describe("staffEditor - writing in a key", () => {
     expect(SE.slotValidity([note("D", 0, 4), C4], target)).toEqual(["ok", "ok"]);
   });
 });
+
+describe("staffEditor - saved answers", () => {
+  const n = (letter) => note(letter, 0, 4);
+  beforeEach(() => { document.body.innerHTML = ""; });
+  const seed = () => ({
+    clef: "treble", timeSignature: "2/4", tools: ["insert", "barline", "beam", "keysig"],
+    columns: [[n("C")], [n("D")], [n("E")]], editableCols: [1, 2],
+    rhythm: [{ duration: "q" }, { duration: "8" }, { duration: "8" }],
+  });
+  const slots = (ed) => [...ed.el.querySelectorAll(".note-slot")];
+
+  it("starts again from a snapshot as it was left, through JSON", () => {
+    const ed = SE.create(seed());
+    document.body.appendChild(ed.el);
+    key(slots(ed)[2], "i");
+    key(slots(ed)[2], "ArrowUp");
+    key(slots(ed)[0], "b");
+    key(slots(ed)[1], "g");
+    key(ed.el.querySelector(".staff"), "#");
+    const saved = JSON.parse(JSON.stringify(ed.snapshot()));
+    expect(saved.editable).toEqual([false, true, true, true]);
+
+    const again = SE.create(Object.assign(seed(), { restore: saved }));
+    document.body.appendChild(again.el);
+    expect(again.snapshot()).toEqual(saved);
+    expect(slots(again).map((s) => s.getAttribute("aria-label"))).toEqual(slots(ed).map((s) => s.getAttribute("aria-label")));
+    expect(slots(again)[0].getAttribute("tabindex")).toBe("0");
+    key(slots(again)[0], "ArrowUp");
+    expect(again.getModel().events[0].notes).toEqual([n("C")]);
+  });
+
+  it("starts from the seed when the snapshot is corrupt or belongs to other notes", () => {
+    const fresh = SE.create(seed()).snapshot();
+    const tampered = (change) => {
+      const s = JSON.parse(JSON.stringify(fresh));
+      change(s);
+      return SE.create(Object.assign(seed(), { restore: s })).snapshot();
+    };
+    expect(tampered((s) => { s.events[1].notes[0].letter = "H"; })).toEqual(fresh);
+    expect(tampered((s) => { s.events[0].notes = [n("G")]; })).toEqual(fresh);
+    expect(tampered((s) => { s.editable[0] = true; })).toEqual(fresh);
+    expect(tampered((s) => { s.beams = [[2, 9]]; })).toEqual(fresh);
+    expect(tampered((s) => { s.events[1].duration = "x"; })).toEqual(fresh);
+    expect(SE.create(Object.assign(seed(), { restore: { events: "no" } })).snapshot()).toEqual(fresh);
+    expect(tampered((s) => { s.events[2].notes = [n("A")]; }).events[2].notes).toEqual([n("A")]);
+  });
+});
+
+describe("staffEditor - long melodies", () => {
+  const steps = ["C", "D", "E", "F", "G", "A", "B"];
+  const melody = (count) => Array.from({ length: count }, (_, i) => [note(steps[i % 7], 0, 4 + Math.floor(i / 7) % 2)]);
+  beforeEach(() => { document.body.innerHTML = ""; });
+
+  function longEditor(count, extra) {
+    const ed = SE.create(Object.assign({
+      clef: "treble", timeSignature: "7/4", columns: melody(count), editableCols: [],
+      rhythm: Array.from({ length: count }, () => ({ duration: "q" })), tools: ["barline"], endBar: "final",
+    }, extra));
+    document.body.appendChild(ed.el);
+    return ed;
+  }
+  const systems = (ed) => [...ed.el.querySelectorAll(".staff-system")];
+
+  it("wraps onto systems of at most 16 columns, sized alike, with every note a slot", () => {
+    const ed = longEditor(65);
+    const drawn = systems(ed);
+    expect(drawn.length).toBe(5);
+    const counts = drawn.map((s) => s.querySelectorAll(".note-slot").length);
+    expect(counts.reduce((a, b) => a + b, 0)).toBe(65);
+    expect(Math.max(...counts) - Math.min(...counts)).toBeLessThanOrEqual(1);
+    expect(Math.max(...counts)).toBeLessThanOrEqual(16);
+    const cols = [...ed.el.querySelectorAll(".note-slot")].map((s) => Number(s.dataset.col));
+    expect(cols).toEqual(Array.from({ length: 65 }, (_, i) => i));
+    expect(drawn[0].querySelectorAll(".vf-timesignature").length).toBe(1);
+    expect(drawn.slice(1).every((s) => s.querySelectorAll(".vf-timesignature").length === 0)).toBe(true);
+    expect(drawn.every((s) => s.querySelectorAll(".vf-clef").length === 1)).toBe(true);
+  });
+
+  it("keeps a short melody on one system", () => {
+    expect(systems(longEditor(16)).length).toBe(1);
+  });
+
+  it("puts a bar line on a later system and moves between systems from the keyboard", () => {
+    const ed = longEditor(65);
+    const slot = (i) => ed.el.querySelector(`.note-slot[data-col="${i}"]`);
+    key(slot(40), "b");
+    expect(ed.getModel().barlines).toEqual([40]);
+    expect(slot(40).getAttribute("aria-label")).toBe("A5, crotchet, then a bar line");
+    const last = Number([...systems(ed)[0].querySelectorAll(".note-slot")].pop().dataset.col);
+    key(slot(last), "ArrowRight");
+    expect(document.activeElement).toBe(slot(last + 1));
+    expect(systems(ed)[1].contains(document.activeElement)).toBe(true);
+  });
+
+  it("selects a note by clicking on its own system", () => {
+    const ed = longEditor(65);
+    const drawn = systems(ed);
+    drawn.forEach((sys, i) => {
+      const svg = sys.querySelector("svg");
+      const vb = svg.getAttribute("viewBox").split(" ").map(Number);
+      svg.getBoundingClientRect = () => ({ left: 0, top: i * 1000, width: vb[2], height: vb[3] });
+    });
+    const target = drawn[2].querySelector(".note-slot");
+    const x = Number(target.querySelector("text").getAttribute("x")) + 4;
+    ed.el.querySelector(".staff-editor-stage").dispatchEvent(new MouseEvent("click", { bubbles: true, clientX: x, clientY: 2000 + 60 }));
+    expect(document.activeElement).toBe(target);
+  });
+
+  it("marks errors on whichever system holds them", () => {
+    const ed = longEditor(65);
+    ed.setMarks({ columns: { 60: "too long" }, boundaries: { 3: "a bar line is missing here" } });
+    const drawn = systems(ed);
+    expect(drawn[0].querySelectorAll(".rhythm-marks .validity-mark").length).toBe(1);
+    expect(drawn[4].querySelectorAll(".rhythm-marks .validity-mark").length).toBe(1);
+  });
+});
