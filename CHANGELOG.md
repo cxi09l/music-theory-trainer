@@ -8,9 +8,16 @@
   and sung in time; the mic scores its rhythm as well as its pitches.
   Grade 5 sight-singing can move by a 3rd as well as by step. Echo and
   spot-the-change phrases from Initial Grade to Grade 3 use any key with
-  up to three sharps or flats, where they used only C, F or G. Grade 3 echoes and Grade 4-5 memory melodies can leap
-  by up to a 5th, and a memory melody may start on the 3rd or 5th of the
-  key. No generated melody leaps by a tritone.
+  up to three sharps or flats, where they used only C, F or G. Grade 3
+  echoes and Grade 4-5 memory melodies can leap by up to a 5th, and a
+  memory melody may start on the 3rd or 5th of the key. No generated melody leaps by a tritone.
+
+- You can drill one skill on its own. A lesson page lists the skills it
+  covers, each with its review status and a Drill button. Where the same
+  skill is taught at earlier grades, "Across grades" mixes it with those
+  grades' versions, up to your working grade. The end of a session lists the
+  skills you missed with a button to drill each again, and each of
+  Progress's recent misses has a Drill button too.
 
 - The working grade now moves with your results. Daily and learning-path
   sessions keep a short record of recent answers at each grade. Once you're
