@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
+import { families } from "./choice-checks.js";
 
 const { music: M, notation: N, staffEditor: SE } = globalThis.MTT;
 
@@ -180,12 +181,12 @@ describe("staffEditor - adding and removing notes", () => {
   }
   // Maps client coordinates 1:1 onto the SVG's viewBox and finds the top
   // staff line, which is the stave's first path.
-  function stageAt() {
+  function stageAt(scale = 1) {
     const svg = ed.el.querySelector("svg");
     const vb = svg.getAttribute("viewBox").split(" ").map(Number);
-    svg.getBoundingClientRect = () => ({ left: 0, top: 0, width: vb[2], height: vb[3] });
-    const topY = Math.floor(Number(/^M[\d.]+ ([\d.]+)/.exec(ed.el.querySelector(".vf-stave path").getAttribute("d"))[1]));
-    return { stage: ed.el.querySelector(".staff-editor-stage"), topY };
+    svg.getBoundingClientRect = () => ({ left: 0, top: 0, width: vb[2] * scale, height: vb[3] * scale });
+    const topY = Math.floor(Number(/^M[\d.-]+ ([\d.-]+)/.exec(ed.el.querySelector(".vf-stave path").getAttribute("d"))[1]));
+    return { stage: ed.el.querySelector(".staff-editor-stage"), svg, vb, topY };
   }
   const button = (label) => ed.el.querySelector(`button[aria-label="${label}"]`);
   const names = () => ed.getNotes().map((n) => M.spelledName(n, { unicode: false }) + n.octave);
@@ -282,6 +283,53 @@ describe("staffEditor - adding and removing notes", () => {
     expect(names()).toEqual(["E4"]);
     tap("mouse");
     expect(names()).toEqual(["E4", "F4"]);
+  });
+
+  it("keeps notes and ledger lines 3-5 ledger lines above treble and bass staves above the top line and clickable", () => {
+    const scale = 1.2;
+    const cases = [
+      { clef: "treble", range: { minMidi: M.noteToMidi("A2"), maxMidi: M.noteToMidi("C7") } },
+      { clef: "bass", range: { minMidi: M.noteToMidi("C1"), maxMidi: M.noteToMidi("E5") } },
+    ];
+    for (const { clef, range } of cases) {
+      mount({ clef, range, columns: [[M.fromDiatonic(N.middleLine(clef))]], editableCols: [0], resizable: false, allowAccidentals: false });
+      const top = N.topLine(clef);
+      for (const stepsAbove of [6, 8, 10]) {
+        const before = stageAt(scale);
+        before.stage.dispatchEvent(new MouseEvent("click", { bubbles: true, clientX: 40 * scale, clientY: (before.topY - stepsAbove * 5) * scale }));
+        expect(ed.getNotes()).toEqual([M.fromDiatonic(top + stepsAbove)]);
+
+        const after = stageAt(scale);
+        const headY = Number(after.svg.querySelector(".note-slot text").getAttribute("y"));
+        const ledgers = [...after.svg.querySelectorAll(".vf-stavenote path")].filter((p) => !p.closest(".vf-stem"));
+        expect(ledgers).toHaveLength(stepsAbove / 2);
+        expect(headY).toBeGreaterThan(0);
+        expect(headY).toBeLessThan(after.topY);
+        expect(headY).toBeLessThan(after.vb[3]);
+        ledgers.forEach((p) => {
+          const ly = Number(/^M[\d.-]+ ([\d.-]+)/.exec(p.getAttribute("d"))[1]);
+          expect(ly).toBeGreaterThan(0);
+          expect(ly).toBeLessThan(after.topY);
+        });
+
+        ed.setValidity(["error"]);
+        const markY = Number(after.svg.querySelector(".validity-mark").getAttribute("y"));
+        expect(markY).toBeGreaterThan(0);
+        expect(markY).toBeLessThan(after.topY);
+      }
+    }
+  });
+
+  it("moves the single note on click in ledger-line construction questions instead of adding a chord note", () => {
+    const id = "notation.ledger-lines.construct.g3";
+    const fam = families(globalThis.MTT.content.grades).find((f) => f.id === id);
+    const q = fam.topic.questions.forObjective(id, globalThis.MTT.rng.create("ledger-single-note"));
+    expect(q.buildTask.resizable).toBe(false);
+    mount(Object.assign({}, q.buildTask));
+    const { stage, topY } = stageAt();
+    stage.dispatchEvent(new MouseEvent("click", { bubbles: true, clientX: 40, clientY: topY - 8 * 5 }));
+    expect(ed.getNotes()).toHaveLength(1);
+    expect(M.diatonic(ed.getNotes()[0])).toBe(N.topLine(q.buildTask.clef) + 8);
   });
 
   it("marks a wrong note with a ✗ and its label, and announces the selected note's verdict", () => {
