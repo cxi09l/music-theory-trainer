@@ -257,6 +257,58 @@ describe("staffEditor - adding and removing notes", () => {
     expect(names()).toEqual(["C4", "B4"]);
   });
 
+  const keyCases = [
+    { tonic: "B", triad: [note("B", 0, 4), note("D", 1, 5), note("F", 1, 5)], below: note("E", 0, 5) },
+    { tonic: "Eb", triad: [note("E", -1, 4), note("G", 0, 4), note("B", -1, 4)], below: note("A", -1, 4) },
+  ];
+
+  it.each(keyCases)("adds the notes of a $tonic major triad with +", ({ tonic, triad }) => {
+    mount({ columns: [[triad[0]]], keySignature: M.keySignature(tonic, "major") });
+    button("Add a note").click();
+    button("Add a note").click();
+    expect(ed.getNotes()).toEqual(triad);
+  });
+
+  it.each(keyCases)("adds the note in $tonic major when tapping an empty staff position", ({ tonic, triad }) => {
+    mount({ columns: [[triad[0], triad[1]]], keySignature: M.keySignature(tonic, "major") });
+    const { stage, topY } = stageAt();
+    const steps = N.topLine("treble") - M.diatonic(triad[2]);
+    pointerDown(stage, "touch");
+    stage.dispatchEvent(new MouseEvent("click", { bubbles: true, clientX: 40, clientY: topY + 5 * steps }));
+    expect(ed.getNotes()).toEqual(triad);
+  });
+
+  it.each(keyCases)("moves onto the same pitch in $tonic major with the arrow keys", ({ tonic, triad, below }) => {
+    mount({ columns: [[triad[0], triad[1], below]], keySignature: M.keySignature(tonic, "major") });
+    key(ed.el.querySelector('.note-slot[data-note="2"]'), "ArrowUp");
+    expect(ed.getNotes()).toEqual(triad);
+  });
+
+  it("shows only the raised third of a minor dominant, not the written key's sharp", () => {
+    const triad = [note("B", 0, 4), note("D", 1, 5), note("F", 1, 5)];
+    mount({ columns: [triad], keySignature: M.keySignature("E", "minor") });
+    const sharps = (selector) => [...ed.el.querySelectorAll(selector)].map((t) => t.textContent.codePointAt(0)).filter((g) => g === 0xe262);
+    expect(sharps(".vf-keysignature text")).toHaveLength(1); // F sharp in the signature
+    expect(sharps(".vf-stavenote text")).toHaveLength(1); // D sharp on the note
+    mount({ columns: [triad] });
+    expect(sharps(".vf-stavenote text")).toHaveLength(2);
+  });
+
+  it("adds the in-key third below when the third above would exceed the range", () => {
+    const range = { minMidi: M.noteToMidi("F#5"), maxMidi: M.noteToMidi("C6") };
+    mount({ columns: [[note("A", 1, 5)]], keySignature: M.keySignature("B", "major"), range });
+    button("Add a note").click();
+    expect(ed.getNotes()).toEqual([note("A", 1, 5), note("F", 1, 5)]);
+  });
+
+  it("keeps the natural sign when the learner cancels a key-signature sharp", () => {
+    mount({ columns: [[note("F", 1, 5)]], keySignature: M.keySignature("B", "major") });
+    key(ed.el.querySelector(".note-slot"), "ArrowDown", { shiftKey: true });
+    expect(ed.getNotes()).toEqual([note("F", 0, 5)]);
+    const glyphs = [...ed.el.querySelectorAll(".vf-stavenote text")].map((t) => t.textContent.codePointAt(0));
+    expect(glyphs).toContain(0xe261);
+  });
+
   it("moves a single note to the line or space clicked, in the key", () => {
     mount({ columns: [[C4]], resizable: false, keySignature: M.keySignature("D", "major") });
     const click = (steps) => {
