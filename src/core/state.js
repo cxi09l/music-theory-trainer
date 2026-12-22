@@ -223,6 +223,19 @@ function create(opts) {
     notify();
   }
 
+  function markTaught(stepId) {
+    state.taught = Object.assign({}, state.taught, { [stepId]: clock() });
+    persist();
+    notify();
+  }
+
+  function hideIntro(grade) {
+    if (state.introsHidden.includes(grade)) return;
+    state.introsHidden = state.introsHidden.concat(grade);
+    persist();
+    notify();
+  }
+
   // Move the working grade as autoGrade.decide called for, or put it back.
   // Undoing wipes the window that triggered the move, so the move has to be
   // earned again rather than fire at the end of the next session.
@@ -246,7 +259,7 @@ function create(opts) {
 
   return {
     get, settings, srsMap, cardFor, subscribe,
-    setSetting, recordAnswer, recordSessionDay, doneToday, recordMiss, recordMock, recordAuralTest, saveLabNote,
+    setSetting, recordAnswer, recordSessionDay, doneToday, recordMiss, recordMock, recordAuralTest, saveLabNote, markTaught, hideIntro,
     applyGradeChange, undoGradeChange,
     restore, reset, hydrate, exportJSON,
     get storageOK() { return storageOK; },

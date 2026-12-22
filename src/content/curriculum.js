@@ -31,8 +31,8 @@ import N from "../notation.js";
 import curriculum from "../core/curriculum-manifest.js";
 import labs from "../labs.js";
 import helpers from "./helpers.js";
+import vocabulary from "./vocabulary.js";
 import signsData from "./data/signs.js";
-import termsData from "./data/terms.js";
 import ornamentsData from "./data/ornaments.js";
 import buildTasks from "./build-tasks.js";
 import notationGenerators from "./generators/notation.js";
@@ -47,7 +47,7 @@ import extractGenerators from "./generators/extract.js";
 import lessonExamples from "./lesson-examples.js";
 import microLessons from "./micro-lessons.js";
 
-const { Q, QM, andList } = helpers;
+const { Q, QM } = helpers;
 const { buildNoteQuestion, buildTonicTriadQuestion, buildIntervalAboveQuestion,
   buildDominantSeventhQuestion } = buildTasks;
 const { barlinesQuestion, beamingQuestion, gradeBeamingQuestion, completeBarQuestion, tupletBuildQuestion, fillGapQuestion,
@@ -56,7 +56,6 @@ const { keySignatureBuildQuestion, rewriteMelodyQuestion, transposeMelodyQuestio
   triadBuildQuestion, enharmonicBuildQuestion, ledgerBuildQuestion, accidentalBuildQuestion, chromaticBuildQuestion } = pitchBuild;
 const SCOPE = curriculum.WRITTEN_SCOPE;
 const { SIGNS } = signsData;
-const { TERMS, LANG_NAME } = termsData;
 const { ORNAMENT_HISTORY } = ornamentsData;
 const { readNotesQuestion, ledgerReadQuestion, accidentalReadQuestion, altoClefQuestion, enharmonicQuestion, octaveTransposeQuestion,
   fourClefQuestion, clefRewriteQuestion, transposeInstrumentQuestion,
@@ -88,24 +87,6 @@ function termsAndSigns(grade) {
     terms,
     Q(`terminology.signs.g${grade}`, `Read Grade ${grade} signs`, "terminology", "recognise", grade, (rng) => signQuestion(rng, grade)),
   ], (rng) => (rng.bool(0.6) ? 0 : 1));
-}
-
-const TERM_GROUPS = { tempo: "Speed", tempochange: "Changing speed", dynamics: "Dynamics", articulation: "Touch",
-  technique: "Playing directions", expression: "Character", navigation: "Finding your way", qualifier: "Small words" };
-const FOREIGN = ["Fr.", "Ger."];
-
-// The lesson lists exactly what the grade's questions draw on.
-function gradeVocabulary(grade) {
-  const terms = TERMS.filter((t) => t.lvl === grade);
-  const groups = Object.entries(TERM_GROUPS)
-    .map(([cat, label]) => ({ label, list: terms.filter((t) => t.cat === cat && !FOREIGN.includes(t.lang)) }))
-    .concat(FOREIGN.map((lang) => ({ label: LANG_NAME[lang], list: terms.filter((t) => t.lang === lang) })))
-    .filter((g) => g.list.length);
-  const signs = SIGNS.filter((s) => s.lvl === grade);
-  return "<p><b>New at this grade</b>, on top of everything from the grades before:</p><ul>"
-    + groups.map((g) => `<li>${g.label}: ${andList(g.list.map((t) => `<i>${t.term}</i>`))}</li>`).join("")
-    + (signs.length ? `<li>Signs: ${andList(signs.map((x) => [].concat(x.glyph || []).map((g) => N.glyphBeside(g) + " ").join("") + x.name))}</li>` : "")
-    + "</ul>";
 }
 
 // How to approach a set of questions on one extract, for every grade's set.
@@ -186,7 +167,7 @@ const grades = [
         id: "g1-terms", title: "Everyday terms & signs",
         why: "Notes alone don't say how fast, how loud, or how smoothly to play. A shared set of short words lets a composer say that on the page, and any player who knows the words can follow them, whatever language they speak.",
         history: "The words are mostly Italian because opera, the sonata and the concerto took shape in Italy in the 17th and early 18th centuries, and Italian musicians worked all over Europe. Their working vocabulary became everyone's.",
-        what: "<p>The everyday speed words, the loud and soft marks from <i>pp</i> to <i>ff</i>, gradual changes of speed and volume, smooth and detached playing, the words that send you back to the start and tell you where to stop, and the metronome mark and common-time sign that set the beat.</p>" + gradeVocabulary(1),
+        what: "<p>The everyday speed words, the loud and soft marks from <i>pp</i> to <i>ff</i>, gradual changes of speed and volume, smooth and detached playing, the words that send you back to the start and tell you where to stop, and the metronome mark and common-time sign that set the beat.</p>" + vocabulary.listed(1),
         questions: termsAndSigns(1),
       },
       {
@@ -267,7 +248,7 @@ const grades = [
         id: "g2-terms", title: "More terms & signs",
         why: "<i>Dal segno</i> sends the player back to a sign instead of the start, so a repeat can begin partway through. The other new words fill in the slowest and fastest speeds, changes of speed that happen at once rather than gradually, and small words like <i>molto</i> and <i>poco</i> that sharpen the others.",
         history: "The navigation words are plain Italian: <i>da capo</i> means 'from the head' (the beginning), <i>dal segno</i> 'from the sign' and <i>fine</i> 'end'.",
-        what: "<p>The slowest and fastest everyday speeds, sudden changes of speed, more shades of character, the small words (<i>molto, poco, più, meno, con, senza</i>) that combine with the others, and signs for gently detached notes, two minim beats in a bar and bars of rest counted in one.</p>" + gradeVocabulary(2),
+        what: "<p>The slowest and fastest everyday speeds, sudden changes of speed, more shades of character, the small words (<i>molto, poco, più, meno, con, senza</i>) that combine with the others, and signs for gently detached notes, two minim beats in a bar and bars of rest counted in one.</p>" + vocabulary.listed(2),
         questions: termsAndSigns(2),
       },
       {
@@ -353,7 +334,7 @@ const grades = [
         id: "g3-terms", title: "Terms & signs",
         why: "Once speed and volume are covered, most new words describe character: whether the music is light or heavy, calm or agitated, simple or majestic, and whether a change comes gradually or <i>subito</i>.",
         history: "Many terms are everyday Italian words: <i>sforzando</i> means 'forcing', <i>pesante</i> 'weighing' and <i>scherzando</i> 'joking', from the same root as the <i>scherzo</i>.",
-        what: "<p>Mostly words of character and mood, with the sudden accent <i>sforzando</i> and a few more small words.</p>" + gradeVocabulary(3),
+        what: "<p>Mostly words of character and mood, with the sudden accent <i>sforzando</i> and a few more small words.</p>" + vocabulary.listed(3),
         questions: termsAndSigns(3),
       },
       {
@@ -459,7 +440,7 @@ const grades = [
         id: "g4-terms", title: "Terms & signs",
         why: "Composers write directions in whatever language they choose, and from the late 19th century many French composers used French, so reading their scores means knowing the French words too.",
         history: "Debussy and Ravel are well-known examples: Debussy's piano preludes are marked in French, such as <i>Très calme et doucement expressif</i>, rather than in Italian.",
-        what: "<p>More Italian terms of speed and character, the first <b>French</b> terms, with German to follow at Grade 5, and the string players' directions: plucked or bowed, muted or not, which string to stay on, and which way each bow stroke travels.</p>" + gradeVocabulary(4),
+        what: "<p>More Italian terms of speed and character, the first <b>French</b> terms, with German to follow at Grade 5, and the string players' directions: plucked or bowed, muted or not, which string to stay on, and which way each bow stroke travels.</p>" + vocabulary.listed(4),
         questions: termsAndSigns(4),
       },
       {
@@ -549,7 +530,7 @@ const grades = [
         id: "g5-terms", title: "Foreign terms & signs",
         why: "Directions are written in whatever language the composer chooses, so a working vocabulary needs Italian plus the French and German that many 19th- and 20th-century composers used.",
         history: "Italian is the default because opera, the sonata and the concerto took shape in Italy in the 17th and early 18th centuries, and Italian musicians worked all over Europe. Later composers sometimes chose their own language: Beethoven gave German tempo markings in his Piano Sonata Op. 101 (1816), which a reviewer at the time took as a sign of a German-minded style.",
-        what: "<p>The dying-away dynamics, more Italian terms of character, the first <b>German</b> terms, and the pianist's directions: the two pedals, which hand takes a note, and the spread chord.</p>" + gradeVocabulary(5),
+        what: "<p>The dying-away dynamics, more Italian terms of character, the first <b>German</b> terms, and the pianist's directions: the two pedals, which hand takes a note, and the spread chord.</p>" + vocabulary.listed(5),
         questions: termsAndSigns(5),
       },
       {
@@ -619,7 +600,7 @@ const grades = [
       {
         id: "g6-terms", title: "Terms in three languages",
         why: "A direction is often a phrase rather than a single word, and the small words decide what it means: <i>sans</i>, <i>nicht</i> or <i>non</i> turns an instruction round, and <i>très</i>, <i>etwas</i> or <i>tanto</i> sets how far to go.",
-        what: "<p>More Italian words of character and pace, and the short French and German words that build longer directions: with and without, very and rather, a and not. Read a phrase one word at a time: <i>nicht zu schnell</i> is 'not too fast', <i>très doux</i> 'very sweetly'.</p>" + gradeVocabulary(6),
+        what: "<p>More Italian words of character and pace, and the short French and German words that build longer directions: with and without, very and rather, a and not. Read a phrase one word at a time: <i>nicht zu schnell</i> is 'not too fast', <i>très doux</i> 'very sweetly'.</p>" + vocabulary.listed(6),
         questions: termsAndSigns(6),
       },
       {
@@ -660,7 +641,7 @@ const grades = [
       {
         id: "g7-terms", title: "More terms in three languages",
         why: "Ensemble music needs directions about how the players fit together as well as how each part sounds: who follows whom, which version to play, and whether the beat keeps its speed when the metre changes.",
-        what: "<p>Italian words for working with other players and reading a part (<i>colla parte</i>, <i>ossia</i>, <i>l'istesso tempo</i>, <i>segue</i>), French directions that change the speed, and German words of feeling and tone. Several are abbreviations of words met earlier, such as <i>legg.</i> and <i>marc.</i></p>" + gradeVocabulary(7),
+        what: "<p>Italian words for working with other players and reading a part (<i>colla parte</i>, <i>ossia</i>, <i>l'istesso tempo</i>, <i>segue</i>), French directions that change the speed, and German words of feeling and tone. Several are abbreviations of words met earlier, such as <i>legg.</i> and <i>marc.</i></p>" + vocabulary.listed(7),
         questions: termsAndSigns(7),
       },
       {
@@ -692,7 +673,7 @@ const grades = [
       {
         id: "g8-terms", title: "Advanced terms in three languages",
         why: "Late Romantic and early twentieth-century scores ask for fine shades of speed and character, so they need many words for pressing on, holding back and fading, each with a slightly different colour.",
-        what: "<p>Italian words for urging the speed on (<i>incalzando</i>, <i>precipitando</i>, <i>stretto</i>) or fading the sound (<i>mancando</i>, <i>estinto</i>), French and German comparatives and adverbs such as <i>peu à peu</i>, <i>schneller</i> and <i>ruhiger</i>, and <i>loco</i>, which cancels an octave sign.</p>" + gradeVocabulary(8),
+        what: "<p>Italian words for urging the speed on (<i>incalzando</i>, <i>precipitando</i>, <i>stretto</i>) or fading the sound (<i>mancando</i>, <i>estinto</i>), French and German comparatives and adverbs such as <i>peu à peu</i>, <i>schneller</i> and <i>ruhiger</i>, and <i>loco</i>, which cancels an octave sign.</p>" + vocabulary.listed(8),
         questions: termsAndSigns(8),
       },
       {
@@ -746,6 +727,7 @@ const LAB_FOR = {
 grades.forEach((g) => g.topics.forEach((t) => {
   if (lessonExamples.EXAMPLES[t.id]) t.examples = lessonExamples.EXAMPLES[t.id];
   if (microLessons.LESSONS[t.id]) t.microLessons = microLessons.LESSONS[t.id];
+  if (t.id === `g${g.grade}-terms`) t.vocabulary = vocabulary.steps(g.grade, t.questions.objectives);
   if (EXPLAINER_FOR[t.id]) t.explainer = EXPLAINER_FOR[t.id];
   if (LAB_FOR[t.id]) {
     t.lab = LAB_FOR[t.id];

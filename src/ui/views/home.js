@@ -8,6 +8,7 @@
  * Default export: the module's API object.
  */
 import icons from "../icons.js";
+import gradeIntro from "../grade-intro.js";
 import dataView from "./data.js";
 import quizView from "./quiz.js";
 import examsView from "./exams.js";
@@ -117,6 +118,7 @@ function render(main, ctx) {
           </div>
         </section>
         <div id="resume-area"></div>
+        <div id="intro-area"></div>
         <div id="focus-area"></div>
         ${warn}
         ${statsHtml}
@@ -142,6 +144,9 @@ function render(main, ctx) {
       .prepend(C.button(label, () => ctx.router.navigate("quiz", { curriculum }), { className }));
   });
   view.querySelector(".placement-link").addEventListener("click", () => ctx.router.navigate("placement"));
+
+  const intro = gradeIntro.homeCard(ctx);
+  if (intro) view.querySelector("#intro-area").appendChild(intro);
 
   // Resume banner: an interrupted quiz session's stored snapshot - a
   // refresh or back-navigation would otherwise silently discard it.

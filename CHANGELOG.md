@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- Grade intros teach everything a grade adds, one small step at a time (#281).
+  Each topic is a chapter: a short lesson on one skill with a stave to hear, a
+  recap where it builds on a lower grade, then a question to try. New terms and
+  signs come in small groups with their meanings. Nothing in an intro is scored
+  and you can stop anywhere and continue later. Find them on Home, at the top of
+  Learn for any grade, and when you move up; "Teach me step by step" on a lesson
+  opens just that topic.
+
 - A wrong answer in practice now gets a hint and another try before the answer
   is shown (#281). The hint says what your answer would really mean ("Degree 5 of
   C major is G"), then how to work out the right one. Listening questions say

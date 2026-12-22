@@ -200,6 +200,10 @@ function termQuestion(rng, maxLvl) {
     if (q) return q;
   }
   const t = pickAdded(rng, pool, termsAt(maxLvl));
+  return aboutTerm(rng, t, pool, roll);
+}
+
+function aboutTerm(rng, t, pool, roll) {
   if (roll < 0.35 && CONTEXT_CATS.indexOf(t.cat) !== -1) return termInContextQuestion(rng, t, pool);
   if (roll < 0.65) return meaningTermQuestion(rng, t, pool);
   return termMeaningQuestion(rng, t, pool);
@@ -227,7 +231,10 @@ function signQuestion(rng, maxLvl) {
   const pool = signsUpTo(maxLvl);
   const roll = rng.next();
   if (roll < 0.2) return slurOrTieQuestion(rng);
-  const s = pick(rng, pool);
+  return aboutSign(rng, pick(rng, pool), pool, roll);
+}
+
+function aboutSign(rng, s, pool, roll) {
   if (roll < 0.45) {
     return withNotes({
       prompt: `Which sign tells the player to <b>${s.meaning}</b>?`,
@@ -443,7 +450,7 @@ function instrumentQuestion(rng) {
   return voiceQuestion(rng);
 }
 
-const api = { ornamentQuestion, ornamentSignQuestion, synonyms, termQuestion, signQuestion,
+const api = { ornamentQuestion, ornamentSignQuestion, synonyms, termQuestion, signQuestion, aboutTerm, aboutSign,
   instrumentQuestion, instrumentPassageQuestion, percussionPitchQuestion, termMeaningQuestion, termsUpTo, signsUpTo,
   writtenForm, realise, withSign, passageKindQuestion, PASSAGE_INSTRUMENTS };
 

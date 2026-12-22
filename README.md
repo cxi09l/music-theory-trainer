@@ -109,6 +109,7 @@ index.html ── <script src="src/theme-boot.js">          theme before first p
 │   ├── curriculum.js      the written topic tree (prose + Q wiring), explainer index + links
 │   ├── example-shorthand.js  notes-as-text helpers for writing lesson staves
 │   ├── micro-lessons.js   one short teaching point per written objective
+│   ├── vocabulary.js      each grade's new terms and signs, in small groups to learn
 │   ├── reference.js       Reference tab look-up tables
 │   ├── aural/             the aural curriculum (Initial Grade to Grade 8)
 │   │   ├── melody-engine.js  seeded, spec-constrained melody generator
@@ -120,8 +121,10 @@ index.html ── <script src="src/theme-boot.js">          theme before first p
 │   └── index.js           assembles the content tree the rest of the app reads
 ├── src/core/session.js               session assembly (filter, order, validate)
 ├── src/core/placement.js             adaptive onboarding placement diagnostic
+├── src/core/teach.js                 grade intros: chapters, steps and progress
 ├── src/core/mock.js                  mock papers: per-grade exam blueprint, seeded papers
 ├── src/core/state.js                 central state store (DOM-free)
+├── src/ui/grade-intro.js             ways into a grade intro (Home, Learn, moving up)
 ├── src/ui/icons.js                   category glyphs for topic tiles
 ├── src/ui/components.js              reusable, accessible DOM primitives
 ├── src/ui/keyboard.js                on-screen piano keyboard
@@ -132,10 +135,11 @@ index.html ── <script src="src/theme-boot.js">          theme before first p
 ├── src/ui/lesson-example.js          a lesson's stave, caption and Hear it button
 ├── src/ui/micro-lesson.js            short lesson above the first question on a skill
 ├── src/ui/router.js                  view routing + focus/announce on change
-├── src/ui/views/*.js                 home, learn, aural, quiz, placement, mock,
+├── src/ui/views/*.js                 home, learn, teach, aural, quiz, placement, mock,
 │                                     explainer, playground, progress, reference, data
 ├── src/ui/quiz/answer-modes.js       answer-mode registry
 ├── src/ui/quiz/attempts.js           hints and further tries after a wrong answer
+├── src/ui/quiz/question.js           a question's prompt, sound and feedback
 ├── src/ui/quiz/*.js                  answer modes, one per file: choice, build,
 │                                     sung phrase, multi-echo, pulse tap, clap;
 │                                     plus shared piano capture and mic takes
@@ -271,6 +275,9 @@ or hand-edited state is merged onto defaults so no key is ever missing.
 - **Lower-grade interleaving** - a higher-grade session always mixes in a diagnostic slice
   of lower-grade questions, so the app can see what you *do* know even when the
   grade-level questions are hard.
+- **Grade intros** (Grades 1-8) - everything new at a grade as short chapters: a
+  lesson on one skill, then a question to try, with hints. Unscored, saved step by
+  step, and open to any grade.
 - **Writing, not just choosing** - where two objectives are equally due, a session
   alternates one you answer by writing on the staff with one you answer by choosing,
   so a new learner's theory session at any of Grades 1-5 is at least half

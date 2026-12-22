@@ -7,6 +7,7 @@
  *
  * Default export: the module's API object.
  */
+import gradeIntro from "./grade-intro.js";
 
 /**
  * @param {object} ctx app context
@@ -39,6 +40,8 @@ function card(ctx, opts) {
     if (o.onAccept) { o.onAccept(s); return; }
     C.clear(el);
     el.appendChild(C.el(`<p></p>`)).textContent = `Done: you're now working at Grade ${s.grade}.`;
+    const intro = s.direction === "up" && gradeIntro.button(ctx, s.grade);
+    if (intro) el.appendChild(intro);
   }));
   actions.appendChild(C.button(`Stay on Grade ${s.from}`, () => {
     store.setSetting("gradeSuggestionDismissed", { from: s.from, to: s.grade });

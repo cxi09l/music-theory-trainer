@@ -56,6 +56,7 @@ const routes = [
   ...["home", "learn", "aural", "exams", "explore", "play", "progress", "placement", "reference", "data"].map((name) => [name]),
   ...writtenTopics.map((t) => ["learn", t.id]),
   ...auralTopics.map((t) => ["aural", t.id]),
+  ["teach"], ...writtenTopics.map((t) => ["teach", t.id]),
   ...content.explainers.map((e) => ["explore", e.id]),
   ...content.reference.map((s) => ["reference", s.id]),
 ];
@@ -101,6 +102,19 @@ describe("axe rule sweep - returning learner", () => {
   beforeAll(() => { boot(); giveHistory(); });
 
   it.each(routeCases(["home", "learn", "aural", "progress", "data"].map((name) => [name])))("%s", sweepRoute);
+
+  it("a taught step's question, its feedback and the end of the chapter", async () => {
+    const press = (re) => [...document.querySelectorAll("#main button")].find((b) => re.test(b.textContent)).click();
+    inst.router.navigate("teach", "g1-rhythm");
+    press(/^Try a question$/);
+    expect(await violations()).toEqual([]);
+    document.querySelector(".idk-btn").click();
+    expect(await violations()).toEqual([]);
+    press(/^Next step$/);
+    press(/^Skip the question$/);
+    expect(document.querySelector("h1").textContent).toMatch(/Chapter done/);
+    expect(await violations()).toEqual([]);
+  });
 
   it("the end-of-session summary", async () => {
     inst.router.navigate("quiz");
