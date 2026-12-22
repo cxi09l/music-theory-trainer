@@ -3,10 +3,12 @@
  * Scheduled theory sessions record each answer, right or wrong, against the
  * grade of its topic in a short rolling window per grade. From those windows:
  *   - stretchShare: once the working grade is going well, a growing share of
- *     each session is drawn from the grade above it;
- *   - decide: enough reliable answers at that next grade (while the working
- *     grade stays solid) moves the learner up; a run of poor answers at the
- *     working grade moves them down one.
+ *     each session is drawn from the grade above it, held at STRETCH_MIN while
+ *     the working grade has skills that have never come up;
+ *   - decide: enough reliable answers at that next grade, with the working
+ *     grade solid and all its skills met, moves the learner up; a run of poor
+ *     answers at the working grade moves them down one.
+ * Accuracy alone would pass over whatever a grade had yet to ask.
  * The windows only hold recent answers, so old mistakes age out, and a move in
  * either direction leaves the other direction's evidence to rebuild before it
  * can fire, which keeps the grade from bouncing between sessions.
@@ -16,6 +18,8 @@
  *
  * Default export: the module's API object.
  */
+import analytics from "./analytics.js";
+import manifest from "./curriculum-manifest.js";
 
 const WINDOW = 20;
 
@@ -76,13 +80,28 @@ function recent(history, grade) {
 }
 
 /**
+ * How many of the grade's skills have been practised at least once. Enrichment
+ * goes past what the grade asks for, so it is not counted.
+ * @returns {{ met: number, total: number }}
+ */
+function coverage(srsMap, topics, grade) {
+  const skills = analytics.uniqueObjectives(topics.filter((t) => t.grade === grade)).filter((o) => !manifest.isEnrichment(o.id));
+  const { total, unseen } = analytics.skillCounts(srsMap, skills);
+  return { met: total - unseen, total };
+}
+
+const covered = ({ met, total }) => met >= total;
+
+/**
  * Share of a theory session (0..STRETCH_MAX) to draw from grade + 1.
  * @param {number} topGrade the highest grade with practice questions
+ * @param {{ met: number, total: number }} skills the working grade's coverage
  */
-function stretchShare(history, grade, topGrade) {
+function stretchShare(history, grade, topGrade, skills) {
   if (grade >= topGrade) return 0;
   const here = recent(history, grade);
   if (here.answers < STRETCH_MIN_ANSWERS || here.accuracy < STRETCH_FROM) return 0;
+  if (!covered(skills)) return STRETCH_MIN;
   const t = Math.min(1, (here.accuracy - STRETCH_FROM) / (STRETCH_FULL - STRETCH_FROM));
   return STRETCH_MIN + t * (STRETCH_MAX - STRETCH_MIN);
 }
@@ -93,10 +112,10 @@ const pct = (x) => Math.round(x * 100) + "%";
  * The grade change the recent answers call for, if any.
  * @returns {{ direction: "up"|"down", from: number, to: number, reason: string }|null}
  */
-function decide(history, grade, topGrade) {
+function decide(history, grade, topGrade, skills) {
   const here = recent(history, grade);
   const next = recent(history, grade + 1);
-  if (stretchShare(history, grade, topGrade) > 0 && next.answers >= PROMOTE_MIN_ANSWERS && next.accuracy >= PROMOTE_ACCURACY) {
+  if (covered(skills) && stretchShare(history, grade, topGrade, skills) > 0 && next.answers >= PROMOTE_MIN_ANSWERS && next.accuracy >= PROMOTE_ACCURACY) {
     return {
       direction: "up", from: grade, to: grade + 1,
       reason: `You got ${next.correct} of your last ${next.answers} Grade ${grade + 1} questions right `
@@ -114,7 +133,7 @@ function decide(history, grade, topGrade) {
 
 const api = {
   WINDOW, STRETCH_FROM, STRETCH_MIN, STRETCH_MAX, PROMOTE_MIN_ANSWERS, PROMOTE_ACCURACY, DEMOTE_MIN_ANSWERS,
-  normalize, topGrade, record, clear, recent, stretchShare, decide, pct,
+  normalize, topGrade, record, clear, recent, coverage, covered, stretchShare, decide, pct,
 };
 
 export default api;

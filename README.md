@@ -285,6 +285,8 @@ or hand-edited state is merged onto defaults so no key is ever missing.
   alternates one you answer by writing on the staff with one you answer by choosing,
   so a new learner's theory session at any of Grades 1-5 is at least half
   written answers.
+- **A fair turn for every kind of question** - new skills are taken from the strands in
+  turn, so terms, signs and score reading start alongside notes and rhythm.
 - **Questions on a printed extract** for Grades 1-5 match the music-in-context
   section in size and form: five one-mark parts at Grades 1-3 and ten at Grades 4-5,
   mixing true-or-false statements, sentence completions, single choices and numbers
@@ -293,7 +295,8 @@ or hand-edited state is merged onto defaults so no key is ever missing.
 - **Separate theory and aural practice**: each has its own start button and one adaptive
   session, built from the current grade and those beneath it. Theory never contains a
   listening question, and aural is there from the first day. Only theory results move
-  your grade automatically.
+  your grade automatically, and it moves up only once every skill in the grade has
+  come up.
 - **Mock papers** for Grades 1-5, under the Exams tab with the Aural tests, work
   like the online exam instead. Each grade's
   paper follows the exam's blueprint: seven sections in the exam's order and with

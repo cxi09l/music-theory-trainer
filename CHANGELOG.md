@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- Every kind of question gets a fair turn (#289). New skills are now drawn from
+  each strand in turn, so signs, terms and questions on a melody no longer wait
+  until everything else in the grade has been introduced. Automatic grading moves
+  you up only once every skill in your grade has come up at least once, as well as
+  on your results; until then only a few questions come from the grade above. If
+  you pick a different grade yourself after a move, it now sticks until new
+  results call for a change.
+
 - On a phone, the buttons for writing notes on a staff sit in a rail beside it
   and stay on screen while a long answer scrolls, so you no longer scroll down
   to them and back (#286). The disclaimer at the foot of every page is one
