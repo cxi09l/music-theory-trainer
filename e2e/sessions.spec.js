@@ -133,6 +133,53 @@ test("a mock paper keeps a staff answer from its first edit", async ({ page }) =
   expect(await labels()).toEqual(edited);
 });
 
+for (const [name, width, height] of [["phone", 390, 664], ["small phone", 320, 568], ["phone on its side", 844, 390]]) {
+  test(`the staff editor's buttons stay on screen beside a long answer on a ${name}`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    await open(page, "play");
+    await page.evaluate(async () => {
+      const load = async (path) => (await import(path)).default;
+      const N = await load("/src/notation.js");
+      const C = await load("/src/ui/components.js");
+      const build = await load("/src/ui/quiz/build.js");
+      await N.load();
+      const columns = Array.from({ length: 24 }, () => [{ letter: "B", accidental: 0, octave: 4 }]);
+      const buildTask = {
+        clef: "treble", timeSignature: "4/4", columns, target: columns.map(([n]) => n), editableCols: [23],
+        rhythm: columns.map(() => ({ duration: "q" })), allowAccidentals: false,
+        tools: ["duration", "dot", "rest", "insert"], durations: ["w", "h", "q", "8", "16"],
+      };
+      const card = C.el(`<div class="card"></div>`);
+      document.getElementById("main").replaceChildren(card);
+      build.render(card, { buildTask }, C, {}, () => {}, null, {});
+    });
+    const box = (selector) => page.locator(selector).boundingBox();
+    const buttons = page.locator(".staff-editor-btn");
+    const staff = page.locator(".staff-system");
+    await expect(buttons).toHaveCount(13);
+    const [header, tabs] = [await box("header.appbar"), await box("nav.tabs")];
+    for (const [target, edge, y] of [
+      [staff.first(), "top", header.height + 10],
+      [staff.nth(2), "top", header.height + 10],
+      [page.locator(".build-actions"), "bottom", tabs.y],
+    ]) {
+      await target.evaluate((el, [side, to]) => window.scrollBy(0, el.getBoundingClientRect()[side] - to), [edge, y]);
+      const stage = await box(".staff-editor-stage");
+      const rects = await buttons.evaluateAll((els) => els.map((el) => el.getBoundingClientRect().toJSON()));
+      for (const r of rects) {
+        expect(r.left).toBeGreaterThanOrEqual(stage.x + stage.width);
+        expect(r.right).toBeLessThanOrEqual(width);
+        expect(r.top).toBeGreaterThanOrEqual(header.y + header.height);
+        expect(r.bottom).toBeLessThanOrEqual(tabs.y);
+        expect(Math.min(r.width, r.height)).toBeGreaterThanOrEqual(44);
+      }
+    }
+    const [check, rail] = [await box(".build-actions"), await box(".staff-editor-controls")];
+    expect(check.x + check.width).toBeLessThanOrEqual(rail.x);
+    await expect(staff.last()).toBeInViewport({ ratio: 1 });
+  });
+}
+
 test("a long melody in the staff editor wraps onto systems with room to tap", async ({ page }) => {
   await open(page, "play");
   const gaps = await page.evaluate(async () => {

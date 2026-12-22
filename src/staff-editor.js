@@ -80,7 +80,7 @@ import RM from "./rhythm-model.js";
 const MAX_PER_COLUMN = 6;
 const MAX_COLUMNS = 24;
 const MAX_SYSTEM_COLUMNS = 16;
-const MIN_SYSTEM_COLUMNS = 6;
+const MIN_SYSTEM_COLUMNS = 4;
 const COLUMN_PX = 48; // on screen, per column
 const SYSTEM_HEADER_PX = 150; // clef, key and time signatures
 const TOUCH_SNAP_STEPS = 1;
