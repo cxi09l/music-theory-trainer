@@ -1,7 +1,7 @@
 import { describe, it, expect } from "vitest";
 import extractGen from "../src/content/generators/extract.js";
 
-const { mock, content, session, storage, state, quizResume, rng } = globalThis.MTT;
+const { mock, content, notation, session, storage, state, quizResume, rng } = globalThis.MTT;
 const ENRICHMENT = globalThis.MTT.curriculum.ENRICHMENT_FAMILIES;
 
 const fakeStore = () => {
@@ -93,13 +93,13 @@ describe("mock papers", () => {
       });
     });
 
-    it("asks every section's blueprint number of questions, each worth five marks", () => {
+    it("asks one-mark choice questions in keys, intervals and terms, and five-mark questions elsewhere", () => {
       papers.forEach((p) => {
-        plan.sections.filter((s) => s.id !== mock.EXTRACT).forEach((s) => {
-          const asked = p.items.filter((i) => i.section === s.id);
-          expect(asked, s.id).toHaveLength(s.marks / mock.MARKS_PER_QUESTION);
-          asked.forEach((i) => expect(i.value).toBe(mock.MARKS_PER_QUESTION));
+        p.items.filter((i) => i.section !== mock.EXTRACT).forEach((i) => {
+          const oneMark = ["keys", "intervals", "terminology"].includes(i.section) && !i.q.buildTask;
+          expect(i.value, i.objectiveId).toBe(oneMark ? 1 : 5);
         });
+        expect(p.items.filter((i) => i.section === "terminology")).toHaveLength(grade >= 4 ? 10 : 5);
         const extract = extractOf(p);
         const sectionMarks = plan.sections.find((s) => s.id === mock.EXTRACT).marks;
         expect(extract.marks).toBe(extractGen.SECTION[grade].formats.length);
@@ -109,7 +109,56 @@ describe("mock papers", () => {
       });
     });
 
-    it("keeps each topic to one section, away from the extract, and never repeats a question", () => {
+    it("tests nothing twice in the terms section, by term, sign or meaning", () => {
+      const plain = (html) => html.toLowerCase().replace(/<[^>]+>/g, "");
+      papers.forEach((p) => {
+        const asked = p.items.filter((i) => i.section === "terminology").map((i) => i.q);
+        const subjects = asked.flatMap((q) => [...new Set(q.meta.about)]);
+        expect(new Set(subjects).size).toBe(subjects.length);
+        const answers = asked.map((q) => plain(q.answer));
+        asked.forEach((q, k) => {
+          const named = /^(?:which term means|what does) (.+?)(?: \([^)]*\.\) mean)?\?$/.exec(plain(q.prompt));
+          if (named) answers.forEach((a, m) => { if (m !== k) expect(a, `seed ${p.seed}`).not.toBe(named[1]); });
+        });
+      });
+    });
+
+    it("never prints the key signature, scale or interval that a staff question asks for", () => {
+      const names = (notes) => notes.map((n) => `${n.letter}${n.accidental}`).join(" ");
+      papers.forEach((p) => {
+        const printed = p.items.filter((i) => !i.q.buildTask).flatMap(({ q }) => {
+          const words = [q.prompt].concat(q.extract ? q.extract.parts.flatMap((x) => [x.prompt, x.answer]) : q.answer).map((x) => notation.plainText(x, true)).join(" ");
+          return notation.staffSpecs(q.prompt).map((spec) => ({ words, spec, notes: names((spec.notes || []).filter((n) => n.letter)) }));
+        });
+        p.items.filter((i) => i.q.buildTask).forEach(({ q, objectiveId }) => {
+          const { check, target } = q.buildTask;
+          const at = `seed ${p.seed} ${objectiveId}`;
+          if (check && check.check === "signature") {
+            expect(printed.filter((x) => x.spec.keySignature && x.words.includes(check.label)).map((x) => x.words), at).toEqual([]);
+          }
+          if (/^(keys\.scale|intervals)\./.test(objectiveId)) {
+            const ways = target.length > 2 ? [target, target.slice().reverse()] : [target];
+            ways.forEach((notes) => expect(printed.map((x) => x.notes), at).not.toContain(names(notes)));
+          }
+        });
+      });
+    });
+
+    it("asks a section on a topic per five marks where it can, sharing the extract's only when short", () => {
+      plan.sections.filter((s) => s.id !== mock.EXTRACT).forEach((s) => {
+        const pool = new Set(units.filter((u) => u.scheduledObjective.strand === s.id).map((u) => mock.topicOf(u.scheduledObjectiveId)));
+        const wanted = s.oneMark ? Math.min(s.marks / 5, pool.size) : 1;
+        papers.forEach((p) => {
+          const own = [...pool].filter((t) => !claimed(p).has(t)).length;
+          const topics = new Set(p.items.filter((i) => i.section === s.id).map((i) => mock.topicOf(i.objectiveId)));
+          const shared = [...topics].filter((t) => claimed(p).has(t)).length;
+          expect(shared, s.id).toBeLessThanOrEqual(Math.max(0, wanted - own));
+          expect(topics.size, s.id).toBeGreaterThanOrEqual(Math.min(wanted, own + shared));
+        });
+      });
+    });
+
+    it("keeps each topic to one section, and never repeats a question", () => {
       const own = new Set(units.map((u) => u.scheduledObjectiveId));
       papers.forEach((p) => {
         const asked = p.items.filter((i) => i.section !== mock.EXTRACT);
@@ -118,7 +167,6 @@ describe("mock papers", () => {
           const t = mock.topicOf(i.objectiveId);
           expect(sectionOf.get(t) || i.section, t).toBe(i.section);
           sectionOf.set(t, i.section);
-          expect(claimed(p).has(t), t).toBe(false);
           expect(own.has(i.objectiveId)).toBe(true);
           expect(ENRICHMENT).not.toContain(i.objectiveId);
         });
@@ -127,25 +175,24 @@ describe("mock papers", () => {
       });
     });
 
+    it("stores every question of a paper", () => {
+      papers.forEach((p) => {
+        const rec = mock.record(p, allRight(p), { startedAt: 1, finishedAt: 2, limitMin: 0 });
+        const stored = storage.normalizeMock(rec);
+        expect(stored.items).toHaveLength(p.items.length);
+        expect(mock.tally(grade, stored.items).earned).toBe(75);
+      });
+    });
+
     it("asks a section's free topics before repeating any of them", () => {
       papers.forEach((p) => {
         plan.sections.filter((s) => s.id !== mock.EXTRACT).forEach((s) => {
           const topics = p.items.filter((i) => i.section === s.id).map((i) => mock.topicOf(i.objectiveId));
           const distinct = new Set(topics).size;
-          expect(distinct).toBe(Math.min(topics.length, freeTopics(p, s.id).size));
+          expect(distinct).toBeGreaterThanOrEqual(Math.min(topics.length, freeTopics(p, s.id).size));
         });
       });
     });
-
-    if (grade >= 4) {
-      it("asks about an instrument in the extract or the terms section, not both", () => {
-        papers.forEach((p) => {
-          const inTerms = p.items.some((i) => mock.topicOf(i.objectiveId) === "instrument");
-          const inExtract = extractOf(p).q.extract.parts.some((x) => x.kind === "instrument");
-          expect(inTerms && inExtract).toBe(false);
-        });
-      });
-    }
 
     it("mixes staff-writing and choice questions within a section that can", () => {
       papers.forEach((p) => {
@@ -170,17 +217,12 @@ describe("mock papers", () => {
     });
   });
 
-  it("takes a topic back from the extract when a section would have nothing to ask", () => {
-    const units = gradeUnits(1).filter((u) => u.scheduledObjective.strand === "terminology");
-    const topics = new Set(units.map((u) => mock.topicOf(u.scheduledObjectiveId)));
-    expect([...topics].sort()).toEqual(["sign", "term"]);
-    const forced = (questions) => Object.assign((rng) => questions(rng), {
-      forObjective(id, rng) {
-        const q = questions.forObjective(id, rng);
-        const [a, b, c] = q.extract.parts;
-        return Object.assign({}, q, { extract: { parts: [
-          Object.assign({}, a, { kind: "tempo" }), Object.assign({}, b, { kind: "articulation" }), Object.assign({}, c, { kind: "curve" }),
-        ] } });
+  it("shares a topic with the extract when it claims all of a section's", () => {
+    const forced = (questions) => Object.assign((r) => questions(r), {
+      forObjective(id, r) {
+        const q = questions.forObjective(id, r);
+        const [a, b, ...rest] = q.extract.parts;
+        return { ...q, extract: { parts: [{ ...a, kind: "tempo" }, { ...b, kind: "articulation" }, ...rest] } };
       },
     });
     const fake = Object.assign({}, content, {
@@ -191,12 +233,9 @@ describe("mock papers", () => {
     SEEDS.slice(0, 10).forEach((seed) => {
       const p = mock.paper(fake, 1, seed);
       const terms = p.items.filter((i) => i.section === "terminology");
-      expect(terms).toHaveLength(1);
-      expect(terms[0].value).toBe(5);
-      const kept = extractOf(p).q.extract.parts.map((x) => x.kind);
-      expect(kept).toHaveLength(2);
-      expect(kept).toContain("curve");
-      expect(claimed(p).has(mock.topicOf(terms[0].objectiveId))).toBe(false);
+      expect(terms).toHaveLength(5);
+      terms.forEach((i) => expect(i.value).toBe(1));
+      expect(extractOf(p).marks).toBe(5);
     });
   });
 });
@@ -210,14 +249,22 @@ describe("mock marking and records", () => {
     return i % 2 ? { earned: 1, picks: [mock.answersOf(item.q)[0]] } : null;
   });
 
-  it("marks each section as its share of the section's real marks, out of 75", () => {
+  it("takes one mark for a wrong term, and five for a wrong staff answer", () => {
+    const lose = (find) => {
+      const k = p.items.findIndex(find);
+      return mock.score(p, allRight(p).map((r, i) => (i === k ? { earned: 0, picks: [null] } : r))).earned;
+    };
+    expect(lose((i) => i.section === "terminology")).toBe(74);
+    expect(lose((i) => i.q.buildTask)).toBe(70);
+  });
+
+  it("scores each section by the worth of its right answers, out of 75", () => {
     const total = mock.score(p, responses);
     expect(total.sections.map((s) => s.section)).toEqual(mock.BLUEPRINT[2].sections.map((s) => s.id));
     total.sections.forEach((s) => {
       const idx = p.items.map((it, i) => i).filter((i) => p.items[i].section === s.section);
-      const raw = sum(idx.map((i) => p.items[i].marks));
-      const got = sum(idx.map((i) => (responses[i] ? responses[i].earned : 0)));
-      expect(s.earned).toBeCloseTo(s.marks * got / raw, 9);
+      const got = sum(idx.map((i) => (responses[i] ? p.items[i].value * responses[i].earned / p.items[i].marks : 0)));
+      expect(s.earned).toBeCloseTo(got, 9);
     });
     expect(total.sections.find((s) => s.section === mock.EXTRACT).earned).toBeCloseTo(5 * 2 / parts, 9);
     expect(total.marks).toBe(75);

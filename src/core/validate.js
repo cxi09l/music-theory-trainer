@@ -28,7 +28,8 @@
  *   describe?: { open: boolean, require: number, categories: Array<{ id: string,
  *     label: string, values: string[], answer: string, explanation?: string }> },
  *   meta: { objectiveId: string, taskKind: string, strand: string,
- *     difficulty: number, choiceNotes?: Object<string, string> } }} Question
+ *     difficulty: number, choiceNotes?: Object<string, string>,
+ *     about?: string[], shows?: string[] } }} Question
  */
 import givesAway from "./gives-away.js";
 import topics from "./topics.js";
@@ -176,6 +177,12 @@ function validateQuestion(q) {
   }
 
   if (q.meta && q.meta.choiceNotes) checkChoiceNotes(q, errors);
+  ["about", "shows"].forEach((field) => {
+    const subjects = meta && meta[field];
+    if (subjects !== undefined && !(Array.isArray(subjects) && subjects.every(isNonEmptyString))) {
+      errors.push(`meta.${field}, when present, must be an array of non-empty strings`);
+    }
+  });
   return { ok: errors.length === 0, errors, warnings };
 }
 

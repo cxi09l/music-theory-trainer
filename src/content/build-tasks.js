@@ -12,7 +12,7 @@ import curriculum from "../core/curriculum-manifest.js";
 import helpers from "./helpers.js";
 import notationData from "./data/notation.js";
 
-const { pick, pickAdded, staffBlock, aOrAn, cap, diatonicShift, keyName } = helpers;
+const { pick, pickAdded, staffBlock, aOrAn, cap, diatonicShift, keyName, notePair } = helpers;
 const { READ_RANGES, ALTO_NOTES } = notationData;
 const NOTE_POOLS = Object.assign({ alto: ALTO_NOTES }, READ_RANGES);
 const SCOPE = curriculum.WRITTEN_SCOPE;
@@ -226,7 +226,7 @@ function buildIntervalQ(rng, low, high, context) {
       const built = M.interval(from, to);
       return `<b>${M.spelledName(from)}</b> up to your <b>${M.spelledName(to)}</b> is ${aOrAn(built.name)} <b>${built.name}</b>.`;
     },
-    meta: { type: "interval", number: iv.number, quality: iv.quality },
+    meta: { type: "interval", number: iv.number, quality: iv.quality, about: [notePair(low, high)] },
     explanation: `${cap(a)} ${iv.name} above ${M.spelledName(low)} is <b>${M.spelledName(high)}</b>${context ? `, as in ${context}` : ""}.` + staffBlock({ clef: "treble", notes: target }),
     audio: () => audio.sequence(target),
   });

@@ -11,9 +11,9 @@ import curriculum from "../../core/curriculum-manifest.js";
 import helpers from "../helpers.js";
 import buildTasks from "../build-tasks.js";
 
-const { pick, choices, tieredChoices, taggedChoices, staffBlock, kbBlock, a11y, keyName, aOrAn, cap, withNotes } = helpers;
+const { pick, choices, tieredChoices, taggedChoices, staffBlock, kbBlock, a11y, keyName, aOrAn, cap, notePair, withNotes } = helpers;
 const { EDITOR_RANGE, buildIntervalQ, pickGradeKey, pickInScope, intervalAboveTonic, KEY_FORMS } = buildTasks;
-const inKey = (q, key, mode) => Object.assign(q, { meta: { ...q.meta, key, mode } });
+const inKey = (q, key, mode, ...about) => Object.assign(q, { meta: { ...q.meta, key, mode, ...(about.length ? { about } : {}) } });
 const SCOPE = curriculum.WRITTEN_SCOPE;
 
 function intervalContrast(iv) {
@@ -96,7 +96,7 @@ function intervalNumberQuestion(rng, grade) {
   }, (c) => {
     const n = M.fromDiatonic(M.diatonic(sc[0]) + M.parseOrdinal(c) - 1);
     return `${cap(aOrAn(c))} <b>${c}</b> up from ${sc[0].letter} reaches ${n.letter}.`;
-  }), key, mode);
+  }), key, mode, notePair(sc[0], top));
 }
 
 function intervalQuestion(rng) {
@@ -113,7 +113,7 @@ function nameIntervalQuestion(low, high, offered, note = "") {
     answer: iv.name,
     explanation: `${M.spelledName(low)} up to ${M.spelledName(high)} spans ${iv.number} letter names and ${M.semitoneCount(iv.semitones)}, making it ${aOrAn(iv.name)} <b>${iv.name}</b>.${note} ${intervalContrast(iv)}`,
     audio: () => audio.sequence([low, high]),
-    meta: { type: "interval", number: iv.number, quality: iv.quality },
+    meta: { type: "interval", number: iv.number, quality: iv.quality, about: [notePair(low, high)] },
   }, widthNote);
 }
 
@@ -190,7 +190,7 @@ function intervalQualityQuestion(rng) {
     answer: iv.name,
     explanation: `${M.spelledName(root)} up to ${M.spelledName(top)} is ${iv.number} letter names and ${M.semitoneCount(iv.semitones)} - ${aOrAn(iv.name)} <b>${iv.name}</b>. ${intervalContrast(iv)}`,
     audio: () => audio.sequence([root, top]),
-    meta: { type: "interval", number: iv.number, quality: iv.quality },
+    meta: { type: "interval", number: iv.number, quality: iv.quality, about: [notePair(root, top)] },
   }, widthNote);
 }
 
@@ -208,7 +208,7 @@ function compoundIntervalQuestion(rng) {
     answer: iv.name,
     explanation: `It spans ${iv.number} letter names - ${aOrAn(iv.name)} <b>${iv.name}</b>. Reduce it by an octave (7 letter names) and you get its simple form, ${aOrAn(simple.name)} <b>${simple.name}</b>.`,
     audio: () => audio.sequence([root, top]),
-    meta: { type: "interval", number: iv.number, quality: iv.quality },
+    meta: { type: "interval", number: iv.number, quality: iv.quality, about: [notePair(root, top)] },
   }, widthNote);
 }
 
@@ -240,7 +240,7 @@ function intervalInversionQuestion(rng) {
       + `<div><div class="muted" style="font-size:.82rem;margin-bottom:2px">${original}</div>${staffBlock(spec1)}</div>`
       + `<div><div class="muted" style="font-size:.82rem;margin-bottom:2px">inverted → ${inv.name}</div>${staffBlock(spec2)}</div>`
       + `</div>`,
-    meta: { type: "interval", number: inv.number, quality: inv.quality },
+    meta: { type: "interval", number: inv.number, quality: inv.quality, about: [`inversion: ${[original, inv.name].sort().join(" and ")}`] },
   }, (c) => `${widthNote(c)} An interval and its inversion together span an octave, 12 semitones.`);
 }
 

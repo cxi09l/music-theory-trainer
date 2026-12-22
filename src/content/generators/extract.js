@@ -58,10 +58,10 @@ import phraseEngine from "../aural/phrase-engine.js";
 import excerpts from "../aural/excerpts.js";
 import real from "./extract-real.js";
 
-const { pick, tieredChoices, staffBlock, keyName, cap, aOrAn, keyPitches } = helpers;
+const { pick, tieredChoices, staffBlock, keyName, cap, aOrAn, keyPitches, notePair } = helpers;
 const { pickScopeKey, gradeKeys, keyLabel } = buildTasks;
 const { composeBar, flatten } = rhythmBuild;
-const { termMeaningQuestion, termsUpTo, signsUpTo, writtenForm, withSign, passageKindQuestion, PASSAGE_INSTRUMENTS } = terminology;
+const { termMeaningQuestion, termSubjects, signSubjects, termsUpTo, signsUpTo, writtenForm, withSign, passageKindQuestion, PASSAGE_INSTRUMENTS } = terminology;
 const { intervalNumberChoices, intervalChoices: nameChoices } = intervals;
 const { SIGNS } = signsData;
 const { ORNAMENTS } = ornamentsData;
@@ -574,6 +574,7 @@ function keyFact(rng, ext) {
   return {
     topic: "key",
     asksKey: true,
+    about: [label],
     ask: `Which key is this ${noun} in?`,
     sentence: `This ${noun} is in {}.`,
     answer: label,
@@ -599,6 +600,7 @@ function scaleFact(rng, ext) {
   return {
     topic: "key",
     asksKey: true,
+    about: [ext.label],
     sentence: `Every note in the ${ext.noun} belongs to the scale of {}.`,
     answer,
     wrong: [wrong.map(scaleName)],
@@ -644,6 +646,7 @@ function termFact(rng, ext, which) {
   const word = `<i>${writtenForm(opening[which])}</i>`;
   return {
     topic: which,
+    about: termSubjects(opening[which]),
     ask: `What does ${word}, at the start, mean?`,
     sentence: `${word}, at the start, means {}.`,
     answer: q.answer,
@@ -658,8 +661,9 @@ function signFacts(rng, ext, feature, topic) {
   const pool = signsUpTo(ext.grade).filter((s) => s.id !== sign.id && !["slur", "tie"].includes(s.id));
   const close = pool.filter((s) => (topic === "hairpin" ? ["cresc", "dim"] : ARTICULATIONS).includes(s.id));
   const what = `It is ${aOrAn(sign.name)} <b>${sign.name}</b>: ${sign.meaning}. ${sign.note}`;
-  const meaning = { topic, answer: sign.meaning, wrong: [close.map((s) => s.meaning), pool.map((s) => s.meaning)], why: what };
-  const inBar = Object.assign(barFact(topic, feature.bar, barNumbers(ext)), { why: `The ${sign.name} is in <b>bar ${feature.bar}</b>. ${what}` });
+  const about = signSubjects(sign);
+  const meaning = { topic, about, answer: sign.meaning, wrong: [close.map((s) => s.meaning), pool.map((s) => s.meaning)], why: what };
+  const inBar = Object.assign(barFact(topic, feature.bar, barNumbers(ext)), { about, why: `The ${sign.name} is in <b>bar ${feature.bar}</b>. ${what}` });
   if (topic === "hairpin") {
     const change = sign.id === "cresc" ? "louder" : "quieter";
     return [
@@ -682,6 +686,7 @@ function signFacts(rng, ext, feature, topic) {
   if (every) {
     const n = feature.notes.length;
     out.push(Object.assign(countFact("articulation", n, 1), {
+      about,
       ask: `How many notes are marked ${sign.name}?`,
       sentence: `The number of notes marked ${sign.name} is {}.`,
       why: `Every note of bar ${feature.bar}, <b>${n}</b> notes, carries the ${sign.name} sign. ${what}`,
@@ -799,6 +804,7 @@ function markedIntervalFact(rng, ext, { low, high, iv, marked }, where) {
   const compound = simple ? ` Take away the octave and it is ${aOrAn(simple)} ${simple}.` : "";
   return {
     topic: "marked",
+    about: [notePair(low, high)],
     marked,
     ask: `${lead} between ${where}.`,
     sentence: `The interval between the notes marked * is {a}.`,
@@ -1042,7 +1048,7 @@ function intervalCountFact(rng, ext) {
 function instrumentFact(rng, ext) {
   if (!ext.player) return null;
   const kind = passageKindQuestion(rng, ext.player.inst);
-  return { topic: "instrument", ask: kind.question, answer: kind.answer, choices: kind.choices, why: kind.why };
+  return { topic: "instrument", about: [ext.player.inst.name], ask: kind.question, answer: kind.answer, choices: kind.choices, why: kind.why };
 }
 
 function ornamentFact(rng, ext) {
@@ -1051,6 +1057,7 @@ function ornamentFact(rng, ext) {
   const place = placeOf(ext, orn.at);
   return {
     topic: "ornament",
+    about: [orn.o.name],
     ask: `Name the ornament on ${place}.`,
     sentence: `The ornament on ${place} is {a}.`,
     answer: orn.o.name,
@@ -1465,7 +1472,7 @@ function fill(sentence, value) {
 }
 
 function asPart(rng, fact, format) {
-  const base = { kind: fact.topic, format, explanation: fact.why };
+  const base = { kind: fact.topic, format, explanation: fact.why, ...(fact.about ? { about: fact.about } : {}) };
   if (format === "trueFalse") {
     const truth = rng.bool();
     const claim = fill(fact.sentence, truth ? fact.answer : pick(rng, untrue(fact)));
@@ -1523,7 +1530,7 @@ function extractQuestion(rng, grade) {
       a11yText: [text.replace(/<[^>]+>/g, "")].concat(described).join(" "),
       extract: { parts },
       explanation: ext.credit,
-      meta: { type: "extract", key: ext.key, mode: ext.mode, kind: ext.kind, ...(ext.excerpt ? { excerpt: ext.excerpt.id } : {}) },
+      meta: { type: "extract", about: parts.flatMap((p) => p.about || []), key: ext.key, mode: ext.mode, kind: ext.kind, ...(ext.excerpt ? { excerpt: ext.excerpt.id } : {}) },
     };
   }
   throw new Error(`No Grade ${grade} extract set in ${MAX_ATTEMPTS} tries`);
