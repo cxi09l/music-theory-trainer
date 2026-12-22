@@ -15,10 +15,20 @@ const { synonyms, relatedTerms, termIs, termExplain, termsUpTo, termsAt, soundOf
 
 const alike = (t, pool) => pool.filter((x) => x !== t && x.cat === t.cat && synonyms(x, t));
 
+// The terms up to a grade that have another like them, and those it adds.
+const MATCHED = new Map();
+function matchedTerms(grade) {
+  if (!MATCHED.has(grade)) {
+    const all = termsUpTo(grade).filter((t) => alike(t, termsUpTo(grade)).length);
+    MATCHED.set(grade, { all, added: all.filter((t) => termsAt(grade).includes(t)) });
+  }
+  return MATCHED.get(grade);
+}
+
 function similarTermQuestion(rng, grade) {
   const pool = termsUpTo(grade);
-  const matched = (list) => list.filter((t) => alike(t, pool).length);
-  const t = pickAdded(rng, matched(pool), matched(termsAt(grade)));
+  const { all, added } = matchedTerms(grade);
+  const t = pickAdded(rng, all, added);
   const answer = pick(rng, alike(t, pool));
   const tiers = relatedTerms(t, pool).map((tier) => tier.filter((x) => !synonyms(x, answer)).map((x) => x.term));
   return withNotes({

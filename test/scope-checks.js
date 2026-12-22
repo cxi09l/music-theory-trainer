@@ -21,7 +21,7 @@ export function keyOf(q) {
 const stavesIn = (html) => staffSpecsIn(html).flatMap((spec) => spec.staves || [spec]);
 export const stavesOf = (q) => stavesIn(q.prompt);
 // Every staff the learner reads: in the prompt and in the choices.
-const stavesShown = (q) => [q.prompt, ...(q.choices || [])].flatMap(stavesIn);
+export const stavesShown = (q) => [q.prompt, ...(q.choices || [])].flatMap(stavesIn);
 // The note values drawn on them, or the rests.
 const valuesDrawn = (q, rests) => stavesShown(q).flatMap((staff) => staff.notes || []).flat()
   .filter((n) => n.duration && !n.wholeBar && !!n.rest === rests)

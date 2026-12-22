@@ -13,7 +13,7 @@ import helpers from "../helpers.js";
 import notationData from "../data/notation.js";
 import notation from "./notation.js";
 
-const { pick, choices, withNotes, staveChoices, trueOrFalse, notesAt, staffBlock, a11y, aOrAn, clefWalk, keyPitches, keyWalk, plain } = helpers;
+const { pick, choices, withNotes, staveChoices, trueOrFalse, notesAt, staffBlock, aOrAn, clefWalk, keyPitches, keyWalk, plain, asked } = helpers;
 const { LEDGER_NOTES } = notationData;
 const { placeWords, fitsClef, OCTAVE_SHIFTS, G5_TRANSPOSERS, BLACK_KEY_SKIPS, CLEF_NOTES } = notation;
 const SCOPE = curriculum.WRITTEN_SCOPE;
@@ -64,8 +64,7 @@ function clefForNoteQuestion(rng, grade) {
   const spec = { clef, hideClef: true, notes: [n], accidentals: "none", label: `A staff with no clef and one note, ${placeWords(n, clef)}.` };
   const letterIn = (c) => M.letterInClef(n.letter, n.octave, clef, c);
   return withNotes({
-    prompt: `Which clef makes this note <b>${n.letter}</b>?` + staffBlock(spec),
-    a11yText: a11y(`Which clef makes this note ${n.letter}?`, spec),
+    ...asked(`Which clef makes this note <b>${n.letter}</b>?`, spec),
     choices: choices(rng, `${clef} clef`, clefs.map((c) => `${c} clef`)),
     answer: `${clef} clef`,
     explanation: `With the <b>${clef} clef</b>, the note ${placeWords(n, clef)} is ${n.letter}.` + staffBlock({ ...spec, hideClef: false, label: undefined }),
@@ -98,12 +97,12 @@ function compareBarsQuestion(rng, grade) {
   const name = (i) => `<b>${"ABC"[i]}</b>`;
   const first = (i) => N.noteName(M.fromDiatonic(bars[i].positions[0]));
   const specs = bars.map((b, i) => ({ ...barOf(b.clef, b.positions), label: `Bar ${"ABC"[i]}: ${N.describe(barOf(b.clef, b.positions))}` }));
-  const q = trueOrFalse(`Bar ${name(x)} is ${compared(claim)} bar ${name(y)}.`, isTrue, specs, {
+  const statement = `Bar ${name(x)} is ${compared(claim)} bar ${name(y)}.`;
+  return trueOrFalse(statement, isTrue, specs, {
+    prompt: `True or false? ${statement}` + specs.map((s, i) => `<p>${name(i)}</p>${staffBlock(s)}`).join(""),
     explanation: `Bar ${name(x)} starts on ${first(x)} and bar ${name(y)} on ${first(y)}, so bar ${name(x)} is <b>${compared(steps)}</b> bar ${name(y)}. Middle C is C4.`,
     audio: () => audio.sequencePair(specs[x].notes, specs[y].notes),
   });
-  q.prompt = `True or false? Bar ${name(x)} is ${compared(claim)} bar ${name(y)}.` + specs.map((s, i) => `<p>${name(i)}</p>${staffBlock(s)}`).join("");
-  return q;
 }
 
 // Which bar is the given one moved by an octave?
@@ -128,8 +127,7 @@ function octaveCopyQuestion(rng, grade) {
   const drawn = options.filter((o) => o.clef && !(o.clef === from && o.positions.every((p, i) => p === melody[i])));
   const start = drawn[0].positions[0];
   return staveChoices(rng, {
-    prompt: `Which bar is this one rewritten <b>an octave ${word}</b>?` + staffBlock(original),
-    a11yText: a11y(`Which bar is this one rewritten an octave ${word}?`, original),
+    ...asked(`Which bar is this one rewritten <b>an octave ${word}</b>?`, original),
     explanation: `The original starts on ${N.noteName(M.fromDiatonic(melody[0]))}, so the copy starts on <b>${N.noteName(M.fromDiatonic(start))}</b> and keeps every letter name after it. Middle C is C4.`,
     audio: () => audio.sequencePair(original.notes, drawn[0].positions.map(M.fromDiatonic)),
   }, drawn.map((o) => ({ spec: barOf(o.clef, o.positions), note: o.note })));

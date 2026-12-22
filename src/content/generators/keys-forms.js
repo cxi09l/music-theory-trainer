@@ -12,18 +12,19 @@ import curriculum from "../../core/curriculum-manifest.js";
 import helpers from "../helpers.js";
 import buildTasks from "../build-tasks.js";
 import notation from "./notation.js";
+import pitchBuild from "./pitch-build.js";
 
-const { pick, choices, tieredChoices, withNotes, staveChoices, trueOrFalse, ORDINALS, notesAt, staffBlock, a11y, keyName, cap,
-  sigCount, sigOrder, andList, keyPitches, keyWalk, plain } = helpers;
+const { pick, choices, tieredChoices, withNotes, staveChoices, asked, indicesWhere, nameWithSign, placeFrom, diatonicShift, trueOrFalse, ORDINALS, notesAt, staffBlock, keyName, cap,
+  sigCount, sigOrder, andList, keyPitches, keyWalk } = helpers;
 const { keyLabel, gradeKeys, pickGradeKey } = buildTasks;
 const { placeWords } = notation;
+const { SCALE_NAME } = pitchBuild;
 const SCOPE = curriculum.WRITTEN_SCOPE;
 
 const sameKey = (a, b) => a.key === b.key && a.mode === b.mode;
 const inMode = (mode) => ({ mode: m }) => !mode || m === mode;
 const midi = M.spelledToMidi;
 const altered = (n, by) => M.spelled(n.letter, n.accidental + by, n.octave);
-const nameWithSign = (n) => (n.accidental ? M.spelledName(n) : `${n.letter}♮`);
 
 // --- Key signatures -------------------------------------------------------
 
@@ -62,7 +63,7 @@ function signatureChoiceQuestion(rng, grade, mode) {
 // --- Accidentals in a melody ----------------------------------------------
 
 // Wrong sets of places like `right`: one place left out, added or changed.
-function setsNear(rng, right, length) {
+function setsNear(right, length) {
   const rest = Array.from({ length }, (_, i) => i).filter((i) => !right.includes(i));
   const sorted = (list) => list.slice().sort((a, b) => a - b);
   return [
@@ -72,13 +73,13 @@ function setsNear(rng, right, length) {
   ].filter((set) => set.length);
 }
 
-// Question fields for picking a set of a melody's notes; `slip(i)` hints at
+// `q` as a question that picks a set of a melody's notes; `slip(i)` hints at
 // why note i was wrongly put in or left out.
-function pickNotes(rng, right, length, slip) {
-  const sets = setsNear(rng, right, length);
+function pickNotes(rng, q, right, length, slip) {
+  const sets = setsNear(right, length);
   const names = new Map([right, ...sets].map((set) => [notesAt(set), set]));
   const answer = notesAt(right);
-  return (q) => withNotes({ ...q, choices: choices(rng, answer, sets.map(notesAt)), answer }, (c) => {
+  return withNotes({ ...q, choices: choices(rng, answer, sets.map(notesAt)), answer }, (c) => {
     const picked = names.get(c);
     return slip([...picked, ...right].find((i) => picked.includes(i) !== right.includes(i)));
   });
@@ -105,16 +106,15 @@ function accidentalsNeededQuestion(rng, grade, mode) {
   const { key, mode: m, label } = found;
   const clef = pick(rng, SCOPE[grade].clefs);
   const notes = melodyIn(rng, found, clef, (ns) => { const signs = ns.filter((n) => n.accidental).length; return signs > 0 && signs < 5; });
-  const right = notes.flatMap((n, i) => (n.accidental ? [i] : []));
+  const right = indicesWhere(notes, (n) => n.accidental !== 0);
   const spec = { clef, notes: notes.map((n) => M.spelled(n.letter, 0, n.octave)) };
   const ask = `This melody should be in <b>${label}</b>, but its sharps or flats are missing. Which notes need one?`;
-  return pickNotes(rng, right, notes.length, (i) => `Look again at ${notesAt([i])}, ${notes[i].letter}. Does the scale of ${label} change that letter?`)({
-    prompt: ask + staffBlock(spec),
-    a11yText: a11y(plain(ask), spec),
+  return pickNotes(rng, {
+    ...asked(ask, spec),
     explanation: `The scale of ${label} is ${M.keyScale(key, m).slice(0, 7).map((n) => M.spelledName(n)).join(" ")}, so the notes to change are ${andList(right.map((i) => `<b>${M.spelledName(notes[i])}</b>`))}.` + staffBlock({ clef, notes }),
     audio: () => audio.sequence(notes),
     meta: { key, mode: m },
-  });
+  }, right, notes.length, (i) => `Look again at ${notesAt([i])}, ${notes[i].letter}. Does the scale of ${label} change that letter?`);
 }
 
 // With the key signature there, which printed accidentals only repeat it? Set
@@ -124,20 +124,19 @@ function accidentalsSpareQuestion(rng, grade) {
   const { key, mode, label } = found;
   const sig = M.keySignature(key, mode);
   const clef = pick(rng, SCOPE[grade].clefs);
-  const signed = (n) => n.accidental !== 0 || !inKeySignature(sig, n);
-  const notes = melodyIn(rng, found, clef, (ns) => ns.some((n) => !inKeySignature(sig, n)) && ns.some((n) => signed(n) && inKeySignature(sig, n)));
-  const right = notes.flatMap((n, i) => (signed(n) && inKeySignature(sig, n) ? [i] : []));
+  const spare = (n) => n.accidental !== 0 && inKeySignature(sig, n);
+  const notes = melodyIn(rng, found, clef, (ns) => ns.some((n) => !inKeySignature(sig, n)) && ns.some(spare));
+  const right = indicesWhere(notes, spare);
   const spec = { clef, keySignature: sig, notes, accidentals: "all" };
   const ask = `This melody is in <b>${label}</b>. Which notes have an accidental they do <b>not</b> need?`;
-  return pickNotes(rng, right, notes.length, (i) => (signed(notes[i])
-    ? `Compare ${notesAt([i])}, ${nameWithSign(notes[i])}, with the key signature.`
-    : `${cap(notesAt([i]))} has no accidental at all.`))({
-    prompt: ask + staffBlock(spec),
-    a11yText: a11y(plain(ask), spec),
+  return pickNotes(rng, {
+    ...asked(ask, spec),
     explanation: `The key signature already gives ${sigOrder(sig)}, so an accidental that repeats one of those is not needed. The raised 7th, <b>${nameWithSign(M.keyScale(key, mode)[6])}</b>, does need its sign.` + staffBlock({ clef, keySignature: sig, notes }),
     audio: () => audio.sequence(notes),
     meta: { key, mode },
-  });
+  }, right, notes.length, (i) => (notes[i].accidental !== 0 || !inKeySignature(sig, notes[i])
+    ? `Compare ${notesAt([i])}, ${nameWithSign(notes[i])}, with the key signature.`
+    : `${cap(notesAt([i]))} has no accidental at all.`));
 }
 
 // --- The key of a melody ---------------------------------------------------
@@ -164,9 +163,8 @@ function melodyKeyQuestion(rng, grade, mode) {
   do {
     const next = keyWalk(rng, pitches, N.middleLine(clef), 5);
     notes = Array.from({ length: 7 }, next);
-    const close = [-1, 0, 1].map((o) => M.parseSpelled(key, 4 + o)).concat(M.parseSpelled(key, 2))
-      .sort((a, b) => Math.abs(M.diatonic(a) - M.diatonic(notes[6])) - Math.abs(M.diatonic(b) - M.diatonic(notes[6])))[0];
-    notes.push(close);
+    // The key note nearest to where the melody has got to.
+    notes.push(...placeFrom([M.parseSpelled(key, 4)], diatonicShift(notes[6], -3)));
     others = gradeKeys(grade).filter((k) => !sameKey(k, found) && strayFrom(k, notes));
   } while (others.length < 3 || (m === "minor" && !notes.some((n) => pitches.degree(M.diatonic(n)) === 7)));
   const count = (k) => M.keySignature(k.key, k.mode).count;
@@ -174,8 +172,7 @@ function melodyKeyQuestion(rng, grade, mode) {
   const spec = { clef, notes, accidentals: "bar", timeSignature: "4/4", barlines: [3], endBar: "final" };
   const byLabel = new Map(others.map((k) => [keyLabel(k), k]));
   return withNotes({
-    prompt: "Which key is this melody in?" + staffBlock(spec),
-    a11yText: a11y("Which key is this melody in?", spec),
+    ...asked("Which key is this melody in?", spec),
     choices: tieredChoices(rng, label, [near.map(keyLabel), others.map(keyLabel)]),
     answer: label,
     explanation: `Every note belongs to the scale of <b>${label}</b>${m === "minor" ? `, whose raised 7th is ${nameWithSign(M.keyScale(key, m)[6])}` : ""}, and the melody ends on its key note.`,
@@ -186,24 +183,19 @@ function melodyKeyQuestion(rng, grade, mode) {
 
 // --- Scales -----------------------------------------------------------------
 
-const FORM_NAMES = { major: "major", harmonicMinor: "harmonic minor", melodicMinor: "melodic minor" };
-const MINOR_FORMS = { 2: ["harmonicMinor"], 3: ["harmonicMinor", "melodicMinor"], 4: ["harmonicMinor", "melodicMinor"], 5: ["harmonicMinor", "melodicMinor"] };
-
 // An octave that sits on the staff of `clef`, a little below it at the lowest.
 function scaleNotes(key, form, descending, clef) {
   const middle = N.middleLine(clef);
-  const at = (octave) => M.diatonic(M.parseSpelled(key, octave));
-  const octave = [1, 2, 3, 4, 5].find((o) => at(o) >= middle - 7 && at(o) < middle);
-  return M.scaleInDirection(key, form, descending, octave);
+  return placeFrom(M.scaleInDirection(key, form, descending), M.fromDiatonic(descending ? middle : middle - 7));
 }
 
 function pickScale(rng, grade) {
   const { key, mode } = pickGradeKey(rng, grade);
-  const form = mode === "major" ? "major" : pick(rng, MINOR_FORMS[grade]);
+  const form = mode === "major" ? "major" : pick(rng, SCOPE[grade].minorScaleForms);
   const descending = rng.bool();
   const clef = pick(rng, SCOPE[grade].clefs);
   const notes = scaleNotes(key, form, descending, clef);
-  const name = `${keyName(key)} ${FORM_NAMES[form]}`;
+  const name = `${keyName(key)} ${SCALE_NAME[form]}`;
   const dir = descending ? "descending" : "ascending";
   return { key, mode, form, descending, clef, notes, name, dir, title: `<b>${name}</b>, ${dir}`, meta: { key, mode } };
 }
@@ -221,7 +213,7 @@ const withFaults = (rng, notes, places) => notes.map((n, i) => (places.includes(
 function scaleChoiceQuestion(rng, grade) {
   const s = pickScale(rng, grade);
   const otherForms = s.mode === "major" ? [] : ["naturalMinor", "harmonicMinor", "melodicMinor"].map((form) => scaleNotes(s.key, form, s.descending, s.clef));
-  const faults = rng.shuffle([...otherForms, ...rng.shuffle(INNER.slice()).slice(0, 2).map((i) => withFaults(rng, s.notes, [i]))]);
+  const faults = rng.shuffle([...otherForms, ...rng.shuffle(INNER).slice(0, 2).map((i) => withFaults(rng, s.notes, [i]))]);
   const spec = (notes) => ({ clef: s.clef, notes });
   return staveChoices(rng, {
     prompt: `Which is the correctly written scale of ${s.title}?`,
@@ -236,7 +228,7 @@ function scaleChoiceQuestion(rng, grade) {
 
 function wrongNotesQuestion(rng, grade) {
   const s = pickScale(rng, grade);
-  const right = rng.shuffle(INNER.slice()).slice(0, 2).sort((a, b) => a - b);
+  const right = rng.shuffle(INNER).slice(0, 2).sort((a, b) => a - b);
   const notes = withFaults(rng, s.notes, right);
   const pairs = INNER.flatMap((a) => INNER.filter((b) => b > a).map((b) => [a, b]));
   const words = (pair) => pair.map((i) => nameWithSign(notes[i])).join(" and ");
@@ -245,8 +237,7 @@ function wrongNotesQuestion(rng, grade) {
   const spec = { clef: s.clef, notes };
   const ask = `Two notes are wrong in this scale of ${s.title}. Which two?`;
   return withNotes({
-    prompt: ask + staffBlock(spec),
-    a11yText: a11y(plain(ask), spec),
+    ...asked(ask, spec),
     choices: tieredChoices(rng, words(right), [pairs.filter((p) => shared(p) === 1).map(words), pairs.map(words)]),
     answer: words(right),
     explanation: `${andList(right.map((i) => `${nameWithSign(notes[i])} should be <b>${nameWithSign(s.notes[i])}</b>`))}.` + staffBlock({ clef: s.clef, notes: s.notes }),
@@ -269,8 +260,7 @@ function missingNotesQuestion(rng, grade) {
   };
   const ask = `Which two notes fill the gaps in this scale of ${s.title}?`;
   return withNotes({
-    prompt: ask + staffBlock(spec),
-    a11yText: a11y(plain(ask), spec),
+    ...asked(ask, spec),
     choices: rng.shuffle([answer, ...Object.keys(notes)]),
     answer,
     explanation: `The scale of ${s.title}, is <b>${s.notes.map((n) => M.spelledName(n)).join(" ")}</b>.` + staffBlock({ clef: s.clef, notes: s.notes }),
@@ -280,26 +270,25 @@ function missingNotesQuestion(rng, grade) {
 }
 
 const stepsOf = (notes) => notes.slice(1).map((n, i) => Math.abs(midi(n) - midi(notes[i])));
+const semitonesIn = (notes) => indicesWhere(stepsOf(notes), (step) => step === 1);
+const pairName = (notes, i) => `${M.spelledName(notes[i])}-${M.spelledName(notes[i + 1])}`;
 
 function semitonePairsQuestion(rng, grade) {
   const s = pickScale(rng, grade);
-  const steps = stepsOf(s.notes);
-  const pairName = (i) => `${M.spelledName(s.notes[i])}-${M.spelledName(s.notes[i + 1])}`;
-  const right = steps.flatMap((step, i) => (step === 1 ? [i] : []));
-  const rest = steps.flatMap((step, i) => (step === 1 ? [] : [i]));
-  const words = (pairs) => andList(pairs.slice().sort((a, b) => a - b).map(pairName));
+  const right = semitonesIn(s.notes);
+  const rest = indicesWhere(stepsOf(s.notes), (step) => step !== 1);
+  const words = (pairs) => andList(pairs.slice().sort((a, b) => a - b).map((i) => pairName(s.notes, i)));
   const swaps = right.flatMap((r) => rest.map((x) => ({ x, words: words([...right.filter((y) => y !== r), x]) })));
   const spec = { clef: s.clef, notes: s.notes };
   const ask = `Which pairs of neighbouring notes in this scale of ${s.title}, are a <b>semitone</b> apart?`;
   return withNotes({
-    prompt: ask + staffBlock(spec),
-    a11yText: a11y(plain(ask), spec),
+    ...asked(ask, spec),
     choices: choices(rng, words(right), swaps.map((x) => x.words)),
     answer: words(right),
     explanation: `The semitones are <b>${words(right)}</b>. ${s.mode === "major" ? "A major scale has them between degrees 3 and 4 and between 7 and 8." : "In a minor scale the 2nd and 3rd degrees are always a semitone apart, and the form decides the rest."}`,
     audio: () => audio.sequence(s.notes),
     meta: s.meta,
-  }, (c) => `${pairName(swaps.find((x) => x.words === c).x)} is wider than a semitone.`);
+  }, (c) => `${pairName(s.notes, swaps.find((x) => x.words === c).x)} is wider than a semitone.`);
 }
 
 const scaleDegree = (i, descending) => (descending ? 7 - i : i) % 7 + 1;
@@ -308,10 +297,9 @@ const scaleDegree = (i, descending) => (descending ? 7 - i : i) % 7 + 1;
 // technical name of a degree.
 function scaleStatementQuestion(rng, grade) {
   const s = pickScale(rng, grade);
-  const steps = stepsOf(s.notes);
   const isTrue = rng.bool();
-  const semitones = steps.filter((x) => x === 1).length;
-  const augmented = steps.includes(3);
+  const pairs = semitonesIn(s.notes);
+  const augmented = stepsOf(s.notes).includes(3);
   const degree = rng.int(2, 7);
   const at = s.notes.findIndex((_, i) => scaleDegree(i, s.descending) === degree);
   const claimedAt = isTrue ? at : pick(rng, INNER.filter((i) => i !== at));
@@ -323,8 +311,8 @@ function scaleStatementQuestion(rng, grade) {
   const { says, why } = pick(rng, [
     { says: `The widest step between neighbouring notes is ${isTrue === augmented ? "an <b>augmented 2nd</b>" : "a <b>major 2nd</b>"}.`,
       why: augmented ? "A harmonic minor scale has an <b>augmented 2nd</b> between its 6th and 7th degrees." : "Every step of this scale is a tone or a semitone, so the widest is a <b>major 2nd</b>." },
-    { says: `It has <b>${isTrue ? semitones : semitones === 2 ? 3 : 2}</b> pairs of neighbouring notes a semitone apart.`,
-      why: `There are <b>${semitones}</b>: ${andList(steps.flatMap((x, i) => (x === 1 ? [`${M.spelledName(s.notes[i])}-${M.spelledName(s.notes[i + 1])}`] : [])))}.` },
+    { says: `It has <b>${isTrue ? pairs.length : pairs.length === 2 ? 3 : 2}</b> pairs of neighbouring notes a semitone apart.`,
+      why: `There are <b>${pairs.length}</b>: ${andList(pairs.map((i) => pairName(s.notes, i)))}.` },
     degreeNamed,
   ].filter(Boolean));
   return trueOrFalse(`This is the scale of ${s.title}. ${says}`, isTrue, [{ clef: s.clef, notes: s.notes }], {
@@ -338,7 +326,7 @@ const inClef = (n, from, to) => ({ ...M.fromDiatonic(M.diatonic(n) + N.middleLin
 function clefForScaleQuestion(rng, grade) {
   const { clefs } = SCOPE[grade];
   let s, reading;
-  const isMinor = (notes) => Object.keys(FORM_NAMES).filter((f) => f !== "major").concat("naturalMinor")
+  const isMinor = (notes) => ["naturalMinor", "harmonicMinor", "melodicMinor"]
     .some((form) => stepsOf(M.scaleInDirection("A", form, s.descending)).join() === stepsOf(notes).join());
   do {
     s = pickScale(rng, grade);
@@ -347,8 +335,7 @@ function clefForScaleQuestion(rng, grade) {
   const spec = { clef: s.clef, hideClef: true, notes: s.notes,
     label: `A scale with no clef, ${s.dir}: ${s.notes.map((n) => `${{ "-2": "double flat ", "-1": "flat ", 0: "", 1: "sharp ", 2: "double sharp " }[n.accidental]}${placeWords(n, s.clef)}`).join(", ")}.` };
   return withNotes({
-    prompt: "Which clef makes this a <b>minor</b> scale?" + staffBlock(spec),
-    a11yText: a11y("Which clef makes this a minor scale?", spec),
+    ...asked("Which clef makes this a <b>minor</b> scale?", spec),
     choices: choices(rng, `${s.clef} clef`, clefs.map((c) => `${c} clef`)),
     answer: `${s.clef} clef`,
     explanation: `In the <b>${s.clef} clef</b> it is the scale of ${s.title}.` + staffBlock({ clef: s.clef, notes: s.notes }),

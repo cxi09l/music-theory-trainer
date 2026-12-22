@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { families, plain } from "./choice-checks.js";
+import { isOwnForm } from "./choice-checks.js";
 import { clefsOf, keyOf, metreOf, stavesOf, METRE_OF_SIGN } from "./scope-checks.js";
 
 const { content, rng, music } = globalThis.MTT;
@@ -310,8 +311,7 @@ describe("whole-scope drills draw all of their grade's scope", () => {
   it.each(WHOLE_SCOPE_DRILLS.map(([id, fact, part]) => [id, fact, part || "all"]))("%s draws %s (%s)", (id, fact, part) => {
     const family = writtenFamilies.find((candidate) => candidate.id === id);
     const scope = WRITTEN_SCOPE[family.grade];
-    const seen = new Set(writtenSamples(family).flatMap((q) => drawn(q, fact)));
-    if (part === "added") expect([...seen]).toEqual(expect.arrayContaining(scope.added[fact]));
-    else expect(seen).toEqual(new Set(scope[fact]));
+    const seen = new Set(writtenSamples(family).filter((q) => part === "all" || isOwnForm(q)).flatMap((q) => drawn(q, fact)));
+    expect(seen).toEqual(new Set(part === "added" ? scope.added[fact] : scope[fact]));
   });
 });

@@ -10,14 +10,13 @@ import helpers from "../helpers.js";
 import buildTasks from "../build-tasks.js";
 import rhythmBuild from "./rhythm-build.js";
 
-const { pick, pickAdded, tieredChoices, withNotes, staveChoices, staffBlock, a11y, aOrAn } = helpers;
+const { pick, pickAdded, tieredChoices, withNotes, staveChoices, asked, indicesWhere, staffBlock, a11y, aOrAn } = helpers;
 const { pickInScope, rhythmAudio } = buildTasks;
 const { composeBar, flatten, staffOf, pitchWalk, beatWords, isIrregular, SETTLED_BEAMING } = rhythmBuild;
 const SCOPE = curriculum.WRITTEN_SCOPE;
 
 const barTicks = (sig) => RM.metre(sig).bar;
 const composed = (rng, sig, opts) => flatten([composeBar(rng, sig, pitchWalk(rng), opts)]);
-const indicesWhere = (list, test) => list.flatMap((x, i) => (test(x, i) ? [i] : []));
 
 // Whether the beams of a bar show that it is not in `other`, a metre of the
 // same length: 3/4 and 6/8 differ only in how the notes group.
@@ -38,8 +37,7 @@ function barTimeSignatureQuestion(rng, grade) {
   const list = tieredChoices(rng, sig, [regrouped, near, longerOrShorter]);
   const twin = list.find((s) => regrouped.includes(s));
   return withNotes({
-    prompt: "This is one whole bar. Which <b>time signature</b> does it need?" + staffBlock(spec),
-    a11yText: a11y("This is one whole bar. Which time signature does it need?", spec),
+    ...asked("This is one whole bar. Which <b>time signature</b> does it need?", spec),
     choices: list,
     answer: sig,
     explanation: `The notes and rests add up to ${beatWords(sig)}, so the bar is in <b>${sig}</b>.`
@@ -51,28 +49,22 @@ function barTimeSignatureQuestion(rng, grade) {
     : `A bar of <b>${c}</b> has ${beatWords(c)}. Add up the notes and rests.`));
 }
 
-// [first, last] beams from the set of events joined to the one after them.
-function beamsFromJoins(joins) {
-  const beams = [];
-  [...joins].sort((a, b) => a - b).forEach((i) => {
-    const last = beams[beams.length - 1];
-    if (last && last[1] === i) last[1] = i + 1; else beams.push([i, i + 1]);
-  });
-  return beams;
-}
-
-// The ways to beam `flat` that differ from it in one or two places and are
-// wrong, each with what is wrong.
-function misbeamings(sig, flat) {
+// Up to `n` ways to beam `flat` that differ from it in one or two places and
+// are wrong, each with what is wrong.
+function misbeamings(rng, sig, flat, n) {
   const { events } = flat;
   const places = indicesWhere(events, (e, i) => RM.beamable(e) && events[i + 1] && RM.beamable(events[i + 1]));
   const changes = places.flatMap((a, k) => [[a], ...places.slice(k + 1).map((b) => [a, b])]);
-  return changes.map((change) => {
+  const found = [];
+  for (const change of rng.shuffle(changes)) {
+    if (found.length === n) break;
     const joins = RM.joinSet(flat.beams);
     change.forEach((i) => (joins.has(i) ? joins.delete(i) : joins.add(i)));
-    const beams = beamsFromJoins(joins);
-    return { beams, verdict: RM.checkBeams({ timeSignature: sig, events, beams }) };
-  }).filter(({ verdict }) => !verdict.correct);
+    const beams = RM.beamsFromJoins(joins);
+    const verdict = RM.checkBeams({ timeSignature: sig, events, beams });
+    if (!verdict.correct) found.push({ spec: staffOf(sig, flat, { beams }), note: verdict.message });
+  }
+  return found;
 }
 
 function groupingQuestion(rng, grade) {
@@ -80,7 +72,7 @@ function groupingQuestion(rng, grade) {
   do {
     sig = pickInScope(rng, grade, "timeSignatures", (s) => SETTLED_BEAMING.includes(s));
     flat = composed(rng, sig, { longChance: 0.1 });
-    wrong = misbeamings(sig, flat);
+    wrong = misbeamings(rng, sig, flat, 2);
   } while (!flat.beams.length || wrong.length < 2);
   return staveChoices(rng, {
     prompt: `Which bar of <b>${sig}</b> has its notes grouped correctly?`,
@@ -88,7 +80,7 @@ function groupingQuestion(rng, grade) {
       + staffBlock(staffOf(sig, flat)),
     audio: rhythmAudio(flat),
     meta: { sig },
-  }, [{ spec: staffOf(sig, flat) }, ...rng.shuffle(wrong).map(({ beams, verdict }) => ({ spec: staffOf(sig, flat, { beams }), note: verdict.message }))], 3);
+  }, [{ spec: staffOf(sig, flat) }, ...wrong]);
 }
 
 const BY_LENGTH = ["breve", "w", "h", "q", "8", "16", "32"];
@@ -140,7 +132,6 @@ function restQuestion(rng, grade) {
     const events = right.events.map((e, i) => (i === at && fault !== "right" ? { ...e, ...neighbours(e)[fault] } : e));
     shown = { ...right, events };
   }
-  shown.events[at] = { ...shown.events[at] };
   const spec = staffOf(sig, shown);
   spec.notes[at].mark = true;
   const value = RM.valueName(shown.events[at]);
@@ -225,8 +216,7 @@ function valueRewriteQuestion(rng, grade) {
   const original = staffOf(sig, flat);
   const ask = `Which bar is this one rewritten in notes of <b>${word} the value</b>?`;
   return staveChoices(rng, {
-    prompt: ask + staffBlock(original),
-    a11yText: a11y(helpers.plain(ask), original),
+    ...asked(ask, original),
     explanation: `Every note and rest is written as the value ${factor === 2 ? "twice as long" : "half as long"}, so the beat changes too: ${sig} becomes <b>${target}</b>, with the same number of beats in the bar. Played with the new beat at the old beat's speed, it sounds the same.`,
     audio: rhythmAudio(flat),
     meta: { sig },
@@ -234,12 +224,12 @@ function valueRewriteQuestion(rng, grade) {
     { spec: draw(events, target) },
     { spec: draw(slip(i, flat.events[i]), target), note: slipNote(i) },
     { spec: draw(events, sig), note: "The notes have changed value, so ask whether this time signature still fits them." },
-    usable(twice) ? { spec: draw(slip(j, twice), target), note: slipNote(j) } : { spec: draw(slip(j, flat.events[j]), target), note: slipNote(j) },
+    { spec: draw(slip(j, usable(twice) ? twice : flat.events[j]), target), note: slipNote(j) },
   ]);
 }
 
 // Simple and compound metres with the same number of beats, and what fills
-// each beat of the pair. `span` is [first, last, notes occupied] of a tuplet.
+// each beat of the pair.
 const TWIN_METRES = [["2/4", "6/8"], ["3/4", "9/8"], ["4/4", "12/8"], ["2/2", "6/4"], ["3/2", "9/4"], ["3/8", "9/16"], ["4/8", "12/16"]];
 const BEAT_KINDS = { whole: 1, thirds: 3, halves: 2 };
 
@@ -283,8 +273,7 @@ function simpleCompoundQuestion(rng, grade) {
   const [before, after] = toCompound ? ["simple", "compound"] : ["compound", "simple"];
   const ask = `This bar is in ${before} time. Which bar is it rewritten in <b>${after} time</b>, so that it sounds the same?`;
   return staveChoices(rng, {
-    prompt: ask + staffBlock(original),
-    a11yText: a11y(helpers.plain(ask), original),
+    ...asked(ask, original),
     explanation: `Both bars have ${beats} beats, so ${sig} becomes <b>${target}</b>. ${toCompound
       ? "A beat in compound time is dotted, so a note filling a whole beat gains a dot. Three equal notes to a beat need no triplet sign, and two equal notes need a duplet."
       : "A beat in simple time is undotted, so a note filling a whole beat loses its dot. Three equal notes to a beat become a triplet, and two equal notes need no sign."}`,

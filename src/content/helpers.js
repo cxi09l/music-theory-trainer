@@ -95,8 +95,18 @@ function staveChoices(rng, q, options, n = 4) {
     if (!notes.has(html) && notes.size < n) notes.set(html, note);
   });
   const list = [...notes.keys()];
-  return withNotes({ ...q, choices: rng.shuffle(list.slice()), answer: list[0] }, (c) => notes.get(c));
+  return withNotes({ ...q, choices: rng.shuffle(list), answer: list[0] }, (c) => notes.get(c));
 }
+
+// Question fields asking `ask` (HTML) about the staff of `spec`.
+function asked(ask, spec) {
+  return { prompt: ask + staffBlock(spec), a11yText: a11y(N.plainText(ask), spec) };
+}
+
+const indicesWhere = (list, test) => list.flatMap((x, i) => (test(x, i) ? [i] : []));
+
+// A note's name, with a natural sign where it has no other.
+const nameWithSign = (n) => (n.accidental ? M.spelledName(n) : `${n.letter}♮`);
 
 // A statement to judge, with any staves it is about.
 function trueOrFalse(statement, isTrue, specs, rest) {
@@ -248,7 +258,7 @@ function melodicMinorWhy(notes, descending) {
     : `Going up, ${tonic} melodic minor has ${seventh} as its leading note, a semitone below ${tonic}, and ${sixth} before it, so there is no augmented 2nd between the two.`;
 }
 
-const api = { Q, QM, pick, pickAdded, choices, tieredChoices, taggedChoices, tagsOn, withNotes, staveChoices, trueOrFalse, ORDINALS, notesAt, plain: N.plainText, poolPitch, staffBlock,
+const api = { Q, QM, pick, pickAdded, choices, tieredChoices, taggedChoices, tagsOn, withNotes, staveChoices, asked, indicesWhere, nameWithSign, trueOrFalse, ORDINALS, notesAt, plain: N.plainText, poolPitch, staffBlock,
   kbBlock, a11y, keyName, aOrAn, andList: M.andList, clefWalk, cap, sigCount, sigOrder, noteList, stack, placeFrom,
   TREBLE_CHORD_FLOOR, resolving, diatonicShift, stepInKey, phrase, tieSpec, keyPitches, keyWalk, triadDegrees, stampGrades,
   melodicMinorWhy };

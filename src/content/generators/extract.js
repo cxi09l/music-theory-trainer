@@ -58,7 +58,7 @@ import phraseEngine from "../aural/phrase-engine.js";
 import excerpts from "../aural/excerpts.js";
 import real from "./extract-real.js";
 
-const { pick, tieredChoices, staffBlock, keyName, cap, aOrAn, keyPitches } = helpers;
+const { pick, tieredChoices, staffBlock, keyName, cap, aOrAn, keyPitches, indicesWhere } = helpers;
 const { pickScopeKey, gradeKeys, keyLabel } = buildTasks;
 const { composeBar, flatten } = rhythmBuild;
 const { termMeaningQuestion, termsUpTo, signsUpTo, writtenForm, withSign, passageKindQuestion, PASSAGE_INSTRUMENTS } = terminology;
@@ -290,7 +290,6 @@ function accompanimentFor(rng, sig) {
   return pick(rng, options);
 }
 
-const indicesWhere = (list, pred) => list.flatMap((x, i) => (pred(x, i) ? [i] : []));
 const notesIn = (line, bar) => indicesWhere(line.events, (e, i) => line.barOf[i] === bar && !e.rest);
 const soundingIn = (line) => indicesWhere(line.events, (e) => !e.rest);
 

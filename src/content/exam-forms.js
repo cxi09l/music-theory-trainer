@@ -8,8 +8,9 @@
  * draws on all that grade's WRITTEN_SCOPE rather than on what any one paper
  * happened to ask.
  *
- * Default export: { FORMS, scaleForms, withForms, writtenScaleQuestion }.
+ * Default export: { FORMS, withForms }.
  */
+import curriculum from "../core/curriculum-manifest.js";
 import helpers from "./helpers.js";
 import rhythm from "./generators/rhythm-forms.js";
 import pitch from "./generators/pitch-forms.js";
@@ -17,13 +18,14 @@ import keys from "./generators/keys-forms.js";
 import harmony from "./generators/harmony-forms.js";
 import terminology from "./generators/terminology-forms.js";
 
+const SCOPE = curriculum.WRITTEN_SCOPE;
 const at = (generator, ...args) => (rng) => generator(rng, ...args);
 
 const metre = (grade) => ({
   "bar-time-signature": at(rhythm.barTimeSignatureQuestion, grade),
   grouping: at(rhythm.groupingQuestion, grade),
   rests: at(rhythm.restQuestion, grade),
-  ...(grade >= 4 && { "simple-compound": at(rhythm.simpleCompoundQuestion, grade) }),
+  ...(SCOPE[grade].tuplets.includes("duplet") && { "simple-compound": at(rhythm.simpleCompoundQuestion, grade) }),
 });
 const rewrite = (grade) => ({ "value-rewrite": at(rhythm.valueRewriteQuestion, grade) });
 const values = (grade) => ({
@@ -44,11 +46,18 @@ const signatures = (grade, mode) => ({
   "melody-key": at(keys.melodyKeyQuestion, grade, mode),
   ...(grade >= 2 && mode !== "major" && { "accidentals-spare": at(keys.accidentalsSpareQuestion, grade) }),
 });
+const scales = (grade) => ({
+  "scale-choice": at(keys.scaleChoiceQuestion, grade),
+  "wrong-notes": at(keys.wrongNotesQuestion, grade),
+  "missing-notes": at(keys.missingNotesQuestion, grade),
+  "semitone-pairs": at(keys.semitonePairsQuestion, grade),
+  ...(grade >= 4 && { "scale-statement": at(keys.scaleStatementQuestion, grade), "clef-for-scale": at(keys.clefForScaleQuestion, grade) }),
+});
 const degrees = (grade) => ({ "degree-statement": at(keys.degreeStatementQuestion, grade) });
 const triads = (grade) => ({
   "triad-statement": at(harmony.triadStatementQuestion, grade),
   "triad-key": at(harmony.triadKeyQuestion, grade),
-  ...(grade >= 4 && { "passage-chord": at(harmony.passageChordQuestion, grade) }),
+  ...(SCOPE[grade].chords.length > 1 && { "passage-chord": at(harmony.passageChordQuestion, grade) }),
 });
 const terms = (grade) => ({
   "similar-term": at(terminology.similarTermQuestion, grade),
@@ -81,6 +90,11 @@ const FORMS = Object.freeze({
   "keys.signature.minor.g3": signatures(3, "minor"),
   "keys.signature.g4": signatures(4),
   "keys.identify.g5": { ...signatures(5), ...degrees(5) },
+  "keys.scale.check.g1": scales(1),
+  "keys.scale.check.g2": scales(2),
+  "keys.scale.check.g3": scales(3),
+  "keys.scale.check.g4": scales(4),
+  "keys.scale.check.g5": scales(5),
   "keys.degree-number.g1": degrees(1),
   "keys.degree-number.g2": degrees(2),
   "keys.degree-number.g3": degrees(3),
@@ -99,34 +113,25 @@ const FORMS = Object.freeze({
   "terminology.instruments-voices": { "instrument-statement": at(terminology.instrumentStatementQuestion, 5) },
 });
 
-// The forms a written scale is asked about in, which make up a skill of their own.
-const scaleForms = (grade) => ({
-  "scale-choice": at(keys.scaleChoiceQuestion, grade),
-  "wrong-notes": at(keys.wrongNotesQuestion, grade),
-  "missing-notes": at(keys.missingNotesQuestion, grade),
-  "semitone-pairs": at(keys.semitonePairsQuestion, grade),
-  ...(grade >= 4 && { "scale-statement": at(keys.scaleStatementQuestion, grade), "clef-for-scale": at(keys.clefForScaleQuestion, grade) }),
-});
-
 // Picks a form evenly and records which in the question's meta.
 function anyOf(forms) {
   const entries = Object.entries(forms);
   return (rng) => {
     const [form, generator] = helpers.pick(rng, entries);
     const q = generator(rng);
-    return Object.assign(q, { meta: { ...q.meta, form } });
+    return Object.assign(q, { meta: { ...q.meta, examForm: form } });
   };
 }
 
-// A skill's generator, asking in one of its exam forms half the time.
+// A skill's generator, asking in one of its exam forms half the time, or
+// always where it has no other generator.
 function withForms(id, generator) {
   if (!FORMS[id]) return generator;
   const inForm = anyOf(FORMS[id]);
+  if (!generator) return inForm;
   return (rng) => (rng.bool() ? inForm(rng) : generator(rng));
 }
 
-const writtenScaleQuestion = (grade) => anyOf(scaleForms(grade));
-
-const api = { FORMS, scaleForms, withForms, writtenScaleQuestion };
+const api = { FORMS, withForms };
 
 export default api;

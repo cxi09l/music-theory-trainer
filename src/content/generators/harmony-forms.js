@@ -12,9 +12,11 @@ import staffSound from "../../staff-sound.js";
 import curriculum from "../../core/curriculum-manifest.js";
 import helpers from "../helpers.js";
 import buildTasks from "../build-tasks.js";
+import harmony from "./harmony.js";
 
-const { pick, choices, tieredChoices, withNotes, trueOrFalse, staffBlock, a11y, noteList, placeFrom, stepInKey } = helpers;
+const { pick, choices, tieredChoices, withNotes, trueOrFalse, staffBlock, a11y, noteList, placeFrom, stepInKey, asked } = helpers;
 const { keyLabel, gradeKeys, pickGradeKey, scopeChords } = buildTasks;
+const { INV_SUFFIX } = harmony;
 const SCOPE = curriculum.WRITTEN_SCOPE;
 
 // `chord` in root position or inversion, on the staff of `clef`.
@@ -32,8 +34,7 @@ function triadStatementQuestion(rng, grade) {
   const [root, third, fifth] = right.notes[0];
   const wrong = [
     { ...right, notes: [[root, M.spelled(third.letter, third.accidental + (M.interval(root, third).quality === "major" ? -1 : 1), third.octave), fifth]] },
-    ...degrees.filter((d) => d !== degree).map((d) => triadSpec(key, mode, d, clef)),
-    triadSpec(key, mode, degree === 1 ? pick(rng, [4, 5]) : 1, clef),
+    ...[...new Set([...degrees, 4, 5])].filter((d) => d !== degree).map((d) => triadSpec(key, mode, d, clef)),
   ];
   const spec = isTrue ? right : pick(rng, wrong);
   const name = M.degreeName(degree);
@@ -54,8 +55,7 @@ function triadKeyQuestion(rng, grade) {
   const sharing = others.filter((k) => letters(k).filter((l) => here.includes(l)).length >= 2);
   const byLabel = new Map(others.map((k) => [keyLabel(k), k]));
   return withNotes({
-    prompt: "Which key is this the <b>tonic triad</b> of?" + staffBlock(spec),
-    a11yText: a11y("Which key is this the tonic triad of?", spec),
+    ...asked("Which key is this the <b>tonic triad</b> of?", spec),
     choices: tieredChoices(rng, label, [sharing.map(keyLabel), others.map(keyLabel)]),
     answer: label,
     explanation: `The lowest note of a tonic triad in root position is the key note, and the 3rd above it shows whether the key is major or minor. <b>${noteList(spec.notes[0])}</b> is the tonic triad of ${label}.`,
@@ -64,7 +64,6 @@ function triadKeyQuestion(rng, grade) {
   }, (c) => `The tonic triad of <b>${c}</b> is ${noteList(tonic(byLabel.get(c)))}.`);
 }
 
-const INVERSIONS = ["", ", first inversion", ", second inversion"];
 const BASS_FLOOR = M.spelled("F", 0, 2);
 
 // Three bars for keyboard, one chord to each, with the melody moving over
@@ -80,7 +79,7 @@ function passageChordQuestion(rng, grade) {
     chords.push({ degree, inversion: pick(rng, inversions) });
   }
   const spelled = ({ degree, inversion }) => M.triad(key, mode, degree, inversion);
-  const name = ({ degree, inversion }) => M.romanNumeral(key, mode, degree) + INVERSIONS[inversion];
+  const name = ({ degree, inversion }) => M.romanNumeral(key, mode, degree) + INV_SUFFIX[inversion];
   const bass = chords.map((c) => placeFrom(spelled(c), BASS_FLOOR).map((n) => ({ ...n, duration: "h" })));
   const melody = chords.flatMap((c, i) => {
     const [first, second] = rng.shuffle(onStaff(spelled(c), "treble")).slice(0, 2);

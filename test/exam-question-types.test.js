@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import examForms from "../src/content/exam-forms.js";
 import rhythmBuild from "../src/content/generators/rhythm-build.js";
 import { families } from "./choice-checks.js";
-import { clefsOf, keyOf } from "./scope-checks.js";
+import { keyOf, stavesShown } from "./scope-checks.js";
 
 const { content, rng, validate, curriculum } = globalThis.MTT;
 const { WRITTEN_SCOPE } = curriculum;
@@ -77,18 +77,12 @@ const TYPES = [
 ];
 
 const SAMPLES = 400;
-const formOf = (grade, id, form) => (id.startsWith("keys.scale.check") ? examForms.scaleForms(grade) : examForms.FORMS[id])[form];
-const drawn = new Map();
 function sample(grade, id, form) {
-  const name = `${id} ${form}`;
-  if (!drawn.has(name)) {
-    const r = rng.create(name);
-    drawn.set(name, Array.from({ length: SAMPLES }, () => {
-      const q = formOf(grade, id, form)(r);
-      return { ...q, meta: { ...q.meta, objectiveId: id, taskKind: "recognise", strand: "keys", difficulty: grade } };
-    }));
-  }
-  return drawn.get(name);
+  const r = rng.create(`${id} ${form}`);
+  return Array.from({ length: SAMPLES }, () => {
+    const q = examForms.FORMS[id][form](r);
+    return { ...q, meta: { ...q.meta, objectiveId: id, taskKind: "recognise", strand: "keys", difficulty: grade } };
+  });
 }
 
 const cases = TYPES.flatMap((t) => t.at.map(([grade, id]) => [`Grade ${grade}: ${t.type} (${id})`, grade, id, t]));
@@ -96,7 +90,7 @@ const formCases = cases.filter(([, , , t]) => t.form);
 
 const PARTS = {
   metres: { of: (scope) => scope.timeSignatures, seen: (q) => [q.meta.sig] },
-  clefs: { of: (scope) => scope.clefs, seen: (q) => clefsOf(q.choices.some((c) => c.includes("data-staff")) ? { prompt: q.prompt + q.choices.join("") } : q)
+  clefs: { of: (scope) => scope.clefs, seen: (q) => stavesShown(q).map((staff) => staff.clef)
     .concat(q.choices.flatMap((c) => /^(\w+) clef$/.exec(c)?.[1] || [])) },
   keys: { of: (scope) => [...scope.majorKeys.map((k) => `${k} major`), ...scope.minorKeys.map((k) => `${k} minor`)],
     seen: (q) => [keyOf(q)].filter(Boolean).map((k) => `${k.key} ${k.mode}`) },
@@ -109,11 +103,11 @@ const EXCEPT = {
 describe("exam question types", () => {
   it.each(cases)("%s", (_, grade, id, t) => {
     expect(written.some((f) => f.id === id && f.grade === grade), `${id} is a Grade ${grade} skill`).toBe(true);
-    if (t.form) expect(formOf(grade, id, t.form), `${id} asks ${t.form}`).toBeTypeOf("function");
+    if (t.form) expect(examForms.FORMS[id][t.form], `${id} asks ${t.form}`).toBeTypeOf("function");
   });
 
   it("carries each form through every grade from its first", () => {
-    const LAST = { "value-order": 4, "compare-bars": 5 };
+    const LAST = { "value-order": 4 };
     TYPES.filter((t) => t.form).forEach((t) => {
       const grades = [...new Set(t.at.map(([g]) => g))];
       const last = LAST[t.form] || 5;
@@ -123,16 +117,15 @@ describe("exam question types", () => {
 
   it("lists every form a skill asks", () => {
     const listed = new Set(formCases.map(([, , id, t]) => `${id} ${t.form}`));
-    const asked = Object.entries(examForms.FORMS).concat(GRADES.map((g) => [`keys.scale.check.g${g}`, examForms.scaleForms(g)]))
-      .flatMap(([id, forms]) => Object.keys(forms).map((form) => `${id} ${form}`));
+    const asked = Object.entries(examForms.FORMS).flatMap(([id, forms]) => Object.keys(forms).map((form) => `${id} ${form}`));
     expect(asked.filter((f) => !listed.has(f))).toEqual([]);
   });
 
   it("asks about half a skill's questions in its exam forms", () => {
-    Object.keys(examForms.FORMS).forEach((id) => {
+    Object.keys(examForms.FORMS).filter((id) => !id.startsWith("keys.scale.check")).forEach((id) => {
       const { topic } = written.find((f) => f.id === id);
       const r = rng.create("share-" + id);
-      const share = Array.from({ length: 100 }, () => topic.questions.forObjective(id, r)).filter((q) => q.meta.form).length;
+      const share = Array.from({ length: 100 }, () => topic.questions.forObjective(id, r)).filter((q) => q.meta.examForm).length;
       expect(share, id).toBeGreaterThan(30);
       expect(share, id).toBeLessThan(70);
     });

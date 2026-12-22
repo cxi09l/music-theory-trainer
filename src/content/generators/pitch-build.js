@@ -436,7 +436,7 @@ function enharmonicBuildQuestion(rng) {
   });
 }
 
-const api = {
+const api = { SCALE_NAME, 
   keySignatureBuildQuestion, rewriteMelodyQuestion, transposeMelodyQuestion, scaleBuildQuestion,
   triadBuildQuestion, enharmonicBuildQuestion, ledgerBuildQuestion, accidentalBuildQuestion, chromaticBuildQuestion,
   rewritePairs,

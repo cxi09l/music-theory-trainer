@@ -12,7 +12,7 @@ import helpers from "../helpers.js";
 import buildTasks from "../build-tasks.js";
 
 const { pick, choices, tieredChoices, taggedChoices, staffBlock, a11y, keyName, cap, sigCount,
-  sigOrder, andList, melodicMinorWhy, withNotes } = helpers;
+  sigOrder, andList, melodicMinorWhy, withNotes, nameWithSign } = helpers;
 const { keyLabel, gradeKeys, pickInScope, pickGradeKey, pickGradeMinor } = buildTasks;
 const SCOPE = curriculum.WRITTEN_SCOPE;
 const signs = (key, mode) => { const sig = M.keySignature(key, mode); return sig.count ? sigCount(sig) : "no sharps or flats"; };
@@ -140,11 +140,10 @@ function melodicMinorQuestion(rng) {
   const faults = [[], [variable[0]], [variable[1]], variable];
   const fault = pick(rng, faults);
   const notes = correct.map((n, i) => (fault.includes(i) ? otherWay[i] : n));
-  const signed = (n) => (n.accidental ? M.spelledName(n) : `${n.letter}♮`);
   // Every choice describes the notes printed: a note that is right as it
   // stands is offered with the change that would spoil it.
   const verdict = (places) => (places.length
-    ? `No - ${andList(places.map((i) => `${M.spelledName(notes[i])} should be ${signed((fault.includes(i) ? correct : otherWay)[i])}`))}`
+    ? `No - ${andList(places.map((i) => `${M.spelledName(notes[i])} should be ${nameWithSign((fault.includes(i) ? correct : otherWay)[i])}`))}`
     : "Yes - it is written correctly");
   const answer = verdict(fault);
   // Whether the notes the picked verdict changes needed it, and whether it

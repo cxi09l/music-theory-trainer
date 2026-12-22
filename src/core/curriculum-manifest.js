@@ -1261,7 +1261,7 @@ const ENRICHMENT_FAMILIES = Object.freeze([
 // key, and `inversions` uses the a/b/c letters. `cadenceKeys` are the keys a
 // cadence question may be set in; `transposingKeys` the instrument keys a
 // transposition may be for.
-const WRITTEN_FACTS = ["majorKeys", "minorKeys", "timeSignatures", "clefs", "noteValues", "rests", "tuplets",
+const WRITTEN_FACTS = ["majorKeys", "minorKeys", "minorScaleForms", "timeSignatures", "clefs", "noteValues", "rests", "tuplets",
   "intervalNumbers", "intervals", "chords", "inversions", "cadences", "cadenceKeys", "transposingKeys"];
 
 function writtenScope(stages) {
@@ -1309,6 +1309,7 @@ const WRITTEN_SCOPE = writtenScope({
   1: {
     majorKeys: ["C", "G", "D", "F"],
     minorKeys: [],
+    minorScaleForms: [],
     timeSignatures: ["2/4", "3/4", "4/4"],
     clefs: ["treble", "bass"],
     noteValues: VALUES_G1,
@@ -1325,6 +1326,7 @@ const WRITTEN_SCOPE = writtenScope({
   2: {
     majorKeys: ["C", "G", "D", "A", "F", "Bb", "Eb"],
     minorKeys: ["A", "E", "D"],
+    minorScaleForms: ["harmonicMinor"],
     timeSignatures: ["2/4", "3/4", "4/4", "2/2", "3/2", "4/2", "3/8"],
     noteValues: VALUES_G2,
     rests: RESTS_G2,
@@ -1334,6 +1336,7 @@ const WRITTEN_SCOPE = writtenScope({
     // To four sharps or flats.
     majorKeys: ["C", "G", "D", "A", "E", "F", "Bb", "Eb", "Ab"],
     minorKeys: ["A", "E", "B", "F#", "C#", "D", "G", "C", "F"],
+    minorScaleForms: ["harmonicMinor", "melodicMinor"],
     timeSignatures: ["2/4", "3/4", "4/4", "2/2", "3/2", "4/2", "3/8", "6/8", "9/8", "12/8"],
     noteValues: VALUES_G3,
     rests: RESTS_G3,

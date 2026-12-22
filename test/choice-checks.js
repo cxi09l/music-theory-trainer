@@ -35,7 +35,7 @@ export function families(grades) {
 }
 
 // A question a skill asks in its own way rather than in an exam form.
-export const isOwnForm = (q) => !(q.meta && q.meta.form);
+export const isOwnForm = (q) => !(q.meta && q.meta.examForm);
 export function ownForm(next) {
   let q = next();
   while (!isOwnForm(q)) q = next();

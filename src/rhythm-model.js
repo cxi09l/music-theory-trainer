@@ -271,6 +271,17 @@ function joinSet(beams) {
   return out;
 }
 
+// The inverse of joinSet: [first, last] beams from the events joined to the next.
+/** @param {Iterable<number>} joins */
+function beamsFromJoins(joins) {
+  const beams = [];
+  [...joins].sort((a, b) => a - b).forEach((i) => {
+    const last = beams[beams.length - 1];
+    if (last && last[1] === i) last[1] = i + 1; else beams.push([i, i + 1]);
+  });
+  return beams;
+}
+
 function checkBeams(model) {
   const m = metre(model.timeSignature);
   const s = spans(model);
@@ -340,7 +351,7 @@ function check(spec, model) {
 
 const api = {
   TICKS_PER_CROTCHET, result, VALUE_NAME, valueTicks, valueName, valueOfTicks, describeTicks, beamable, spans, metre, totalTicks,
-  expectedBarlines, checkBarlines, checkBarTotals, checkGap, checkWholeBarRest, checkBeams, checkTuplets, check, unitLayouts, joinSet, beamsIn,
+  expectedBarlines, checkBarlines, checkBarTotals, checkGap, checkWholeBarRest, checkBeams, checkTuplets, check, unitLayouts, joinSet, beamsFromJoins, beamsIn,
 };
 
 export default api;
