@@ -36,6 +36,8 @@ const BY_TOPIC = {
     "intervals.number.g1": ["Count the letter names, with the lower note as <b>1</b>. D up to G is D-E-F-G, so it is a 4th.", EXAMPLES["g2-intervals"][0]],
     "keys.degree-number.g1": ["Call the key note <b>1</b> and count up the scale, one number for each letter, until you reach the note.", 0],
     "keys.scale.construct.major.g1": ["Going up, a major scale steps <b>tone, tone, semitone, tone, tone, tone, semitone</b>. The semitones fall between degrees 3-4 and 7-8. Coming down has the same notes in reverse.", 2],
+    "intervals.number.construct.g1": ["Count the key note as <b>1</b> and go up one letter at a time to the number asked for. Then give that note its sharp or flat from the key.", EXAMPLES["g2-intervals"][0]],
+    "keys.scale.check.g1": ["Test each step in turn. A major scale has its semitones only between degrees 3-4 and 7-8, and every letter from key note to key note is used once.", 2],
   },
   "g1-time": {
     "rhythm.time-signature.simple.g1": ["The <b>top</b> number says how many beats are in a bar. The <b>bottom</b> number says what kind: 4 means crotchets.", 0],
@@ -68,6 +70,7 @@ const BY_TOPIC = {
     "keys.relative.g2": ["Relative keys share a key signature. From the major, go to the <b>6th</b> note of its scale; from the minor, go to the <b>3rd</b>.", 1],
     "keys.degree-number.g2": ["Count up from the key note as <b>1</b>, in minor keys as well as major. The clef and octave make no difference.", 0],
     "keys.scale.construct.harmonic-minor.g2": ["Start with the notes of the key signature, then <b>raise the 7th</b> by a semitone. It stays raised going up and coming down.", 1],
+    "keys.scale.check.g2": ["Write the key signature's sharps or flats beside the scale first. A harmonic minor scale also raises the 7th, going up and coming down. Then compare note by note.", 0],
   },
   "g2-time": {
     "rhythm.time-signature.simple.g2": ["The bottom number names the beat: <b>2</b> is a minim, <b>4</b> a crotchet, <b>8</b> a quaver. The top number still counts the beats.", 0],
@@ -77,6 +80,7 @@ const BY_TOPIC = {
   },
   "g2-intervals": {
     "intervals.number.g2": ["Count letter names, starting with the lower note as <b>1</b>. Ignore sharps and flats: they never change the number.", 0],
+    "intervals.number.construct.g2": ["Count up from the key note to the number asked for, then use the key's own sharp or flat. In a minor key the 7th is raised.", 0],
   },
   "g2-rhythm": {
     "rhythm.note-values.g2": ["A dot adds half the value again, so a dotted note or rest holds <b>three</b> of the next value down.", 0],
@@ -113,6 +117,7 @@ const BY_TOPIC = {
     "harmony.tonic-triad.identify.g3": ["Take notes <b>1, 3 and 5</b> of the scale, with the key signature's sharps or flats. The raised 7th never affects the tonic triad.", EXAMPLES["g2-triad"][0]],
     "harmony.tonic-triad.construct.g3": ["Stack notes 1, 3 and 5, then check each one against the key signature. A major triad has 4 semitones from root to 3rd; a minor one has 3.", EXAMPLES["g2-triad"][0]],
     "keys.signature.construct.g3": ["Always write the signs in this order: sharps <b>F C G D A E B</b>, flats <b>B E A D G C F</b>. Work out how many the key has, then stop there.", 1],
+    "keys.scale.check.g3": ["Start from the key signature. Harmonic minor raises the 7th both ways. Melodic minor raises the 6th and 7th going up, and coming down keeps the key signature's own notes.", 0],
   },
   "g3-compound": {
     "rhythm.metre.simple-compound": ["If the top number is <b>6, 9 or 12</b>, the time is <b>compound</b>: divide it by 3 to get the beats. Two beats are duple, three triple, four quadruple.", 1],
@@ -152,6 +157,7 @@ const BY_TOPIC = {
   "g4-key-signatures": {
     "keys.signature.g4": ["New here are five sharps, <b>B major and G♯ minor</b>, and five flats, <b>D♭ major and B♭ minor</b>. The minor key note is always a minor 3rd below the major one.", 0],
     "keys.signature.construct.g4": ["For a minor key, go up a minor 3rd to its relative major first. Then write the signs in order: sharps <b>F C G D A</b>, flats <b>B E A D G</b>.", 1],
+    "keys.scale.check.g4": ["Start from the key signature, then raise what the minor form asks for. Raising a note that is already sharp gives a double sharp; raising a flat gives a natural.", 0],
   },
   "g4-alto-clef": {
     "notation.clef.alto": ["The middle of the alto clef points to <b>middle C</b>, on the middle line. Count up or down from there, one letter for each line or space.", 0],
@@ -200,6 +206,7 @@ const BY_TOPIC = {
   "g5-key-id": {
     "keys.identify.g5": ["Six sharps is <b>F♯ major or D♯ minor</b>; six flats is <b>G♭ major or E♭ minor</b>. For any minor key, use the major key a minor 3rd above.", 0],
     "keys.signature.construct.g5": ["Work out the number of signs, going through the relative major for a minor key. Then write them in order: <b>F C G D A E</b> or <b>B E A D G C</b>.", 0],
+    "keys.scale.check.g5": ["With no clef given, try each one. Work out the first three notes: in a minor scale they rise by a tone and then a semitone. Then check the 6th and 7th.", 0],
   },
   "g5-intervals": {
     "intervals.quality.g5": ["Ignore the accidentals and count letters for the number. Then compare the upper note with the lower note's <b>major scale</b>, adjusting a semitone at a time.", 0],

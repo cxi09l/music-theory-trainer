@@ -698,7 +698,7 @@ function secondaryDominantQuestion(rng) {
   });
 }
 
-const api = { triadFunctionQuestion, tonicTriadQuestion, chordIdQuestion, g5CadenceQuestion,
+const api = { INV_SUFFIX, triadFunctionQuestion, tonicTriadQuestion, chordIdQuestion, g5CadenceQuestion,
   beyondGrade5, interruptedCadenceQuestion, cadenceHarmonyQuestion, figuredBassQuestion,
   dominant7thQuestion, supertonic7thQuestion, dominant7thNotationQuestion,
   figuredBassInKeyQuestion, modulationQuestion, nonChordToneQuestion, suspensionQuestion,

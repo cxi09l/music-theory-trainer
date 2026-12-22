@@ -85,6 +85,44 @@ function withNotes(q, noteOf) {
   return notes.length ? Object.assign(q, { meta: { ...q.meta, choiceNotes: Object.fromEntries(notes) } }) : q;
 }
 
+// A question answered by choosing one of several staves. The first of
+// `options` ({ spec, note }) is right; `note` hints at what is wrong with each
+// of the others. Options that draw the same stave count once.
+function staveChoices(rng, q, options, n = 4) {
+  const notes = new Map();
+  options.forEach(({ spec, note }) => {
+    const html = N.staffHTML(spec);
+    if (!notes.has(html) && notes.size < n) notes.set(html, note);
+  });
+  const list = [...notes.keys()];
+  return withNotes({ ...q, choices: rng.shuffle(list), answer: list[0] }, (c) => notes.get(c));
+}
+
+// Question fields asking `ask` (HTML) about the staff of `spec`.
+function asked(ask, spec) {
+  return { prompt: ask + staffBlock(spec), a11yText: a11y(N.plainText(ask), spec) };
+}
+
+const indicesWhere = (list, test) => list.flatMap((x, i) => (test(x, i) ? [i] : []));
+
+// A note's name, with a natural sign where it has no other.
+const nameWithSign = (n) => (n.accidental ? M.spelledName(n) : `${n.letter}♮`);
+
+// A statement to judge, with any staves it is about.
+function trueOrFalse(statement, isTrue, specs, rest) {
+  return {
+    prompt: `True or false? ${statement}` + specs.map(staffBlock).join(""),
+    a11yText: [`True or false? ${N.plainText(statement)}`, ...specs.map((s) => s.label || N.describe(s))].join(" "),
+    choices: ["True", "False"],
+    answer: isTrue ? "True" : "False",
+    ...rest,
+  };
+}
+
+const ORDINALS = ["1st", "2nd", "3rd", "4th", "5th", "6th", "7th", "8th"];
+// "the 2nd and 5th notes", from indices.
+const notesAt = (places) => `the ${M.andList(places.map((i) => ORDINALS[i]))} note${places.length > 1 ? "s" : ""}`;
+
 function poolPitch(pool, note) {
   return pool.find((x) => M.sameSound(M.parseSpelled(x), note));
 }
@@ -223,7 +261,7 @@ function melodicMinorWhy(notes, descending) {
     : `Going up, ${tonic} melodic minor has ${seventh} as its leading note, a semitone below ${tonic}, and ${sixth} before it, so there is no augmented 2nd between the two.`;
 }
 
-const api = { Q, QM, pick, pickAdded, choices, tieredChoices, taggedChoices, tagsOn, withNotes, poolPitch, staffBlock,
+const api = { Q, QM, pick, pickAdded, choices, tieredChoices, taggedChoices, tagsOn, withNotes, staveChoices, asked, indicesWhere, nameWithSign, trueOrFalse, ORDINALS, notesAt, plain: N.plainText, poolPitch, staffBlock,
   kbBlock, a11y, keyName, aOrAn, andList: M.andList, clefWalk, cap, sigCount, sigOrder, noteList, notePair, stack, placeFrom,
   TREBLE_CHORD_FLOOR, resolving, diatonicShift, stepInKey, phrase, tieSpec, keyPitches, keyWalk, triadDegrees, stampGrades,
   melodicMinorWhy };

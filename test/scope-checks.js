@@ -2,6 +2,7 @@
 // metre and clefs it is set in, and every scope value its prompt, read-aloud
 // text, choices, answer or meta name, grouped by the table's facts.
 import { staffSpecsIn } from "./staff-specs.js";
+import RM from "../src/rhythm-model.js";
 
 const { music } = globalThis.MTT;
 
@@ -17,7 +18,14 @@ export function keyOf(q) {
   return m && { key: asciiKey(m[1]), mode: m[2] };
 }
 
-export const stavesOf = (q) => staffSpecsIn(q.prompt).flatMap((spec) => spec.staves || [spec]);
+const stavesIn = (html) => staffSpecsIn(html).flatMap((spec) => spec.staves || [spec]);
+export const stavesOf = (q) => stavesIn(q.prompt);
+// Every staff the learner reads: in the prompt and in the choices.
+export const stavesShown = (q) => [q.prompt, ...(q.choices || [])].flatMap(stavesIn);
+// The note values drawn on them, or the rests.
+const valuesDrawn = (q, rests) => stavesShown(q).flatMap((staff) => staff.notes || []).flat()
+  .filter((n) => n.duration && !n.wholeBar && !!n.rest === rests)
+  .map((n) => RM.valueName({ duration: n.duration, dots: n.dots || 0, rest: rests }));
 
 // The common-time and alla breve signs written in place of their metres.
 export const METRE_OF_SIGN = { C: "4/4", "C|": "2/2" };
@@ -62,20 +70,22 @@ export const FACTS = {
   timeSignatures: {
     allowed: (scope) => scope.timeSignatures,
     text: (t) => all(t, /\b\d{1,2}\/\d{1,2}\b/g),
-    question: (q) => [metreOf(q), ...stavesOf(q).map((staff) => staff.timeSignature && staffMetre(staff.timeSignature))].filter(Boolean),
+    question: (q) => [metreOf(q), ...stavesShown(q).map((staff) => staff.timeSignature && staffMetre(staff.timeSignature))].filter(Boolean),
   },
   clefs: {
     allowed: (scope) => scope.clefs,
     text: (t) => [...t.matchAll(/\b(treble|bass|alto|tenor) (?:clef|staff|stave)\b/g)].map((m) => m[1]),
-    question: clefsOf,
+    question: (q) => [...clefsOf(q), ...stavesShown(q).map((staff) => staff.clef).filter(Boolean)],
   },
   noteValues: {
     allowed: (scope) => scope.noteValues,
     text: (t) => all(t, VALUE_RE),
+    question: (q) => valuesDrawn(q, false),
   },
   rests: {
     allowed: (scope) => scope.rests,
     text: (t) => all(t, REST_RE).map((r) => `${singular(r.replace(/ rests?$/, ""))} rest`),
+    question: (q) => valuesDrawn(q, true),
   },
   tuplets: {
     allowed: (scope) => scope.tuplets,

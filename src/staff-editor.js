@@ -881,21 +881,11 @@ function create(options) {
 
   // --- Drawing -------------------------------------------------------------
 
-  /** @param {Iterable<number>} [gaps] */
-  function beamRanges(gaps = joins) {
-    const out = [];
-    [...gaps].sort((a, b) => a - b).forEach((i) => {
-      const last = out[out.length - 1];
-      if (last && last[1] === i) last[1] = i + 1; else out.push([i, i + 1]);
-    });
-    return out;
-  }
-
   // A beam never crosses a bar line, so a bar line placed inside a beamed
   // group is drawn with the beam broken there. Where the learner writes the
   // beams, they are drawn as written, mistakes included.
   function beamsWithinBars() {
-    return tools.has("beam") ? beamRanges() : beamRanges([...joins].filter((i) => !barlines.has(i)));
+    return tools.has("beam") ? RM.beamsFromJoins(joins) : RM.beamsFromJoins([...joins].filter((i) => !barlines.has(i)));
   }
 
   function staffSpec() {
@@ -1169,7 +1159,7 @@ function create(options) {
       timeSignature,
       events: columns.map((col, i) => Object.assign({ notes: col.map(copyNote) }, rhythm ? copyBeat(rhythm[i]) : copyBeat({}))),
       barlines: [...barlines].sort((a, b) => a - b),
-      beams: beamRanges(),
+      beams: RM.beamsFromJoins(joins),
       tuplets: tuplets.map((t) => t.slice()),
       signature: signature.map(copyNote),
     };

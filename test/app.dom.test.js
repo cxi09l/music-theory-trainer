@@ -126,10 +126,11 @@ describe("DOM - quiz flow & feedback", () => {
     expect(choices.every((c) => c.tagName === "BUTTON")).toBe(true);
 
     const before = instance.store.get().totalAnswered;
-    choices[0].click();
+    // A wrong choice may earn another try first.
+    const reveal = () => document.querySelector(".reveal");
+    choices.forEach((c) => { if (!reveal()) c.click(); });
 
-    const reveal = document.querySelector(".reveal");
-    expect(reveal).toBeTruthy();
+    expect(reveal()).toBeTruthy();
     // The correct choice is always highlighted after answering.
     expect(document.querySelector(".choice.correct")).toBeTruthy();
     // The answer was recorded.

@@ -7,17 +7,15 @@ const SAMPLES = 400;
 const MIN_DISTINCT = 10;
 const MAX_ANSWER_SHARE = 0.6;
 const POSITION_TOLERANCE = 0.4;
+// How far, in standard deviations, a small count may stray by chance.
+const CHANCE_SPREAD = 3;
 
 // Pools bounded by the syllabus itself, where every possible question is
 // already generated. Each entry names the bound; it fails if the pool grows
 // past the gate so the list cannot go stale.
 const SMALL_POOLS = {
   "harmony.tonic-triad.construct.g1": "one per Grade 1 key (C, G, D, F)",
-  "harmony.tonic-triad.identify.g1": "one per Grade 1 key (C, G, D, F)",
-  "rhythm.time-signature.simple.g1": "2/4, 3/4 and 4/4, asked top and bottom",
-  "keys.signature.minor.g2": "three Grade 2 minor keys (A, E, D)",
   "keys.relative.g2": "three Grade 2 relative pairs, asked both ways",
-  "rhythm.note-values.breve": "the four values a breve holds at most 16 of, asked both ways",
   "harmony.figured-bass.suspensions": "the three standard suspensions, asked both ways",
   "terminology.instruments.percussion": "the four Grade 4 percussion instruments, asked both ways",
 };
@@ -98,9 +96,9 @@ describe("corpus quality - balance", () => {
       for (let i = 0; i < q.choices.length; i++) expected[i] = (expected[i] || 0) + 1 / q.choices.length;
     }
     expected.forEach((e, i) => {
-      const ratio = (seen[i] || 0) / e;
-      expect(Math.abs(1 - ratio), `${id}: position ${i + 1} holds the answer ${seen[i] || 0} times, expected about ${Math.round(e)}`)
-        .toBeLessThanOrEqual(POSITION_TOLERANCE);
+      const allowed = Math.max(POSITION_TOLERANCE * e, CHANCE_SPREAD * Math.sqrt(e));
+      expect(Math.abs((seen[i] || 0) - e), `${id}: position ${i + 1} holds the answer ${seen[i] || 0} times, expected about ${Math.round(e)}`)
+        .toBeLessThanOrEqual(allowed);
     });
   });
 

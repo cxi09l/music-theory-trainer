@@ -244,10 +244,42 @@ function joinsFor(layout, barEvents, barStart) {
   return joins;
 }
 
+// Runs of beamable events inside one beat of `timeSignature`.
+function beamsIn(evs, timeSignature) {
+  const { beat } = metre(timeSignature);
+  const beams = [];
+  let run = [];
+  let runBeat = -1;
+  let at = 0;
+  const close = () => { if (run.length > 1) beams.push([run[0], run[run.length - 1]]); run = []; };
+  evs.forEach((e, k) => {
+    const end = at + valueTicks(e.duration, e.dots);
+    const b = Math.floor(at / beat);
+    at = end;
+    if (!beamable(e) || b !== Math.floor((end - 1) / beat)) return close();
+    if (b !== runBeat) close();
+    runBeat = b;
+    run.push(k);
+  });
+  close();
+  return beams;
+}
+
 function joinSet(beams) {
   const out = new Set();
   (beams || []).forEach(([a, b]) => { for (let i = a; i < b; i++) out.add(i); });
   return out;
+}
+
+// The inverse of joinSet: [first, last] beams from the events joined to the next.
+/** @param {Iterable<number>} joins */
+function beamsFromJoins(joins) {
+  const beams = [];
+  [...joins].sort((a, b) => a - b).forEach((i) => {
+    const last = beams[beams.length - 1];
+    if (last && last[1] === i) last[1] = i + 1; else beams.push([i, i + 1]);
+  });
+  return beams;
 }
 
 function checkBeams(model) {
@@ -319,7 +351,7 @@ function check(spec, model) {
 
 const api = {
   TICKS_PER_CROTCHET, result, VALUE_NAME, valueTicks, valueName, valueOfTicks, describeTicks, beamable, spans, metre, totalTicks,
-  expectedBarlines, checkBarlines, checkBarTotals, checkGap, checkWholeBarRest, checkBeams, checkTuplets, check, unitLayouts, joinSet,
+  expectedBarlines, checkBarlines, checkBarTotals, checkGap, checkWholeBarRest, checkBeams, checkTuplets, check, unitLayouts, joinSet, beamsFromJoins, beamsIn,
 };
 
 export default api;

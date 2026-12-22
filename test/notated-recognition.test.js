@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { staffSpecsIn as staves } from "./staff-specs.js";
-import { pcOf } from "./choice-checks.js";
+import { ownForm, pcOf } from "./choice-checks.js";
 
 const { content, rng, music: M } = globalThis.MTT;
 
@@ -11,7 +11,7 @@ function sample(id, n, keep) {
   const t = topic(id);
   const out = [];
   for (let i = 0; i < n; i++) {
-    const q = t.questions(r);
+    const q = ownForm(() => t.questions(r));
     if (!keep || keep(q)) out.push(q);
   }
   return out;
@@ -24,7 +24,7 @@ const pcAbove = (from, to) => (pcOf(to) - pcOf(from) + 12) % 12;
 
 describe("Grade 1-4 key signatures are also read from the staff", () => {
   it.each(["g1-keys", "g2-keys", "g3-keys", "g4-key-signatures"])("%s: a drawn signature names its key", (id) => {
-    const read = sample(id, 120, (q) => q.prompt.startsWith("Which <b>"));
+    const read = sample(id, 300, (q) => q.prompt.startsWith("Which <b>"));
     expect(read.length).toBeGreaterThan(15);
     for (const q of read) {
       const [sig] = staves(q.prompt).map((s) => s.keySignature);
@@ -37,7 +37,7 @@ describe("Grade 1-4 key signatures are also read from the staff", () => {
 describe("Grade 3 octave transposition", () => {
   it("compares a bass-clef rewrite with its treble original", () => {
     const r = rng.create("notated-octave");
-    const qs = Array.from({ length: 120 }, () => topic("g3-notation").questions.forObjective("notation.transpose.octave", r))
+    const qs = Array.from({ length: 120 }, () => ownForm(() => topic("g3-notation").questions.forObjective("notation.transpose.octave", r)))
       .filter((q) => q.prompt.includes("rewritten in the bass clef"));
     expect(qs.length).toBeGreaterThan(30);
     for (const q of qs) {

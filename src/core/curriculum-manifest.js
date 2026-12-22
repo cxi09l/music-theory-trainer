@@ -180,9 +180,12 @@ const MANIFEST = Object.freeze([
     sourceReferences: ["1.4/intervals-above-tonic"],
     strand: "intervals",
     objective: "Count interval numbers above a tonic",
-    requiredTaskForms: ["calculate"],
+    requiredTaskForms: ["calculate", "construct"],
     prerequisiteIds: ["notation.staff-pitch.g1"],
-    implementations: [family("intervals.number.g1", "calculate")],
+    implementations: [
+      family("intervals.number.g1", "calculate"),
+      family("intervals.number.construct.g1", "construct"),
+    ],
     status: "implemented",
   }),
   objective({
@@ -194,6 +197,17 @@ const MANIFEST = Object.freeze([
     requiredTaskForms: ["recognise"],
     prerequisiteIds: ["keys.signatures.g1"],
     implementations: [family("keys.degree-number.g1", "recognise")],
+    status: "implemented",
+  }),
+  objective({
+    id: "keys.written-scales.g1",
+    stage: 1,
+    sourceReferences: ["1.4/major-scale-construction"],
+    strand: "keys",
+    objective: "Recognise, correct and complete written scales in the stage's keys",
+    requiredTaskForms: ["recognise"],
+    prerequisiteIds: ["keys.major-scale-pattern.g1"],
+    implementations: [family("keys.scale.check.g1", "recognise")],
     status: "implemented",
   }),
   objective({
@@ -347,9 +361,12 @@ const MANIFEST = Object.freeze([
     sourceReferences: ["2.3/intervals-above-tonic"],
     strand: "intervals",
     objective: "Count stage-two interval numbers",
-    requiredTaskForms: ["calculate"],
+    requiredTaskForms: ["calculate", "construct"],
     prerequisiteIds: ["intervals.number.g1"],
-    implementations: [family("intervals.number.g2", "calculate")],
+    implementations: [
+      family("intervals.number.g2", "calculate"),
+      family("intervals.number.construct.g2", "construct"),
+    ],
     status: "implemented",
   }),
   objective({
@@ -361,6 +378,17 @@ const MANIFEST = Object.freeze([
     requiredTaskForms: ["recognise"],
     prerequisiteIds: ["keys.degree-numbers.g1", "keys.signatures.g2"],
     implementations: [family("keys.degree-number.g2", "recognise")],
+    status: "implemented",
+  }),
+  objective({
+    id: "keys.written-scales.g2",
+    stage: 2,
+    sourceReferences: ["2.3/harmonic-minor-construction"],
+    strand: "keys",
+    objective: "Recognise, correct and complete written scales in the stage's keys",
+    requiredTaskForms: ["recognise"],
+    prerequisiteIds: ["keys.written-scales.g1", "keys.minor-scale.g2"],
+    implementations: [family("keys.scale.check.g2", "recognise")],
     status: "implemented",
   }),
   objective({
@@ -453,6 +481,17 @@ const MANIFEST = Object.freeze([
     requiredTaskForms: ["recognise"],
     prerequisiteIds: ["keys.degree-numbers.g2", "keys.signatures.g3"],
     implementations: [family("keys.degree-number.g3", "recognise")],
+    status: "implemented",
+  }),
+  objective({
+    id: "keys.written-scales.g3",
+    stage: 3,
+    sourceReferences: ["3.3/minor-scale-forms"],
+    strand: "keys",
+    objective: "Recognise, correct and complete written scales in the stage's keys",
+    requiredTaskForms: ["recognise"],
+    prerequisiteIds: ["keys.written-scales.g2", "keys.minor-scale-forms.g3"],
+    implementations: [family("keys.scale.check.g3", "recognise")],
     status: "implemented",
   }),
   objective({
@@ -616,6 +655,17 @@ const MANIFEST = Object.freeze([
       family("keys.signature.g4", "recognise"),
       family("keys.signature.construct.g4", "construct"),
     ],
+    status: "implemented",
+  }),
+  objective({
+    id: "keys.written-scales.g4",
+    stage: 4,
+    sourceReferences: ["4.3/key-signatures", "4.3/technical-names"],
+    strand: "keys",
+    objective: "Recognise, correct and complete written scales in the stage's keys",
+    requiredTaskForms: ["recognise"],
+    prerequisiteIds: ["keys.written-scales.g3", "keys.signatures.g4"],
+    implementations: [family("keys.scale.check.g4", "recognise")],
     status: "implemented",
   }),
   objective({
@@ -792,6 +842,17 @@ const MANIFEST = Object.freeze([
       family("keys.identify.g5", "recognise"),
       family("keys.signature.construct.g5", "construct"),
     ],
+    status: "implemented",
+  }),
+  objective({
+    id: "keys.written-scales.g5",
+    stage: 5,
+    sourceReferences: ["5.3/key-signatures"],
+    strand: "keys",
+    objective: "Recognise, correct and complete written scales in the stage's keys",
+    requiredTaskForms: ["recognise"],
+    prerequisiteIds: ["keys.written-scales.g4", "keys.identification.g5"],
+    implementations: [family("keys.scale.check.g5", "recognise")],
     status: "implemented",
   }),
   objective({
@@ -1200,7 +1261,7 @@ const ENRICHMENT_FAMILIES = Object.freeze([
 // key, and `inversions` uses the a/b/c letters. `cadenceKeys` are the keys a
 // cadence question may be set in; `transposingKeys` the instrument keys a
 // transposition may be for.
-const WRITTEN_FACTS = ["majorKeys", "minorKeys", "timeSignatures", "clefs", "noteValues", "rests", "tuplets",
+const WRITTEN_FACTS = ["majorKeys", "minorKeys", "minorScaleForms", "timeSignatures", "clefs", "noteValues", "rests", "tuplets",
   "intervalNumbers", "intervals", "chords", "inversions", "cadences", "cadenceKeys", "transposingKeys"];
 
 function writtenScope(stages) {
@@ -1248,6 +1309,7 @@ const WRITTEN_SCOPE = writtenScope({
   1: {
     majorKeys: ["C", "G", "D", "F"],
     minorKeys: [],
+    minorScaleForms: [],
     timeSignatures: ["2/4", "3/4", "4/4"],
     clefs: ["treble", "bass"],
     noteValues: VALUES_G1,
@@ -1264,6 +1326,7 @@ const WRITTEN_SCOPE = writtenScope({
   2: {
     majorKeys: ["C", "G", "D", "A", "F", "Bb", "Eb"],
     minorKeys: ["A", "E", "D"],
+    minorScaleForms: ["harmonicMinor"],
     timeSignatures: ["2/4", "3/4", "4/4", "2/2", "3/2", "4/2", "3/8"],
     noteValues: VALUES_G2,
     rests: RESTS_G2,
@@ -1273,6 +1336,7 @@ const WRITTEN_SCOPE = writtenScope({
     // To four sharps or flats.
     majorKeys: ["C", "G", "D", "A", "E", "F", "Bb", "Eb", "Ab"],
     minorKeys: ["A", "E", "B", "F#", "C#", "D", "G", "C", "F"],
+    minorScaleForms: ["harmonicMinor", "melodicMinor"],
     timeSignatures: ["2/4", "3/4", "4/4", "2/2", "3/2", "4/2", "3/8", "6/8", "9/8", "12/8"],
     noteValues: VALUES_G3,
     rests: RESTS_G3,

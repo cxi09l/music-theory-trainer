@@ -28,20 +28,20 @@ function clefReadChoices(rng, clef, letter, octave, otherClefs) {
     (picked) => placeNote(picked, M.spelled(letter, 0, octave), clef));
 }
 const PLACES = ["first", "second", "third", "fourth", "fifth"];
+// "on the second line up", "just below the staff"
+function placeWords(n, clef) {
+  const step = M.diatonic(n) - (N.topLine(clef) - 8);
+  if (step >= 0 && step <= 8) return `on the ${PLACES[Math.floor(step / 2)]} ${step % 2 ? "space" : "line"} up`;
+  if (step === -1 || step === 9) return `just ${step < 0 ? "below" : "above"} the staff`;
+  const p = ledgerPlace(n, clef);
+  return `${p.onLine ? "on" : `just ${p.side}`} the ${p.count > 1 ? `${PLACES[p.count - 1]} ` : ""}ledger line ${p.side} the staff`;
+}
 // Where the picked letter's nearest note to the one asked about sits.
 function placeNote(picked, n, clef) {
   const at = M.diatonic(n);
   const near = [-1, 0, 1].map((o) => M.spelled(picked, 0, n.octave + o))
     .reduce((a, b) => (Math.abs(M.diatonic(b) - at) < Math.abs(M.diatonic(a) - at) ? b : a));
-  const step = M.diatonic(near) - (N.topLine(clef) - 8);
-  let where;
-  if (step >= 0 && step <= 8) where = `on the ${PLACES[Math.floor(step / 2)]} ${step % 2 ? "space" : "line"} up`;
-  else if (step === -1 || step === 9) where = `just ${step < 0 ? "below" : "above"} the staff`;
-  else {
-    const p = ledgerPlace(near, clef);
-    where = `${p.onLine ? "on" : `just ${p.side}`} the ${p.count > 1 ? `${PLACES[p.count - 1]} ` : ""}ledger line ${p.side} the staff`;
-  }
-  return `On the ${clef} clef, the nearest <b>${picked}</b> sits ${where}.`;
+  return `On the ${clef} clef, the nearest <b>${picked}</b> sits ${placeWords(near, clef)}.`;
 }
 function readNotesQuestion(rng, clef) {
   const c = clef || pick(rng, SCOPE[1].clefs);
@@ -212,13 +212,10 @@ function octaveTransposeQuestion(rng) {
   return octaveRewriteQuestion(rng);
 }
 // Four clefs: read a note in treble/bass/alto/tenor.
+const CLEF_NOTES = { ...READ_RANGES, alto: ALTO_NOTES, tenor: TENOR_NOTES };
 function fourClefQuestion(rng) {
   const clef = pick(rng, CLEFS);
-  let entry;
-  if (clef === "alto") entry = pick(rng, ALTO_NOTES);
-  else if (clef === "tenor") entry = pick(rng, TENOR_NOTES);
-  else entry = pick(rng, READ_RANGES[clef]);
-  const [letter, octave] = entry;
+  const [letter, octave] = pick(rng, CLEF_NOTES[clef]);
   const n = M.spelled(letter, 0, octave);
   const spec = { clef, notes: [n], accidentals: "none" };
   const hint = {
@@ -362,7 +359,8 @@ function transposeIntervalQuestion(rng) {
   });
 }
 
-const api = { readNotesQuestion, ledgerReadQuestion, accidentalReadQuestion, ledgerPlace, ledgerWords, ledgerExplanation, BLACK_KEY_SKIPS, altoClefQuestion, enharmonicQuestion, octaveTransposeQuestion,
-  fourClefQuestion, clefRewriteQuestion, transposeInstrumentQuestion, transposeIntervalQuestion, G5_TRANSPOSERS };
+const api = { placeWords, fitsClef, OCTAVE_SHIFTS, G5_TRANSPOSERS, BLACK_KEY_SKIPS, CLEF_NOTES, readNotesQuestion, ledgerReadQuestion, accidentalReadQuestion,
+  ledgerPlace, ledgerWords, ledgerExplanation, altoClefQuestion, enharmonicQuestion, octaveTransposeQuestion, fourClefQuestion, clefRewriteQuestion,
+  transposeInstrumentQuestion, transposeIntervalQuestion };
 
 export default api;

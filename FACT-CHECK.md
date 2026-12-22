@@ -217,6 +217,12 @@ sound-production family rule; all transposing-instrument intervals; every Italia
 French/German term translation; every ornament and voice (SATB) etymology; the
 interactive temperament explainer (which avoids the WTC error fixed above).
 
+**Grouping of rests (#289).** A minim rest does not cover the two middle beats of
+4/4, and in 3/4 a crotchet is followed by two crotchet rests rather than a minim
+rest: [OpenLearn, *An introduction to music theory*, 4.2](https://www.open.edu/openlearn/history-the-arts/music/an-introduction-music-theory/content-section-4.2).
+Writers differ on a minim rest that opens a bar of 3/4, so the drills never ask
+about one.
+
 ---
 
 ## How to verify
