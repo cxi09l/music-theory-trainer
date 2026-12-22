@@ -45,6 +45,7 @@ import terminologyGenerators from "./generators/terminology.js";
 import harmonyGenerators from "./generators/harmony.js";
 import extractGenerators from "./generators/extract.js";
 import lessonExamples from "./lesson-examples.js";
+import microLessons from "./micro-lessons.js";
 
 const { Q, QM, andList } = helpers;
 const { buildNoteQuestion, buildTonicTriadQuestion, buildIntervalAboveQuestion,
@@ -744,6 +745,7 @@ const LAB_FOR = {
 };
 grades.forEach((g) => g.topics.forEach((t) => {
   if (lessonExamples.EXAMPLES[t.id]) t.examples = lessonExamples.EXAMPLES[t.id];
+  if (microLessons.LESSONS[t.id]) t.microLessons = microLessons.LESSONS[t.id];
   if (EXPLAINER_FOR[t.id]) t.explainer = EXPLAINER_FOR[t.id];
   if (LAB_FOR[t.id]) {
     t.lab = LAB_FOR[t.id];

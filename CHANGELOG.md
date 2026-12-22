@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- New written skills are taught before they are tested (#281). The first
+  question on each skill now comes with a short lesson on just that skill: the
+  rule in a sentence or two and, for most, a stave you can play. It used to
+  show the whole topic's background, and only for the topic's first question.
+  Skills from grades below yours start folded away.
+
 - Lessons show what they describe (#291). Every drillable theory lesson except
   the terms and instruments lists has short notated examples, nearly all with
   a button to hear them, and the prose those staves replace is gone. Histories

@@ -65,9 +65,11 @@ export function answerCurrent() {
   answer.click();
 }
 
-// Answers and moves on until the session summary shows.
-export function finishSession() {
+// Answers and moves on until the session summary shows, calling onQuestion
+// before each answer.
+export function finishSession(onQuestion = () => {}) {
   for (let guard = 0; guard < 150 && !document.querySelector("#main .finish-card"); guard++) {
+    onQuestion();
     answerCurrent();
     [...document.querySelectorAll("#main .btn")].pop().click();
   }

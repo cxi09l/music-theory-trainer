@@ -103,6 +103,11 @@ argument of `null` makes it silent. Put a rule the stave shows in its caption
 rather than in `what`. Every drillable written topic needs at least one, apart
 from the terms and instruments lists; `test/lesson-examples.test.js` checks this.
 
+Every written objective also needs a point in `src/content/micro-lessons.js`,
+under its topic id: at most 45 words giving the rule or method its questions
+need, then the example that shows it, if any. A number picks one of the topic's
+own examples. The learner sees it above their first question on that objective.
+
 A generator returns a **Question**:
 
 ```js

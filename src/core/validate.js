@@ -166,6 +166,27 @@ function validateQuestion(q) {
   return { ok: errors.length === 0, errors, warnings };
 }
 
+function checkExample(x, errors, where) {
+  if (!isNonEmptyString(x.caption) || !x.spec || (x.sound !== null && !(Array.isArray(x.sound) && x.sound.length))) {
+    errors.push(where + " needs a caption, a spec, and a sound or null");
+  }
+}
+
+// Longer than this and a point is a lesson, not a reminder beside a question.
+const MAX_POINT_WORDS = 45;
+
+function checkMicroLessons(t, errors) {
+  const ids = (t.objectives || []).map((o) => o.id);
+  ids.filter((id) => !t.microLessons[id]).forEach((id) => errors.push("topic.microLessons has no lesson for " + id));
+  Object.entries(t.microLessons).filter(([, lesson]) => lesson).forEach(([id, lesson]) => {
+    const where = `topic.microLessons["${id}"]`;
+    if (!ids.includes(id)) errors.push(where + " is not one of the topic's objectives");
+    const words = String(lesson.point || "").replace(/<[^>]*>/g, "").trim().split(/\s+/).filter(Boolean).length;
+    if (!words || words > MAX_POINT_WORDS) errors.push(`${where} needs a point of 1 to ${MAX_POINT_WORDS} words, not ${words}`);
+    if (lesson.example !== null) checkExample(lesson.example || {}, errors, where + ".example");
+  });
+}
+
 /**
  * Validate a curriculum topic node (structure only; the generator's *output*
  * is validated separately and lazily).
@@ -185,11 +206,8 @@ function validateTopic(t) {
       errors.push("topic." + field + " must be a non-empty string when present");
     }
   });
-  (t.examples || []).forEach((x, i) => {
-    if (!isNonEmptyString(x.caption) || !x.spec || (x.sound !== null && !(Array.isArray(x.sound) && x.sound.length))) {
-      errors.push(`topic.examples[${i}] needs a caption, a spec, and a sound or null`);
-    }
-  });
+  (t.examples || []).forEach((x, i) => checkExample(x, errors, `topic.examples[${i}]`));
+  if (t.microLessons) checkMicroLessons(t, errors);
   if (t.questions !== null && typeof t.questions !== "function") {
     errors.push("topic.questions must be a function or null");
   }

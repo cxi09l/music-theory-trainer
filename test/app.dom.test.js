@@ -187,15 +187,10 @@ describe("DOM - quiz flow & feedback", () => {
 
   it("names a weak session plainly and lists every missed question for review", () => {
     instance.router.navigate("quiz");
-    const topicsShown = new Set();
-    let banners = 0;
     for (let guard = 0; guard < 60 && !document.querySelector("#main .finish-card"); guard++) {
-      if (document.querySelector("#main .new-topic-banner")) banners++;
-      topicsShown.add(document.querySelector("#main .topic-label").textContent);
       document.querySelector("#main .idk-btn:not(:disabled)").click();
       [...document.querySelectorAll("#main .btn")].pop().click();
     }
-    expect(banners).toBeLessThanOrEqual(topicsShown.size);
     expect(document.querySelector(".finish-card h1").textContent).toBe("A tough session");
     expect(document.querySelectorAll(".miss-review-item").length).toBe(10);
     const review = buttonByText(/Review the 10 questions you missed/);
@@ -349,60 +344,73 @@ describe("DOM - grade change mid-quiz (issue #46)", () => {
   });
 });
 
-describe("DOM - new topic banner (issue #49)", () => {
-  it("shows a dismissible primer with the topic's why hook and an explainer link on first exposure", () => {
-    const topic = instance.ctx.content.grades[0].topics.find((t) => t.id === "g1-keys");
-    instance.router.navigate("quiz", { single: topic });
+describe("DOM - first meetings", () => {
+  const card = () => document.querySelector("#main .micro-lesson");
+  const topicById = (id) => instance.ctx.topics.find(instance.ctx.content, id);
+  const drill = (topicId, objectiveId) => instance.router.navigate("quiz",
+    { single: instance.ctx.session.objectiveUnit(topicById(topicId), objectiveId) });
 
-    const banner = document.querySelector(".new-topic-banner");
-    expect(banner).toBeTruthy();
-    expect(banner.textContent).toMatch(/New topic/);
-    expect(banner.textContent).toMatch(new RegExp(topic.why.slice(0, 20).replace(/[.*+?^${}()|[\]\\]/g, "\\$&")));
+  it("teaches the skill being asked, with a stave, a lesson link and a way to dismiss it", () => {
+    drill("g1-keys", "intervals.number.g1");
+    expect(card().open).toBe(true);
+    expect(card().querySelector("summary").textContent).toMatch(/New skill - Count intervals by number/);
+    expect(card().querySelector(".micro-point").innerHTML).toBe(topicById("g1-keys").microLessons["intervals.number.g1"].point);
+    expect(card().querySelector(".lesson-example")).toBeTruthy();
+    expect(card().querySelector(".dig-deeper").textContent).toMatch(/Read the lesson first/);
 
-    const lessonLink = banner.querySelector(".dig-deeper");
-    expect(lessonLink).toBeTruthy();
-    expect(lessonLink.textContent).toMatch(/Read the lesson first/);
-
-    const dismiss = [...banner.querySelectorAll("button")].find((b) => b.textContent === "Dismiss");
-    expect(dismiss).toBeTruthy();
-    dismiss.click();
-    expect(document.querySelector(".new-topic-banner")).toBeFalsy();
-
-    // Dismissing must not affect answering the question itself.
+    buttonByText(/^Dismiss$/).click();
+    expect(card()).toBeFalsy();
     answerCurrent();
     expect(document.querySelector(".reveal")).toBeTruthy();
   });
 
+  it("teaches each skill of a topic once", () => {
+    instance.router.navigate("quiz", { single: topicById("g1-keys") });
+    const met = new Set();
+    finishSession(() => {
+      if (card()) {
+        const title = card().querySelector("summary").textContent;
+        expect(met.has(title)).toBe(false);
+        met.add(title);
+      }
+    });
+    expect(met.size).toBeGreaterThan(1);
+  });
+
   it("falls back to the Learn page link when the topic has no explainer", () => {
-    const topic = instance.ctx.content.grades[0].topics.find((t) => t.id === "g1-triad");
-    instance.router.navigate("quiz", { single: topic });
-    const lessonLink = document.querySelector(".new-topic-banner .dig-deeper");
-    expect(lessonLink).toBeTruthy();
-    expect(lessonLink.textContent).toMatch(/Read the lesson first: The tonic triad/);
+    drill("g1-triad", "harmony.tonic-triad.identify.g1");
+    expect(card().querySelector(".dig-deeper").textContent).toMatch(/Read the lesson first: The tonic triad/);
   });
 
-  it("does not show on a repeat exposure to a topic already answered once", () => {
-    const topic = instance.ctx.content.grades[1].topics.find((t) => t.id === "g2-intervals");
-    instance.router.navigate("quiz", { single: topic });
-    expect(document.querySelector(".new-topic-banner")).toBeTruthy();
+  it("does not teach a skill that already has recorded attempts", () => {
+    instance.store.recordAnswer("intervals.number.g1", { correct: true });
+    drill("g1-keys", "intervals.number.g1");
+    expect(card()).toBeFalsy();
+  });
 
+  it("folds away skills below the working grade in a scheduled session, drawing no stave until opened", () => {
+    instance.router.navigate("quiz");
+    const seen = { below: 0, at: 0 };
+    finishSession(() => {
+      const grade = Number(/Grade (\d)/.exec(document.querySelector("#main .topic-label").textContent)[1]);
+      const below = grade < instance.store.settings().grade;
+      if (card()) {
+        seen[below ? "below" : "at"]++;
+        expect(card().open).toBe(!below);
+        if (below) expect(card().querySelector(".staff")).toBeFalsy();
+      }
+    });
+    expect(seen.below).toBeGreaterThan(0);
+    expect(seen.at).toBeGreaterThan(0);
+  });
+
+  it("introduces an aural topic with its reason, once", () => {
+    const topic = instance.ctx.content.auralGrades[1].topics[0];
+    instance.router.navigate("quiz", { single: topic });
+    expect(card()).toBeFalsy();
+    expect(document.querySelector(".new-topic-banner").textContent).toMatch(/New topic/);
     answerCurrent();
-    [...document.querySelectorAll("#main .btn")].pop().click(); // -> question 2, same topic
-
-    expect(document.querySelector(".topic-label").textContent).toMatch(topic.title);
-    expect(document.querySelector(".new-topic-banner")).toBeFalsy();
-  });
-
-  it("does not show once the SRS card already has recorded attempts", () => {
-    const seeded = {
-      stateVersion: 2,
-      settings: { grade: 4, gradeChosen: true, sound: true, theme: "system" },
-      srs: { "g1-keys": { box: 1, seen: 3, correct: 2, streak: 1, lapses: 1, avgMs: 1000, lastSeen: 0, dueAt: 0 } },
-    };
-    scaffold();
-    const inst = app.boot({ document, storage: fakeStore(seeded), now: () => NOW, seed: "banner-seen" });
-    const topic = inst.ctx.content.grades[0].topics.find((t) => t.id === "g1-keys");
-    inst.router.navigate("quiz", { single: topic });
+    [...document.querySelectorAll("#main .btn")].pop().click();
     expect(document.querySelector(".new-topic-banner")).toBeFalsy();
   });
 });

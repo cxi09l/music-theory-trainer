@@ -35,6 +35,7 @@
  *   keySignatureNotes(sig, clef) -> the signature's signs at their standard
  *                             places, in writing order
  *   topLine(clef), middleLine(clef) -> the top and middle lines' diatonic steps
+ *   voicesOf(spec)         -> each voice's columns, every column an array of notes (pure)
  *   noteName(note)         -> "F#4"
  *   isDynamicLetters(text) -> true for p, mf, sfz...; false for words
  *   keyboardHTML(midiSet)  -> read-only one-octave keyboard SVG
@@ -1009,7 +1010,7 @@ function keyboardHTML(midiSet) {
 
 const api = {
   staff, staffHTML, plainText, isStaffHTML, staffSpecs, glyph, glyphBeside, glyphNames, signValues, isValueName, describe, hydrate, autoHydrate, load, isReady, render, wrap,
-  noteName, keyboardHTML, isDynamicLetters, keySignatureNotes, topLine, middleLine,
+  noteName, keyboardHTML, isDynamicLetters, keySignatureNotes, topLine, middleLine, voicesOf,
 };
 
 export default api;
