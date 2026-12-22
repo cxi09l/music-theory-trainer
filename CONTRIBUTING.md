@@ -131,7 +131,10 @@ A generator returns a **Question**:
 Helpers in `src/content/helpers.js` (`choices(rng, correct, distractors)`,
 `pick(rng, arr)`, `staffBlock(spec)`) keep generators short. `meta.type` (one of
 `interval`, `keysig`, `inversion`, `chordQuality`) lets `core/diagnose.js` explain
-the *likely confusion* behind a wrong answer - add it where it applies. The `Q`
+the *likely confusion* behind a wrong answer - add it where it applies.
+`meta.about` names the one thing a question tests (a term, a sign, a key), so a
+mock paper does not ask about it twice in one run of one-mark questions; set it when two
+differently worded questions could test the same thing. The `Q`
 wrapper supplies the required objective ID, task kind, strand, and difficulty.
 
 For written theory, also update `src/core/curriculum-manifest.js`. The

@@ -300,8 +300,10 @@ or hand-edited state is merged onto defaults so no key is ever missing.
 - **Mock papers** for Grades 1-5, under the Exams tab with the Aural tests, work
   like the online exam instead. Each grade's
   paper follows the exam's blueprint: seven sections in the exam's order and with
-  its titles, a question for every 5 marks of a section, staff-writing and choice
-  mixed, and a set of questions on one printed extract for music in context. A
+  its titles, staff-writing and choice mixed, and a set of questions on one printed
+  extract for music in context. Choice questions on keys, intervals, and terms and
+  signs are worth one mark each, so one slip costs little; the other questions are
+  worth five. A
   topic belongs to one section, never shared with another or with the extract,
   and no question appears twice. The paper is timed to
   the exam's limit (1 hour 30 minutes for Grades 1-3, 2 hours for Grades 4-5)

@@ -5,23 +5,25 @@
  * allowed, and the result bands. Paper building, marking, timing and banding
  * all read it.
  *
- * A section asks one question per MARKS_PER_QUESTION of its marks, so no
- * single question carries more of the paper than the exam's own split
- * allows. Its objectives take the places in turn: one per topic first,
- * staff-writing and choice alternating where the section has both, then round
- * again with further distinct questions when the section has fewer
- * objectives than places. Music in context is a set of questions on one
- * printed extract. Enrichment families, which a grade's level does not count,
- * are left out.
+ * A section has one place per MARKS_PER_PLACE of its marks. Its objectives
+ * take the places in turn: one per topic first, staff-writing and choice
+ * alternating where the section has both, then round again when the section
+ * has fewer objectives than places. A place is filled by one question, except
+ * that a choice place in a section marked `oneMark` is filled by one-mark
+ * questions, taken in turn from all the section's choice objectives, so that
+ * one slip on a quick question costs one mark. Those questions are each about
+ * something different (see subjectOf) for as long as the generators can
+ * manage it. Music in context is a set of questions on one printed extract.
+ * Enrichment families, which a grade's level does not count, are left out.
  *
  * A topic (see TOPICS) belongs to one place on a paper: the extract's parts
  * claim theirs first, and a section draws only on objectives whose topic
  * neither the extract nor another section has. Within its own section a
  * topic may be asked more than once, never with the same question.
  *
- * A section is marked as its share of the section's real marks: the marks
- * earned over those available, times the section's marks. The total is out
- * of TOTAL_MARKS, rounded to a whole mark, and banded.
+ * Each question is worth its share of its section's real marks, and an
+ * extract's parts share its worth equally. The total is out of TOTAL_MARKS,
+ * rounded to a whole mark, and banded.
  *
  * A paper is a pure function of the content, the grade and a seed: the same
  * seed rebuilds the same paper, so a mock can be resumed after a reload,
@@ -41,15 +43,15 @@ import rngApi from "./rng.js";
 
 const EXTRACT = "extract";
 const TOTAL_MARKS = 75;
-// Every section's marks are a multiple of 5, so each question in a section
-// that fills its places is worth the same.
-const MARKS_PER_QUESTION = 5;
+// Every section's marks are a multiple of this.
+const MARKS_PER_PLACE = 5;
 
 // Highest first: each band runs up to the mark below the next band up.
 const BANDS = Object.freeze(/** @type {[string, number][]} */ ([["Distinction", 65], ["Merit", 60], ["Pass", 50], ["Below Pass", 0]])
   .map(([name, min], i, list) => Object.freeze({ name, min, max: i ? list[i - 1][1] - 1 : TOTAL_MARKS })));
 
-const section = (id, title, marks) => Object.freeze({ id, title, marks });
+const section = (id, title, marks, { oneMark = false } = {}) => Object.freeze({ id, title, marks, oneMark });
+const ONE_MARK = { oneMark: true };
 
 // Transcribed from the qualification specification: section titles (p. 26),
 // marks per section and result bands (p. 25), time allowed (p. 10).
@@ -59,10 +61,10 @@ const LOWER = Object.freeze({
   sections: Object.freeze([
     section("rhythm", "Rhythm", 15),
     section("notation", "Pitch and transposition", 15),
-    section("keys", "Keys and scales", 15),
-    section("intervals", "Intervals", 10),
+    section("keys", "Keys and scales", 15, ONE_MARK),
+    section("intervals", "Intervals", 10, ONE_MARK),
     section("harmony", "Tonic triads", 10),
-    section("terminology", "Terms and signs", 5),
+    section("terminology", "Terms and signs", 5, ONE_MARK),
     section(EXTRACT, "Music in context", 5),
   ]),
 });
@@ -72,10 +74,10 @@ const UPPER = Object.freeze({
   sections: Object.freeze([
     section("rhythm", "Rhythm", 10),
     section("notation", "Pitch and transposition", 10),
-    section("keys", "Keys and scales", 15),
-    section("intervals", "Intervals", 10),
+    section("keys", "Keys and scales", 15, ONE_MARK),
+    section("intervals", "Intervals", 10, ONE_MARK),
     section("harmony", "Triads and chords", 10),
-    section("terminology", "Terms, signs and instruments", 10),
+    section("terminology", "Terms, signs and instruments", 10, ONE_MARK),
     section(EXTRACT, "Music in context", 10),
   ]),
 });
@@ -199,21 +201,32 @@ function freeUnits(units, used) {
   });
 }
 
-const starved = (pool, claimed) => pool.units.length > 0 && freeUnits(pool.units, claimed).length === 0;
+const asksOneMark = (pool, unit) => pool.oneMark && !session.answersOnStaff(unit);
 
-// An extract that leaves every section something to ask. Failing that, each
-// starved section takes back the topic of its first unit, and the extract
-// drops its parts on that topic.
+// The topics a section has to take back from an extract that claims `claimed`.
+// Any section needs one topic of its own. One asked wholly in one-mark
+// questions needs as many as it has places, where it has that many, so that a
+// long run of them is not all on one topic.
+function shortOf(pool, claimed) {
+  const topics = [...new Set(pool.units.map(unitTopic))];
+  const wanted = pool.units.every((u) => asksOneMark(pool, u)) ? pool.marks / MARKS_PER_PLACE : 1;
+  const free = topics.filter((t) => !claimed.has(t)).length;
+  return topics.filter((t) => claimed.has(t)).slice(0, Math.max(0, wanted - free));
+}
+
+// An extract that leaves every section enough to ask. Failing that, each
+// section short of topics takes some back, and the extract drops its parts on
+// them.
 function drawExtract(unit, pools, rng, seen) {
   let pick = null;
   for (let n = 0; n < EXTRACT_DRAWS; n++) {
     [pick] = session.assemble([unit], 1, rng, seen);
     if (!pick) return null;
     const claimed = claimedBy(pick.q);
-    if (!pools.some((pool) => starved(pool, claimed))) return pick;
+    if (pools.every((pool) => !shortOf(pool, claimed).length)) return pick;
   }
   const claimed = claimedBy(pick.q);
-  const released = new Set(pools.filter((pool) => starved(pool, claimed)).map((pool) => unitTopic(pool.units[0])));
+  const released = new Set(pools.flatMap((pool) => shortOf(pool, claimed)));
   const parts = pick.q.extract.parts.filter((p) => !released.has(partTopic(p.kind)));
   return Object.assign({}, pick, { q: Object.assign({}, pick.q, { extract: Object.assign({}, pick.q.extract, { parts }) }) });
 }
@@ -224,6 +237,15 @@ function rotation(units, taken) {
   const firsts = session.spread(freeUnits(units, taken));
   return firsts.concat(units.filter((u) => !taken.has(unitTopic(u)) && !firsts.includes(u)));
 }
+
+// Draws from one objective in search of a subject its section has not asked.
+const SUBJECT_DRAWS = 12;
+
+/**
+ * What a question is about: the term, sign, key or instrument its generator
+ * names in meta.about, or else its wording and answer without the staff.
+ */
+const subjectOf = (q) => q.meta.about || `${q.prompt.split('<div class="staff-wrap">')[0]}|${q.answer}`;
 
 /**
  * The paper for `grade` and `seed`, or null when the grade has no blueprint
@@ -241,38 +263,78 @@ function paper(content, grade, seed) {
   const pools = plan.sections.filter((s) => s.id !== EXTRACT).map((s) => ({
     id: s.id,
     marks: s.marks,
+    oneMark: s.oneMark,
     units: rng.shuffle(units.filter((u) => !isExtractUnit(u) && u.scheduledObjective.strand === s.id)),
   }));
   const extract = drawExtract(extractUnit, pools, rng, seen);
   if (!extract) return null;
   const taken = claimedBy(extract.q);
-  const item = (unit, pick, sectionId) => ({
+  // `value` is in real marks once `paper` has scaled it to the section's.
+  const item = (unit, pick, sectionId, value) => ({
     topic: pick.topic,
     q: pick.q,
     objectiveId: unit.scheduledObjectiveId,
     objectiveTitle: unit.scheduledObjective.title,
     section: sectionId,
     marks: marksOf(pick.q),
+    value,
   });
   const sections = pools.map((pool) => {
     const order = rotation(pool.units, taken);
     order.forEach((u) => taken.add(unitTopic(u)));
-    return { pool, order, next: 0, items: [], dry: false };
+    const quick = order.filter((u) => asksOneMark(pool, u));
+    return { pool, order, next: 0, quick, nextQuick: 0, subjects: new Set(), items: [], dry: false };
   });
-  // The next distinct question from a section's rotation, or false once every
-  // objective in it has run out.
+  const draw = (unit) => session.assemble([unit], 1, rng, seen)[0];
+  // A one-mark question for a section, from the next of its choice objectives
+  // that has a subject the section has not asked about. When none has, any new
+  // question does. Null once they have all run out.
+  const drawQuick = (sec) => {
+    let spare = null;
+    for (let n = 0; n < sec.quick.length; n++) {
+      const unit = sec.quick[sec.nextQuick++ % sec.quick.length];
+      for (let k = 0; k < SUBJECT_DRAWS; k++) {
+        const pick = draw(unit);
+        if (!pick) break;
+        if (!sec.subjects.has(subjectOf(pick.q))) return { unit, pick };
+        // Not asked, so it stays available.
+        seen.delete(session.qSig(pick.q));
+        spare = spare || { unit, pick };
+      }
+    }
+    if (spare) seen.add(session.qSig(spare.pick.q));
+    return spare;
+  };
+  // Up to a place's worth of one-mark questions.
+  const askQuick = (sec) => {
+    const found = [];
+    while (found.length < MARKS_PER_PLACE) {
+      const next = drawQuick(sec);
+      if (!next) break;
+      sec.subjects.add(subjectOf(next.pick.q));
+      found.push(item(next.unit, next.pick, sec.pool.id, 1));
+    }
+    return found;
+  };
+  // Fills a section's next place from its rotation, or returns false once
+  // every objective in it has run out.
   const ask = (sec) => {
     for (let n = 0; n < sec.order.length; n++) {
       const unit = sec.order[sec.next++ % sec.order.length];
-      const [pick] = session.assemble([unit], 1, rng, seen);
-      if (pick) { sec.items.push(item(unit, pick, sec.pool.id)); return true; }
+      if (asksOneMark(sec.pool, unit)) {
+        const found = askQuick(sec);
+        if (found.length) { sec.items.push(...found); return true; }
+        continue;
+      }
+      const pick = draw(unit);
+      if (pick) { sec.items.push(item(unit, pick, sec.pool.id, MARKS_PER_PLACE)); return true; }
     }
     sec.dry = true;
     return false;
   };
   let short = 0;
   sections.forEach((sec) => {
-    for (let k = 0; k < sec.pool.marks / MARKS_PER_QUESTION; k++) if (sec.dry || !ask(sec)) short++;
+    for (let k = 0; k < sec.pool.marks / MARKS_PER_PLACE; k++) if (sec.dry || !ask(sec)) short++;
   });
   // A generator can run out of distinct questions, so a section may still
   // fall short of its places. Each spare place then goes to the section whose
@@ -283,10 +345,10 @@ function paper(content, grade, seed) {
     const best = open.reduce((a, b) => (b.pool.marks / b.items.length > a.pool.marks / a.items.length ? b : a));
     if (ask(best)) short--;
   }
-  const items = sections.flatMap((sec) => sec.items).concat(item(extractUnit, extract, EXTRACT));
-  const raw = (id) => items.filter((it) => it.section === id).reduce((n, it) => n + it.marks, 0);
-  const value = (it) => sectionOf(plan, it.section).marks * it.marks / raw(it.section);
-  return { grade, seed: rng.seed, items: items.map((it) => Object.assign(it, { value: value(it) })) };
+  const items = sections.flatMap((sec) => sec.items).concat(item(extractUnit, extract, EXTRACT, sectionOf(plan, EXTRACT).marks));
+  const drawn = (id) => items.filter((it) => it.section === id).reduce((n, it) => n + it.value, 0);
+  const scale = new Map(plan.sections.map((s) => [s.id, s.marks / drawn(s.id)]));
+  return { grade, seed: rng.seed, items: items.map((it) => Object.assign(it, { value: it.value * scale.get(it.section) })) };
 }
 
 /** A grade's blueprint; a grade without one is read as Grades 1-3. */
@@ -412,8 +474,8 @@ function answered(screen, responses) {
 }
 
 const api = {
-  BLUEPRINT, TOTAL_MARKS, MARKS_PER_QUESTION, TOPICS, CONTEXT_PARTS, EXTRACT,
-  grades, paper, planOf, sectionTitle, answersOf, marksOf, topicOf, partTopic, bandOf, worth, tally, respond, respondStaff,
+  BLUEPRINT, TOTAL_MARKS, MARKS_PER_PLACE, TOPICS, CONTEXT_PARTS, EXTRACT,
+  grades, paper, planOf, sectionTitle, answersOf, marksOf, topicOf, partTopic, subjectOf, bandOf, worth, tally, respond, respondStaff,
   partsRight, score, record, isBanded, matches, screens, answered,
 };
 

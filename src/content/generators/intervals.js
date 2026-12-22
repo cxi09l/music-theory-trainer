@@ -240,7 +240,7 @@ function intervalInversionQuestion(rng) {
       + `<div><div class="muted" style="font-size:.82rem;margin-bottom:2px">${original}</div>${staffBlock(spec1)}</div>`
       + `<div><div class="muted" style="font-size:.82rem;margin-bottom:2px">inverted → ${inv.name}</div>${staffBlock(spec2)}</div>`
       + `</div>`,
-    meta: { type: "interval", number: inv.number, quality: inv.quality },
+    meta: { type: "interval", number: inv.number, quality: inv.quality, about: `inversion ${[original, inv.name].sort().join(" / ")}` },
   }, (c) => `${widthNote(c)} An interval and its inversion together span an octave, 12 semitones.`);
 }
 

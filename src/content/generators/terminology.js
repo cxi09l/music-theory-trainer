@@ -57,6 +57,7 @@ function ornamentQuestion(rng) {
       answer: o.name,
       explanation: `${cap(o.looks)} marks ${aOrAn(o.name)} <b>${o.name}</b>: ${o.desc}. ${sounds} ${nameOrigin(o)} ${ORNAMENT_HISTORY}`,
       audio: playIt,
+      meta: { about: o.name },
     }, (c) => ornamentLooks(named(ORNAMENTS, c)));
   }
   return withNotes({
@@ -66,6 +67,7 @@ function ornamentQuestion(rng) {
     answer: o.desc,
     explanation: `This is ${aOrAn(o.name)} <b>${o.name}</b>: ${o.desc}. ${sounds} ${nameOrigin(o)} ${ORNAMENT_HISTORY}`,
     audio: playIt,
+    meta: { about: o.name },
   }, (c) => ornamentLooks(ORNAMENTS.find((x) => x.desc === c)));
 }
 
@@ -88,6 +90,7 @@ function ornamentSignQuestion(rng) {
     answer: o.name,
     explanation: `${noteList(played)} is ${aOrAn(o.name)} <b>${o.name}</b> on ${M.spelledName(main)}: ${o.desc}. A composer writes ${o.looks} instead, and the player takes the upper and lower notes from the key signature.`,
     audio: () => audio.sequence(played, 0.13, 0.16),
+    meta: { about: o.name },
   }, (c) => ornamentIs(named(ORNAMENTS, c)));
 }
 // Each grade's list is shared between callers, so it is frozen.
@@ -140,6 +143,7 @@ function termMeaningQuestion(rng, t, pool) {
     choices: tieredChoices(rng, t.meaning, relatedTerms(t, pool).map((tier) => tier.map((x) => x.meaning))),
     answer: t.meaning,
     explanation: termExplain(t),
+    meta: { about: t.term },
   }, (c) => `That is what <b>${pool.find((x) => x.meaning === c).term}</b> means.`);
 }
 
@@ -149,6 +153,7 @@ function meaningTermQuestion(rng, t, pool) {
     choices: tieredChoices(rng, t.term, relatedTerms(t, pool).map((tier) => tier.map((x) => x.term))),
     answer: t.term,
     explanation: termExplain(t),
+    meta: { about: t.term },
   }, termNote(pool));
 }
 
@@ -189,6 +194,7 @@ function extremeQuestion(rng, pool, key) {
     choices: rng.shuffle(options.map((x) => x.term)),
     answer: answer.term,
     explanation: `${order} ${answer.note}`,
+    meta: { about: answer.term },
   }, termNote(pool));
 }
 
@@ -225,6 +231,7 @@ function slurOrTieQuestion(rng) {
     choices: ["a tie", "a slur"],
     answer: slur ? "a slur" : "a tie",
     explanation: `The two notes are ${slur ? "a step apart, so this is a <b>slur</b>" : "the same pitch, so this is a <b>tie</b>"}. ${s.note}`,
+    meta: { about: s.name },
   };
 }
 
@@ -242,6 +249,7 @@ function aboutSign(rng, s, pool, roll) {
       choices: choices(rng, s.name, pool.map((x) => x.name)),
       answer: s.name,
       explanation: signLabel(s),
+      meta: { about: s.name },
     }, (c) => signIs(named(pool, c)));
   }
   const spec = s.spec(rng);
@@ -254,6 +262,7 @@ function aboutSign(rng, s, pool, roll) {
     choices: choices(rng, s[field], pool.map((x) => x[field])),
     answer: s[field],
     explanation: signLabel(s),
+    meta: { about: s.name },
   }, (c) => {
     const x = pool.find((other) => other[field] === c);
     return byName ? signIs(x) : `That is what the <b>${x.name}</b> sign tells the player.`;
@@ -280,6 +289,7 @@ function instrumentClefQuestion(rng) {
       choices: choices(rng, inst.name, TREBLE_CLEF_READERS),
       answer: inst.name,
       explanation: `The <b>${inst.name}</b> normally reads the ${inst.clef} clef and moves to the tenor clef (a C clef with middle C on the fourth line) for higher passages, so they stay on the stave instead of climbing a ladder of ledger lines. The ${andList(TENOR_CLEF_USERS.map((i) => i.name))} all do this; the other choices already read the treble clef.`,
+      meta: { about: inst.name },
     }, readsClef);
   }
   if (r < 0.4) {
@@ -289,6 +299,7 @@ function instrumentClefQuestion(rng) {
       choices: choices(rng, inst.name, CLEF_READERS.map((i) => i.name)),
       answer: inst.name,
       explanation: `The <b>${inst.name}</b> covers too wide a range for one clef, so its part sits on two staves joined by a brace: the treble clef above, the bass clef below. The ${andList(TWO_STAVE.map((i) => i.name))} all read this way; the other choices each read one clef.${aside(inst)}`,
+      meta: { about: inst.name },
     }, readsClef);
   }
   const inst = pick(rng, CLEF_READERS);
@@ -297,6 +308,7 @@ function instrumentClefQuestion(rng) {
     choices: choices(rng, inst.clef, SCOPE[5].clefs),
     answer: inst.clef,
     explanation: `The ${inst.name} reads the <b>${inst.clef} clef</b>: ${CLEF_WHY[inst.clef]}.${inst.upper ? ` Its higher passages switch to the ${inst.upper} clef.` : ""} Each instrument uses the clef that keeps its usual range on the stave.`,
+    meta: { about: inst.name },
   }, (c) => CLEF_WHY[c] && `${cap(c)} clef: ${CLEF_WHY[c]}.`);
 }
 function instrumentSoundQuestion(rng) {
@@ -308,6 +320,7 @@ function instrumentSoundQuestion(rng) {
     choices: choices(rng, soundOf(inst), unlike(soundOf(inst))),
     answer: soundOf(inst),
     explanation: `The ${inst.name} sounds by <b>${soundOf(inst)}</b>${family}.${aside(inst)}`,
+    meta: { about: inst.name },
   }, (c) => `That is how the <b>${INSTRUMENTS.find((x) => soundOf(x) === c).name}</b> makes its sound.`);
 }
 
@@ -323,6 +336,7 @@ function percussionPitchQuestion(rng, maxLvl) {
       choices: ["definite pitch", "indefinite pitch"],
       answer: `${inst.pitch} pitch`,
       explanation: why,
+      meta: { about: inst.name },
     };
   }
   return withNotes({
@@ -330,6 +344,7 @@ function percussionPitchQuestion(rng, maxLvl) {
     choices: choices(rng, inst.name, pool.filter((i) => i.pitch !== inst.pitch).map((i) => i.name)),
     answer: inst.name,
     explanation: `${why} The other choices are of ${inst.pitch === "definite" ? "indefinite" : "definite"} pitch.`,
+    meta: { about: inst.name },
   }, (c) => `The <b>${c}</b> is of ${named(pool, c).pitch} pitch.`);
 }
 
@@ -342,6 +357,7 @@ function transposingQuestion(rng) {
     choices: choices(rng, inst.name, AT_PITCH.map((i) => i.name)),
     answer: inst.name,
     explanation: `The <b>${inst.name}</b> transposes: ${inst.transposes}. Its part is written so that the same written note always takes the same fingering. The other choices sound the notes as written.${aside(inst)}`,
+    meta: { about: inst.name },
   }, (c) => `The <b>${c}</b> sounds its notes as written.`);
 }
 
@@ -353,6 +369,7 @@ function instrumentFamilyQuestion(rng) {
     choices: choices(rng, inst.family, FAMILIES),
     answer: inst.family,
     explanation: `The ${inst.name} is ${aOrAn(FAMILY_ADJECTIVE[inst.family])} <b>${FAMILY_ADJECTIVE[inst.family]}</b> instrument: ${FAMILY_WHY[inst.family]}. ${FAMILY_RULE}.${aside(inst)}`,
+    meta: { about: inst.name },
   }, familyIs);
 }
 
@@ -368,6 +385,7 @@ function voiceQuestion(rng) {
       choices: rng.shuffle(four.map((x) => x.name)),
       answer: v.name,
       explanation: `${voiceOrder(four)} The <b>${v.name}</b> is the ${v.note}: ${v.why}.`,
+      meta: { about: v.name },
     }, voiceIs);
   }
   const v = pick(rng, VOICES);
@@ -376,6 +394,7 @@ function voiceQuestion(rng) {
     choices: choices(rng, v.name, VOICES.map((x) => x.name)),
     answer: v.name,
     explanation: `The <b>${v.name}</b> is the ${v.note} - ${v.why}. ${voiceOrder(VOICES)}`,
+    meta: { about: v.name },
   }, voiceIs);
 }
 
@@ -433,6 +452,7 @@ function instrumentPassageQuestion(rng) {
     choices: list,
     answer,
     explanation: `<b>${cap(answer)}.</b> ${why}`,
+    meta: { about: inst.name },
   }, (c) => {
     if (FAMILIES.includes(c)) return familyIs(c);
     const { family } = named(INSTRUMENTS, c);
