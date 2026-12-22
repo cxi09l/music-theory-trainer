@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { describe, it, expect, beforeEach, vi } from "vitest";
-import { giveUp } from "./app-harness.js";
+import { buttonByText, giveUp } from "./app-harness.js";
 
 const { app, content, rng } = globalThis.MTT;
 const M = globalThis.MTT.music;
@@ -50,6 +50,7 @@ function renderBuild(instance, buildTask) {
   return main;
 }
 
+const resetBtn = () => buttonByText(/^Reset$/);
 const checkBtn = (main) => [...main.querySelectorAll("button")].find((b) => b.textContent.includes("Check answer"));
 
 let instance;
@@ -120,6 +121,22 @@ describe("DOM - build-task quiz questions (issue #21)", () => {
     expect(main.querySelector(".build-piano").hidden).toBe(true);
     expect(main.querySelector(".staff-editor").classList.contains("locked")).toBe(true);
     expect([...main.querySelectorAll(".staff-editor-controls button")].every((b) => b.disabled)).toBe(true);
+  });
+
+  it("resets the staff to the question's own, before or after a wrong try, until answered", () => {
+    const main = renderBuild(instance, Object.assign({ columns: [[note("C", 0, 4)]], target: [note("G", 0, 4)] }, base));
+    const label = () => main.querySelector(".note-slot").getAttribute("aria-label");
+    press(main.querySelector(".note-slot"), "ArrowUp");
+    resetBtn().click();
+    expect(label()).toBe("C4");
+    press(main.querySelector(".note-slot"), "ArrowUp");
+    checkBtn(main).click();
+    expect(main.querySelector(".note-slot.error")).toBeTruthy();
+    resetBtn().click();
+    expect(label()).toBe("C4");
+    expect(main.querySelector(".note-slot.error")).toBeNull();
+    giveUp();
+    expect(resetBtn().disabled).toBe(true);
   });
 
   it("reveals the answer when the learner gives up", () => {
@@ -214,6 +231,28 @@ describe("DOM - rhythm build tasks", () => {
     press(slotAt(main, 2), "b");
     checkBtn(main).click();
     expect(main.querySelector(".reveal").classList.contains("good")).toBe(true);
+  });
+
+  it("asks before resetting only once there is a lot to lose", () => {
+    const ask = vi.fn(() => false);
+    vi.stubGlobal("confirm", ask);
+    try {
+      const main = renderBuild(instance, task);
+      const barred = () => /bar line/.test(slotAt(main, 0).getAttribute("aria-label"));
+      press(slotAt(main, 0), "b");
+      resetBtn().click();
+      expect(ask).not.toHaveBeenCalled();
+      expect(barred()).toBe(false);
+      for (let i = 0; i < 13; i++) press(slotAt(main, 0), "b");
+      resetBtn().click();
+      expect(ask).toHaveBeenCalledTimes(1);
+      expect(barred()).toBe(true);
+      ask.mockReturnValue(true);
+      resetBtn().click();
+      expect(barred()).toBe(false);
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 
   it("offers no piano when the task turns it off", () => {

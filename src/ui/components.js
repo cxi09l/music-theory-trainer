@@ -112,6 +112,11 @@ function button(label, onClick, opts) {
   return b;
 }
 
+// Asks in a browser dialog; `fallback` answers where there is none.
+function ask(message, fallback) {
+  return typeof confirm === "function" ? !!confirm(message) : !!fallback;
+}
+
 function playButton(label, fn) {
   const b = document.createElement("button");
   b.className = "audio-btn";
@@ -308,6 +313,6 @@ function gradeLabel(grade) {
   return grade === 0 ? "Initial Grade" : `Grade ${grade}`;
 }
 
-const api = { el, escapeHtml, gradeLabel, attemptStaff, clear, announce, ensureLiveRegion, focus, scrollToTop, scrollToShow, cardButton, button, playButton, openExplainerModal, closeModals, pitchMeter, scoreRow, progressRow, gradePicker, resumeBox };
+const api = { el, escapeHtml, gradeLabel, attemptStaff, clear, announce, ensureLiveRegion, focus, scrollToTop, scrollToShow, cardButton, button, ask, playButton, openExplainerModal, closeModals, pitchMeter, scoreRow, progressRow, gradePicker, resumeBox };
 
 export default api;

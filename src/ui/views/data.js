@@ -24,13 +24,9 @@ function gistStatusLine(gistStatus, now) {
   return gistStatus.lastSuccess ? "Last synced " + ago(gistStatus.lastSuccess, now) + "." : "Not synced yet.";
 }
 
-function ask(message, fallback) {
-  return typeof confirm === "function" ? !!confirm(message) : !!fallback;
-}
-
 // OK adopts the other copy; Cancel keeps this device's and overwrites it.
-function chooseOtherCopy(source, theirs, ours, replaceVerb) {
-  return ask(
+function chooseOtherCopy(C, source, theirs, ours, replaceVerb) {
+  return C.ask(
     source + " already holds progress (" + describeCopy(theirs) + ").\n"
     + "This device has " + describeCopy(ours) + ".\n\n"
     + "OK: use that progress on this device.\n"
@@ -211,7 +207,7 @@ function render(main, ctx) {
     try {
       const r = await ctx.persist.linkFile(store.get(), { existing });
       if (r.existing) {
-        if (chooseOtherCopy("This file", r.existing, store.get(), "overwrite the file")) adopt(r.existing);
+        if (chooseOtherCopy(C, "This file", r.existing, store.get(), "overwrite the file")) adopt(r.existing);
         else await ctx.persist.mirror(store.get());
       }
       await refreshPersistence();
@@ -354,7 +350,7 @@ function render(main, ctx) {
       const S = ctx.storage;
       const local = store.get();
       if (remote && S.holdsProgress(remote) && S.holdsProgress(local) && remote.savedAt !== local.savedAt) {
-        if (chooseOtherCopy("GitHub", remote, local, "replace the copy on GitHub")) adopt(remote);
+        if (chooseOtherCopy(C, "GitHub", remote, local, "replace the copy on GitHub")) adopt(remote);
         try { await gist.push(store.get()); } catch { /* shown in the sync status */ }
         return;
       }
@@ -374,7 +370,7 @@ function render(main, ctx) {
   view.querySelector("#restore").addEventListener("click", () => fileInput.click());
   fileInput.addEventListener("change", () => importProgress(fileInput.files[0]));
   view.querySelector("#reset").addEventListener("click", () => {
-    const ok = ask("Reset all progress? This clears your streak, history and spaced-repetition state. Your grade and preferences are kept. This can't be undone.", true);
+    const ok = C.ask("Reset all progress? This clears your streak, history and spaced-repetition state. Your grade and preferences are kept. This can't be undone.", true);
     if (!ok) return;
     store.reset();
     ctx.syncHeader();
