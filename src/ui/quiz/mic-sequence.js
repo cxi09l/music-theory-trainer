@@ -79,7 +79,6 @@ function renderMicSequence(view, q, C, ctx, onResult, lockPlayback, opts) {
 
   const SILENCE_READINGS = 15; // ~1.2 s at POLL_MS/poll, so a breath mid-phrase doesn't end the take
   const POLL_MS = 80;          // pitch detector polling interval in milliseconds (matches audio-input.js)
-  const MIN_CLARITY = 0.78;
   const MAX_LISTEN_MS = 20000; // hard stop so an open mic can't stay live forever
   const PIANO_QUIET_MS = 2000;
 
@@ -152,7 +151,7 @@ function renderMicSequence(view, q, C, ctx, onResult, lockPlayback, opts) {
     startBtn.classList.remove("mic-singing");
     startBtn.textContent = "🎤 Done";
     statusEl.textContent = "";
-    const seg = SG.segment(readings, N, { hopMs: POLL_MS, minClarity: MIN_CLARITY });
+    const seg = SG.segment(readings, N, { hopMs: POLL_MS, minClarity: audioInput.MIN_CLARITY });
     showResult(seg.notes, seg.notes ? null : NO_TAKE_TEXT[seg.reason], false);
   }
 
@@ -372,7 +371,7 @@ function renderMicSequence(view, q, C, ctx, onResult, lockPlayback, opts) {
     meter.update({ midi, cents, clarity });
     if (!listening) return;
     readings.push({ midi: midi == null ? null : exactMidi(midi, cents), clarity: clarity || 0 });
-    const clear = midi != null && (clarity || 0) >= MIN_CLARITY;
+    const clear = midi != null;
     if (clear) {
       hasSang = true;
       silenceCount = 0;

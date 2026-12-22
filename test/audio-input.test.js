@@ -8,14 +8,14 @@ const SR = 44100;
 
 // A fundamental plus two weaker harmonics, roughly the spectrum of a sung or
 // played note, over the 2048-sample window startPitchDetection analyses.
-function tone(hz, size = 2048) {
-  const buf = new Float32Array(size);
-  for (let i = 0; i < size; i++) {
+function tone(hz, amps = [1, 0.5, 0.25]) {
+  return Float32Array.from({ length: 2048 }, (_, i) => {
     const t = (2 * Math.PI * hz * i) / SR;
-    buf[i] = Math.sin(t) + 0.5 * Math.sin(2 * t) + 0.25 * Math.sin(3 * t);
-  }
-  return buf;
+    return amps.reduce((sum, amp, h) => sum + amp * Math.sin((h + 1) * t), 0);
+  });
 }
+
+const centsOff = (hz, ref) => Math.abs(1200 * Math.log2(hz / ref));
 
 describe("detectPitch", () => {
   it("reads every quarter-tone from C2 to C6 within 5 cents", () => {
@@ -23,7 +23,7 @@ describe("detectPitch", () => {
     for (let midi = 36; midi <= 84; midi += 0.5) {
       const ref = midiToFreq(midi);
       const { hz } = detectPitch(tone(ref), SR);
-      const c = Math.abs(1200 * Math.log2(hz / ref));
+      const c = centsOff(hz, ref);
       if (c > worst.cents) Object.assign(worst, { cents: c, midi });
     }
     expect(worst.cents, `worst at MIDI ${worst.midi}`).toBeLessThan(5);
@@ -34,6 +34,20 @@ describe("detectPitch", () => {
       const { clarity } = detectPitch(tone(midiToFreq(midi)), SR);
       expect(clarity).toBeGreaterThan(0.95);
     }
+  });
+
+  it("reads the sung octave when the second harmonic drowns the fundamental", () => {
+    for (let midi = 40; midi <= 72; midi++) {
+      const hz = midiToFreq(midi);
+      const heard = detectPitch(tone(hz, [0.25, 1]), SR).hz;
+      expect(centsOff(heard, hz), `MIDI ${midi}`).toBeLessThan(50);
+    }
+  });
+
+  it("does not hear a pitch in noise", () => {
+    const rng = globalThis.MTT.rng.create("noise");
+    const noise = Float32Array.from({ length: 2048 }, () => rng.float(-0.5, 0.5));
+    expect(detectPitch(noise, SR).clarity).toBeLessThan(ai.MIN_CLARITY);
   });
 
   it("reports low clarity for silence", () => {
