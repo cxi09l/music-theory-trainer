@@ -48,13 +48,14 @@
  * edit. `destroy()` freezes the editor once the question is answered,
  * leaving the staff visible. `snapshot()` reads the answer as plain data and
  * the `restore` option starts an editor from it, so work can outlive a screen.
+ * `reset()` puts back the staff the question set, whatever `restore` held.
  *
  * A melody too long for the stage wraps onto several systems, each holding
  * as many columns as the stage's width leaves a comfortable spacing for.
  *
  * Default export: the module's API object.
  *   create(options) -> { el, getNotes, getModel, snapshot, setValidity, setMarks,
- *                        focusFirst, play, toggle, takesChord, destroy }
+ *                        focusFirst, play, toggle, takesChord, reset, destroy }
  *   grade(notes, target, opts) -> boolean
  *   slotValidity(notes, target, opts) -> ("ok"|"error")[]
  *
@@ -249,16 +250,9 @@ function create(options) {
   const seedFlags = seedColumns.map((_, i) => (seedEditable ? seedEditable.has(i) : true));
   const editableCount = seedFlags.filter(Boolean).length;
   const resizable = !rhythmic && (opts.resizable !== undefined ? !!opts.resizable : editableCount === 1);
-  const saved = restorable(opts.restore, seedColumns, seedFlags, rhythmic);
-  const from = saved ? Object.assign({ rhythm: saved.events }, saved) : opts;
 
-  const columns = saved ? saved.events.map((e) => e.notes.map(copyNote)) : seedColumns;
-  const editable = saved ? saved.editable.slice() : seedFlags;
-  const rhythm = rhythmic ? columns.map((_, i) => copyBeat((from.rhythm || [])[i] || {})) : null;
-  const barlines = new Set(from.barlines || []);
-  const joins = RM.joinSet(from.beams);
-  let tuplets = (from.tuplets || []).map((t) => [t[0], t[1], t[2] || 2]);
-  const signature = saved && tools.has("keysig") ? saved.signature.slice(0, MAX_SIGNS).map(copyNote) : [];
+  let columns, editable, rhythm, barlines, joins, tuplets, signature;
+  load(restorable(opts.restore, seedColumns, seedFlags, rhythmic));
 
   let active = null;
   let validity = null; // last flat "ok"/"error" array, re-applied after re-render
@@ -294,6 +288,18 @@ function create(options) {
   status.className = "sr-only";
   status.setAttribute("aria-live", "polite");
   el.appendChild(status);
+
+  // Sets the answer to a saved one, or to the seed when given null.
+  function load(state) {
+    const from = state ? Object.assign({ rhythm: state.events }, state) : opts;
+    columns = (state ? state.events.map((e) => e.notes) : seedColumns).map((col) => col.map(copyNote));
+    editable = (state ? state.editable : seedFlags).slice();
+    rhythm = rhythmic ? columns.map((_, i) => copyBeat((from.rhythm || [])[i] || {})) : null;
+    barlines = new Set(from.barlines || []);
+    joins = RM.joinSet(from.beams);
+    tuplets = (from.tuplets || []).map((t) => [t[0], t[1], t[2] || 2]);
+    signature = state && tools.has("keysig") ? state.signature.slice(0, MAX_SIGNS).map(copyNote) : [];
+  }
 
   function helpText() {
     const say = (keys, taps) => (coarsePointer ? taps : keys);
@@ -1133,6 +1139,20 @@ function create(options) {
     status.textContent = noteName(columns[active.col][active.note]) + ", " + VALIDITY_LABEL[arr[i]];
   }
 
+  function focusFirst() {
+    const first = navSlots()[0];
+    if (first) { active = first; focusActive(); } else if (tools.has("keysig")) surface.focus();
+  }
+
+  function reset() {
+    if (locked) return;
+    load(null);
+    active = null;
+    changed();
+    focusFirst();
+    status.textContent = "Back to the start.";
+  }
+
   function lock() {
     locked = true;
     controls.querySelectorAll("button").forEach((b) => { b.disabled = true; });
@@ -1165,6 +1185,7 @@ function create(options) {
     play,
     toggle,
     takesChord: resizable,
+    reset,
     getStaffSpec() { return JSON.parse(JSON.stringify(staffSpec())); },
     // Accepts a flat "ok"/"error"/"" array aligned to getNotes() order.
     setValidity(arr) {
@@ -1183,10 +1204,7 @@ function create(options) {
       render();
       if (message) status.textContent = message;
     },
-    focusFirst() {
-      const first = navSlots()[0];
-      if (first) { active = first; focusActive(); } else if (tools.has("keysig")) surface.focus();
-    },
+    focusFirst,
     destroy() {
       lock();
       stage.removeEventListener("keydown", onKeydown);

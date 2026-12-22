@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Questions answered on a staff have a Reset button that clears your changes
+  and puts the staff back as the question set it (#285). After a dozen or
+  more changes it asks first.
+
 - On a phone, the buttons for writing notes on a staff sit in a rail beside it
   and stay on screen while a long answer scrolls, so you no longer scroll down
   to them and back (#286). The disclaimer at the foot of every page is one

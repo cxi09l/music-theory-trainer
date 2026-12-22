@@ -788,6 +788,76 @@ describe("staffEditor - saved answers", () => {
   });
 });
 
+describe("staffEditor - reset", () => {
+  const n = (letter) => note(letter, 0, 4);
+  beforeEach(() => { document.body.innerHTML = ""; });
+  const mount = (options) => {
+    const ed = SE.create(options);
+    document.body.appendChild(ed.el);
+    return ed;
+  };
+  const slots = (ed) => [...ed.el.querySelectorAll(".note-slot")];
+  const rhythmTask = () => ({
+    clef: "treble", timeSignature: "2/4", tools: ["insert", "duration", "barline", "beam", "tuplet", "keysig"],
+    columns: [[n("C")], [n("D")], [n("E")], [n("F")]], editableCols: [1, 2, 3],
+    rhythm: [{ duration: "q" }, { duration: "8" }, { duration: "8" }, { duration: "8" }],
+    barlines: [0], beams: [[1, 2]], tuplets: [[1, 3, 2]],
+  });
+
+  it("puts back notes, rhythm, bar lines, beams, tuplets and key signature, every time", () => {
+    const onChange = vi.fn();
+    const ed = mount(Object.assign(rhythmTask(), { onChange }));
+    const start = ed.snapshot();
+    for (let round = 0; round < 2; round++) {
+      key(slots(ed)[1], "ArrowUp");
+      key(slots(ed)[1], "g");
+      key(slots(ed)[2], "u");
+      key(slots(ed)[2], "i");
+      key(slots(ed)[2], "5");
+      key(slots(ed)[0], "b");
+      key(ed.el.querySelector(".staff"), "#");
+      const edited = ed.snapshot();
+      ["events", "editable", "barlines", "beams", "tuplets", "signature"].forEach((k) => expect(edited[k]).not.toEqual(start[k]));
+      onChange.mockClear();
+      ed.reset();
+      expect(ed.snapshot()).toEqual(start);
+      expect(onChange).toHaveBeenCalledTimes(1);
+      expect(document.activeElement).toBe(slots(ed)[0]);
+    }
+  });
+
+  it("goes back to the seed, not to a restored answer", () => {
+    const start = SE.create(rhythmTask()).snapshot();
+    const other = mount(rhythmTask());
+    key(slots(other)[1], "ArrowUp");
+    const ed = mount(Object.assign(rhythmTask(), { restore: other.snapshot() }));
+    expect(ed.snapshot()).not.toEqual(start);
+    ed.reset();
+    expect(ed.snapshot()).toEqual(start);
+  });
+
+  it("clears marks, and does nothing once locked", () => {
+    const ed = mount({ clef: "treble", columns: [[C4]] });
+    key(slots(ed)[0], "ArrowUp");
+    ed.setValidity(["error"]);
+    ed.reset();
+    expect(ed.getNotes()).toEqual([C4]);
+    expect(ed.el.querySelector(".note-slot.error, .validity-mark")).toBeNull();
+    key(slots(ed)[0], "ArrowUp");
+    ed.destroy();
+    ed.reset();
+    expect(ed.getNotes()).toEqual([n("D")]);
+  });
+
+  it("keeps focus on an empty key-signature staff", () => {
+    const ed = mount({ clef: "treble", columns: [], tools: ["keysig"] });
+    key(ed.el.querySelector(".staff"), "#");
+    ed.reset();
+    expect(ed.snapshot().signature).toEqual([]);
+    expect(document.activeElement).toBe(ed.el.querySelector(".staff"));
+  });
+});
+
 describe("staffEditor - long melodies", () => {
   const steps = ["C", "D", "E", "F", "G", "A", "B"];
   const melody = (count) => Array.from({ length: count }, (_, i) => [note(steps[i % 7], 0, 4 + Math.floor(i / 7) % 2)]);

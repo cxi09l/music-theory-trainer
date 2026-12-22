@@ -18,6 +18,9 @@ import takes from "./takes.js";
 const { pianoInput } = pianoCapture;
 const { IDK_TEXT } = answerModes;
 
+// Resetting after this many edits asks first.
+const CONFIRM_RESET_EDITS = 12;
+
 // Constructed-answer questions (q.buildTask): the learner builds the answer on
 // an interactive staff instead of choosing from a list.
 // `onResult(correct, detail, attempt)` is called when they press "Check
@@ -31,12 +34,14 @@ const { IDK_TEXT } = answerModes;
 // With `opts.retry` a wrong answer can be tried again: it is marked only where
 // to look, with an answer-free hint as onResult's fourth argument, and the
 // full marks wait for the teardown.
+// A "Reset" button puts the staff back as the question set it.
 // Returns a teardown that destroys the editor.
 function renderBuildTask(view, q, C, ctx, onResult, lockPlayback, opts) {
   const task = q.buildTask;
   const quiet = !!(opts && opts.quiet);
   const retry = !!(opts && opts.retry);
 
+  let edits = 0;
   const panel = C.el(`<div class="build-panel"></div>`);
   const editor = staffEditor.create(Object.assign({}, task, quiet ? {
     restore: opts.restore,
@@ -44,7 +49,7 @@ function renderBuildTask(view, q, C, ctx, onResult, lockPlayback, opts) {
       const snapshot = editor.snapshot();
       onResult(judge(task, snapshot, notes).correct, null, snapshot);
     },
-  } : {}));
+  } : { onChange: () => { edits++; } }));
   panel.appendChild(editor.el);
 
   function grade() {
@@ -57,11 +62,11 @@ function renderBuildTask(view, q, C, ctx, onResult, lockPlayback, opts) {
     else editor.setMarks(verdict.correct ? null : verdict.marks, verdict.message);
   }
 
-  let checkBtn = null;
+  const lockOnAnswer = [];
   let hinted = false; // the staff shows where to look, not what is wrong
   if (!quiet) {
     const actionRow = C.el(`<div class="build-actions"></div>`);
-    checkBtn = C.button("Check answer", function () {
+    const checkBtn = C.button("Check answer", function () {
       const graded = grade();
       const { verdict } = graded;
       hinted = retry && !verdict.correct;
@@ -75,6 +80,14 @@ function renderBuildTask(view, q, C, ctx, onResult, lockPlayback, opts) {
         try { task.playAttempt(editor.getModel()); } catch { /* audio unavailable */ }
       }));
     }
+    const resetBtn = C.button("Reset", function () {
+      if (edits >= CONFIRM_RESET_EDITS && !C.ask("Clear your changes and start this answer again?", true)) return;
+      editor.reset();
+      edits = 0;
+      hinted = false;
+    }, { className: "ghost" });
+    actionRow.appendChild(resetBtn);
+    lockOnAnswer.push(checkBtn, resetBtn);
     panel.appendChild(actionRow);
   }
   const stopPiano = task.piano === false ? function () {} : buildFromPiano(panel, editor, task, C, ctx);
@@ -84,7 +97,7 @@ function renderBuildTask(view, q, C, ctx, onResult, lockPlayback, opts) {
   return function () {
     stopPiano();
     if (hinted) mark(grade(), false);
-    if (checkBtn) checkBtn.disabled = true;
+    lockOnAnswer.forEach((b) => { b.disabled = true; });
     try { editor.destroy(); } catch { /* ok */ }
   };
 }
