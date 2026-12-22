@@ -149,7 +149,6 @@ const topicOf = (familyId) => topicByFamily.get(familyId) || familyId;
 /** The topic an extract part kind shares with a section, or null. */
 const partTopic = (kind) => topicByPart.get(kind) || null;
 
-const ENRICHMENT = new Set(manifest.ENRICHMENT_FAMILIES);
 const ON_STAFF = "(written on the staff)";
 // Extract draws tried before a section takes a topic back from the extract.
 const EXTRACT_DRAWS = 16;
@@ -163,7 +162,7 @@ function gradeUnits(content, grade) {
   const byGrade = unitsByContent.get(content);
   if (!byGrade.has(grade)) {
     byGrade.set(grade, session.scheduleUnits(session.quizableTopics(content).filter((t) => t.grade === grade))
-      .filter((u) => u.scheduledObjectiveId && !ENRICHMENT.has(u.scheduledObjectiveId)));
+      .filter((u) => u.scheduledObjectiveId && !manifest.isEnrichment(u.scheduledObjectiveId)));
   }
   return byGrade.get(grade);
 }
@@ -222,7 +221,7 @@ function drawExtract(unit, pools, rng, seen) {
 // A section's units in the order they take its places: one per free topic,
 // staff and choice alternating, then the free topics' other units.
 function rotation(units, taken) {
-  const firsts = session.alternateAnswerKinds(freeUnits(units, taken));
+  const firsts = session.spread(freeUnits(units, taken));
   return firsts.concat(units.filter((u) => !taken.has(unitTopic(u)) && !firsts.includes(u)));
 }
 

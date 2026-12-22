@@ -74,6 +74,7 @@ describe("grade suggestion", () => {
   });
 });
 
+const mastered = (grade) => masterUpTo(session.quizableTopics(content), grade);
 const ones = (n) => Array(n).fill(1);
 
 function bootAuto(settings, gradeHistory, srs = {}) {
@@ -91,7 +92,7 @@ function bootAuto(settings, gradeHistory, srs = {}) {
 
 describe("automatic grading", () => {
   it("mixes in tagged next-grade questions and moves up, with a way back", () => {
-    const app = bootAuto({ grade: 2 }, { 2: ones(20), 3: ones(12) });
+    const app = bootAuto({ grade: 2 }, { 2: ones(20), 3: ones(12) }, mastered(2));
     const tags = playSession(app);
     expect(tags).toHaveLength(2);
     tags.forEach((label) => expect(label).toMatch(/^Grade 3 ·.*stretch$/));
@@ -113,6 +114,13 @@ describe("automatic grading", () => {
     playSession(app);
     expect(app.store.settings().grade).toBe(2);
     expect(document.querySelector(".grade-change h2").textContent).toBe("Grade 3 stretch");
+  });
+
+  it("holds a move up until every skill in the grade has come up", () => {
+    const app = bootAuto({ grade: 2 }, { 2: ones(20), 3: ones(20) }, mastered(1));
+    playSession(app);
+    expect(app.store.settings().grade).toBe(2);
+    expect(document.querySelector(".grade-change").textContent).toMatch(/try every Grade 2 skill \(\d+ of \d+ so far\)/);
   });
 
   it("steps down after a run of poor answers", () => {
@@ -140,7 +148,7 @@ describe("automatic grading", () => {
   });
 
   it("says where things stand on Progress", () => {
-    const app = bootAuto({ grade: 2 }, { 2: ones(20), 3: [1, 0] }, masterUpTo(session.quizableTopics(content), 1));
+    const app = bootAuto({ grade: 2 }, { 2: ones(20), 3: [1, 0] }, mastered(2));
     app.router.navigate("progress");
     expect(document.querySelector("#main").textContent)
       .toMatch(/adjusts automatically.*About 40% of each theory session is now Grade 3 stretch questions. You've got 1 of your last 2 Grade 3 questions right/);

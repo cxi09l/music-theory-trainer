@@ -18,8 +18,10 @@ function standing(ctx) {
   const st = ctx.store.get();
   if (!st.settings.autoGrade) return null;
   const grade = st.settings.grade;
-  const top = autoGrade.topGrade(ctx.session.quizableTopics(ctx.content));
-  return { history: st.gradeHistory, grade, top, stretch: autoGrade.stretchShare(st.gradeHistory, grade, top) };
+  const topics = ctx.session.quizableTopics(ctx.content);
+  const top = autoGrade.topGrade(topics);
+  const skills = autoGrade.coverage(st.srs, topics, grade);
+  return { history: st.gradeHistory, grade, top, skills, stretch: autoGrade.stretchShare(st.gradeHistory, grade, top, skills) };
 }
 
 function on(ctx) {
@@ -35,7 +37,9 @@ function stretch(ctx) {
 function nextGradeLine(s) {
   const next = autoGrade.recent(s.history, s.grade + 1);
   return `You've got ${next.correct} of your last ${next.answers} Grade ${s.grade + 1} questions right. `
-    + `Get ${pct(autoGrade.PROMOTE_ACCURACY)} of at least ${autoGrade.PROMOTE_MIN_ANSWERS} right and you'll move up.`;
+    + `Get ${pct(autoGrade.PROMOTE_ACCURACY)} of at least ${autoGrade.PROMOTE_MIN_ANSWERS} right`
+    + (autoGrade.covered(s.skills) ? " and you'll move up."
+      : ` and try every Grade ${s.grade} skill (${s.skills.met} of ${s.skills.total} so far), and you'll move up.`);
 }
 
 function textCard(C, className, title, body) {
@@ -55,7 +59,7 @@ function afterSession(ctx, stretchAsked) {
   const C = ctx.C;
   const s = standing(ctx);
   if (!s) return null;
-  const change = autoGrade.decide(s.history, s.grade, s.top);
+  const change = autoGrade.decide(s.history, s.grade, s.top, s.skills);
   if (!change) {
     return stretchAsked
       ? textCard(C, "grade-change", `Grade ${s.grade + 1} stretch`,
