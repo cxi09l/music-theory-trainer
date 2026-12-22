@@ -117,7 +117,7 @@ test("a mock paper keeps a staff answer from its first edit", async ({ page }) =
   const where = await page.locator("#main .mock-where").textContent();
   const labels = () => panel.locator(".note-slot").evaluateAll((els) => els.map((e) => e.getAttribute("aria-label")));
   const before = await labels();
-  const tools = panel.locator(".staff-editor-controls button:not([aria-label$=' note'])");
+  const tools = panel.locator(".staff-editor-controls button:not([aria-label='Previous note'], [aria-label='Next note'])");
   const unchanged = async () => JSON.stringify(await labels()) === JSON.stringify(before);
   // A beam tool does nothing on a note that cannot join the next, so the
   // selection moves along until some tool changes the answer.
