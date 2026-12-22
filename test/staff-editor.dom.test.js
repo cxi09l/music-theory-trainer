@@ -179,8 +179,7 @@ describe("staffEditor - adding and removing notes", () => {
     document.body.appendChild(ed.el);
     return ed;
   }
-  // Maps client coordinates 1:1 onto the SVG's viewBox and finds the top
-  // staff line, which is the stave's first path.
+  // Maps test coordinates onto the SVG's viewBox and finds the top staff line.
   function stageAt(scale = 1) {
     const svg = ed.el.querySelector("svg");
     const vb = svg.getAttribute("viewBox").split(" ").map(Number);
@@ -324,7 +323,6 @@ describe("staffEditor - adding and removing notes", () => {
     const id = "notation.ledger-lines.construct.g3";
     const fam = families(globalThis.MTT.content.grades).find((f) => f.id === id);
     const q = fam.topic.questions.forObjective(id, globalThis.MTT.rng.create("ledger-single-note"));
-    expect(q.buildTask.resizable).toBe(false);
     mount(Object.assign({}, q.buildTask));
     const { stage, topY } = stageAt();
     stage.dispatchEvent(new MouseEvent("click", { bubbles: true, clientX: 40, clientY: topY - 8 * 5 }));

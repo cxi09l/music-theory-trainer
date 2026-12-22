@@ -321,7 +321,6 @@ function ledgerBuildQuestion(rng, grade) {
     a11yText: `Write the note ${letter} ${side} the ${clef} staff, where it needs ledger lines, by moving the notehead with the up and down arrows.`,
     columns: [[middleNote(clef, null)]],
     editableCols: [0],
-    resizable: false,
     range: LEDGER_RANGE[clef],
     allowAccidentals: false,
     target,
