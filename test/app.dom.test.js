@@ -825,6 +825,19 @@ describe("DOM - linkable pages (hash routing)", () => {
     window.location.hash = "";
   });
 
+  it("a lesson plays the stave whose button is pressed", () => {
+    window.location.hash = "#learn/g1-triad";
+    scaffold();
+    app.boot({ document, storage: fakeStore(RETURNING), now: () => NOW, seed: "h6" });
+    const events = vi.spyOn(globalThis.MTT.audio, "events").mockImplementation(() => {});
+    const figure = document.querySelector("#main .lesson-example");
+    expect(figure.querySelector(".staff[data-staff]")).not.toBeNull();
+    figure.querySelector(".audio-btn").click();
+    expect(events.mock.calls[0][0].map((e) => e.notes.length)).toEqual([1, 1, 1, 3]);
+    events.mockRestore();
+    window.location.hash = "";
+  });
+
   it("an aural lesson labels its reason, its history and the exam requirement separately", () => {
     window.location.hash = "#aural/g6-aural-cadence";
     scaffold();
@@ -832,7 +845,8 @@ describe("DOM - linkable pages (hash routing)", () => {
     expect(inst.router.getCurrent()).toBe("aural");
     const box = document.querySelector("#main .why-box");
     expect(box.querySelector(".why-reason").textContent).toMatch(/^Why:/);
-    expect(box.querySelector(".why-history").textContent).toMatch(/^History:/);
+    expect(box.querySelector(".why-history")).toBeNull();
+    expect(document.querySelector("#main .why-history").textContent).toMatch(/^History:/);
     expect(box.querySelector(".exam-note")).toBeNull();
     expect(document.querySelector("#main .exam-note").textContent).toMatch(/^In the exam:/);
     buttonByText(/Back/).click();

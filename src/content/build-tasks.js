@@ -43,8 +43,11 @@ function inRange(n, range) {
 const PLAYBACK = { beatSec: 0.5, minTotalSec: 4, minNoteSec: 0.2, maxBeatSec: 1 };
 
 function readableBeatSec(beats) {
-  const total = beats.reduce((t, b) => t + b, 0);
-  const shortest = Math.min(...beats);
+  return paceFor(beats.reduce((t, b) => t + b, 0), Math.min(...beats));
+}
+
+// The same for music `total` beats long whose shortest note lasts `shortest`.
+function paceFor(total, shortest) {
   const wanted = Math.max(PLAYBACK.beatSec, PLAYBACK.minTotalSec / total, PLAYBACK.minNoteSec / shortest);
   return Math.min(wanted, PLAYBACK.maxBeatSec);
 }
@@ -243,7 +246,7 @@ function buildDominantSeventhQuestion(rng, keys) {
   });
 }
 
-const api = { EDITOR_RANGE, inRange, readableBeatSec, rhythmAudio, playModel, buildQ, rhythmBuildQ, buildNoteQuestion, keyLabel, gradeKeys, pickScopeKey, pickInScope, pickGradeKey, pickGradeMinor, scopeChords, KEY_FORMS, buildTonicTriadQuestion,
+const api = { EDITOR_RANGE, inRange, readableBeatSec, paceFor, rhythmAudio, playModel, buildQ, rhythmBuildQ, buildNoteQuestion, keyLabel, gradeKeys, pickScopeKey, pickInScope, pickGradeKey, pickGradeMinor, scopeChords, KEY_FORMS, buildTonicTriadQuestion,
   intervalAboveTonic, buildIntervalAboveQuestion, buildIntervalQ,
   buildDominantSeventhQuestion };
 

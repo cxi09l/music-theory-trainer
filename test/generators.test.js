@@ -501,14 +501,19 @@ describe("Grade 5 written scope", () => {
       const q = g5("g5-irregular").questions.forObjective("rhythm.tuplet.irregular", r);
       const [spec] = specsOf(q.prompt);
       if (!spec) {
-        expect(q.answer).toMatch(/^(4|quaver|crotchet|minim)$/);
+        expect(q.answer).toBe("4");
         continue;
       }
-      staves++;
       const [[a, b, occupied]] = spec.tuplets;
       const count = b - a + 1;
       expect([5, 6, 7]).toContain(count);
       expect(occupied).toBe(4);
+      if (!spec.timeSignature) {
+        const lasts = SIXTEENTHS[spec.notes[0].duration] * occupied;
+        expect(ANSWER[q.answer], q.prompt).toBe(lasts);
+        continue;
+      }
+      staves++;
       const tupletLen = (SIXTEENTHS[spec.notes[0].duration] * occupied);
       const rest = spec.notes.slice(count).filter((n) => !n.gap).reduce((sum, n) => sum + SIXTEENTHS[n.duration], 0);
       const bar = Number(spec.timeSignature.split("/")[0]) * 4;

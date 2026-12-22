@@ -13,6 +13,10 @@
  *   glyph(name, opts)      -> inline Bravura sign as an HTML string (pure)
  *   glyphBeside(name)      -> the same, for a sign printed beside its name
  *   glyphNames()           -> every name glyph() accepts
+ *   signValues(text)       -> text with each note value or rest it names
+ *                             preceded by its sign (pure)
+ *   isValueName(text)      -> true if text names note values or rests and
+ *                             nothing else, as in "two crotchet rests" (pure)
  *   describe(spec)         -> plain-text alternative (pure)
  *   plainText(html, skipStaves) -> html as text, each staff placeholder read
  *                             as its label, or left out (pure)
@@ -274,8 +278,9 @@ const GLYPHS = {
   quaver: ["\uE1D7", 0.55, NOTE],
   semiquaver: ["\uE1D9", 0.55, NOTE],
   demisemiquaver: ["\uE1DB", 0.55, NOTE],
-  "semibreve rest": ["\uE4E3", 0.54, NOTE],
-  "minim rest": ["\uE4E4", 0.01, NOTE],
+  // The two rests are the same block, told apart by the line it hangs from or sits on.
+  "semibreve rest": ["\uE4F4", 0.54, NOTE],
+  "minim rest": ["\uE4F5", 0.01, NOTE],
   "crotchet rest": ["\uE4E5", 1.5, NOTE],
   "quaver rest": ["\uE4E6", 1, NOTE],
   "semiquaver rest": ["\uE4E7", 2, NOTE],
@@ -325,24 +330,25 @@ const GLYPHS = {
   ottava: ["\uE511", 0.04, ACC],
 };
 const AUGMENTATION_DOT = "\uE1E7";
-const DOTTED = "dotted ";
+/** @type {Array<[string, number]>} */
+const DOTS = [["double-dotted ", 2], ["dotted ", 1]];
 const DOTTABLE = new Set(Object.values(DURATION_NAME));
 
 function glyphNames() { return Object.keys(GLYPHS); }
 
-// `name` may carry a "dotted " prefix for note values and rests.
+// `name` may carry a "dotted " or "double-dotted " prefix for note values and rests.
 // opts.fallback: text shown until the font is ready (default: the name).
 // opts.beside: the name is already printed next to the sign, so the sign is
 // hidden from screen readers and has no fallback of its own.
 function glyph(name, opts) {
   const o = opts || {};
-  const dotted = name.startsWith(DOTTED);
-  const base = dotted ? name.slice(DOTTED.length) : name;
+  const [prefix, dots] = DOTS.find(([p]) => name.startsWith(p)) || /** @type {[string, number]} */ (["", 0]);
+  const base = name.slice(prefix.length);
   const entry = GLYPHS[base];
-  if (!entry || (dotted && !DOTTABLE.has(base.replace(/ rest$/, "")))) throw new Error("Unknown music glyph: " + name);
+  if (!entry || (dots && !DOTTABLE.has(base.replace(/ rest$/, "")))) throw new Error("Unknown music glyph: " + name);
   const [code, drop, size = 1] = entry;
   const style = `vertical-align:${drop / 4}em;font-size:${+(SIGN_EM * size).toFixed(3)}em`;
-  const sign = `<span class="music-glyph-sign" aria-hidden="true" style="${style}">${code}${dotted ? AUGMENTATION_DOT : ""}</span>`;
+  const sign = `<span class="music-glyph-sign" aria-hidden="true" style="${style}">${code}${AUGMENTATION_DOT.repeat(dots)}</span>`;
   if (o.beside) return `<span class="music-glyph" aria-hidden="true">${sign}</span>`;
   const fallback = o.fallback === undefined ? name : o.fallback;
   return `<span class="music-glyph" role="img" aria-label="${escapeAttr(name)}">${sign}`
@@ -350,6 +356,18 @@ function glyph(name, opts) {
 }
 
 function glyphBeside(name) { return glyph(name, { beside: true }); }
+
+const VALUE_NAMES = new RegExp(`\\b(${DOTS.map(([p]) => p).join("|")})?((?:${Object.values(DURATION_NAME).join("|")})(?: rest)?)(s?)\\b`, "g");
+
+function signValues(text) {
+  return String(text).replace(VALUE_NAMES, (text, prefix, base) =>
+    (GLYPHS[base] ? `${glyphBeside((prefix || "") + base)} ${text}` : text));
+}
+
+function isValueName(text) {
+  const rest = String(text).replace(VALUE_NAMES, "");
+  return rest !== String(text) && /^(?:\s|\b(?:a|and|two|three|four)\b)*$/.test(rest);
+}
 
 // --- Systems (pure) ------------------------------------------------------
 
@@ -424,7 +442,9 @@ function staffHTML(spec) {
 
 // Matches what staffHTML writes, capturing the label.
 const STAFF_PLACEHOLDER = /<div class="staff" role="img" aria-label="([^"]*)"[^>]*><\/div>/;
-const TAG_OR_STAFF = new RegExp(STAFF_PLACEHOLDER.source + "|<[^>]*>", "g");
+// A sign's private-use character means nothing outside the music font.
+const GLYPH_SIGN = /<span class="music-glyph-sign"[^>]*>[^<]*<\/span>/;
+const TAG_OR_STAFF = new RegExp([STAFF_PLACEHOLDER, GLYPH_SIGN, /<[^>]*>/].map((r) => r.source).join("|"), "g");
 const unescapeAttr = (s) => s.replace(/&quot;/g, '"').replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&amp;/g, "&");
 
 function isStaffHTML(html) { return STAFF_PLACEHOLDER.test(String(html)); }
@@ -988,7 +1008,7 @@ function keyboardHTML(midiSet) {
 }
 
 const api = {
-  staff, staffHTML, plainText, isStaffHTML, staffSpecs, glyph, glyphBeside, glyphNames, describe, hydrate, autoHydrate, load, isReady, render, wrap,
+  staff, staffHTML, plainText, isStaffHTML, staffSpecs, glyph, glyphBeside, glyphNames, signValues, isValueName, describe, hydrate, autoHydrate, load, isReady, render, wrap,
   noteName, keyboardHTML, isDynamicLetters, keySignatureNotes, topLine, middleLine,
 };
 

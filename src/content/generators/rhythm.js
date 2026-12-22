@@ -48,8 +48,7 @@ function noteValueQuestion(rng, pairs) {
     // same answer, so ask for the short one instead.
     if (set.every(([b]) => b === big)) {
       return {
-        prompt: `Which note fits exactly <b>${n}</b> times into a <b>${N.glyphBeside(big)}${big}</b>?`,
-        a11yText: `Which note fits exactly ${n} times into a ${big}?`,
+        prompt: `Which note fits exactly <b>${n}</b> times into a <b>${N.signValues(big)}</b>?`,
         choices: choices(rng, smallSingular, names.filter((v) => v !== big)),
         answer: smallSingular,
         explanation,
@@ -57,8 +56,7 @@ function noteValueQuestion(rng, pairs) {
       };
     }
     return {
-      prompt: `Which single note lasts as long as <b>${n} ${N.glyphBeside(smallSingular)}${small}</b>?`,
-      a11yText: `Which single note lasts as long as ${n} ${small}?`,
+      prompt: `Which single note lasts as long as <b>${n} ${N.signValues(small)}</b>?`,
       choices: choices(rng, big, names.filter((v) => v !== smallSingular)),
       answer: big,
       explanation,
@@ -68,8 +66,7 @@ function noteValueQuestion(rng, pairs) {
   const { choices: list, distractors } = taggedChoices(rng, String(n),
     [String(n * 2), String(n / 2)].filter((c) => COUNTS.includes(c)).map((c) => [c, "value-halving"]), COUNTS);
   return {
-    prompt: `How many <b>${N.glyphBeside(smallSingular)}${small}</b> fit in a <b>${N.glyphBeside(big)}${big}</b>?`,
-    a11yText: `How many ${small} fit in a ${big}?`,
+    prompt: `How many <b>${N.signValues(small)}</b> fit in a <b>${N.signValues(big)}</b>?`,
     choices: list,
     answer: String(n),
     explanation,
@@ -105,7 +102,6 @@ const G2_DOTTED_ADDED = DOTTED_ITEMS.filter(({ whole }) => G2_ADDED_VALUES.inclu
 function dottedPairQuestion(rng) {
   const { base, small, n, rest, whole } = pickAdded(rng, DOTTED_ITEMS, G2_DOTTED_ADDED);
   const plainValue = rest ? `${base} rest` : base;
-  const glyph = N.glyphBeside(whole) + " ";
   const explanation = `A ${plainValue} lasts ${(n * 2) / 3} ${small}, and the dot adds half as much again (${n / 3} more), so a ${whole} lasts <b>${n} ${small}</b>.`
     + (rest ? " Rests take dots exactly as notes do." : "");
   const plain = (n * 2) / 3;
@@ -113,7 +109,7 @@ function dottedPairQuestion(rng) {
     const answer = `dotted ${base}`;
     const list = tieredChoices(rng, answer, [[base, ...DOTTED_PAIRS.map(([b]) => `dotted ${b}`)], VALUE_PAIRS.map(([b]) => b)]);
     return {
-      prompt: `Which note lasts as long as <b>${n} ${small}</b>?`,
+      prompt: `Which note lasts as long as <b>${n} ${N.signValues(small)}</b>?`,
       choices: list,
       answer,
       explanation,
@@ -123,8 +119,7 @@ function dottedPairQuestion(rng) {
   const { choices: list, distractors } = taggedChoices(rng, String(n),
     [[String(plain), "dot-ignored"], [String(plain * 2), "dot-doubles"]], ["2", "3", "4", "6", "8", "12"]);
   return {
-    prompt: `How many <b>${small}</b> fill a <b>${glyph}${whole}</b>?`,
-    a11yText: `How many ${small} fill a ${whole}?`,
+    prompt: `How many <b>${N.signValues(small)}</b> fill a <b>${N.signValues(whole)}</b>?`,
     choices: list,
     answer: String(n),
     explanation,
@@ -149,7 +144,7 @@ function dottedValueQuestion(rng) {
     const answer = `double-dotted ${name}`;
     const list = tieredChoices(rng, answer, [[name, `dotted ${name}`], DOUBLE_DOTTED.map((v) => `double-dotted ${v}`)]);
     return {
-      prompt: `Which note lasts as long as <b>${dd} ${unit}s</b>?`,
+      prompt: `Which note lasts as long as <b>${dd} ${N.signValues(unit + "s")}</b>?`,
       choices: list,
       answer,
       meta: { type: "doubleDotted", ask: "name", plain: name, distractors: tagsOn(list, answer, [[name, "dot-ignored"]]) },
@@ -159,7 +154,7 @@ function dottedValueQuestion(rng) {
   const { choices: list, distractors } = taggedChoices(rng, String(dd),
     [[String(base), "dot-ignored"], [String(base + base / 2), "double-dot-one-dot"], [String(base * 2), "double-dot-halves"]], [String(dd + 1)]);
   return {
-    prompt: `A <b>double-dotted ${name}</b> lasts how many ${unit}s?`,
+    prompt: `A <b>${N.signValues(`double-dotted ${name}`)}</b> lasts how many ${N.signValues(unit + "s")}?`,
     choices: list,
     answer: String(dd),
     meta: { type: "doubleDotted", plain: base, distractors },
@@ -181,6 +176,16 @@ const TUPLETS = {
     fills: { semiquaver: ["dotted quaver", "dotted crotchet"], quaver: ["dotted crotchet", "dotted minim"], crotchet: ["dotted minim"] },
   },
 };
+// `groups` tuplets of the named value on one line, beamed where it beams.
+function tupletSpec(value, played, normal, groups = 1) {
+  const duration = Object.keys(RM.VALUE_NAME).find((d) => RM.VALUE_NAME[d] === value);
+  const spans = Array.from({ length: groups }, (_, g) => [g * played, (g + 1) * played - 1]);
+  return {
+    clef: "treble", tuplets: spans.map(([a, b]) => [a, b, normal]),
+    beams: RM.beamable({ duration }) ? spans : [],
+    notes: Array.from({ length: groups * played }, () => ({ letter: "A", accidental: 0, octave: 4, duration })),
+  };
+}
 const SPAN_NAMES = ["semibreve", "minim", "crotchet", "quaver", "dotted minim", "dotted crotchet", "dotted quaver"];
 function tupletQuestion(rng, kind) {
   const t = TUPLETS[kind];
@@ -200,8 +205,11 @@ function tupletQuestion(rng, kind) {
     + (groups > 1 ? ` Two groups make a <b>${target}</b>.` : "");
   if (form === 1) {
     const group = groups > 1 ? `Two ${kind}s of ${v}s, one after the other,` : `A ${kind} of ${t.played} ${v}s`;
+    const ask = `${group} last${groups > 1 ? "" : "s"} as long as which single note?`;
+    const spec = tupletSpec(v, t.played, t.normal, groups);
     return {
-      prompt: `${group} last${groups > 1 ? "" : "s"} as long as which single note?`,
+      prompt: ask + staffBlock(spec),
+      a11yText: a11y(ask, spec),
       choices: choices(rng, target, SPAN_NAMES.filter((n) => n !== v)),
       answer: target,
       explanation,
@@ -209,7 +217,7 @@ function tupletQuestion(rng, kind) {
   }
   const n = String(t.played * groups);
   return {
-    prompt: `How many ${kind} ${v}s fill a ${target}?`,
+    prompt: `How many ${kind} <b>${N.signValues(v + "s")}</b> fill a <b>${N.signValues(target)}</b>?`,
     choices: choices(rng, n, ["1", "2", "3", "4", "6", "8"]),
     answer: n,
     explanation,
@@ -350,7 +358,7 @@ function irregularTimeQuestion(rng) {
   const form = rng.int(0, 2);
   if (form === 0) {
     return {
-      prompt: `How many ${t.unit} beats are in a bar of <b>${t.sig}</b>?`,
+      prompt: `How many ${N.signValues(t.unit)} beats are in a bar of <b>${t.sig}</b>?`,
       ...timesigChoices(rng, t.sig, "beats", String(t.beats), ["4", "5", "6", "7", "8"]),
       explanation: `<b>${t.sig}</b> holds <b>${t.beats}</b> ${t.unit}s per bar. Because ${t.beats} won't divide evenly into 2s or 3s, the beats clump into unequal groups (often ${t.group}) - the source of irregular metre's off-balance drive.`,
     };
@@ -396,10 +404,13 @@ function irregularDivisionQuestion(rng) {
     const value = pick(rng, DIVISION_VALUES);
     const asCount = rng.bool();
     const answer = asCount ? "4" : value.whole;
+    const ask = `In simple time, a ${group.name} of ${value.name}s `
+      + (asCount ? `is played in the time of how many ${value.name}s?` : "lasts as long as which single note?");
+    const prompt = ask.replace(group.name, `<b>${group.name}</b>`);
+    const spec = tupletSpec(value.name, group.count, 4);
     return {
-      prompt: asCount
-        ? `In simple time, a <b>${group.name}</b> of ${value.name}s is played in the time of how many ${value.name}s?`
-        : `In simple time, a <b>${group.name}</b> of ${value.name}s lasts as long as which single note?`,
+      // A sextuplet's bracket is printed 6:4, which would answer the count.
+      ...(asCount ? { prompt: N.signValues(prompt) } : { prompt: prompt + staffBlock(spec), a11yText: a11y(ask, spec) }),
       choices: asCount
         ? choices(rng, answer, ["2", "3", "8", ...IRREGULAR_GROUPS.map((g) => String(g.count))])
         : choices(rng, answer, ["semiquaver", "quaver", "crotchet", "minim", "semibreve"]),

@@ -137,7 +137,7 @@ function render(main, ctx) {
       const answerText = q.buildTask ? q.buildTask.answerText : q.answer;
       const reveal = REVEAL[outcome];
       const why = q.explanation ? `<div class="why-line">${q.explanation}</div>` : "";
-      view.appendChild(C.el(`<div class="reveal ${reveal.tone}" role="status">${reveal.lead(answerText)}${why}</div>`));
+      view.appendChild(C.el(`<div class="reveal ${reveal.tone}" role="status">${reveal.lead(answerModes.choiceHtml(answerText))}${why}</div>`));
 
       const next = C.button("Next", advance);
       next.style.marginTop = "16px";

@@ -97,6 +97,12 @@ the file that uses it (see "Adding a file").
 }
 ```
 
+The staves a lesson shows live in `src/content/lesson-examples.js`, keyed by
+topic id: `example(caption, spec)` draws a stave and plays it, and a third
+argument of `null` makes it silent. Put a rule the stave shows in its caption
+rather than in `what`. Every drillable written topic needs at least one, apart
+from the terms and instruments lists; `test/lesson-examples.test.js` checks this.
+
 A generator returns a **Question**:
 
 ```js
