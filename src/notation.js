@@ -689,9 +689,12 @@ function buildStave(VF, spec) {
   const hasBelow = heads.some((h) => h.dynamic) || !!(spec.hairpins || []).length || !!(spec.pedal || []).length;
   const signAbove = hasAbove ? 2.5 : 0;
   const signBelow = hasBelow ? 3 : 0;
+  const clickAbove = Number.isInteger(spec.clickStepsAbove) && spec.clickStepsAbove > 0
+    ? spec.clickStepsAbove / 2 + 0.5 : 0;
   return {
     spec, clef, sig, columns, notes, voices, extras, barNotes,
-    above: Math.max(3.5, -hi + 3.5) + signAbove, below: Math.max(3.5, lo - 4 + 3.5) + figureRows * 1.6 + signBelow,
+    above: Math.max(3.5, -hi + 3.5, clickAbove) + signAbove,
+    below: Math.max(3.5, lo - 4 + 3.5) + figureRows * 1.6 + signBelow,
   };
 }
 

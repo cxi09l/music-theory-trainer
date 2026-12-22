@@ -322,6 +322,7 @@ function ledgerBuildQuestion(rng, grade) {
     columns: [[middleNote(clef, null)]],
     editableCols: [0],
     range: LEDGER_RANGE[clef],
+    clickStepsAbove: 11,
     allowAccidentals: false,
     target,
     check: { check: "notes", target },

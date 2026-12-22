@@ -291,10 +291,14 @@ describe("staffEditor - adding and removing notes", () => {
       { clef: "bass", range: { minMidi: M.noteToMidi("C1"), maxMidi: M.noteToMidi("E5") } },
     ];
     for (const { clef, range } of cases) {
-      mount({ clef, range, columns: [[M.fromDiatonic(N.middleLine(clef))]], editableCols: [0], resizable: false, allowAccidentals: false });
+      mount({
+        clef, range, columns: [[M.fromDiatonic(N.middleLine(clef))]], editableCols: [0],
+        resizable: false, clickStepsAbove: 11, allowAccidentals: false,
+      });
       const top = N.topLine(clef);
       for (const stepsAbove of [6, 8, 10]) {
         const before = stageAt(scale);
+        expect(before.topY - stepsAbove * 5).toBeGreaterThanOrEqual(0);
         before.stage.dispatchEvent(new MouseEvent("click", { bubbles: true, clientX: 40 * scale, clientY: (before.topY - stepsAbove * 5) * scale }));
         expect(ed.getNotes()).toEqual([M.fromDiatonic(top + stepsAbove)]);
 
@@ -325,6 +329,7 @@ describe("staffEditor - adding and removing notes", () => {
     const q = fam.topic.questions.forObjective(id, globalThis.MTT.rng.create("ledger-single-note"));
     mount(Object.assign({}, q.buildTask));
     const { stage, topY } = stageAt();
+    expect(topY - 8 * 5).toBeGreaterThanOrEqual(0);
     stage.dispatchEvent(new MouseEvent("click", { bubbles: true, clientX: 40, clientY: topY - 8 * 5 }));
     expect(ed.getNotes()).toHaveLength(1);
     expect(M.diatonic(ed.getNotes()[0])).toBe(N.topLine(q.buildTask.clef) + 8);

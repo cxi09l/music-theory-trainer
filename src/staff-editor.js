@@ -62,7 +62,7 @@
  * @typedef {{ clef?: string, keySignature?: object|null,
  *   columns: Array<Array<object>>, editableCols?: number[],
  *   range?: { minMidi: number, maxMidi: number }, allowAccidentals?: boolean,
- *   resizable?: boolean, onChange?: Function, label?: string,
+ *   resizable?: boolean, clickStepsAbove?: number, onChange?: Function, label?: string,
  *   rhythm?: Beat[], timeSignature?: string, barlines?: number[],
  *   beams?: number[][], tuplets?: number[][], tools?: string[],
  *   durations?: string[], maxDots?: number,
@@ -70,6 +70,7 @@
  *   restore?: object|null }} EditorOptions
  * `resizable` lets editable columns gain and lose notes (one to MAX_PER_COLUMN);
  * it defaults to true when exactly one column is editable, i.e. a chord.
+ * `clickStepsAbove` keeps that many diatonic steps above the top line inside the SVG.
  * `rhythm` gives each column a value; without it every column is a crotchet.
  * `keySignature` is a fixed key signature; the keysig tool writes one.
  */
@@ -928,6 +929,9 @@ function create(options) {
     if (!N.isReady()) return;
     wrapAt = systemColumns();
     const parts = N.wrap(staffSpec(), wrapAt);
+    if (opts.clickStepsAbove !== undefined) {
+      parts.forEach((part) => { part.spec.clickStepsAbove = opts.clickStepsAbove; });
+    }
     surface.innerHTML = "";
     drawn = parts.map((part) => {
       const host = document.createElement("div");
