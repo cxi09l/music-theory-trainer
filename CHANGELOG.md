@@ -10,6 +10,15 @@
   you pick a different grade yourself after a move, it now sticks until new
   results call for a change.
 
+- Grades 1 to 5 ask what they teach in the ways a written exam does (#289).
+  About half the questions on a skill may now ask you to choose the correctly
+  grouped bar, judge a rest, put note values in order, rewrite a bar in another
+  time signature or clef, find the notes that need accidentals, name the key of
+  a melody or triad, name a chord in a short passage, or say whether a statement
+  is true. Each form covers every key, clef and time signature of its grade.
+  Two skills are new: checking and completing written scales (Grades 1 to 5),
+  and writing a note to make a numbered interval (Grades 1 and 2).
+
 - On a phone, the buttons for writing notes on a staff sit in a rail beside it
   and stay on screen while a long answer scrolls, so you no longer scroll down
   to them and back (#286). The disclaimer at the foot of every page is one

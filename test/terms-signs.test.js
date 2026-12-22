@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { staffSpecsIn as staves } from "./staff-specs.js";
-import { answerable, families } from "./choice-checks.js";
+import { answerable, families, ownForm } from "./choice-checks.js";
 import termsData from "../src/content/data/terms.js";
 import signsData from "../src/content/data/signs.js";
 import terminology from "../src/content/generators/terminology.js";
@@ -19,7 +19,7 @@ const family = (grade, kind) => {
 function sample(grade, kind, n = 400) {
   const r = rng.create(`terms-${kind}-${grade}`);
   const next = family(grade, kind);
-  return Array.from({ length: n }, () => next(r));
+  return Array.from({ length: n }, () => ownForm(() => next(r)));
 }
 
 const byTerm = new Map(TERMS.map((t) => [t.term, t]));

@@ -208,6 +208,34 @@ function buildIntervalAboveQuestion(rng, grade) {
   const q = buildIntervalQ(rng, low, high, keyLabel({ key, mode }));
   return Object.assign(q, { meta: { ...q.meta, key, mode } });
 }
+// Grades 1-2 name intervals above the key note by number alone, so the key
+// decides the note's sharp or flat.
+function buildNumberIntervalQuestion(rng, grade) {
+  const { key, mode, label } = pickGradeKey(rng, grade);
+  const clef = pick(rng, SCOPE[grade].clefs);
+  const scale = M.keyScale(key, mode, clef === "bass" ? 2 : 4);
+  const number = rng.int(2, 8);
+  const [low, high] = [scale[0], scale[number - 1]];
+  const name = M.ordinal(number);
+  return buildQ({
+    clef,
+    prompt: `The key is <b>${label}</b>. Write the note ${aOrAn(name)} <b>${name}</b> above the key note, with a sharp or flat if it needs one. The lower note is fixed.`,
+    a11yText: `The key is ${label}. Write the note ${aOrAn(name)} ${name} above the key note, with a sharp or flat if it needs one. The lower note is fixed; move the upper one.`,
+    columns: [[low], [seedNote(high, pick(rng, [-2, -1, 1, 2]), EDITOR_RANGE[clef])]],
+    editableCols: [1],
+    target: [low, high],
+    ordered: true,
+    readBack: ([from, to]) => {
+      const steps = M.diatonic(to) - M.diatonic(from);
+      if (steps < 0) return `Your note is below ${M.spelledName(from)}, and it should be above.`;
+      if (steps === number - 1) return `The number is right, but <b>${M.spelledName(to)}</b> is not in the scale of ${label}.`;
+      return `<b>${M.spelledName(from)}</b> up to your <b>${M.spelledName(to)}</b> is ${aOrAn(M.ordinal(steps + 1))} <b>${M.ordinal(steps + 1)}</b>.`;
+    },
+    meta: { type: "intervalNumber", number, key, mode },
+    explanation: `Count ${M.spelledName(low)} as 1 and go up the scale of ${label}: number ${number} is <b>${M.spelledName(high)}</b>.` + staffBlock({ clef, notes: [low, high] }),
+    audio: () => audio.sequence([low, high]),
+  });
+}
 function buildIntervalQ(rng, low, high, context) {
   const iv = M.interval(low, high);
   const a = aOrAn(iv.name);
@@ -253,7 +281,7 @@ function buildDominantSeventhQuestion(rng, keys) {
 }
 
 const api = { EDITOR_RANGE, inRange, readableBeatSec, paceFor, rhythmAudio, playModel, buildQ, rhythmBuildQ, buildNoteQuestion, keyLabel, gradeKeys, pickScopeKey, pickInScope, pickGradeKey, pickGradeMinor, scopeChords, KEY_FORMS, buildTonicTriadQuestion,
-  intervalAboveTonic, buildIntervalAboveQuestion, buildIntervalQ,
+  intervalAboveTonic, buildIntervalAboveQuestion, buildNumberIntervalQuestion, buildIntervalQ,
   buildDominantSeventhQuestion };
 
 export default api;

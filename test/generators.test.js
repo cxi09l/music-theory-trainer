@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { staffSpecsIn as specsOf } from "./staff-specs.js";
-import { answerable } from "./choice-checks.js";
+import { answerable, ownForm } from "./choice-checks.js";
 
 const { content, session, validate, rng } = globalThis.MTT;
 const music = globalThis.MTT.music;
@@ -204,7 +204,7 @@ describe("content generators - property/smoke tests", () => {
     const r = rng.create("g3-keys");
     const modesSeen = new Set();
     for (let i = 0; i < 200; i++) {
-      const q = topic.questions.forObjective(i % 2 ? "keys.signature.major.g3" : "keys.signature.minor.g3", r);
+      const q = ownForm(() => topic.questions.forObjective(i % 2 ? "keys.signature.major.g3" : "keys.signature.minor.g3", r));
       const mode = q.prompt.match(/\b(major|minor)\b/);
       expect(mode).toBeTruthy();
       modesSeen.add(mode[1]);
@@ -222,7 +222,7 @@ describe("content generators - property/smoke tests", () => {
     const modesSeen = new Set();
     let sawFive = false;
     for (let i = 0; i < 300; i++) {
-      const q = topic.questions(r);
+      const q = ownForm(() => topic.questions(r));
       const mode = q.prompt.match(/\b(major|minor)\b/);
       expect(mode).toBeTruthy();
       modesSeen.add(mode[1]);
@@ -529,7 +529,7 @@ describe("Grade 5 written scope", () => {
     const r = rng.create("g5-clef-rewrite");
     const answers = new Set();
     for (let i = 0; i < 200; i++) {
-      const q = g5("g5-clefs").questions.forObjective("notation.clefs.octave-rewrite", r);
+      const q = ownForm(() => g5("g5-clefs").questions.forObjective("notation.clefs.octave-rewrite", r));
       const [from, to] = specsOf(q.prompt);
       expect(from.clef).not.toBe(to.clef);
       const shifts = new Set(from.notes.map((n, k) => steps(to.notes[k]) - steps(n)));
@@ -545,7 +545,7 @@ describe("Grade 5 written scope", () => {
     const r = rng.create("g5-instruments");
     const seen = {};
     for (let i = 0; i < 600; i++) {
-      const q = g5("g5-instruments").questions(r);
+      const q = ownForm(() => g5("g5-instruments").questions(r));
       const clef = q.prompt.match(/Which clef does the <b>(.+)<\/b> normally read/);
       if (clef) seen["clef:" + clef[1]] = q.answer;
       const sound = q.prompt.match(/How does the <b>(.+)<\/b> produce its sound/);

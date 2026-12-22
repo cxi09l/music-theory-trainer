@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { families } from "./choice-checks.js";
+import { families, isOwnForm } from "./choice-checks.js";
 import { FACTS, keyOf, metreOf, namedValues } from "./scope-checks.js";
 
 const { content, rng, curriculum } = globalThis.MTT;
@@ -26,7 +26,8 @@ function sample(family) {
 }
 
 // The facts an objective's every question must name, so that its scope check
-// cannot pass by finding nothing to check. Every objective is checked against
+// cannot pass by finding nothing to check. (Questions in an exam form have
+// their own check, in exam-question-types.test.js.) Every objective is checked against
 // every fact it does name, declared here or not.
 const USES = {
   "intervals.number.g1": ["intervalNumbers", "keys"],
@@ -85,6 +86,13 @@ const WEIGHTED = [
   ["keys.minor-scale.melodic-descending", "keys"],
   ["keys.minor-scale.forms", "keys"],
   ["intervals.number.g2", "keys"],
+  ["intervals.number.construct.g2", "keys"],
+  ["keys.scale.check.g2", "keys"],
+  ["keys.scale.check.g3", "keys"],
+  ["keys.scale.check.g4", "keys"],
+  ["keys.scale.check.g5", "keys"],
+  ["rhythm.note-values.demisemiquaver", "values"],
+  ["rhythm.note-values.breve", "values"],
   ["intervals.quality.identify.g3", "keys"],
   ["intervals.quality.construct.g3", "keys"],
   ["harmony.primary-triads.function", "keys"],
@@ -160,11 +168,12 @@ describe("Grades 1-5 written questions keep to their grade's scope", () => {
   it.each(written.map((family) => [family.id, family]))("%s", (id, family) => {
     const scope = WRITTEN_SCOPE[family.grade];
     const allowed = Object.fromEntries(Object.entries(FACTS).map(([fact, f]) => [fact, new Set(f.allowed(scope))]));
-    sample(family).map(namedValues).forEach((named) => {
+    sample(family).forEach((q) => {
+      const named = namedValues(q);
       Object.entries(named).forEach(([fact, values]) => values.forEach((value) => {
         if (!allowed[fact].has(value)) expect.fail(`${id} names ${fact} "${value}", outside Grade ${family.grade}`);
       }));
-      (USES[id] || []).forEach((fact) => expect(named[fact].length, `${id} names no ${fact}`).toBeGreaterThan(0));
+      if (isOwnForm(q)) (USES[id] || []).forEach((fact) => expect(named[fact].length, `${id} names no ${fact}`).toBeGreaterThan(0));
     });
   });
 

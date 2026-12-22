@@ -1251,27 +1251,6 @@ function oneStepOff(rng, ext, evs) {
   return mapNotes(evs, (n, j) => (j === k ? moveSteps(n, dir, ext.sig) : n));
 }
 
-// Runs of beamable events inside one beat of `timeSignature`.
-function beamsIn(evs, timeSignature) {
-  const { beat } = RM.metre(timeSignature);
-  const beams = [];
-  let run = [];
-  let runBeat = -1;
-  let at = 0;
-  const close = () => { if (run.length > 1) beams.push([run[0], run[run.length - 1]]); run = []; };
-  evs.forEach((e, k) => {
-    const end = at + RM.valueTicks(e.duration, e.dots);
-    const b = Math.floor(at / beat);
-    at = end;
-    if (!RM.beamable(e) || b !== Math.floor((end - 1) / beat)) return close();
-    if (b !== runBeat) close();
-    runBeat = b;
-    run.push(k);
-  });
-  close();
-  return beams;
-}
-
 function barStaff(ext, { evs, clef, beams }) {
   const middle = M.fromDiatonic(N.middleLine(clef));
   return N.staffHTML({
@@ -1400,7 +1379,7 @@ function scaledRhythmFact(rng, ext) {
   const b = pick(rng, bars);
   const evs = barEvents(ext, b);
   const answer = scale(evs, scaling);
-  const scaledOption = (notes, s) => ({ evs: notes, clef: ext.clef, beams: beamsIn(notes, `${m.num}/${s.beatDen(m.den)}`) });
+  const scaledOption = (notes, s) => ({ evs: notes, clef: ext.clef, beams: RM.beamsIn(notes, `${m.num}/${s.beatDen(m.den)}`) });
   const options = [scaledOption(answer, scaling), { evs, clef: ext.clef, beams: barBeams(ext, b) }];
   const scaledOther = scale(evs, other);
   if (scaledOther) options.push(scaledOption(scaledOther, other));

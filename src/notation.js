@@ -64,7 +64,7 @@
  *   ottava?: number[][], pedal?: number[][],
  *   voltas?: Array<[number, number, string, boolean?]>,
  *   barStyles?: Object<number, string>, startBar?: string, endBar?: string,
- *   signature?: StaffNote[], signatureRoom?: number,
+ *   signature?: StaffNote[], signatureRoom?: number, hideClef?: boolean,
  *   tempo?: { duration: string, bpm: number }, multiRest?: number,
  *   barNumber?: number, reach?: { minMidi: number, maxMidi: number } }} StaffSpec
  * `voices` puts two voices on one stave (first stems up). `beams` ([first,
@@ -78,7 +78,9 @@
  * after a column, `startBar`/`endBar` the stave's own ends: "repeat-begin",
  * "repeat-end", "double", "final" or "none". `signature` draws a key signature sign by
  * sign at the given places (a learner's attempt, right or wrong) in place of
- * `keySignature`, with room for at least `signatureRoom` signs. `tempo` prints
+ * `keySignature`, with room for at least `signatureRoom` signs. `hideClef` leaves
+ * the clef out for a question that asks for it, so the spec needs a `label`
+ * that does not name it. `tempo` prints
  * a metronome mark above the stave. `barNumber` prints the number of the
  * stave's first bar above its start, for a system that continues a piece. `multiRest` fills an otherwise empty stave
  * with one rest lasting that many bars. A `timeSignature` of "C" or "C|"
@@ -582,7 +584,7 @@ function buildNote(VF, col, clef, accidentals, stem) {
   const head = col[0];
   const duration = vexDuration(head);
   if (head.gap) return new VF.GhostNote({ duration });
-  if (head.rest) return withDots(VF, new VF.StaveNote({ keys: [REST_KEY[clef]], duration: duration + "r", clef }), head);
+  if (head.rest) return withDots(VF, withMark(VF, new VF.StaveNote({ keys: [REST_KEY[clef]], duration: duration + "r", clef }), head), head);
   const opts = { keys: col.map(vfKey), duration, clef };
   if (stem) opts.stemDirection = stem; else opts.autoStem = true;
   const note = new VF.StaveNote(opts);
@@ -602,11 +604,15 @@ function buildNote(VF, col, clef, accidentals, stem) {
     note.addModifier(new VF.Annotation(head.dynamic).setFont("Academico", letters ? 16 : 14, letters ? "bold" : "normal", "italic")
       .setVerticalJustification(VF.Annotation.VerticalJustify.BOTTOM), 0);
   }
+  return withDots(VF, withMark(VF, note, head), head);
+}
+
+function withMark(VF, note, head) {
   if (head.mark) {
     note.addModifier(new VF.Annotation("*").setFont("Academico", 16, "bold")
       .setVerticalJustification(VF.Annotation.VerticalJustify.TOP), 0);
   }
-  return withDots(VF, note, head);
+  return note;
 }
 
 // Goes on after any beam has settled the stem: a mark sits on the notehead side.
@@ -774,7 +780,7 @@ function render(host, spec) {
     const stave = new VF.Stave(left, top, 200);
     if (b.spec.startBar) stave.setBegBarType(VF.BarlineType[BAR_STYLE[b.spec.startBar].type]);
     if (b.spec.endBar) stave.setEndBarType(VF.BarlineType[BAR_STYLE[b.spec.endBar].type]);
-    stave.addClef(b.clef);
+    if (!b.spec.hideClef) stave.addClef(b.clef);
     const key = vexKeySignature(b.sig);
     if (key) stave.addKeySignature(key);
     if (b.spec.timeSignature) stave.addTimeSignature(b.spec.timeSignature);

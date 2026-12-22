@@ -1,4 +1,5 @@
 import { describe, it, expect } from "vitest";
+import { ownForm } from "./choice-checks.js";
 
 const { content, session, rng, music } = globalThis.MTT;
 
@@ -6,7 +7,7 @@ const topics = session.quizableTopics(content);
 const topic = (id) => topics.find((t) => t.id === id);
 const ask = (topicId, objectiveId, seed, n = 300) => {
   const r = rng.create(seed);
-  return Array.from({ length: n }, () => topic(topicId).questions.forObjective(objectiveId, r));
+  return Array.from({ length: n }, () => ownForm(() => topic(topicId).questions.forObjective(objectiveId, r)));
 };
 const plain = (s) => s.replace(/<[^>]*>/g, " ");
 

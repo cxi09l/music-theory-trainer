@@ -1,14 +1,14 @@
 import { describe, it, expect } from "vitest";
 import NG from "../src/content/generators/notation.js";
 import { staffSpecsIn } from "./staff-specs.js";
-import { families } from "./choice-checks.js";
+import { families, ownForm } from "./choice-checks.js";
 
 const { rng, validate, content, music: M, notation: N } = globalThis.MTT;
 const ALL = families(content.grades);
 const asker = (id, seed) => {
   const r = rng.create(seed);
   const topic = ALL.find((f) => f.id === id).topic;
-  return () => topic.questions.forObjective(id, r);
+  return () => ownForm(() => topic.questions.forObjective(id, r));
 };
 
 describe("ledger-line reading", () => {

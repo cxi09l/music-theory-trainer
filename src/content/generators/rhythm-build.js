@@ -551,7 +551,7 @@ function tupletBuildQuestion(rng, kindName) {
 const api = {
   BEAT_PATTERNS, TUPLET_KINDS, composeBar, flatten, barlinesQuestion, beamingQuestion, gradeBeamingQuestion,
   completeBarQuestion, tupletBuildQuestion, fillGapQuestion, upbeatBarlinesQuestion, upbeatCompleteQuestion,
-  wholeBarRestMelody, wholeBarRestBuildQuestion, WHOLE_BAR_REST_WHY, staffOf,
+  wholeBarRestMelody, wholeBarRestBuildQuestion, WHOLE_BAR_REST_WHY, staffOf, pitchWalk, beatWords, isIrregular, SETTLED_BEAMING,
 };
 
 export default api;

@@ -31,6 +31,7 @@ import N from "../notation.js";
 import curriculum from "../core/curriculum-manifest.js";
 import labs from "../labs.js";
 import helpers from "./helpers.js";
+import examForms from "./exam-forms.js";
 import vocabulary from "./vocabulary.js";
 import signsData from "./data/signs.js";
 import ornamentsData from "./data/ornaments.js";
@@ -47,8 +48,11 @@ import extractGenerators from "./generators/extract.js";
 import lessonExamples from "./lesson-examples.js";
 import microLessons from "./micro-lessons.js";
 
-const { Q, QM } = helpers;
-const { buildNoteQuestion, buildTonicTriadQuestion, buildIntervalAboveQuestion,
+const { QM } = helpers;
+const { withForms, writtenScaleQuestion } = examForms;
+// A skill that is also asked in its exam forms.
+const Q = (id, title, strand, taskKind, difficulty, generator) => helpers.Q(id, title, strand, taskKind, difficulty, withForms(id, generator));
+const { buildNoteQuestion, buildTonicTriadQuestion, buildIntervalAboveQuestion, buildNumberIntervalQuestion,
   buildDominantSeventhQuestion } = buildTasks;
 const { barlinesQuestion, beamingQuestion, gradeBeamingQuestion, completeBarQuestion, tupletBuildQuestion, fillGapQuestion,
   upbeatBarlinesQuestion, upbeatCompleteQuestion, wholeBarRestBuildQuestion } = rhythmBuild;
@@ -128,7 +132,9 @@ const grades = [
           Q("intervals.number.g1", "Count intervals by number", "intervals", "calculate", 1, (rng) => intervalNumberQuestion(rng, 1)),
           Q("keys.degree-number.g1", "Number the degrees of Grade 1 scales", "keys", "recognise", 1, (rng) => degreeNumberQuestion(rng, 1)),
           Q("keys.scale.construct.major.g1", "Write major scales with accidentals", "keys", "construct", 1, (rng) => scaleBuildQuestion(rng, 1, ["major"])),
-        ], [30, 25, 20, 25]),
+          Q("intervals.number.construct.g1", "Write a note to make a numbered interval", "intervals", "construct", 1, (rng) => buildNumberIntervalQuestion(rng, 1)),
+          Q("keys.scale.check.g1", "Check and complete written major scales", "keys", "recognise", 1, writtenScaleQuestion(1)),
+        ], [24, 18, 14, 16, 12, 16]),
       },
       {
         id: "g1-time", title: "Time signatures & beats",
@@ -191,7 +197,8 @@ const grades = [
           Q("keys.relative.g2", "Pair relative major and minor keys", "keys", "recognise", 2, (rng) => relativeKeyQuestion(rng, 2)),
           Q("keys.degree-number.g2", "Number the degrees of Grade 2 scales", "keys", "recognise", 2, (rng) => degreeNumberQuestion(rng, 2)),
           Q("keys.scale.construct.harmonic-minor.g2", "Write harmonic minor scales with accidentals", "keys", "construct", 2, (rng) => scaleBuildQuestion(rng, 2, ["harmonicMinor"])),
-        ], [30, 17, 17, 16, 20]),
+          Q("keys.scale.check.g2", "Check and complete written major and harmonic minor scales", "keys", "recognise", 2, writtenScaleQuestion(2)),
+        ], [25, 15, 14, 13, 16, 17]),
       },
       {
         id: "g2-time", title: "Minim-beat & quaver-beat metres, and triplets",
@@ -209,7 +216,10 @@ const grades = [
         why: "Counting letter names gives an interval a number that ignores sharps and flats: C-E and C♯-E♭ are both 3rds, though they span different numbers of semitones. The number tells you how the notes sit on the staff; the exact size, the quality, is a separate fact you add later.",
         history: "Interval names are ordinal numbers inherited from Latin (<i>tertia</i>, 'third'; <i>quinta</i>, 'fifth'). Ordinals count positions starting from the first, so both end notes are counted and a note against itself is a unison, 'one', never zero. The older Greek names counted the same way: the 5th was <i>diapente</i>, 'through five'.",
         what: "<p>Count the lower note as 1 and step up the letters to the higher note. C up to G is C-D-E-F-G = a 5th. The same count works regardless of any sharps or flats.</p>",
-        questions: Q("intervals.number.g2", "Count Grade 2 intervals by number", "intervals", "calculate", 2, (rng) => intervalNumberQuestion(rng, 2)),
+        questions: QM([
+          Q("intervals.number.g2", "Count Grade 2 intervals by number", "intervals", "calculate", 2, (rng) => intervalNumberQuestion(rng, 2)),
+          Q("intervals.number.construct.g2", "Write a note to make a numbered interval in Grade 2 keys", "intervals", "construct", 2, (rng) => buildNumberIntervalQuestion(rng, 2)),
+        ], [60, 40]),
       },
       {
         id: "g2-rhythm", title: "Note values & rests",
@@ -283,7 +293,8 @@ const grades = [
           Q("harmony.tonic-triad.identify.g3", "Identify Grade 3 tonic triads", "harmony", "recognise", 3, (rng) => tonicTriadQuestion(rng, 3)),
           Q("harmony.tonic-triad.construct.g3", "Construct Grade 3 tonic triads", "harmony", "construct", 3, (rng) => buildTonicTriadQuestion(rng, 3)),
           Q("keys.signature.construct.g3", "Write Grade 3 key signatures", "keys", "construct", 3, (rng) => keySignatureBuildQuestion(rng, 3)),
-        ], [24, 24, 14, 12, 10, 16]),
+          Q("keys.scale.check.g3", "Check and complete written major and minor scales", "keys", "recognise", 3, writtenScaleQuestion(3)),
+        ], [20, 20, 12, 10, 8, 14, 16]),
       },
       {
         id: "g3-compound", title: "Simple & compound time",
@@ -371,7 +382,8 @@ const grades = [
         questions: QM([
           Q("keys.signature.g4", "Recognise Grade 4 key signatures", "keys", "recognise", 4, (rng) => keySignatureQuestion(rng, 4)),
           Q("keys.signature.construct.g4", "Write Grade 4 key signatures", "keys", "construct", 4, (rng) => keySignatureBuildQuestion(rng, 4)),
-        ], (rng) => rng.bool(0.6) ? 0 : 1),
+          Q("keys.scale.check.g4", "Check and complete written scales in Grade 4 keys", "keys", "recognise", 4, writtenScaleQuestion(4)),
+        ], [40, 25, 35]),
       },
       {
         id: "g4-alto-clef", title: "The alto (C) clef", domain: "History",
@@ -470,7 +482,8 @@ const grades = [
         questions: QM([
           Q("keys.identify.g5", "Identify all Grade 5 keys", "keys", "recognise", 5, (rng) => keySignatureQuestion(rng, 5)),
           Q("keys.signature.construct.g5", "Write Grade 5 key signatures", "keys", "construct", 5, (rng) => keySignatureBuildQuestion(rng, 5)),
-        ], (rng) => rng.bool(0.6) ? 0 : 1),
+          Q("keys.scale.check.g5", "Check and complete written scales in Grade 5 keys", "keys", "recognise", 5, writtenScaleQuestion(5)),
+        ], [40, 25, 35]),
       },
       {
         id: "g5-intervals", title: "All intervals, compound & inverted",

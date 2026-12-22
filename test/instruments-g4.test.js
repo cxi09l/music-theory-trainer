@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import data from "../src/content/data/instruments.js";
-import { families } from "./choice-checks.js";
+import { families, ownForm } from "./choice-checks.js";
 import { staffSpecsIn } from "./staff-specs.js";
 import terminology from "../src/content/generators/terminology.js";
 
@@ -15,7 +15,7 @@ describe("Grade 4 instrument questions", () => {
   const id = "terminology.instruments.passage";
   const topic = families(content.grades).find((f) => f.id === id).topic;
   const r = rng.create("instruments-g4");
-  const qs = Array.from({ length: 300 }, () => topic.questions.forObjective(id, r));
+  const qs = Array.from({ length: 300 }, () => ownForm(() => topic.questions.forObjective(id, r)));
 
   it("asks about the passage's instrument and answers from its family", () => {
     qs.forEach((q) => {

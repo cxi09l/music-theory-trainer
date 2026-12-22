@@ -150,7 +150,7 @@ describe("current practical listening curriculum", () => {
 });
 
 const STAGES = [1, 2, 3, 4, 5, 6, 7, 8];
-const WRITTEN_SAMPLES = 200;
+const WRITTEN_SAMPLES = 300;
 
 const writtenFamilies = content.grades.flatMap((group) => families([group])
   .map((family) => ({ ...family, grade: group.grade })));
@@ -310,8 +310,8 @@ describe("whole-scope drills draw all of their grade's scope", () => {
   it.each(WHOLE_SCOPE_DRILLS.map(([id, fact, part]) => [id, fact, part || "all"]))("%s draws %s (%s)", (id, fact, part) => {
     const family = writtenFamilies.find((candidate) => candidate.id === id);
     const scope = WRITTEN_SCOPE[family.grade];
-    const expected = part === "added" ? scope.added[fact] : scope[fact];
     const seen = new Set(writtenSamples(family).flatMap((q) => drawn(q, fact)));
-    expect(seen).toEqual(new Set(expected));
+    if (part === "added") expect([...seen]).toEqual(expect.arrayContaining(scope.added[fact]));
+    else expect(seen).toEqual(new Set(scope[fact]));
   });
 });
