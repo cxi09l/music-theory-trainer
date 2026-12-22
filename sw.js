@@ -65,6 +65,7 @@ const SHELL = [
   "src/content/generators/harmony.js",
   "src/content/generators/extract.js",
   "src/content/generators/extract-real.js",
+  "src/content/lesson-examples.js",
   "src/content/curriculum.js",
   "src/content/reference.js",
   "src/content/aural/melody-engine.js",

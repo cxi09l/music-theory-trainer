@@ -64,6 +64,9 @@ const stripTags = N.plainText;
 
 const IDK_TEXT = "(said I don't know)";
 
+// A choice that only names note values shows their signs too.
+const withSigns = (choice) => (N.isValueName(choice) ? `<span>${N.signValues(choice)}</span>` : choice);
+
 // A numbered button per choice, appended to `view` in one group;
 // onClick(choice, button) runs on a click.
 function choiceButtons(view, C, choices, onClick) {
@@ -72,7 +75,7 @@ function choiceButtons(view, C, choices, onClick) {
     const btn = /** @type {ChoiceButton} */ (document.createElement("button"));
     btn.className = "choice";
     btn.type = "button";
-    btn.innerHTML = `<span class="choice-key" aria-hidden="true">${i + 1}</span> ${choice}`;
+    btn.innerHTML = `<span class="choice-key" aria-hidden="true">${i + 1}</span> ${withSigns(choice)}`;
     btn._choice = choice;
     btn.addEventListener("click", () => onClick(choice, btn));
     wrap.appendChild(btn);
@@ -115,7 +118,7 @@ function choiceControls(view, C, choices, onPick) {
 // A notated answer is named by its number, since its button is marked.
 function answerName(answer, choices) {
   const at = choices ? choices.indexOf(answer) : -1;
-  return at >= 0 && N.isStaffHTML(answer) ? `choice ${at + 1}` : answer;
+  return at >= 0 && N.isStaffHTML(answer) ? `choice ${at + 1}` : withSigns(answer);
 }
 
 // Reveal wording for a picked answer that was wrong, or for "I don't know".

@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+- Lessons show what they describe (#291). Every drillable theory lesson except
+  the terms and instruments lists has short notated examples, nearly all with
+  a button to hear them, and the prose those staves replace is gone. Histories
+  now sit below the lesson instead of in front of it.
+
+- Questions about note values show the notes (#291). Dotted, double-dotted and
+  tuplet questions print the signs or a stave beside the names, and answers
+  such as "minim" or "a crotchet rest" carry their sign. The semibreve and
+  minim rest signs are drawn with their staff line, which tells them apart.
+
 - Ornament explanations and the ornaments reference no longer say that
   ornaments began as a way to prolong notes on the harpsichord, a claim no
   source supported. They now give the same history as the Grade 4 lesson (#293).

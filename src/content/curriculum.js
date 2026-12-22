@@ -6,6 +6,9 @@
  *   history   - optional historical or etymological reason, shown labelled
  *   exam      - optional note of what the exam asks, kept out of `why`
  *   what      - the concise lesson (HTML string)
+ *   examples  - optional notated examples shown under it, from
+ *               lesson-examples.js; a rule a stave shows belongs in its
+ *               caption, not in `what`
  *   questions - a generator (rng) => Question, producing a fresh question each
  *               call so practice never runs dry. The rng is a seeded generator
  *               (see core/rng.js): pass a fixed seed and a generator is exactly
@@ -41,6 +44,7 @@ import intervalsGenerators from "./generators/intervals.js";
 import terminologyGenerators from "./generators/terminology.js";
 import harmonyGenerators from "./generators/harmony.js";
 import extractGenerators from "./generators/extract.js";
+import lessonExamples from "./lesson-examples.js";
 
 const { Q, QM, andList } = helpers;
 const { buildNoteQuestion, buildTonicTriadQuestion, buildIntervalAboveQuestion,
@@ -99,7 +103,7 @@ function gradeVocabulary(grade) {
   const signs = SIGNS.filter((s) => s.lvl === grade);
   return "<p><b>New at this grade</b>, on top of everything from the grades before:</p><ul>"
     + groups.map((g) => `<li>${g.label}: ${andList(g.list.map((t) => `<i>${t.term}</i>`))}</li>`).join("")
-    + (signs.length ? `<li>Signs: ${andList(signs.map((x) => x.name))}</li>` : "")
+    + (signs.length ? `<li>Signs: ${andList(signs.map((x) => [].concat(x.glyph || []).map((g) => N.glyphBeside(g) + " ").join("") + x.name))}</li>` : "")
     + "</ul>";
 }
 
@@ -114,7 +118,8 @@ const grades = [
       {
         id: "g1-notes", title: "Reading notes & accidentals",
         why: "The two staves are one system split around middle C - learn the landmark lines and you can read either clef without counting up from the bottom every time.",
-        what: "<p>Treble lines are <b>E G B D F</b>, spaces <b>F A C E</b>; bass lines are <b>G B D F A</b>, spaces <b>A C E G</b>. Middle C sits one ledger line below the treble staff and one above the bass.</p><p class=\"muted\" style=\"font-size:.9em\"><b>Why those squiggles?</b> Both clefs are stylised letters that medieval scribes wrote on a line to fix its pitch. The treble clef is an ornate <b>G</b> - its curl circles the line that is G; the bass clef is an <b>F</b> - its two dots sit either side of the F line. So each clef literally points at the note it names.</p><p>A <b>sharp</b> (♯) raises a note a semitone and a <b>flat</b> (♭) lowers it. Either one holds for the rest of the bar on its own line or space, and a <b>natural</b> (♮) cancels it. The bar line clears them all.</p>",
+        history: "Both clefs are stylised letters that medieval scribes wrote on a line to fix its pitch: the treble clef is an ornate G, the bass clef an F.",
+        what: "<p>Each clef points at the note it is named after, and the other notes are counted from there. Middle C sits one ledger line below the treble staff and one above the bass.</p><p>A <b>sharp</b> (♯) raises a note a semitone and a <b>flat</b> (♭) lowers it. Either one holds for the rest of the bar on its own line or space, and a <b>natural</b> (♮) cancels it. The bar line clears them all.</p>",
         questions: QM([
           Q("notation.note.construct", "Construct notes on the staff", "notation", "construct", 1, buildNoteQuestion),
           Q("notation.note.read", "Read notes in treble and bass clef", "notation", "recognise", 1, readNotesQuestion),
@@ -125,7 +130,8 @@ const grades = [
       {
         id: "g1-rhythm", title: "Note values, tones & semitones",
         why: "Everything in rhythm is built by halving: each value splits into two of the next. And every scale is just a pattern of tones and semitones.",
-        what: "<p>A semibreve = 2 minims = 4 crotchets = 8 quavers = 16 semiquavers. A <b>semitone</b> is the smallest step (one key on the piano); a <b>tone</b> is two semitones.</p><p class=\"muted\" style=\"font-size:.9em\"><b>Where the names come from:</b> these are medieval fossils. The breve was the original unit; semibreve means half a breve. Minim comes from Latin <i>minima</i> (smallest - it was the shortest note early notation could write). Crotchet is from French <i>crochet</i> (a little hook - the name first described a note with a hooked flag on its stem). Quaver means to shake or tremble (it moves so fast). American names - whole, half, quarter, eighth - just make the halving hierarchy explicit.</p>",
+        history: "<i>Semibreve</i> means half a breve, once a short note. <i>Minim</i> is from Latin <i>minima</i>, 'smallest': it was the shortest note early notation could write. <i>Crotchet</i> is from French <i>crochet</i>, 'little hook', and to quaver is to shake or tremble. The American names (whole, half, quarter, eighth) spell out the halving.",
+        what: "<p>Each note value is half the one before: semibreve, minim, crotchet, quaver, semiquaver. A <b>semitone</b> is the smallest step (one key on the piano); a <b>tone</b> is two semitones.</p>",
         questions: QM([
           Q("rhythm.note-values.g1", "Relate basic note values", "rhythm", "calculate", 1, noteValueQuestion),
           Q("intervals.tone-semitone", "Distinguish tones and semitones", "intervals", "recognise", 1, toneSemitoneQuestion),
@@ -135,7 +141,7 @@ const grades = [
         id: "g1-keys", title: "C, G, D & F major",
         why: "C major uses only the white keys. Start the same tone-tone-semitone pattern on any other note and some notes must be raised or lowered to fit it: from G you need F♯, from F you need B♭. G and F lie a 5th either side of C, and each needs just one accidental, which is where the circle of fifths begins.",
         history: "The flat, natural and sharp signs all began as the letter b. Medieval singers wrote a round b for the 'soft' B (our B♭) and a square b for the 'hard' B (our B♮). The round b became ♭; the square b became both ♮ and ♯.",
-        what: "<p>C major (no sharps or flats), then G major (1 sharp) and D major (2 sharps) clockwise, and F major (1 flat) anticlockwise. Plus naming simple intervals by number, and numbering each note of the scale as a degree, counting the tonic as 1.</p>",
+        what: "<p>C major has no sharps or flats; G, D and F major each need the signature shown below. Each note of a scale is numbered as a <b>degree</b>, counting the tonic as 1, and an interval up from the tonic takes the same number.</p>",
         questions: QM([
           Q("keys.signature.g1", "Recognise Grade 1 key signatures", "keys", "recognise", 1, (rng) => keySignatureQuestion(rng, 1, "major")),
           Q("intervals.number.g1", "Count intervals by number", "intervals", "calculate", 1, (rng) => intervalNumberQuestion(rng, 1)),
@@ -146,7 +152,8 @@ const grades = [
       {
         id: "g1-time", title: "Time signatures & beats",
         why: "Two numbers stacked at the start of a piece tell you how to feel it: how many beats fill a bar, and which note value <i>is</i> the beat. They look like a fraction but aren't one - the bar is a measure of time, not a sum.",
-        what: "<p>The <b>top</b> number counts the beats per bar; the <b>bottom</b> names the beat by how many fit a semibreve (2 = minim, 4 = crotchet, 8 = quaver). So <b>2/4</b> is two crotchet beats, <b>3/4</b> three, <b>4/4</b> four. Bar-lines fall after each full group of beats.</p><p class=\"muted\" style=\"font-size:.9em\"><b>Why a bottom number at all?</b> Because every note value is built by halving the semibreve, any beat unit is a power of two - which is exactly what the bottom number reports. Bar-lines came surprisingly late: Renaissance singers read unbarred parts, each in its own part-book. Barring grew out of keyboard and lute tablature and only became regular in the 17th century.</p>",
+        history: "Bar lines came late. Renaissance singers read unbarred parts, each from their own part-book. Barring grew out of keyboard and lute tablature and only became regular in the 17th century.",
+        what: "<p>The <b>top</b> number counts the beats per bar; the <b>bottom</b> names the beat by how many fit a semibreve (2 = minim, 4 = crotchet, 8 = quaver). Bar lines fall after each full group of beats.</p>",
         questions: QM([
           Q("rhythm.time-signature.simple.g1", "Interpret simple time signatures", "rhythm", "calculate", 1, simpleTimeQuestion),
           Q("rhythm.bar-completion.g1", "Complete a bar with one note or rest", "rhythm", "calculate", 1, barCompletionQuestion),
@@ -208,7 +215,7 @@ const grades = [
       {
         id: "g2-time", title: "Minim-beat & quaver-beat metres, and triplets",
         why: "The beat isn't always a crotchet. A minim can be the beat (2/2, 3/2, 4/2) or a quaver can (3/8) - the bottom number tells you which. And a triplet lets three notes share the space of two, borrowing a moment of the compound feel inside simple time.",
-        what: "<p>The <b>bottom</b> number still names the beat by how many fill a semibreve: 2 = minim, 4 = crotchet, 8 = quaver. So <b>2/2</b> is two minim beats, <b>3/2</b> three, <b>4/2</b> four, and <b>3/8</b> three quaver beats. A <b>triplet</b> fits three equal notes into the time of two, marked with a small <b>3</b>.</p>",
+        what: "<p>The <b>bottom</b> number still names the beat by how many fill a semibreve: 2 = minim, 4 = crotchet, 8 = quaver. So <b>3/2</b> is three minim beats, and <b>3/8</b> three quaver beats. A <b>triplet</b> fits three equal notes into the time of two, marked with a small <b>3</b>.</p>",
         questions: QM([
           Q("rhythm.time-signature.simple.g2", "Interpret Grade 2 time signatures", "rhythm", "calculate", 2, (rng) => simpleTimeQuestion(rng, 2)),
           Q("rhythm.tuplet.triplet", "Recognise triplets", "rhythm", "recognise", 2, (rng) => tupletQuestion(rng, "triplet")),
@@ -226,13 +233,14 @@ const grades = [
       {
         id: "g2-rhythm", title: "Note values & rests",
         why: "Rests mirror note values because a player who stops still has to know exactly when to come back in. A dot adds half the value again, which is how a system built entirely by halving gets a note worth three of the next value down.",
-        what: "<p>The same halving relationships extend to rests, which mirror the note values. Knowing how many of one value fill another is the key skill.</p><p>A <b>dot</b> adds half the note's value again, so a dotted note holds three of the next value down: a <b>dotted semibreve</b> lasts three minims, a dotted minim three crotchets. Rests take dots too: a <b>dotted crotchet rest</b> is three quavers' silence, a <b>dotted quaver rest</b> three semiquavers'.</p><p class=\"muted\" style=\"font-size:.9em\"><b>Why notate silence at all?</b> Early plainchant had no rests - a single voice simply paused. Rests became essential once medieval polyphony wove several independent lines together: to keep parts lined up, a singer needed to count exactly how long to wait, so each note value was given a matching symbol for its silence. Franco of Cologne's mensural notation (c.1280) already had them.</p>",
+        history: "Early plainchant had no rests: a single voice simply paused. Once medieval polyphony wove independent lines together, each singer had to count exactly how long to wait, so each note value was given a matching sign for its silence. Franco of Cologne's notation (c.1280) already had them.",
+        what: "<p>Every note value has a <b>rest</b> of the same length. A <b>dot</b> adds half the value again, so a dotted note lasts three of the next value down. Rests take dots too: a <b>dotted crotchet rest</b> is three quavers' silence.</p>",
         questions: Q("rhythm.note-values.g2", "Relate Grade 2 note values and rests", "rhythm", "calculate", 2, dottedPairQuestion),
       },
       {
         id: "g2-ledger-lines", title: "Ledger lines",
         why: "Five lines cover only about an octave and a half, so the staff is extended one short line at a time. Ledger lines keep the same line-space pattern as the staff, so the letter names keep running in order.",
-        what: "<p>A <b>ledger line</b> is a short extra line for a note above or below the staff. Read it by counting on from the nearest staff line: lines go up or down two letters at a time (treble below: E, C, A; treble above: F, A, C). Grade 2 goes up to two ledger lines either side.</p>",
+        what: "<p>A <b>ledger line</b> is a short extra line for a note above or below the staff. Read it by counting on from the nearest staff line: lines go up or down two letters at a time. Grade 2 goes up to two ledger lines either side.</p>",
         questions: QM([
           Q("notation.ledger-lines.read.g2", "Read notes up to two ledger lines from the staff", "notation", "recognise", 2, (rng) => ledgerReadQuestion(rng, 2)),
           Q("notation.ledger-lines.construct.g2", "Write notes up to two ledger lines from the staff", "notation", "construct", 2, (rng) => ledgerBuildQuestion(rng, 2)),
@@ -241,7 +249,7 @@ const grades = [
       {
         id: "g2-same-pitch", title: "Same pitch, treble & bass",
         why: "The treble and bass staves are two views of one run of pitches, and they overlap around middle C. A note there can be written on either staff and sounds exactly the same: only the line or space that shows it changes.",
-        what: "<p>Work from <b>middle C</b>: one ledger line below the treble staff, one ledger line above the bass staff. A note keeps its distance from middle C in either clef, so the D just above middle C sits just under the treble staff, and just above the first ledger line over the bass staff. The letter name and any sharp or flat stay the same.</p><p>Because the staves overlap only around middle C, these rewrites stay near it: from the A on the second ledger line below the treble staff up to the E on the second ledger line above the bass.</p>",
+        what: "<p>Work from <b>middle C</b>: one ledger line below the treble staff, one ledger line above the bass staff. A note keeps its distance from middle C in either clef. The letter name and any sharp or flat stay the same.</p><p>Because the staves overlap only around middle C, these rewrites stay near it: from the A on the second ledger line below the treble staff up to the E on the second ledger line above the bass.</p>",
         questions: Q("notation.rewrite.same-pitch.g2", "Rewrite a melody at the same pitch in the other clef", "notation", "transcribe", 2, (rng) => rewriteMelodyQuestion(rng, 2)),
       },
       {
@@ -276,7 +284,7 @@ const grades = [
       {
         id: "g3-melodic", title: "The three minor scales",
         why: "Natural minor has no leading note: its 7th sits a whole tone below the tonic, so it lacks the semitone pull into the tonic that makes a cadence sound final. Harmonic minor raises the 7th to get that pull back, which gives the dominant chord its leading note (hence 'harmonic'), but leaves an awkward augmented 2nd between the 6th and 7th. Melodic minor smooths that gap for a tune (hence 'melodic') by raising the 6th too on the way up, then falls back to the natural form on the way down, where no leading note is needed.",
-        what: "<p><b>Natural</b> minor uses the key signature as-is; <b>harmonic</b> minor raises the 7th (making an augmented 2nd); <b>melodic</b> minor raises the 6th and 7th ascending, reverting descending.</p>",
+        what: "<p>All three share a key signature; what differs is the <b>6th</b> and <b>7th</b>.</p>",
         questions: QM([
           Q("keys.scale.construct.minor.g3", "Write harmonic and melodic minor scales", "keys", "construct", 3, (rng) => scaleBuildQuestion(rng, 3, ["harmonicMinor", "melodicMinor"])),
           Q("keys.minor-scale.melodic-descending", "Check a written melodic minor scale in each direction", "keys", "recognise", 3, melodicMinorQuestion),
@@ -320,7 +328,7 @@ const grades = [
         id: "g3-quality", title: "Interval quality", domain: "Physics",
         why: "Interval numbers count letters, so two 3rds can differ by a semitone: C-E spans four semitones (major), C-E♭ three (minor). Quality names the exact size. 4ths, 5ths and octaves don't come in a major and minor pair the way 3rds do; their usual size is called perfect.",
         history: "'Perfect' and 'imperfect' come from medieval classifications of consonance: the unison, 4th, 5th and octave were the perfect consonances, 3rds and 6ths imperfect. Simple frequency ratios help explain how some of these intervals sound, but how they feel in music also depends on style, timbre, context and learned convention.",
-        what: "<p>2nds, 3rds, 6ths and 7ths are major or minor; unisons, 4ths, 5ths and octaves are perfect. One semitone outside gives augmented or diminished.</p><p>At this grade every interval is measured up from the key note, in a major key or in the harmonic or melodic form of a minor key. Above a major key note every interval is major or perfect; above a minor one the 3rd is minor, and the 6th and 7th are minor or major depending on the form.</p>",
+        what: "<p>2nds, 3rds, 6ths and 7ths are major or minor; unisons, 4ths, 5ths and octaves are perfect. A semitone larger than major or perfect is <b>augmented</b>; a semitone smaller than minor or perfect is <b>diminished</b>.</p><p>At this grade every interval is measured up from the key note, in a major key or in the harmonic or melodic form of a minor key. Above a major key note every interval is major or perfect; above a minor one the 3rd is minor, and the 6th and 7th are minor or major depending on the form.</p>",
         questions: QM([
           Q("intervals.quality.construct.g3", "Construct intervals by quality", "intervals", "construct", 3, (rng) => buildIntervalAboveQuestion(rng, 3)),
           Q("intervals.quality.identify.g3", "Identify interval number and quality", "intervals", "calculate", 3, intervalQuestion),
@@ -363,13 +371,13 @@ const grades = [
         id: "g4-degree-names", title: "Technical names of scale degrees",
         why: "Naming a note by its place relative to the tonic, rather than by its letter, works the same in every key, so it describes the note's role. Most names are positional: the dominant is the 5th above the tonic, the subdominant the 5th below it, the mediant halfway (a 3rd) from tonic up to dominant, and the submediant halfway from tonic down to subdominant. The leading note is the one name that describes behaviour: a semitone below the tonic, it leads up into it.",
         history: "<i>Mediant</i> comes from Latin for 'in the middle'. The subdominant ('under-dominant') appears as <i>soudominant</i> in Dandrieu's 1719 treatise on accompaniment, and Rameau took it up in 1726 as the dominant's mirror image a 5th below the tonic.",
-        what: "<p>The seven degrees, in order: <b>tonic, supertonic, mediant, subdominant, dominant, submediant, leading note</b>. The subdominant sits a 5th <i>below</i> the tonic (mirroring the dominant a 5th above), and the leading note is only a semitone below the tonic in major and harmonic/melodic (ascending) minor. In natural minor the unraised 7th is a whole tone below the tonic and is called the <i>subtonic</i> instead - it doesn't lean into the tonic the way a true leading note does.</p>",
+        what: "<p>Each degree has a name as well as a number. The subdominant sits a 5th <i>below</i> the tonic (mirroring the dominant a 5th above), and the leading note is only a semitone below the tonic in major and harmonic/melodic (ascending) minor. In natural minor the unraised 7th is a whole tone below the tonic and is called the <i>subtonic</i> instead - it doesn't lean into the tonic the way a true leading note does.</p>",
         questions: Q("keys.scale-degree.names", "Name scale-degree functions", "keys", "recognise", 4, degreeNameQuestion),
       },
       {
         id: "g4-intervals", title: "Intervals by number and quality",
         why: "An interval's <i>number</i> (count the letter names) and its <i>quality</i> (the exact semitone span) are two separate facts. That's why C-E and C-Eb are both 'thirds' yet sound different: same number, different quality.",
-        what: "<p>Count letter names inclusively for the number (C up to E = C,D,E = a 3rd). Then size it: major/minor for 2nds 3rds 6ths 7ths, perfect for unison 4th 5th octave, with augmented/diminished one semitone outside.</p><p>Measure between <i>any</i> two notes of a key, not just up from the tonic, and the augmented and diminished intervals appear on their own: the 4th to the 7th of a major scale is an <b>augmented 4th</b> (F up to B in C major), and the raised 7th of harmonic minor gives an <b>augmented 2nd</b> from the 6th and a <b>diminished 7th</b> up to the 6th (G♯ up to F in A minor).</p>",
+        what: "<p>Count letter names inclusively for the number (C up to E = C,D,E = a 3rd). Then size it: major/minor for 2nds 3rds 6ths 7ths, perfect for unison 4th 5th octave, with augmented/diminished one semitone outside.</p><p>Measure between <i>any</i> two notes of a key, not just up from the tonic, and augmented and diminished intervals appear on their own, above all around the raised 7th of harmonic minor.</p>",
         questions: QM([
           Q("intervals.quality.construct.g4", "Construct Grade 4 intervals", "intervals", "construct", 4, buildG4IntervalQuestion),
           Q("intervals.quality.identify.g4", "Identify Grade 4 intervals", "intervals", "calculate", 4, g4IntervalQuestion),
@@ -388,7 +396,7 @@ const grades = [
         id: "g4-alto-clef", title: "The alto (C) clef", domain: "History",
         why: "The viola's range sits between the treble and bass staves, so either of those clefs would need many ledger lines. The alto clef puts middle C on the middle line, which keeps most viola notes on the staff.",
         history: "The clef sign is a stylised letter C. Medieval scribes fixed the pitch of a staff by writing a letter on one of its lines; the treble clef is a stylised G and the bass clef an F. The C clef could sit on different lines for different voices, which is why alto and tenor versions both survive.",
-        what: "<p>The alto clef is a <b>C clef</b>: its centre marks <b>middle C (C4)</b>, which sits on the <b>middle line</b>. From there, read up and down in line/space steps just like any clef. The lines from bottom to top are <b>F A C E G</b>; the spaces are <b>G B D F</b>.</p>",
+        what: "<p>The alto clef is a <b>C clef</b>: its centre marks <b>middle C (C4)</b>, which sits on the <b>middle line</b>. From there, read up and down in line/space steps just like any clef.</p>",
         questions: QM([
           Q("notation.clef.alto", "Read the alto clef", "notation", "recognise", 4, altoClefQuestion),
           Q("notation.note.construct.alto", "Place notes in the alto clef", "notation", "construct", 4, (rng) => buildNoteQuestion(rng, "alto")),
@@ -433,14 +441,14 @@ const grades = [
         id: "g4-ornaments", title: "Ornaments", domain: "History",
         why: "An ornament sign packs a short group of decorating notes into one symbol, so the score stays readable and the player knows which decoration is meant.",
         history: ORNAMENT_HISTORY + " <i>Mordent</i> comes from Italian <i>mordente</i>, 'biting'.",
-        what: "<p>The common ornaments: the <b>trill</b> (rapid alternation with the note above), the <b>upper</b> and <b>lower mordent</b> (one quick alternation above or below), the <b>turn</b> (above-note-below-note), and the grace notes - the crushed <b>acciaccatura</b> and the leaning <b>appoggiatura</b>.</p><p>Each has its own sign: <b>tr</b> for the trill, a short zigzag for the upper mordent and the same zigzag with a vertical stroke for the lower, a sideways S for the turn, and a small grace note before the main note - with a stroke through its stem for the acciaccatura, without one for the appoggiatura.</p>",
+        what: "<p>An ornament is a sign for a few quick decorating notes. The first four are signs above the note; the last two are small <b>grace notes</b> before it, with or without a stroke through the stem.</p>",
         questions: Q("terminology.ornaments.sound", "Recognise ornament signs", "terminology", "recognise", 4, ornamentQuestion),
       },
       {
         id: "g4-chromatic", title: "The chromatic scale",
         why: "Major and minor scales pick seven notes and skip the rest. The chromatic scale skips nothing: it walks all twelve semitones in the octave, the complete palette every other scale is carved from.",
         history: "<i>Chromatic</i> comes from Greek <i>chroma</i>, 'colour'. Ancient Greek theory used it as the name of one of its three kinds of tetrachord (a four-note scale segment).",
-        what: "<p>A <b>chromatic scale</b> rises or falls entirely by <b>semitones</b>, so it sounds all twelve different pitches before repeating at the octave. The name is from Greek <i>chroma</i> (colour) - the extra notes 'colour' the plain diatonic scale. The seven notes of a major scale plus these five in-between notes make the full twelve.</p><p>Written out, a chromatic scale must move only by semitones, sound each pitch once before the octave, and use no letter name more than twice. One reliable spelling (the 'harmonic' chromatic scale) keeps the tonic and dominant letters once each and uses every other letter twice, the same way up and down: C D♭ D E♭ E F F♯ G A♭ A B♭ B C.</p>",
+        what: "<p>A <b>chromatic scale</b> rises or falls entirely by <b>semitones</b>, so it sounds all twelve different pitches before repeating at the octave. The name is from Greek <i>chroma</i> (colour) - the extra notes 'colour' the plain diatonic scale. The seven notes of a major scale plus these five in-between notes make the full twelve.</p><p>Written out, a chromatic scale must move only by semitones, sound each pitch once before the octave, and use no letter name more than twice. One reliable spelling (the 'harmonic' chromatic scale) keeps the tonic and dominant letters once each and uses every other letter twice, the same way up and down.</p>",
         questions: QM([
           Q("keys.scale.chromatic", "Recognise chromatic-scale spelling", "keys", "recognise", 4, chromaticScaleQuestion),
           Q("keys.scale.chromatic.construct", "Write a chromatic scale", "keys", "construct", 4, chromaticBuildQuestion),
@@ -497,8 +505,8 @@ const grades = [
       {
         id: "g5-chords", title: "Chords & cadences",
         why: "A Roman numeral names a chord by the scale degree of its root, so the label shows the chord's job in the key (I is home, V the dominant) whatever the key. An inversion changes which note is in the bass, and with it how settled the chord sounds, without changing its name. A cadence is the chord pair at a phrase end: V-I sounds closed partly because the leading note in V rises a semitone to the tonic while the bass moves from dominant to tonic.",
-        history: "Roman numerals for chord roots appear in Vogler's writing in 1778 and were popularised by Gottfried Weber in 1817-21, who used capitals for major chords and small letters for minor ones. <i>Cadence</i> comes from Latin <i>cadere</i>, 'to fall'.",
-        what: "<p>Identify the triads on <b>I, ii, IV and V</b> in root position and first/second inversion. In a minor key, using the harmonic minor, they are <b>i, ii°, iv and V</b>. Recognise three cadences in C, G, D and F major: <b>perfect</b> (V-I), <b>plagal</b> (IV-I) and <b>imperfect</b> (ending on V). The <b>interrupted</b> cadence (V-vi) and building the <b>dominant seventh</b> (V7) appear now and then as extras, marked <i>Beyond Grade 5</i>; they do not count toward your Grade 5 level.</p><p class=\"muted\" style=\"font-size:.9em\"><b>Why these names?</b> 'Perfect' (V-I) is the most conclusive landing, ending on the 'perfect' stability of the tonic; both chords stand in root position, and with either one inverted the close does not count as perfect. 'Plagal' (IV-I) comes from Greek <i>plagios</i> (oblique); it was the 'Amen' cadence of church music, approaching home from the subdominant below rather than the dominant above - quieter and less forceful. 'Interrupted' (V-vi) tricks the ear: the dominant sets up an expected resolution to I, then goes somewhere else instead.</p>",
+        history: "Roman numerals for chord roots appear in Vogler's writing in 1778 and were popularised by Gottfried Weber in 1817-21, who used capitals for major chords and small letters for minor ones. <i>Cadence</i> comes from Latin <i>cadere</i>, 'to fall'. <i>Plagal</i> is from Greek <i>plagios</i>, 'oblique'; it was the 'Amen' cadence of church music.",
+        what: "<p>Identify the triads on <b>I, ii, IV and V</b> in root position and first/second inversion. In a minor key, using the harmonic minor, they are <b>i, ii°, iv and V</b>. Recognise three cadences in C, G, D and F major: <b>perfect</b> (V-I), <b>plagal</b> (IV-I) and <b>imperfect</b> (ending on V). The <b>interrupted</b> cadence (V-vi) and building the <b>dominant seventh</b> (V7) appear now and then as extras, marked <i>Beyond Grade 5</i>; they do not count toward your Grade 5 level.</p><p>In a perfect cadence both chords stand in root position: with either one inverted, the close does not count as perfect.</p>",
         questions: QM([
           Q("harmony.dominant-seventh.construct", "Construct dominant seventh chords (beyond Grade 5)", "harmony", "construct", 5, (rng) => beyondGrade5(buildDominantSeventhQuestion(rng, SCOPE[5].majorKeys))),
           Q("harmony.chord.function-inversion", "Identify chord function and inversion", "harmony", "calculate", 5, chordIdQuestion),
@@ -511,7 +519,7 @@ const grades = [
       {
         id: "g5-ornaments", title: "Ornament signs", domain: "History",
         why: "A single squiggle can stand for a whole flurry of notes. Recognising an ornament from its written-out realisation - and knowing the sign it replaces - lets you read at a glance what a composer wants decorated.",
-        what: "<p>The common signs and their realisations: the <b>trill</b> (a long alternation with the note above), the <b>upper</b> and <b>lower mordent</b> (one quick alternation above or below), and the <b>turn</b> (above, main note, below, main note). Grade 5 shows the written-out version and asks you to name the sign it stands for. The notes above and below come from the key signature, so an upper mordent on E uses F in C major but F♯ in D major.</p>",
+        what: "<p>The common signs and their realisations: the <b>trill</b> (a long alternation with the note above), the <b>upper</b> and <b>lower mordent</b> (one quick alternation above or below), and the <b>turn</b> (above, main note, below, main note). Grade 5 shows the written-out version and asks you to name the sign it stands for. The notes above and below come from the key signature.</p>",
         questions: Q("terminology.ornaments.sign", "Match ornaments to their signs", "terminology", "recognise", 5, ornamentSignQuestion),
       },
       {
@@ -553,7 +561,8 @@ const grades = [
       {
         id: "g5-irregular", title: "Irregular metres & divisions",
         why: "Not every bar splits evenly. A top number of 5 or 7 won't divide into neat 2s or 3s, so the beats fall into unequal groups - the off-kilter drive of a Balkan dance or 'Take Five'. And not every beat splits evenly either: note values only ever halve, so five or seven notes to a beat need a number written over them.",
-        what: "<p><b>Unequal</b> (often called irregular, asymmetric or additive) metres such as <b>5/4, 7/8 and 5/8</b> combine longer and shorter beats or pulse groups - 5/8 may be 3+2 or 2+3, while 7/8 may be 2+2+3 or another ordering. Beaming, accents and performance tell you which grouping applies.</p><p>A beat can also be split irregularly. A <b>quintuplet</b> or <b>sextuplet</b> fits 5 or 6 equal notes into the time of <b>4</b> of the same value, marked with the number over the group: five semiquavers in the time of a crotchet, say.</p><p class=\"muted\" style=\"font-size:.9em\"><b>Whose history?</b> These metres have long histories in Balkan, Turkish and other performance traditions. They became prominent in twentieth-century Western concert music through composers including Bartók and Stravinsky, but that reception history is not their origin.</p>",
+        history: "These metres have long histories in Balkan, Turkish and other performance traditions. They became prominent in twentieth-century Western concert music through composers including Bartók and Stravinsky, but that reception history is not their origin.",
+        what: "<p><b>Unequal</b> (often called irregular, asymmetric or additive) metres such as <b>5/4, 7/8 and 5/8</b> combine longer and shorter beats or pulse groups - 5/8 may be 3+2 or 2+3, while 7/8 may be 2+2+3 or another ordering. Beaming, accents and performance tell you which grouping applies.</p><p>A beat can also be split irregularly. A <b>quintuplet</b> or <b>sextuplet</b> fits 5 or 6 equal notes into the time of <b>4</b> of the same value, marked with the number over the group: five semiquavers in the time of a crotchet, say.</p>",
         questions: QM([
           Q("rhythm.metre.irregular", "Interpret irregular metres", "rhythm", "calculate", 5, irregularTimeQuestion),
           Q("rhythm.tuplet.irregular", "Calculate irregular divisions", "rhythm", "calculate", 5, irregularDivisionQuestion),
@@ -628,7 +637,8 @@ const grades = [
       {
         id: "g7-chromatic", title: "Chromatic chords",
         why: "The diminished 7th is built entirely from minor 3rds, so it divides the octave into four equal parts: there are only three different ones, and each can resolve into several keys, which makes it a useful pivot. The Neapolitan replaces the supertonic chord with a major chord on the flattened 2nd, whose ♭2 falls to the leading note when it moves to V.",
-        what: "<p>The <b>diminished 7th</b> stacks minor 3rds and is highly unstable. The <b>Neapolitan 6th</b> is a major triad on the <i>flattened</i> supertonic (♭II), almost always in first inversion, used to approach the dominant. Plus secondary (non-dominant) 7th chords.</p><p class=\"muted\" style=\"font-size:.9em\"><b>Why 'Neapolitan'?</b> The name conventionally links the chord to the Neapolitan opera school of the early 18th century - composers like Alessandro Scarlatti and Pergolesi worked in Naples, then the dominant opera centre of Europe, and made frequent use of this striking ♭II chord. But the chord itself is older: it already appears in Carissimi, Corelli, and Purcell. The name's exact origin is uncertain.</p>",
+        history: "The name <i>Neapolitan</i> conventionally links the chord to the opera composers of early 18th-century Naples, such as Alessandro Scarlatti and Pergolesi, who used it often. The chord is older: it already appears in Carissimi, Corelli and Purcell. The name's exact origin is uncertain.",
+        what: "<p>The <b>diminished 7th</b> stacks minor 3rds and is highly unstable. The <b>Neapolitan 6th</b> is a major triad on the <i>flattened</i> supertonic (♭II), almost always in first inversion, used to approach the dominant. Plus secondary (non-dominant) 7th chords.</p>",
         questions: Q("harmony.chromatic-chords.g7", "Identify diminished sevenths and Neapolitan sixths", "harmony", "recognise", 7, chromaticChordQuestion),
       },
       {
@@ -668,7 +678,7 @@ const grades = [
         id: "g8-aug-sixth", title: "Augmented 6th chords",
         why: "All three chords surround the dominant from both sides: in C, A♭ lies a semitone above G and F♯ a semitone below it. The augmented 6th between them opens out by step to an octave on the dominant, which is why these chords lead so strongly to V.",
         history: "The names Italian, French and German are conventional labels of uncertain origin; they don't describe where the chords were used.",
-        what: "<p>All three share an <b>augmented 6th</b> above the bass. The <b>Italian</b> adds a major 3rd; the <b>French</b> adds a major 3rd and an augmented 4th; the <b>German</b> adds a major 3rd and a perfect 5th (and sounds like a dominant 7th).</p><p class=\"muted\" style=\"font-size:.9em\"><b>Why Italian, French, German?</b> These are conventional nicknames of uncertain origin and don't reflect actual national usage - the labels just distinguish the three shapes by ear, not by where composers used them. The structural differences matter more than the names: Italian has three notes (the leanest), French adds a note that creates a whole-tone sonority, German adds a perfect 5th making it enharmonically identical to a dominant 7th - which is why it needs careful voice-leading to avoid parallel 5ths when resolving.</p>",
+        what: "<p>All three share an <b>augmented 6th</b> above the bass. All have a major 3rd too; what else is added tells them apart. The <b>German</b> sounds like a dominant 7th.</p><p>The German 6th's perfect 5th needs careful voice-leading, to avoid parallel 5ths as it resolves.</p>",
         questions: Q("harmony.augmented-sixths", "Identify augmented sixth chords", "harmony", "recognise", 8, augmentedSixthQuestion),
       },
       {
@@ -733,6 +743,7 @@ const LAB_FOR = {
   "g5-instruments": "harmonic-spectrum",
 };
 grades.forEach((g) => g.topics.forEach((t) => {
+  if (lessonExamples.EXAMPLES[t.id]) t.examples = lessonExamples.EXAMPLES[t.id];
   if (EXPLAINER_FOR[t.id]) t.explainer = EXPLAINER_FOR[t.id];
   if (LAB_FOR[t.id]) {
     t.lab = LAB_FOR[t.id];
