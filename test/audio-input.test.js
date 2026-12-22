@@ -36,6 +36,26 @@ describe("detectPitch", () => {
     }
   });
 
+  it("reads the sung octave when the second harmonic drowns the fundamental", () => {
+    for (let midi = 40; midi <= 72; midi++) {
+      const hz = midiToFreq(midi);
+      const buf = Float32Array.from({ length: 2048 }, (_, i) => {
+        const t = (2 * Math.PI * hz * i) / SR;
+        return 0.25 * Math.sin(t) + Math.sin(2 * t);
+      });
+      expect(Math.abs(1200 * Math.log2(detectPitch(buf, SR).hz / hz)), `MIDI ${midi}`).toBeLessThan(50);
+    }
+  });
+
+  it("does not hear a pitch in noise", () => {
+    let seed = 1;
+    const noise = Float32Array.from({ length: 2048 }, () => {
+      seed = (seed * 16807) % 2147483647;
+      return seed / 2147483647 - 0.5;
+    });
+    expect(detectPitch(noise, SR).clarity).toBeLessThan(ai.MIN_CLARITY);
+  });
+
   it("reports low clarity for silence", () => {
     expect(detectPitch(new Float32Array(2048), SR).clarity).toBeLessThan(0.5);
   });

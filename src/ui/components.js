@@ -235,7 +235,7 @@ function pitchMeter(targetName, options) {
   const reading = /** @type {HTMLElement} */ (wrap.querySelector(".pitch-reading"));
 
   wrap.update = function ({ midi, cents, clarity }) {
-    if (midi == null || clarity < (audioInput && audioInput.MIN_CLARITY || 0.85)) {
+    if (midi == null || clarity < audioInput.MIN_CLARITY) {
       needle.className = "pitch-needle";
       needle.style.left = "50%";
       reading.textContent = "–";

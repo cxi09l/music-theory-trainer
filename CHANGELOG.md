@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- The microphone hears singing more reliably. It reads a sung note in the
+  wrong octave less often, and picks up more of a voice over background
+  noise (#298).
+
 - Grade 3 asks you to write whole minor scales. The question that showed
   a natural minor scale and told you to raise its 7th is gone: it named the
   note to change and which way, so it tested nothing. In its place you write
