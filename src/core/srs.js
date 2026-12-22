@@ -153,12 +153,10 @@ function update(card, result) {
       const fewChoices = typeof result.choices === "number" && result.choices <= GUESS_MAX_CHOICES;
       const looksLikeGuess = (responseMs != null && responseMs < GUESS_MS) || fewChoices;
       const unconfirmedNewCard = c.box === 0 && c.streak < CONFIRM_STREAK;
-      if (!(unconfirmedNewCard && looksLikeGuess)) {
-        c.promotionCredit += confidence;
-        if (c.promotionCredit >= 1) {
-          c.box = clampBox(c.box + 1);
-          c.promotionCredit -= 1;
-        }
+      if (!(unconfirmedNewCard && looksLikeGuess)) c.promotionCredit += confidence;
+      if (c.promotionCredit >= 1) {
+        c.box = clampBox(c.box + 1);
+        c.promotionCredit -= 1;
       }
     }
   } else if (outcome === "hold") {
