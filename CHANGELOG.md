@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- A wrong answer in practice now gets a hint and another try before the answer
+  is shown (#281). The hint says what your answer would really mean ("Degree 5 of
+  C major is G"), then how to work out the right one. Listening questions say
+  what your pick would sound like, and on the staff it names the notes to look at
+  again and what is wrong with them. Only the first try counts, so a question got
+  right second time still comes back, with your first mistake explained.
+
 - New written skills are taught before they are tested (#281). The first
   question on each skill now comes with a short lesson on just that skill: the
   rule in a sentence or two and, for most, a stave you can play. It used to

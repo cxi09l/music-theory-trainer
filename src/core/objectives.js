@@ -55,11 +55,11 @@ function present(question) {
   const pretty = M.prettyAccidentals;
   prettyFields(question);
   if (question.extract && Array.isArray(question.extract.parts)) question.extract.parts.forEach(prettyFields);
-  const tags = question.meta && question.meta.distractors;
-  if (tags) {
-    question.meta.distractors = {};
-    Object.keys(tags).forEach((choice) => { question.meta.distractors[pretty(choice)] = tags[choice]; });
-  }
+  // Both are keyed by choice, so their keys have to match the prettified ones.
+  const { distractors, choiceNotes } = question.meta || {};
+  const rekey = (byChoice, value) => Object.fromEntries(Object.entries(byChoice).map(([choice, v]) => [pretty(choice), value(v)]));
+  if (distractors) question.meta.distractors = rekey(distractors, (id) => id);
+  if (choiceNotes) question.meta.choiceNotes = rekey(choiceNotes, pretty);
   if (typeof question.a11yText === "string") question.a11yText = M.spokenAccidentals(question.a11yText);
   return question;
 }

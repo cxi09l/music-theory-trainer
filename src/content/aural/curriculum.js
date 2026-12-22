@@ -23,12 +23,14 @@
  *            extended chord/modulation ID
  */
 import helpers from "../helpers.js";
+import listeningNotes from "./listening-notes.js";
 import auralRhythmGenerators from "./generators/rhythm.js";
 import auralPitchGenerators from "./generators/pitch.js";
 import auralHarmonyGenerators from "./generators/harmony.js";
 import auralFeaturesGenerators from "./generators/features.js";
 
-const { Q, QM } = helpers;
+const { QM } = helpers;
+const { Q } = listeningNotes;
 const { metreQuestion, g1PulseTapQuestion, g3PulseTapQuestion,
   g7TimeSigQuestion, simpleMetreQuestions, g7ClapBackQuestion, g0PulseClapQuestion,
   g0EchoClapQuestion } = auralRhythmGenerators;

@@ -23,6 +23,13 @@
  *              through the mode's own onResult signature. Returns a teardown.
  *              opts.quiet withholds every sign of correctness; opts.saved
  *              (describe mode) restores answers given earlier.
+ *   retry(controls, pickedBtn)
+ *              readies mount()'s controls for another try after a wrong
+ *              answer, or returns false when none is worth giving. A mode
+ *              without it gives one try.
+ *   hint({ q, ctx, controls, pickedBtn, point })
+ *              answer-free HTML to go with another try; needed with retry.
+ *              point is the skill's teaching point, if it has one.
  *   slowReplay          offer "Replay slower" next to "Hear it"
  *   numberKeys          keys 1-9 pick a choice button
  *   countsChoices       record the number of choices with the answer
@@ -94,7 +101,7 @@ function numberKeys(buttons, onKey) {
     if (e.ctrlKey || e.metaKey || e.altKey) return;
     if (e.target && /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) return;
     const n = parseInt(e.key, 10);
-    if (n >= 1 && n <= buttons.length) {
+    if (n >= 1 && n <= buttons.length && !buttons[n - 1].disabled) {
       e.preventDefault();
       onKey(buttons[n - 1]);
     }

@@ -115,6 +115,7 @@ index.html ── <script src="src/theme-boot.js">          theme before first p
 │   │   ├── data.js        melody specs, sung-pitch tolerance, clap-back rhythms
 │   │   ├── helpers.js     playback routing, mic-task targets, click tracks, choices
 │   │   ├── generators/*.js  question generators, one file per aural strand
+│   │   ├── listening-notes.js  what each wrong pick would sound like
 │   │   └── curriculum.js  the aural topic tree
 │   └── index.js           assembles the content tree the rest of the app reads
 ├── src/core/session.js               session assembly (filter, order, validate)
@@ -134,6 +135,7 @@ index.html ── <script src="src/theme-boot.js">          theme before first p
 ├── src/ui/views/*.js                 home, learn, aural, quiz, placement, mock,
 │                                     explainer, playground, progress, reference, data
 ├── src/ui/quiz/answer-modes.js       answer-mode registry
+├── src/ui/quiz/attempts.js           hints and further tries after a wrong answer
 ├── src/ui/quiz/*.js                  answer modes, one per file: choice, build,
 │                                     sung phrase, multi-echo, pulse tap, clap;
 │                                     plus shared piano capture and mic takes

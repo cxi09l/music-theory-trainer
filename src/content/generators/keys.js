@@ -12,9 +12,10 @@ import helpers from "../helpers.js";
 import buildTasks from "../build-tasks.js";
 
 const { pick, choices, tieredChoices, taggedChoices, staffBlock, a11y, keyName, cap, sigCount,
-  sigOrder, andList, melodicMinorWhy } = helpers;
+  sigOrder, andList, melodicMinorWhy, withNotes } = helpers;
 const { keyLabel, gradeKeys, pickInScope, pickGradeKey, pickGradeMinor } = buildTasks;
 const SCOPE = curriculum.WRITTEN_SCOPE;
+const signs = (key, mode) => { const sig = M.keySignature(key, mode); return sig.count ? sigCount(sig) : "no sharps or flats"; };
 
 // The reverse of naming a key's signature: read the drawn signature.
 function readKeySignatureQuestion(rng, key, mode, pool) {
@@ -32,14 +33,14 @@ function readKeySignatureQuestion(rng, key, mode, pool) {
   else if (sig.count !== 0) tagged.push([sig.accidentals[sig.accidentals.length - 1] + (sig.type === "sharp" ? "#" : "b"), "keysig-last-accidental"]);
   const { choices: list, distractors } = taggedChoices(rng, label(key),
     tagged.filter(([k]) => pool.includes(k)).map(([k, id]) => [label(k), id]), pool.map(label));
-  return {
+  return withNotes({
     prompt: `Which <b>${mode}</b> key has this key signature?` + staffBlock(spec),
     a11yText: a11y(`Which ${mode} key has this key signature?`, spec),
     choices: list,
     answer: label(key),
     explanation: why,
     meta: { type: "keyRead", key, mode, distractors },
-  };
+  }, (c) => `<b>${c}</b> has ${signs(pool.find((k) => label(k) === c), mode)}.`);
 }
 
 // "How many sharps or flats" choices, led by the parallel major's signature
@@ -71,11 +72,15 @@ function keySignatureQuestion(rng, grade, mode = rng.bool() ? "major" : "minor")
     ? `${label} has no sharps or flats.`
     : `${label} has <b>${sigCount(sig)}</b>: ${sigOrder(sig)}, added in the fixed circle-of-fifths order.`;
   if (mode === "minor") explanation += ` A minor key borrows the signature of its relative major, ${keyName(M.relativeMajorOf(key))} major.`;
-  return {
+  return withNotes({
     prompt: `How many sharps or flats are in the key signature of <b>${label}</b>?`,
     ...keysigChoices(rng, key, mode, signatureCounts(grade)),
     explanation: explanation + staffBlock({ clef: "treble", keySignature: sig }),
-  };
+  }, (c) => {
+    const owners = gradeKeys(grade).filter((k) => sigCount(M.keySignature(k.key, k.mode)) === c);
+    const owner = owners.find((k) => k.mode === mode) || owners[0];
+    return `<b>${keyLabel(owner)}</b> has ${signs(owner.key, owner.mode)}.`;
+  });
 }
 
 // Minor keys use the harmonic form, whose degrees the specification numbers.
@@ -86,14 +91,14 @@ function degreeNumberQuestion(rng, grade) {
   const note = sc[degree - 1];
   const spec = { clef: "treble", keySignature: M.keySignature(key, mode), notes: [note] };
   const correct = String(degree);
-  return {
+  return withNotes({
     prompt: `In <b>${keyLabel}</b>, which degree of the scale is <b>${M.spelledName(note)}</b>? (the tonic is 1)` + staffBlock(spec),
     a11yText: a11y(`In ${keyLabel}, which degree of the scale is ${M.spelledName(note, { unicode: false })}? The tonic is 1.`, spec),
     choices: choices(rng, correct, ["2", "3", "4", "5", "6", "7"]),
     answer: correct,
     explanation: `Counting ${keyName(key)} as 1 and stepping up the scale, ${M.spelledName(note)} is degree <b>${degree}</b>. The degree number and the interval number above the tonic are the same count.`,
     audio: () => audio.sequence([sc[0], note]),
-  };
+  }, (c) => `Degree ${c} of ${keyLabel} is <b>${M.spelledName(sc[c - 1])}</b>.`);
 }
 
 // Relative keys share a key signature; the parallel key (same tonic) is the
@@ -110,12 +115,16 @@ function relativeKeyQuestion(rng, grade) {
   const parallelSet = askMinor ? minorKeys.includes(major) : majorKeys.includes(minor);
   const others = majors.filter((k) => k !== major)
     .map((k) => askMinor ? `${keyName(M.relativeMinorOf(k))} minor` : `${keyName(k)} major`);
-  return {
+  const signature = (label) => {
+    const [tonic, mode] = label.split(" ");
+    return signs(M.spelledName(M.parseSpelled(tonic), { unicode: false }), mode);
+  };
+  return withNotes({
     prompt: `What is the <b>relative ${askMinor ? "minor" : "major"}</b> of <b>${from}</b>?`,
     choices: tieredChoices(rng, correct, [parallelSet ? [parallel] : [], others]),
     answer: correct,
     explanation: `${keyName(major)} major and ${keyName(minor)} minor share a key signature, so each is the other's relative. The relative minor's tonic is the 6th degree of the major scale, a minor 3rd below its tonic. ${parallel} has the same tonic as ${from}, which makes it the <i>parallel</i> key, not the relative.` + staffBlock({ clef: "treble", keySignature: M.keySignature(major, "major") }),
-  };
+  }, (c) => `<b>${c}</b> has ${signature(c)}, but ${from} has ${signature(from)}. Relative keys share one signature.`);
 }
 
 const MINOR_FORMS = [["naturalMinor", "natural minor"], ["harmonicMinor", "harmonic minor"], ["melodicMinorAsc", "melodic (ascending) minor"]];
@@ -138,16 +147,30 @@ function melodicMinorQuestion(rng) {
     ? `No - ${andList(places.map((i) => `${M.spelledName(notes[i])} should be ${signed((fault.includes(i) ? correct : otherWay)[i])}`))}`
     : "Yes - it is written correctly");
   const answer = verdict(fault);
+  // Whether the notes the picked verdict changes needed it, and whether it
+  // leaves a wrong note unmentioned; never which.
+  const verdictNote = (c) => {
+    const claimed = faults.find((places) => verdict(places) === c);
+    const spoiled = claimed.filter((i) => !fault.includes(i)).map((i) => `<b>${M.spelledName(notes[i])}</b>`);
+    if (!claimed.length) return "Something is wrong here: look at the 6th and 7th degrees, the only two that change.";
+    if (spoiled.length) return `${andList(spoiled)} ${spoiled.length > 1 ? "are" : "is"} right as written, so changing ${spoiled.length > 1 ? "them" : "it"} would spoil the scale.`;
+    return "That note does need changing, but it is not the only one.";
+  };
   const spec = { clef: "treble", notes };
-  return {
+  return withNotes({
     prompt: `Is this a correctly written <b>${root} melodic minor</b> scale, <b>${dir}</b>?` + staffBlock(spec),
     a11yText: a11y(`Is this a correctly written ${root} melodic minor scale, ${dir}?`, spec),
     choices: choices(rng, answer, faults.map(verdict)),
     answer,
     explanation: `<b>${answer}.</b> ${melodicMinorWhy(correct, !up)}` + staffBlock({ clef: "treble", notes: correct }),
     audio: () => audio.sequence(notes),
-  };
+  }, verdictNote);
 }
+const MINOR_FORM_NOTES = {
+  "natural minor": "The natural minor keeps the key signature's own 6th and 7th.",
+  "harmonic minor": "The harmonic minor raises the 7th but not the 6th.",
+  "melodic (ascending) minor": "The ascending melodic minor raises both the 6th and the 7th.",
+};
 function minorFormQuestion(rng) {
   const root = keyName(pickGradeMinor(rng, 3));
   const [type, label] = pick(rng, MINOR_FORMS);
@@ -159,14 +182,14 @@ function minorFormQuestion(rng) {
     melodicMinorAsc: `<b>${seventh}</b> is the leading note, a semitone below the tonic, and <b>${sixth}</b> before it avoids the augmented 2nd of the harmonic form. Coming down, both go back to the notes of the key signature.`,
   }[type];
   const spec = { clef: "treble", notes };
-  return {
+  return withNotes({
     prompt: `<b>${root} minor</b> - which form is this?` + staffBlock(spec),
     a11yText: a11y(`Which form of ${root} minor is this scale?`, spec),
     choices: choices(rng, label, MINOR_FORMS.map((f) => f[1])),
     answer: label,
     explanation: `This is <b>${root} ${label}</b>. ${why}`,
     audio: () => audio.sequence(notes),
-  };
+  }, (c) => MINOR_FORM_NOTES[c]);
 }
 
 // Minor keys use the harmonic form, whose raised 7th is the leading note.
@@ -186,14 +209,14 @@ function degreeNameQuestion(rng) {
     "leading note": "a semitone below the tonic, leaning up into it - the 'leader' toward home. This name only applies in major and harmonic/melodic (ascending) minor, where the 7th is raised; in natural minor the 7th sits a whole tone below the tonic and is called the <i>subtonic</i> instead.",
   };
   const spec = { clef: "treble", keySignature: M.keySignature(key, mode), notes: [sc[degree - 1]] };
-  return {
+  return withNotes({
     prompt: `In ${k}, what is the technical name of this note (degree ${degree}, <b>${noteName}</b>)?` + staffBlock(spec),
     a11yText: a11y(`In ${k}, the technical name of degree ${degree}, ${noteName}.`, spec),
     choices: choices(rng, correct, M.DEGREE_NAMES),
     answer: correct,
     explanation: `Degree ${degree} of ${k} is <b>${noteName}</b>, the <b>${correct}</b> - ${blurbs[correct]}.`,
     audio: () => audio.note(sc[degree - 1]),
-  };
+  }, (c) => `The <b>${c}</b> is degree ${M.DEGREE_NAMES.indexOf(c) + 1} of the scale.`);
 }
 // The harmonic chromatic scale: every letter but the dominant's used twice,
 // the same spelling up and down.
@@ -209,6 +232,12 @@ const CHROMATIC_VERDICTS = {
   missing: "No - a semitone is missing",
   repeated: "No - the same pitch is written twice",
   letter: "No - a letter name is used three times",
+};
+const CHROMATIC_NOTES = {
+  [CHROMATIC_VERDICTS.correct]: "There is a fault here. Check that every step is a semitone, then count how often each letter is used.",
+  [CHROMATIC_VERDICTS.missing]: "A missing semitone would leave a step of a whole tone, and no step here is that wide.",
+  [CHROMATIC_VERDICTS.repeated]: "A pitch written twice would put two notes that sound the same side by side, and no two here do.",
+  [CHROMATIC_VERDICTS.letter]: "Count each letter name, with or without its sharp or flat: none is used three times here.",
 };
 const CHROMATIC_RULE = "A chromatic scale moves only by semitones, sounds each of the twelve pitches once before the octave, and uses no letter name more than twice.";
 
@@ -241,14 +270,14 @@ function chromaticStaffQuestion(rng) {
   if (descending) { notes.reverse(); correct.reverse(); }
   const spec = { clef: "treble", notes, accidentals: "bar" };
   const answer = CHROMATIC_VERDICTS[fault];
-  return {
+  return withNotes({
     prompt: `Is this a correctly written <b>chromatic scale</b>, ${dir} from <b>${M.spelledName(tonic)}</b>?` + staffBlock(spec),
     a11yText: a11y(`Is this a correctly written chromatic scale, ${dir} from ${M.spelledName(tonic, { unicode: false })}?`, spec),
     choices: choices(rng, answer, Object.values(CHROMATIC_VERDICTS)),
     answer,
     explanation: `<b>${answer}.</b> ${why} ${CHROMATIC_RULE} One correct spelling:` + staffBlock({ clef: "treble", notes: correct, accidentals: "bar" }),
     audio: () => audio.sequence(notes, 0.3, 0.34),
-  };
+  }, (c) => CHROMATIC_NOTES[c]);
 }
 
 // Grade 4: the chromatic scale - all twelve semitones. Tested by its defining
@@ -256,23 +285,37 @@ function chromaticStaffQuestion(rng) {
 function chromaticFactQuestion(rng) {
   const forms = [
     { prompt: `A <b>chromatic scale</b> moves entirely by which interval?`, answer: "semitones",
-      distractors: ["tones", "alternating tones and semitones", "minor 3rds"],
+      distractors: {
+        tones: "Moving only by tones gives a whole-tone scale, which leaves out half the keys on the piano.",
+        "alternating tones and semitones": "Every step of a chromatic scale is the same size.",
+        "minor 3rds": "Moving by minor 3rds reaches the octave in only four steps, leaving most keys out.",
+      },
       why: `Every step is the smallest on the keyboard - one semitone - so the scale touches every key, white and black, in turn. 'Chromatic' is from Greek <i>chroma</i>, colour: these in-between notes add colour outside the plain diatonic scale.` },
     { prompt: `How many different pitches does a <b>chromatic scale</b> have within one octave (before it repeats)?`, answer: "12",
-      distractors: ["7", "8", "5", "13"],
+      distractors: {
+        7: "7 is how many different notes a major or minor scale has.",
+        8: "8 is a major scale with its key note counted again at the top.",
+        5: "5 is only the black keys in an octave.",
+        13: "13 counts the starting note again at the top.",
+      },
       why: `Twelve semitones divide the octave. The major and minor scales each select 7 of those 12; the chromatic scale uses all of them. The 13th note is the starting pitch an octave higher.` },
     { prompt: `A major scale has 7 notes per octave. How many <i>extra</i> notes does a chromatic scale add to fill the octave?`, answer: "5",
-      distractors: ["3", "7", "12", "2"],
+      distractors: {
+        3: "7 and 3 make 10. Count every key in an octave, black and white.",
+        7: "7 is how many the major scale already has.",
+        12: "12 is all the notes, including the major scale's own.",
+        2: "7 and 2 make 9. Count every key in an octave, black and white.",
+      },
       why: `7 diatonic + 5 chromatic = 12. Those 5 fill the whole-tone gaps of the major scale - the same 5 as the black keys in the pattern starting on C.` },
   ];
   const f = pick(rng, forms);
-  return {
+  return withNotes({
     prompt: f.prompt,
-    choices: choices(rng, f.answer, f.distractors),
+    choices: choices(rng, f.answer, Object.keys(f.distractors)),
     answer: f.answer,
     explanation: `<b>${f.answer}.</b> ${f.why}`,
     meta: { type: "scale" },
-  };
+  }, (c) => f.distractors[c]);
 }
 
 function chromaticScaleQuestion(rng) {

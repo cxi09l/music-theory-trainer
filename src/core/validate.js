@@ -28,8 +28,9 @@
  *   describe?: { open: boolean, require: number, categories: Array<{ id: string,
  *     label: string, values: string[], answer: string, explanation?: string }> },
  *   meta: { objectiveId: string, taskKind: string, strand: string,
- *     difficulty: number } }} Question
+ *     difficulty: number, choiceNotes?: Object<string, string> } }} Question
  */
+import givesAway from "./gives-away.js";
 import topics from "./topics.js";
 import objectives from "./objectives.js";
 
@@ -99,6 +100,17 @@ function checkExplanation(q, errors, where) {
   }
 }
 
+// meta.choiceNotes says what a wrong choice really is, as a hint before
+// another try.
+function checkChoiceNotes(q, errors) {
+  Object.entries(q.meta.choiceNotes).forEach(([choice, note]) => {
+    const where = `question.meta.choiceNotes["${choice}"]`;
+    if (choice === q.answer || !(q.choices || []).includes(choice)) errors.push(where + " is not a wrong choice");
+    if (!isNonEmptyString(note)) errors.push(where + " must be a non-empty string");
+    else if (givesAway.namesAnswer(note, q, choice)) errors.push(where + " names the answer");
+  });
+}
+
 /**
  * Validate a generated question object.
  * @param {Question} q
@@ -163,6 +175,7 @@ function validateQuestion(q) {
     warnings.push("prompt contains notation but has no a11yText alternative");
   }
 
+  if (q.meta && q.meta.choiceNotes) checkChoiceNotes(q, errors);
   return { ok: errors.length === 0, errors, warnings };
 }
 

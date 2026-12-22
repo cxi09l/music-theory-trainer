@@ -425,6 +425,13 @@ function diagnose(question, picked) {
   return { ids: found.map((f) => f.id), html };
 }
 
+// The general rule behind a wrong answer. Unlike diagnose()'s html it does not
+// work out this question's answer, so it can be shown before another try.
+function hint(question, picked) {
+  const diag = diagnose(question, picked);
+  return diag && MISCONCEPTIONS[diag.ids[0]].rule;
+}
+
 // Shown under a diagnosis once the same slip has come up `count` times.
 function repeatNote(id, count) {
   const m = MISCONCEPTIONS[id];
@@ -445,6 +452,6 @@ function patterns(log, { min = REPEAT_THRESHOLD } = {}) {
   return [...byId.values()].filter((p) => p.count >= min).sort((a, b) => b.count - a.count);
 }
 
-const api = { diagnose, repeatNote, patterns, MISCONCEPTIONS, BY_TYPE, REPEAT_THRESHOLD };
+const api = { diagnose, hint, repeatNote, patterns, MISCONCEPTIONS, BY_TYPE, REPEAT_THRESHOLD };
 
 export default api;

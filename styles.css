@@ -546,6 +546,7 @@ main { max-width: var(--maxw); margin: 0 auto; padding: clamp(18px, 3.5vw, 40px)
 .feedback.good { background: var(--good-soft); border-left-color: var(--good); }
 .feedback.bad { background: var(--bad-soft); border-left-color: var(--bad); }
 .feedback.idk { background: var(--surface-2); border-left-color: var(--ink-faint); }
+.feedback.retry-hint { background: var(--accent-soft); border-left-color: var(--accent); }
 .feedback .ok { font-weight: 700; color: var(--good); }
 .feedback .no { font-weight: 700; color: var(--bad); }
 .feedback .idk-label { font-weight: 700; color: var(--ink); }

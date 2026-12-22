@@ -28,6 +28,7 @@ import autoGrade from "../auto-grade.js";
 import gradeSuggestion from "../grade-suggestion.js";
 import labApi from "../lab.js";
 import microLesson from "../micro-lesson.js";
+import attempts from "../quiz/attempts.js";
 import modes from "../quiz/answer-modes.js";
 import takes from "../quiz/takes.js";
 import "../quiz/choice.js";
@@ -305,10 +306,10 @@ function render(main, ctx, arg) {
     C.clear(main);
     const { topic, q, stretch: isStretch } = session[idx];
     const mode = modes.forQuestion(q);
-    let answered = false;
     let intro = null; // the lesson or note shown above a first meeting
     questionStart = ctx.now();
     let stopMic = null; // cleanup function for mic sessions
+    const dropIntro = () => { if (intro) intro.remove(); intro = null; };
 
     const view = C.el(`<div class="view"></div>`);
 
@@ -333,7 +334,7 @@ function render(main, ctx, arg) {
       const actions = C.el(`<div class="new-topic-actions"></div>`);
       const lessonBtn = makeDigDeeperButton(topic, "Read the lesson first");
       if (lessonBtn) actions.appendChild(lessonBtn);
-      actions.appendChild(C.button("Dismiss", () => { intro.remove(); intro = null; }, { className: "ghost" }));
+      actions.appendChild(C.button("Dismiss", dropIntro, { className: "ghost" }));
       intro.appendChild(actions);
       view.appendChild(intro);
     }
@@ -379,6 +380,19 @@ function render(main, ctx, arg) {
       }
     }
 
+    let slip = null; // what the first answer got wrong: its diagnosis or note
+    let missCounts = {}; // how often this miss's misconceptions have come up lately
+    const reveal = attempts.start({
+      q, mode, ctx, view,
+      point: lesson && lesson.point,
+      controls: () => answer,
+      onFirst: record,
+      onHint: (hintEl) => {
+        dropIntro();
+        C.scrollToShow(hintEl, hintEl, answer.keep || prompt);
+      },
+      onDone: showAnswer,
+    });
     const answer = mode.mount(view, q, C, ctx, reveal, function (locked) {
       replayButtons.forEach(function (b) { b.disabled = locked; });
     });
@@ -404,12 +418,8 @@ function render(main, ctx, arg) {
       activeKeyHandler = modes.numberKeys(choiceButtons, (btn) => reveal(btn._choice === q.answer ? "correct" : "wrong", btn));
     }
 
-    function reveal(kind, pickedBtn, scoreDetail, quality) {
-      if (answered) return;
-      answered = true;
-      if (intro) { intro.remove(); intro = null; }
-      detachKeyHandler();
-      if (stopMic) { try { stopMic(); } catch { /* ok */ } stopMic = null; activeStopMic = null; }
+    // Runs on the first answer only: getting there on a later try is still a miss.
+    function record(kind, pickedBtn, scoreDetail, quality) {
       const correct = kind === "correct";
       if (correct) score++;
       const responseMs = ctx.now() - questionStart;
@@ -423,15 +433,16 @@ function render(main, ctx, arg) {
       ctx.store.recordAnswer(q.meta.objectiveId, answerRecord);
 
       // Log a miss for the Progress view's "recent misses" review list.
-      const diag = kind === "wrong" ? safeDiagnose(q, pickedBtn ? pickedBtn._choice : null) : null;
-      let diagHtml = diag ? diag.html : "";
+      const picked = kind === "wrong" && pickedBtn ? pickedBtn._choice : null;
+      const diag = safeDiagnose(q, picked);
+      slip = diag || { ids: [], html: (q.meta.choiceNotes || {})[picked] || "" };
       if (!correct) {
         const yourAnswer = mode.yourAnswer(kind, pickedBtn, scoreDetail);
         const correctAnswerText = mode.correctAnswer(q);
         const attempt = answer.attempt ? answer.attempt() : null;
         const staves = notation.staffSpecs(q.prompt);
         missedQuestions.push({ idx, yourAnswer, correctAnswer: correctAnswerText, attempt });
-        const counts = ctx.store.recordMiss({
+        missCounts = ctx.store.recordMiss({
           topicId: topic.id,
           topicTitle: topic.title,
           objectiveId: q.meta.objectiveId,
@@ -445,10 +456,6 @@ function render(main, ctx, arg) {
           at: ctx.now(),
           misconceptions: diag ? diag.ids : [],
         });
-        if (diag) {
-          const repeated = diag.ids.map((id) => ctx.diagnose.repeatNote(id, counts[id])).filter(Boolean);
-          if (repeated.length) diagHtml += `<p class="diag-repeat">${repeated.join(" ")}</p>`;
-        }
       }
 
       const t = tally[topic.id] || (tally[topic.id] = { title: topic.title, grade: topic.grade, correct: 0, total: 0 });
@@ -459,16 +466,28 @@ function render(main, ctx, arg) {
         m.count++;
       }
       persistProgress(idx + 1);
+    }
+
+    function showAnswer(kind, pickedBtn, scoreDetail, tries) {
+      dropIntro();
+      detachKeyHandler();
+      if (stopMic) { try { stopMic(); } catch { /* ok */ } stopMic = null; activeStopMic = null; }
+      const correct = kind === "correct";
+      let diagHtml = slip.html;
+      if (diagHtml && tries > 1) diagHtml = `<b>Your first answer:</b> ${diagHtml}`;
+      const repeated = slip.ids.map((id) => ctx.diagnose.repeatNote(id, missCounts[id] || 0)).filter(Boolean);
+      if (repeated.length) diagHtml += `<p class="diag-repeat">${repeated.join(" ")}</p>`;
 
       choiceButtons.forEach((c) => {
         c.disabled = true;
         if (c._choice === q.answer) c.classList.add("correct");
-        else if (c === pickedBtn) c.classList.add("wrong");
       });
       if (idkBtn) idkBtn.disabled = true;
 
+      const late = correct && tries > 1;
+      const lateText = `Got it on try ${tries}. This still counts as a miss, so it will come back.`;
       const verdict = correct
-        ? `<span class="ok">✓ Correct</span>`
+        ? `<span class="ok">✓ ${late ? lateText : "Correct"}</span>`
         : mode.verdict(kind, q, scoreDetail);
       const why = q.explanation ? `<div class="why-line">${q.explanation}</div>` : "";
       const diagLine = diagHtml ? `<div class="why-line diag-line">${diagHtml}</div>` : "";
@@ -484,7 +503,7 @@ function render(main, ctx, arg) {
 
       C.announce(
         (correct
-          ? "Correct. "
+          ? (late ? lateText : "Correct.") + " "
           : mode.missAnnouncement(q, scoreDetail))
         + (q.explanation ? stripTags(q.explanation) : ""),
       );

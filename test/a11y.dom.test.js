@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { describe, it, expect, beforeEach, vi } from "vitest";
+import { answerCurrent } from "./app-harness.js";
 
 const { app, content, notation, music, rng } = globalThis.MTT;
 
@@ -298,7 +299,7 @@ describe("a11y - quiz interactivity", () => {
     // Dispatch on document (not the view): the listener must live there, since
     // focus is rarely on the view element itself between questions.
     document.dispatchEvent(new window.KeyboardEvent("keydown", { key: "1", bubbles: true }));
-    expect(document.querySelector(".reveal")).toBeTruthy();
+    expect(document.querySelector(".reveal, .retry-hint")).toBeTruthy();
   });
 
   it("focus moves to the question prompt on each question", () => {
@@ -310,7 +311,7 @@ describe("a11y - quiz interactivity", () => {
 
   it("the verdict is announced once and focus moves to the Next control", async () => {
     instance.router.navigate("quiz", { single: notesTopic });
-    document.querySelector(".choice").click();
+    answerCurrent();
     const reveal = document.querySelector(".reveal");
     expect(reveal.closest("[role=status], [aria-live]")).toBeNull();
     await new Promise((r) => requestAnimationFrame(r));

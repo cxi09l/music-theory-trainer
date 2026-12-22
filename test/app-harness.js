@@ -57,12 +57,20 @@ export function openQuestion(inst, topicId, pick) {
 
 export const buttonByText = (re) => [...document.querySelectorAll("button")].find((b) => re.test(b.textContent));
 
+// Asks for the answer after a wrong one, if another try is on offer.
+export function giveUp() {
+  const button = buttonByText(/^Show me the answer$/);
+  if (button && !button.disabled) button.click();
+}
+
 // Answers whatever question the quiz is showing: the first choice, or "I don't
-// know" on a question answered on the staff or by performing.
+// know" on a question answered on the staff or by performing. A wrong choice
+// that earns another try is given up, so the answer always shows.
 export function answerCurrent() {
   const answer = document.querySelector(".choice:not(:disabled), .idk-btn:not(:disabled), .mic-self-report button:not(:disabled)");
   if (!answer) throw new Error("No way to answer the current question");
   answer.click();
+  giveUp();
 }
 
 // Answers and moves on until the session summary shows, calling onQuestion

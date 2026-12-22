@@ -28,10 +28,14 @@ const { IDK_TEXT } = answerModes;
 // note by note against `target`. `opts.quiet` (a mock paper) marks nothing
 // and has no button: `onResult(correct, null, snapshot)` follows every edit,
 // with the editor's snapshot, and `opts.restore` takes a snapshot up again.
+// With `opts.retry` a wrong answer can be tried again: it is marked only where
+// to look, with an answer-free hint as onResult's fourth argument, and the
+// full marks wait for the teardown.
 // Returns a teardown that destroys the editor.
 function renderBuildTask(view, q, C, ctx, onResult, lockPlayback, opts) {
   const task = q.buildTask;
   const quiet = !!(opts && opts.quiet);
+  const retry = !!(opts && opts.retry);
 
   const panel = C.el(`<div class="build-panel"></div>`);
   const editor = staffEditor.create(Object.assign({}, task, quiet ? {
@@ -43,15 +47,26 @@ function renderBuildTask(view, q, C, ctx, onResult, lockPlayback, opts) {
   } : {}));
   panel.appendChild(editor.el);
 
+  function grade() {
+    const notes = editor.getNotes();
+    return { notes, verdict: judge(task, editor.getModel(), notes) };
+  }
+  function mark({ notes, verdict }, asHint) {
+    if (!task.check) editor.setValidity(staffEditor.slotValidity(notes, task.target, gradeOptions(task)));
+    else if (asHint) editor.setMarks(verdict.hintMarks);
+    else editor.setMarks(verdict.correct ? null : verdict.marks, verdict.message);
+  }
+
   let checkBtn = null;
+  let hinted = false; // the staff shows where to look, not what is wrong
   if (!quiet) {
     const actionRow = C.el(`<div class="build-actions"></div>`);
     checkBtn = C.button("Check answer", function () {
-      const notes = editor.getNotes();
-      const verdict = judge(task, editor.getModel(), notes);
-      if (!task.check) editor.setValidity(staffEditor.slotValidity(notes, task.target, gradeOptions(task)));
-      else editor.setMarks(verdict.correct ? null : verdict.marks, verdict.message);
-      onResult(verdict.correct, verdict.message || null, editor.getStaffSpec());
+      const graded = grade();
+      const { verdict } = graded;
+      hinted = retry && !verdict.correct;
+      mark(graded, hinted);
+      onResult(verdict.correct, verdict.message || null, editor.getStaffSpec(), verdict.hint);
     });
     actionRow.appendChild(checkBtn);
     if (task.playAttempt) {
@@ -68,6 +83,7 @@ function renderBuildTask(view, q, C, ctx, onResult, lockPlayback, opts) {
 
   return function () {
     stopPiano();
+    if (hinted) mark(grade(), false);
     if (checkBtn) checkBtn.disabled = true;
     try { editor.destroy(); } catch { /* ok */ }
   };
@@ -78,11 +94,17 @@ function gradeOptions(task) {
 }
 
 // Grades a staff answer from the editor's getModel() (or snapshot()) and
-// getNotes(). A task with a `check` spec gives staff-check.js's
-// { correct, marks, message }; one without gives { correct }.
+// getNotes(). A task with a `check` spec gives staff-check.js's result; one
+// without gives { correct, hint }.
 function judge(task, model, notes) {
   if (task.check) return staffCheck.check(task.check, model);
-  return { correct: staffEditor.grade(notes, task.target, gradeOptions(task)) };
+  const validity = staffEditor.slotValidity(notes, task.target, gradeOptions(task));
+  const wrong = notes.filter((_, i) => validity[i] === "error");
+  const wanted = (n) => task.target.find((t) => t.letter === n.letter);
+  return {
+    correct: staffEditor.grade(notes, task.target, gradeOptions(task)),
+    hint: wrong.length ? (task.readBack && task.readBack(notes)) || staffCheck.whyWrong(wrong.map((n) => [n, wanted(n)])) : `There are too ${notes.length < task.target.length ? "few" : "many"} notes.`,
+  };
 }
 
 // Notes struck within this window are one chord.
@@ -156,18 +178,22 @@ const mode = answerModes.register({
   render: renderBuildTask,
   mount: function (view, q, C, ctx, reveal) {
     let attempt = null;
-    const stop = renderBuildTask(view, q, C, ctx, function (correct, detail, staff) {
+    let hint = "";
+    const stop = renderBuildTask(view, q, C, ctx, function (correct, detail, staff, hinted) {
       attempt = staff;
+      hint = hinted;
       reveal(correct ? "correct" : "wrong", null, detail || null);
-    });
+    }, null, { retry: true });
     const idkBtn = document.createElement("button");
     idkBtn.className = "idk-btn";
     idkBtn.type = "button";
     idkBtn.textContent = "I don't know - show me";
     idkBtn.addEventListener("click", () => reveal("idk", null));
     view.appendChild(idkBtn);
-    return { stop, choiceButtons: [], idkBtn, keep: view.querySelector(".build-panel"), attempt: () => attempt };
+    return { stop, choiceButtons: [], idkBtn, keep: view.querySelector(".build-panel"), attempt: () => attempt, hint: () => hint };
   },
+  retry: function () { return true; },
+  hint: function ({ controls, point }) { return `${controls.hint()} ${point || ""}`; },
   slowReplay: false,
   numberKeys: false,
   countsChoices: false,
