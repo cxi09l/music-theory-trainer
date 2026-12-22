@@ -27,6 +27,7 @@ import labs from "../../labs.js";
 import autoGrade from "../auto-grade.js";
 import gradeSuggestion from "../grade-suggestion.js";
 import labApi from "../lab.js";
+import microLesson from "../micro-lesson.js";
 import modes from "../quiz/answer-modes.js";
 import takes from "../quiz/takes.js";
 import "../quiz/choice.js";
@@ -235,8 +236,6 @@ function render(main, ctx, arg) {
   // Each wrong answer, by question index, for the summary's review list.
   const missedQuestions = (resuming && Array.isArray(saved.missedQuestions) ? saved.missedQuestions : [])
     .filter((m) => m && Number.isInteger(m.idx) && m.idx >= 0 && m.idx < session.length);
-  // Topics this session has already shown, so a "New topic" note appears once.
-  const introduced = new Set(Object.keys(tally));
 
   // A small toast confirming the interrupted session is safe to resume -
   // shown on navigating away mid-quiz, since the resume mechanism (issue
@@ -307,7 +306,7 @@ function render(main, ctx, arg) {
     const { topic, q, stretch: isStretch } = session[idx];
     const mode = modes.forQuestion(q);
     let answered = false;
-    let newTopicBanner = null;
+    let intro = null; // the lesson or note shown above a first meeting
     questionStart = ctx.now();
     let stopMic = null; // cleanup function for mic sessions
 
@@ -322,23 +321,21 @@ function render(main, ctx, arg) {
     view.appendChild(C.el(`<div class="topic-label">${C.gradeLabel(topic.grade)} · ${topic.title}`
       + `${isStretch ? ` <span class="stretch-tag">stretch</span>` : ""}</div>`));
 
-    // First-ever exposure to this topic (no recorded attempts yet): a bare
-    // exam-style question is demoralising as an introduction, so show a
-    // primer above it, once per session. Repeat exposures skip it so the
-    // pretesting effect isn't lost.
-    const firstMeeting = !introduced.has(topic.id) && topicUnseen(topic, q);
-    introduced.add(topic.id);
-    if (firstMeeting) {
-      newTopicBanner = C.el(`
-          <div class="why-box new-topic-banner" role="note">
-            <p class="new-topic-why"><strong>New topic</strong>${topic.why ? " - " + topic.why : ""}</p>
-          </div>`);
-      const bannerRow = C.el(`<div class="new-topic-actions"></div>`);
+    // A bare exam-style question is demoralising as an introduction, so the
+    // first meeting teaches first: a written skill with its own short lesson,
+    // anything else with its topic's reason. Later meetings leave it out, so
+    // recall is still tested.
+    const lesson = (topic.microLessons || {})[q.meta.objectiveId];
+    if (lesson ? unseen(q.meta.objectiveId) : topicUnseen(topic, q)) {
+      intro = lesson
+        ? microLesson.card(ctx, { lesson, title: objectiveTitle(topic, q), question: q, open: !!single || topic.grade >= settings.grade })
+        : C.el(`<div class="why-box new-topic-banner" role="note"><p class="new-topic-why"><strong>New topic</strong>${topic.why ? " - " + topic.why : ""}</p></div>`);
+      const actions = C.el(`<div class="new-topic-actions"></div>`);
       const lessonBtn = makeDigDeeperButton(topic, "Read the lesson first");
-      if (lessonBtn) bannerRow.appendChild(lessonBtn);
-      bannerRow.appendChild(C.button("Dismiss", () => { if (newTopicBanner) newTopicBanner.remove(); newTopicBanner = null; }, { className: "ghost" }));
-      newTopicBanner.appendChild(bannerRow);
-      view.appendChild(newTopicBanner);
+      if (lessonBtn) actions.appendChild(lessonBtn);
+      actions.appendChild(C.button("Dismiss", () => { intro.remove(); intro = null; }, { className: "ghost" }));
+      intro.appendChild(actions);
+      view.appendChild(intro);
     }
 
     let prompt;
@@ -410,7 +407,7 @@ function render(main, ctx, arg) {
     function reveal(kind, pickedBtn, scoreDetail, quality) {
       if (answered) return;
       answered = true;
-      if (newTopicBanner) { newTopicBanner.remove(); newTopicBanner = null; }
+      if (intro) { intro.remove(); intro = null; }
       detachKeyHandler();
       if (stopMic) { try { stopMic(); } catch { /* ok */ } stopMic = null; activeStopMic = null; }
       const correct = kind === "correct";
@@ -438,7 +435,7 @@ function render(main, ctx, arg) {
           topicId: topic.id,
           topicTitle: topic.title,
           objectiveId: q.meta.objectiveId,
-          objectiveTitle: (topic.objectives || []).find((objective) => objective.id === q.meta.objectiveId)?.title || topic.title,
+          objectiveTitle: objectiveTitle(topic, q),
           grade: topic.grade,
           prompt: stripTags(q.prompt, staves.length > 0) || "(notation-based question)",
           staves,
@@ -585,8 +582,7 @@ function render(main, ctx, arg) {
     missedQuestions.forEach((m) => {
       const { topic, q } = session[m.idx];
       const grade = C.gradeLabel(topic.grade);
-      const objective = (topic.objectives || []).find((o) => o.id === q.meta.objectiveId);
-      const item = C.el(`<details class="miss-review-item"><summary>Question ${m.idx + 1} · ${grade} · ${(objective || topic).title}</summary></details>`);
+      const item = C.el(`<details class="miss-review-item"><summary>Question ${m.idx + 1} · ${grade} · ${objectiveTitle(topic, q)}</summary></details>`);
       // Filled on first opening, so closed items draw no staves.
       item.addEventListener("toggle", () => {
         if (!item.open || item.querySelector(".miss-review-body")) return;
@@ -623,9 +619,15 @@ function render(main, ctx, arg) {
     }
     return prompt;
   }
+  function unseen(objectiveId) {
+    return srs.evidence(ctx.store.cardFor(objectiveId)) === 0;
+  }
   function topicUnseen(topic, q) {
-    const ids = (topic.objectives || []).map((o) => o.id).concat(q.meta.objectiveId);
-    return ids.every((id) => srs.evidence(ctx.store.cardFor(id)) === 0);
+    return (topic.objectives || []).map((o) => o.id).concat(q.meta.objectiveId).every(unseen);
+  }
+  function objectiveTitle(topic, q) {
+    const objective = (topic.objectives || []).find((o) => o.id === q.meta.objectiveId);
+    return (objective || topic).title;
   }
 }
 

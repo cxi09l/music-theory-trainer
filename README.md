@@ -98,6 +98,7 @@ index.html ── <script src="src/theme-boot.js">          theme before first p
 ├── src/core/storage.js               versioned persistence + migration + backup
 ├── src/core/quiz-resume.js           snapshot for resuming an interrupted quiz
 ├── src/core/persist.js               durable: persist()+IndexedDB+linked file
+├── src/core/gives-away.js            whether a worked example would answer a question
 ├── src/core/gist.js                  optional private GitHub Gist sync
 ├── src/labs.js                       deterministic music-lab models + evidence
 ├── src/content/                      written and aural curricula, split by kind
@@ -106,6 +107,8 @@ index.html ── <script src="src/theme-boot.js">          theme before first p
 │   ├── build-tasks.js     constructed-answer (interactive staff) task authoring
 │   ├── generators/*.js    question generators, one file per strand
 │   ├── curriculum.js      the written topic tree (prose + Q wiring), explainer index + links
+│   ├── example-shorthand.js  notes-as-text helpers for writing lesson staves
+│   ├── micro-lessons.js   one short teaching point per written objective
 │   ├── reference.js       Reference tab look-up tables
 │   ├── aural/             the aural curriculum (Initial Grade to Grade 8)
 │   │   ├── melody-engine.js  seeded, spec-constrained melody generator
@@ -125,6 +128,8 @@ index.html ── <script src="src/theme-boot.js">          theme before first p
 ├── src/ui/grade-suggestion.js        "move to Grade N?" prompt (quiz end, Progress)
 ├── src/ui/lab-visuals.js             responsive diagrams for music-lab results
 ├── src/ui/lab.js                     shared four-stage lab + optional note
+├── src/ui/lesson-example.js          a lesson's stave, caption and Hear it button
+├── src/ui/micro-lesson.js            short lesson above the first question on a skill
 ├── src/ui/router.js                  view routing + focus/announce on change
 ├── src/ui/views/*.js                 home, learn, aural, quiz, placement, mock,
 │                                     explainer, playground, progress, reference, data

@@ -1034,6 +1034,9 @@ footer.note { text-align: center; color: var(--ink-faint); font-size: .82rem; pa
 .miss-review-body { padding-top: 8px; }
 .miss-review-body .miss-answers { margin: 10px 0 4px; }
 .new-topic-why { margin: 0 0 8px; }
+.micro-lesson > summary { cursor: pointer; min-height: 28px; }
+.micro-lesson .micro-point { margin: 8px 0 12px; }
+.micro-lesson .lesson-example { border-top: 0; padding-top: 0; margin-bottom: 12px; }
 .beyond-note { margin: 0 0 8px; font-size: .88rem; }
 .new-topic-actions { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
 @media (max-width: 600px) {

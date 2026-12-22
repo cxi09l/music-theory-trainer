@@ -1,8 +1,8 @@
 /* ui/views/learn.js - focused lesson dashboard and topic detail. */
-import notation from "../../notation.js";
 import labs from "../../labs.js";
 import curriculumDashboard from "../curriculum-dashboard.js";
 import labApi from "../lab.js";
+import lessonExample from "../lesson-example.js";
 import explainerView from "./explainer.js";
 
 function isComingNext(t) {
@@ -86,23 +86,6 @@ function skillsCard(ctx, t) {
   return card;
 }
 
-// Each example's stave under its caption, with a button to hear it.
-function examplesList(ctx, examples) {
-  const C = ctx.C;
-  const list = C.el(`<div class="lesson-examples"></div>`);
-  examples.forEach(({ caption, spec, sound, beatSec }) => {
-    const figure = C.el(`<figure class="lesson-example"><figcaption>${caption}</figcaption>`
-      + `<div class="staff-wrap">${notation.staffHTML(spec)}</div></figure>`);
-    if (sound) {
-      const play = C.playButton("Hear it", () => { ctx.audio.cancel(); ctx.audio.events(sound, beatSec); });
-      play.setAttribute("aria-label", `Hear it: ${notation.plainText(caption)}`);
-      figure.appendChild(play);
-    }
-    list.appendChild(figure);
-  });
-  return list;
-}
-
 function renderTopic(main, ctx, t, home) {
   const C = ctx.C;
   C.clear(main);
@@ -111,7 +94,7 @@ function renderTopic(main, ctx, t, home) {
   v.appendChild(C.el(`<h1 tabindex="-1" style="margin-top:14px">${t.title}</h1>`));
   if (t.why) v.appendChild(C.el(`<div class="why-box"><p class="why-reason"><strong>Why:</strong> ${t.why}</p></div>`));
   const lesson = C.el(`<div class="card">${t.what || ""}</div>`);
-  if (t.examples) lesson.appendChild(examplesList(ctx, t.examples));
+  if (t.examples) lesson.appendChild(lessonExample.list(ctx, t.examples));
   v.appendChild(lesson);
   if (t.history) v.appendChild(C.el(`<p class="muted why-history"><strong>History:</strong> ${t.history}</p>`));
   if (t.exam) v.appendChild(C.el(`<p class="muted exam-note"><strong>In the exam:</strong> ${t.exam}</p>`));
