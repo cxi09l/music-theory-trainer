@@ -544,7 +544,7 @@ function systems(ext, marked) {
 // Keys with the same tonic sound and mode (F♯ and G♭ major) are one choice.
 function keySound(label) {
   const [tonic, mode] = label.split(" ");
-  return M.spelledPitchClass(tonic) + mode;
+  return M.pitchClass(tonic) + mode;
 }
 
 // A note as it must be written against the key signature: B♮ in C minor.
@@ -732,7 +732,7 @@ function nameFact(rng, ext) {
     sentence: `${cap(place)} is {}.`,
     answer,
     wrong: [[plain].concat(neighbours)],
-    key: M.spelledPitchClass,
+    key: M.pitchClass,
     why: `In the ${ext.clef} clef, ${place} is <b>${answer}</b>.${fromSig}`,
   };
 }
@@ -843,7 +843,7 @@ function extremeFacts(rng, ext, end) {
   const bars = [...new Set(at.map((n) => n.bar))];
   const where = ext.lh ? (end === "highest" ? " It is in the right hand." : " It is in the left hand.") : "";
   const facts = [];
-  const others = [...new Set(notes.map((n) => M.spelledName(n)))].filter((x) => M.spelledPitchClass(x) !== M.spelledPitchClass(name));
+  const others = [...new Set(notes.map((n) => M.spelledName(n)))].filter((x) => M.pitchClass(x) !== M.pitchClass(name));
   if (others.length >= 2) {
     facts.push({
       topic: end,
@@ -851,7 +851,7 @@ function extremeFacts(rng, ext, end) {
       sentence: `The ${end} note in the ${ext.noun} is {}.`,
       answer: name,
       wrong: [others],
-      key: M.spelledPitchClass,
+      key: M.pitchClass,
       why: `The ${end} note is <b>${name}</b>, in bar ${bars.join(" and bar ")}.${where} ${end === "highest" ? "Higher" : "Lower"} on the stave means ${end === "highest" ? "higher" : "lower"} in pitch, whatever the clef.`,
     });
   }
