@@ -1038,6 +1038,27 @@ footer.note { text-align: center; color: var(--ink-faint); font-size: .82rem; pa
 .micro-lesson > summary { cursor: pointer; min-height: 28px; }
 .micro-lesson .micro-point { margin: 8px 0 12px; }
 .micro-lesson .lesson-example { border-top: 0; padding-top: 0; margin-bottom: 12px; }
+.intro-picker { margin-top: 18px; }
+.intro-picker .grade-picker { grid-template-columns: repeat(8, minmax(0, 1fr)); max-width: 460px; margin-top: 8px; }
+.intro-picker .grade-pick { height: 44px; }
+.teach-view > .topic-label { margin: 16px 0 10px; }
+.teach-view .progress-dots { margin-bottom: 0; }
+.teach-lesson .lesson-example { border-top: 0; }
+.teach-title { margin: 10px 0 14px; font-size: clamp(1.7rem, 4vw, 2.3rem); }
+.teach-progress { margin: 16px 0 8px; }
+.teach-chapters { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.teach-chapter { display: flex; justify-content: space-between; align-items: center; gap: 14px; width: 100%; padding: 14px 16px; margin: 0; }
+.teach-chapter-title { font-weight: 600; }
+.teach-chapter-status { color: var(--ink-soft); font-size: .86rem; white-space: nowrap; }
+.teach-chapter-status.done { color: var(--good); }
+.teach-point { margin: 0; font-size: 1.05rem; }
+.teach-recap { margin: 12px 0; }
+.teach-recap > summary { cursor: pointer; min-height: 28px; color: var(--ink-soft); }
+.teach-words { margin: 12px 0 0; }
+.teach-words > div { padding: 12px 0; border-top: 1px solid var(--line); }
+.teach-words dd { margin: 4px 0 0; }
+.teach-words dd > .muted { display: block; font-size: .88rem; }
+.teach-check-actions { margin-top: 16px; }
 .beyond-note { margin: 0 0 8px; font-size: .88rem; }
 .new-topic-actions { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
 @media (max-width: 600px) {
@@ -1476,7 +1497,7 @@ nav.tabs > button, .library-toggle {
 .practice-start p { margin: 7px 0 0; font-size: .85rem; line-height: 1.5; }
 .session-status { margin: -4px 0 0; color: var(--ink-faint); font-size: .75rem; text-align: center; }
 
-.home-view > .why-box, .home-view > .stats-row, .home-view > #resume-area:not(:empty), .home-view > #focus-area:not(:empty) { margin-bottom: 24px; }
+.home-view > .why-box, .home-view > .stats-row, .home-view > #resume-area:not(:empty), .home-view > #focus-area:not(:empty), .home-view > #intro-area:not(:empty) { margin-bottom: 24px; }
 .home-section { padding: 34px 0 12px; border-top: 1px solid var(--line); }
 .placement-link { display: block; margin: 0 auto; min-height: 36px; font-size: .78rem; font-weight: 500; color: var(--ink-soft); }
 .section-heading, .learn-grade-heading {

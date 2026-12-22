@@ -97,7 +97,9 @@ function mix(generators, select) {
 
 function attach(topics) {
   (topics || []).forEach((topic) => {
-    if (typeof topic.questions === "function") topic.objectives = (topic.questions.objectives || []).slice();
+    if (typeof topic.questions !== "function") return;
+    topic.objectives = (topic.questions.objectives || []).slice();
+    if (topic.questions.vocabulary) topic.vocabulary = topic.questions.vocabulary;
   });
   return topics;
 }

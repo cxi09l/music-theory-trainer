@@ -9,6 +9,7 @@
  * Default export: the module's API object.
  */
 import autoGrade from "../core/auto-grade.js";
+import gradeIntro from "./grade-intro.js";
 
 const { pct } = autoGrade;
 
@@ -85,6 +86,7 @@ function afterSession(ctx, stretchAsked) {
   C.announce(copy.announce, true);
   const el = textCard(C, copy.className, copy.title, `${change.reason} ${copy.body}`);
   const actions = el.appendChild(C.el(`<div class="grade-suggestion-actions"></div>`));
+  if (change.direction === "up") gradeIntro.offer(ctx, actions, to);
   actions.appendChild(C.button(copy.undo, () => {
     ctx.store.undoGradeChange(change);
     C.announce(`Staying on Grade ${from}.`);

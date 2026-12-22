@@ -1,5 +1,6 @@
 /* ui/views/learn.js - focused lesson dashboard and topic detail. */
 import labs from "../../labs.js";
+import gradeIntro from "../grade-intro.js";
 import curriculumDashboard from "../curriculum-dashboard.js";
 import labApi from "../lab.js";
 import lessonExample from "../lesson-example.js";
@@ -44,11 +45,14 @@ function render(main, ctx, arg) {
         </header>
       </div>`);
   main.appendChild(view);
+  const { grade } = ctx.store.settings();
+  const intro = view.appendChild(gradeIntro.card(ctx, grade));
+  intro.appendChild(gradeIntro.picker(ctx, "Or see what another grade adds:", grade));
   curriculumDashboard.render(view, {
     C,
     kind: "theory",
     grades: ctx.content.grades,
-    currentGrade: ctx.store.settings().grade,
+    currentGrade: grade,
     srsMap: ctx.store.srsMap(),
     now: ctx.now ? ctx.now() : Date.now(),
     onLesson: (topic) => ctx.router.navigate("learn", topic.id),
@@ -103,6 +107,9 @@ function renderTopic(main, ctx, t, home) {
   } else {
     v.appendChild(C.el(`<p class="muted">This is an open-ended writing topic - guided practice for it is coming next. The related drillable topics in this grade build the underlying skills.</p>`));
   }
+  const stepwise = C.button("Teach me step by step", () => ctx.router.navigate("teach", t.id), { className: "ghost" });
+  stepwise.style.marginLeft = "12px";
+  if (home === "learn" && !isComingNext(t)) v.appendChild(stepwise);
   // Thread into the science behind the topic.
   if (t.explainer) {
     const ex = (ctx.content.explainers || []).find((e) => e.id === t.explainer);

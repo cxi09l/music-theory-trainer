@@ -94,6 +94,13 @@ function create(opts) {
     notify();
   }
 
+  // The learner's own choice of working grade.
+  function chooseGrade(grade) {
+    Object.assign(state.settings, { grade, gradeChosen: true });
+    persist();
+    notify();
+  }
+
   /**
    * Record one answer. now defaults to the injected clock.
    * @param {string} objectiveId
@@ -223,6 +230,19 @@ function create(opts) {
     notify();
   }
 
+  function markTaught(ids) {
+    state.taught = Object.assign({}, state.taught, Object.fromEntries(ids.map((id) => [id, clock()])));
+    persist();
+    notify();
+  }
+
+  function hideIntro(grade) {
+    if (state.introsHidden.includes(grade)) return;
+    state.introsHidden = state.introsHidden.concat(grade);
+    persist();
+    notify();
+  }
+
   // Move the working grade as autoGrade.decide called for, or put it back.
   // Undoing wipes the window that triggered the move, so the move has to be
   // earned again rather than fire at the end of the next session.
@@ -246,7 +266,7 @@ function create(opts) {
 
   return {
     get, settings, srsMap, cardFor, subscribe,
-    setSetting, recordAnswer, recordSessionDay, doneToday, recordMiss, recordMock, recordAuralTest, saveLabNote,
+    setSetting, chooseGrade, recordAnswer, recordSessionDay, doneToday, recordMiss, recordMock, recordAuralTest, saveLabNote, markTaught, hideIntro,
     applyGradeChange, undoGradeChange,
     restore, reset, hydrate, exportJSON,
     get storageOK() { return storageOK; },

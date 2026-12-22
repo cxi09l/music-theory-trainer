@@ -56,6 +56,10 @@ function defaultState() {
     gradeHistory: {},
     legacyTopicSrs: {},
     labNotes: {},
+    // Guided teaching (core/teach.js): what was taught -> when, and the
+    // grades whose intro the learner has put away.
+    taught: {},
+    introsHidden: [],
     // gradeChosen: false marks a brand-new learner, so the home screen can show
     // a first-run grade picker instead of a cold dashboard.
     settings: { sound: true, grade: 4, reducedMotion: false, theme: "system", gradeChosen: false, sessionLength: 10, midi: false, autoGrade: true, gradeSuggestionDismissed: null },
@@ -339,6 +343,11 @@ function normalizeClean(data) {
       if (isPlainObject(n)) out.labNotes[id] = { prediction: str(n.prediction), observation: str(n.observation) };
     });
   }
+  out.taught = {};
+  if (isPlainObject(data.taught)) {
+    Object.keys(data.taught).forEach((id) => { if (Number.isFinite(data.taught[id])) out.taught[id] = data.taught[id]; });
+  }
+  out.introsHidden = Array.isArray(data.introsHidden) ? [...new Set(data.introsHidden.filter((g) => gradeOrNull(g)))] : [];
   ["streak", "bestStreak", "daysPracticed", "totalAnswered", "answersToday"].forEach((k) => { out[k] = count(out[k]); });
   out.lastDay = dayOrNull(out.lastDay);
   out.answersTodayDay = dayOrNull(out.answersTodayDay);
@@ -372,6 +381,7 @@ function hasHistory(s) {
     || (Array.isArray(s.misses) && s.misses.length > 0)
     || (Array.isArray(s.mocks) && s.mocks.length > 0)
     || (Array.isArray(s.auralTests) && s.auralTests.length > 0)
+    || (isPlainObject(s.taught) && Object.keys(s.taught).length > 0)
     || (isPlainObject(s.labNotes) && Object.keys(s.labNotes).length > 0));
 }
 

@@ -267,6 +267,25 @@ function scoreRow(title, got, total) {
     + `<span class="breakdown-title">${title}</span><span class="breakdown-score">${got}/${total}</span></div>`);
 }
 
+// Where the learner is in a run of questions or steps; `at` counts from 0.
+function progressRow(noun, at, total) {
+  const dots = Array.from({ length: total }, (_, i) => `<span class="${i < at ? "done" : i === at ? "now" : ""}"></span>`).join("");
+  return el(`<div class="progress-row" role="img" aria-label="${noun} ${at + 1} of ${total}">`
+    + `<div class="progress-dots" aria-hidden="true">${dots}</div><span class="progress-count">${at + 1} / ${total}</span></div>`);
+}
+
+// A button per grade; `selected`, if given, stands out.
+function gradePicker(grades, { label, selected, onPick }) {
+  const group = el(`<div class="grade-picker" role="group" aria-label="${label}"></div>`);
+  grades.forEach(({ grade }) => {
+    const b = button(String(grade), () => onPick(grade), { ariaLabel: gradeLabel(grade) });
+    b.className = "grade-pick" + (grade === selected ? " on" : "");
+    if (grade === selected) b.setAttribute("aria-current", "true");
+    group.appendChild(b);
+  });
+  return group;
+}
+
 // A note offering to pick up an interrupted session. `actions` are
 // [label, onClick, className?] triples, laid out in one row.
 function resumeBox(heading, line, actions) {
@@ -289,6 +308,6 @@ function gradeLabel(grade) {
   return grade === 0 ? "Initial Grade" : `Grade ${grade}`;
 }
 
-const api = { el, escapeHtml, gradeLabel, attemptStaff, clear, announce, ensureLiveRegion, focus, scrollToTop, scrollToShow, cardButton, button, playButton, openExplainerModal, closeModals, pitchMeter, scoreRow, resumeBox };
+const api = { el, escapeHtml, gradeLabel, attemptStaff, clear, announce, ensureLiveRegion, focus, scrollToTop, scrollToShow, cardButton, button, playButton, openExplainerModal, closeModals, pitchMeter, scoreRow, progressRow, gradePicker, resumeBox };
 
 export default api;

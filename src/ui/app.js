@@ -33,6 +33,7 @@ import dataView from "./views/data.js";
 import homeView from "./views/home.js";
 import learnView from "./views/learn.js";
 import quizView from "./views/quiz.js";
+import teachView from "./views/teach.js";
 import placementView from "./views/placement.js";
 import mockView from "./views/mock.js";
 import auralTestView from "./views/aural-test.js";
@@ -170,6 +171,7 @@ function boot(opts) {
   router.register("data", dataView.render);
   router.register("home", homeView.render);
   router.register("learn", learnView.render);
+  router.register("teach", afterExcerpts(teachView.render));
   router.register("aural", auralView.render);
   router.register("explore", explainerView.render);
   router.register("play", playgroundView.render);
