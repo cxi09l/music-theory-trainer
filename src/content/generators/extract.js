@@ -21,8 +21,9 @@
  *
  * Some melody and piano sets print real music instead (REAL_SHARE of them,
  * when the grade has an excerpt that fits): eight bars of the real-music
- * corpus from content/generators/extract-real.js. Its credit goes in each
- * part's explanation, never the prompt, since a work's title can name its key.
+ * corpus from content/generators/extract-real.js. The prompt says the music is
+ * real; its credit is the whole set's explanation, shown once every part is
+ * answered, since a work's title or a transposition can name the key.
  * Its markings are the composer's, kept where the grade knows them; the
  * phrase, period and cadence facts, which read the engine's plan, are not
  * asked of it.
@@ -92,9 +93,9 @@ const SECTION = {
 // What each extract kind is called, the topic a set on it must include, and
 // how the set introduces it.
 const EXTRACT_KINDS = {
-  melody: { noun: "melody", intro: () => "Read this melody," },
+  melody: { noun: "melody", intro: (ext) => `Read this melody${ext.excerpt ? " from a real piece of music" : ""},` },
   passage: { noun: "passage", needs: "instrument", intro: (ext) => `This passage is for the <b>${ext.player.inst.name}</b>. Read it,` },
-  piano: { noun: "music", line: "right-hand part", needs: "instrument", intro: () => "This music is for piano. Read it," },
+  piano: { noun: "music", line: "right-hand part", needs: "instrument", intro: (ext) => `This music is for piano${ext.excerpt ? ", arranged from a real piece" : ""}. Read it,` },
 };
 
 // The melody stays within this many steps of the clef's middle line: on the
@@ -105,7 +106,7 @@ const HALF = BARS / 2;
 const ORDINAL_POSITION = ["first", "second", "third"];
 const NUMBER_WORD = { 2: "two", 3: "three", 4: "four", 5: "five", 6: "six", 7: "seven", 9: "nine", 12: "twelve" };
 const MAX_ATTEMPTS = 40;
-const REAL_SHARE = 0.3;
+const REAL_SHARE = 0.5;
 // The most a part asks the candidate to count.
 const MAX_COUNT = 9;
 const MOST_PER_BAR = 9;
@@ -447,7 +448,6 @@ function extractBase(grade, kind, /** @type {{ key: string, mode: string, label?
     pitches: keyPitches(key, mode),
     centre: N.middleLine(clef),
     barCount: BARS,
-    credit: "",
   };
 }
 
@@ -1464,8 +1464,8 @@ function fill(sentence, value) {
   return value === BLANK ? out.replace(`${BLANK}.`, BLANK) : out;
 }
 
-function asPart(rng, fact, format, credit) {
-  const base = { kind: fact.topic, format, explanation: fact.why + credit };
+function asPart(rng, fact, format) {
+  const base = { kind: fact.topic, format, explanation: fact.why };
   if (format === "trueFalse") {
     const truth = rng.bool();
     const claim = fill(fact.sentence, truth ? fact.answer : pick(rng, untrue(fact)));
@@ -1515,13 +1515,14 @@ function extractQuestion(rng, grade) {
     if (!chosen) continue;
     const withMarks = chosen.find((c) => c.fact.marked);
     const specs = systems(ext, withMarks ? withMarks.fact.marked : []);
-    const parts = chosen.map((c) => asPart(rng, c.fact, c.format, ext.credit));
+    const parts = chosen.map((c) => asPart(rng, c.fact, c.format));
     const text = `${EXTRACT_KINDS[ext.kind].intro(ext)} then answer the questions about it.`;
     const described = specs.map((spec, k) => `Bars ${k * HALF + 1} to ${(k + 1) * HALF}: ${N.describe(spec)}`);
     return {
       prompt: text + specs.map(staffBlock).join(""),
       a11yText: [text.replace(/<[^>]+>/g, "")].concat(described).join(" "),
       extract: { parts },
+      explanation: ext.credit,
       meta: { type: "extract", key: ext.key, mode: ext.mode, kind: ext.kind, ...(ext.excerpt ? { excerpt: ext.excerpt.id } : {}) },
     };
   }

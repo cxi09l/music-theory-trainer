@@ -12,6 +12,7 @@ const PARTS = [
 ];
 
 let asked = PARTS;
+let credit;
 
 function extractTopic() {
   return {
@@ -21,6 +22,7 @@ function extractTopic() {
     questions: () => ({
       prompt: "Read this melody, then answer the questions about it.",
       extract: { parts: asked.map((p) => Object.assign({}, p)) },
+      explanation: credit,
       meta: { objectiveId: OBJECTIVE, taskKind: "analyse", strand: "notation", difficulty: 1 },
     }),
   };
@@ -91,6 +93,21 @@ describe("DOM - extract sets", () => {
     finishSession();
     expect(main().querySelector(".finish-card")).toBeTruthy();
     expect(buttonByText(/Practise again/)).toBeTruthy();
+  });
+});
+
+describe("DOM - real music in an extract set", () => {
+  beforeAll(() => { credit = `<p class="excerpt-credit">A. Composer: A Song.</p>`; });
+  afterAll(() => { credit = undefined; });
+
+  it("is credited once, when the last part is answered", () => {
+    const credits = () => main().querySelectorAll(".excerpt-credit");
+    pick("G major"); nextPart();
+    pick("F♯"); nextPart();
+    expect(credits()).toHaveLength(0);
+    pick("a tie");
+    expect(credits()).toHaveLength(1);
+    expect(main().querySelector(".reveal").contains(credits()[0])).toBe(true);
   });
 });
 
