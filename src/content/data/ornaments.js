@@ -18,7 +18,7 @@ const ORNAMENTS = [
   { name: "appoggiatura", desc: "a leaning grace note that takes part of the main note's value", ety: "from Italian <i>appoggiare</i>, to lean",
     shape: [1, 0], sign: { grace: true }, looks: "a small grace note with no stroke" },
 ];
-const ORNAMENT_HISTORY = "Ornaments grew out of Baroque harpsichord technique: the harpsichord's plucked strings decay immediately, so players alternated notes rapidly to keep long notes alive. On the piano, which sustains naturally, ornaments are now purely expressive.";
+const ORNAMENT_HISTORY = "In the Baroque period singers and players were expected to decorate melodies themselves, and much of this was improvised rather than written. Signs let composers ask for particular decorations, though exactly how each was played varied by country and period.";
 
 const api = { ORNAMENTS, ORNAMENT_HISTORY };
 

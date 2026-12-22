@@ -30,6 +30,7 @@ import labs from "../labs.js";
 import helpers from "./helpers.js";
 import signsData from "./data/signs.js";
 import termsData from "./data/terms.js";
+import ornamentsData from "./data/ornaments.js";
 import buildTasks from "./build-tasks.js";
 import notationGenerators from "./generators/notation.js";
 import rhythmGenerators from "./generators/rhythm.js";
@@ -51,6 +52,7 @@ const { keySignatureBuildQuestion, rewriteMelodyQuestion, transposeMelodyQuestio
 const SCOPE = curriculum.WRITTEN_SCOPE;
 const { SIGNS } = signsData;
 const { TERMS, LANG_NAME } = termsData;
+const { ORNAMENT_HISTORY } = ornamentsData;
 const { readNotesQuestion, ledgerReadQuestion, accidentalReadQuestion, altoClefQuestion, enharmonicQuestion, octaveTransposeQuestion,
   fourClefQuestion, clefRewriteQuestion, transposeInstrumentQuestion,
   transposeIntervalQuestion } = notationGenerators;
@@ -277,7 +279,7 @@ const grades = [
         what: "<p><b>Natural</b> minor uses the key signature as-is; <b>harmonic</b> minor raises the 7th (making an augmented 2nd); <b>melodic</b> minor raises the 6th and 7th ascending, reverting descending.</p>",
         questions: QM([
           Q("keys.scale.construct.minor.g3", "Write harmonic and melodic minor scales", "keys", "construct", 3, (rng) => scaleBuildQuestion(rng, 3, ["harmonicMinor", "melodicMinor"])),
-          Q("keys.minor-scale.melodic-descending", "Recognise melodic minor in each direction", "keys", "recognise", 3, melodicMinorQuestion),
+          Q("keys.minor-scale.melodic-descending", "Check a written melodic minor scale in each direction", "keys", "recognise", 3, melodicMinorQuestion),
           Q("keys.minor-scale.forms", "Distinguish the three minor-scale forms", "keys", "recognise", 3, minorFormQuestion),
         ], [35, 20, 45]),
       },
@@ -430,7 +432,7 @@ const grades = [
       {
         id: "g4-ornaments", title: "Ornaments", domain: "History",
         why: "An ornament sign packs a short group of decorating notes into one symbol, so the score stays readable and the player knows which decoration is meant.",
-        history: "In the Baroque period singers and players were expected to decorate melodies themselves, and much of this was improvised rather than written. Signs let composers ask for particular decorations, though exactly how each was played varied by country and period. <i>Mordent</i> comes from Italian <i>mordente</i>, 'biting'.",
+        history: ORNAMENT_HISTORY + " <i>Mordent</i> comes from Italian <i>mordente</i>, 'biting'.",
         what: "<p>The common ornaments: the <b>trill</b> (rapid alternation with the note above), the <b>upper</b> and <b>lower mordent</b> (one quick alternation above or below), the <b>turn</b> (above-note-below-note), and the grace notes - the crushed <b>acciaccatura</b> and the leaning <b>appoggiatura</b>.</p><p>Each has its own sign: <b>tr</b> for the trill, a short zigzag for the upper mordent and the same zigzag with a vertical stroke for the lower, a sideways S for the turn, and a small grace note before the main note - with a stroke through its stem for the acciaccatura, without one for the appoggiatura.</p>",
         questions: Q("terminology.ornaments.sound", "Recognise ornament signs", "terminology", "recognise", 4, ornamentQuestion),
       },
