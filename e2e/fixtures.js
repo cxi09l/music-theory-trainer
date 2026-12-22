@@ -105,6 +105,8 @@ export async function finishSession(page) {
   for (let answered = 0; answered < 60; answered++) {
     if (await main.locator(".finish-card").count()) return answered;
     await answer.click();
+    const giveUp = main.locator(".idk-btn:not(:disabled)", { hasText: "Show me the answer" });
+    if (await giveUp.count()) await giveUp.click();
     await main.locator(".btn").last().click();
   }
   throw new Error("The session did not finish within 60 questions");

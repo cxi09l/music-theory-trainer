@@ -148,13 +148,15 @@ describe("staffEditor - interactive editing", () => {
     expect(ed.el.querySelectorAll(".edit-band, .fixed-note").length).toBe(0);
   });
 
-  it("applies validity classes and survives a re-render", () => {
+  it("keeps validity classes when locked, and drops them on an edit", () => {
     mount({ columns: [[C4], [note("E", 0, 4)]], editableCols: [0, 1] });
     ed.setValidity(["error", "ok"]);
     expect(ed.el.querySelector('.note-slot[data-col="0"]').classList.contains("error")).toBe(true);
     expect(ed.el.querySelector('.note-slot[data-col="1"]').classList.contains("ok")).toBe(true);
-    // A nudge re-renders the SVG; the validity styling must be re-applied.
     key(ed.el.querySelector('.note-slot[data-col="1"]'), "ArrowUp");
+    expect(ed.el.querySelector(".note-slot.error, .note-slot.ok")).toBeNull();
+    ed.setValidity(["error", "ok"]);
+    ed.destroy();
     expect(ed.el.querySelector('.note-slot[data-col="0"]').classList.contains("error")).toBe(true);
   });
 

@@ -11,7 +11,7 @@
  * Durations are counted in ticks, TICKS_PER_CROTCHET to the crotchet, a number
  * that divides evenly by 3, 5 and 7 so tuplets and double dots stay whole.
  *
- * Each check returns { correct, marks, message }: `marks.columns[i]` and
+ * Each check returns { correct, marks, message, hint, hintMarks }: `marks.columns[i]` and
  * `marks.boundaries[i]` (the gap after event i) name what is wrong there, for
  * the editor's setMarks().
  *
@@ -87,9 +87,17 @@ function describeTicks(ticks) {
   return "part of a beat";
 }
 
-function result(marks, message) {
-  const correct = !Object.keys(marks.columns).length && !Object.keys(marks.boundaries).length;
-  return { correct, marks, message: correct ? "" : message };
+// `hint` and `hintMarks` are for a learner who will try again, so neither may
+// give the answer: a message goes in as the hint only where it is safe, and the
+// marks just say where to look, without those in `missing` (group -> indexes),
+// whose place is the answer.
+function result(marks, message, { hint = "Something is not right yet.", missing = {} } = {}) {
+  const groups = Object.keys(marks);
+  const correct = groups.every((g) => !Object.keys(marks[g]).length);
+  const hintMarks = Object.fromEntries(groups.map((g) => [g, Object.fromEntries(Object.keys(marks[g])
+    .filter((i) => !(missing[g] || []).includes(Number(i)))
+    .map((i) => [i, "look at this again"]))]));
+  return { correct, marks, message: correct ? "" : message, hint: correct ? "" : hint, hintMarks };
 }
 
 // --- Bar lines -------------------------------------------------------------
@@ -112,11 +120,12 @@ function checkBarlines(model, upbeat = 0) {
   have.forEach((i) => { if (!want.has(i)) marks.boundaries[i] = "this bar line is in the wrong place"; });
   want.forEach((i) => { if (!have.has(i)) marks.boundaries[i] = "a bar line is missing here"; });
   const misplaced = [...have].filter((i) => !want.has(i)).length;
-  const missing = [...want].filter((i) => !have.has(i)).length;
+  const missing = [...want].filter((i) => !have.has(i));
   const parts = [];
-  if (missing) parts.push(`${missing} bar line${missing === 1 ? " is" : "s are"} missing`);
+  if (missing.length) parts.push(`${missing.length} bar line${missing.length === 1 ? " is" : "s are"} missing`);
   if (misplaced) parts.push(`${misplaced} ${misplaced === 1 ? "is" : "are"} in the wrong place`);
-  return result(marks, parts.join(" and ") + ".");
+  const message = parts.join(" and ") + ".";
+  return result(marks, message, { hint: message, missing: { boundaries: missing } });
 }
 
 // --- Bar totals ------------------------------------------------------------
@@ -131,6 +140,7 @@ function checkBarTotals(model, upbeat = 0) {
   const cuts = [...(model.barlines || [])].sort((a, b) => a - b).concat([s.length - 1]);
   const marks = { columns: {}, boundaries: {} };
   const notes = [];
+  const hints = new Set();
   let first = 0;
   cuts.forEach((last, k) => {
     if (last < first) return;
@@ -146,14 +156,16 @@ function checkBarTotals(model, upbeat = 0) {
         if (s[i][1] - start > want) marks.columns[i] = "this goes past the end of the bar";
       }
       notes.push(`${which} is ${describeTicks(total - want)} too long`);
+      hints.add(`${which} is too long`);
     } else if (total < want) {
       marks.columns[last] = `the bar is ${describeTicks(want - total)} short`;
       notes.push(`${which} is ${describeTicks(want - total)} short`);
+      hints.add(`${which} is too short`);
     }
     first = last + 1;
   });
   if (upbeat && notes.length) notes.push("the upbeat and the last bar together make one whole bar");
-  return result(marks, notes.length ? cap(notes.join("; ")) + "." : "");
+  return result(marks, notes.length ? cap(notes.join("; ")) + "." : "", { hint: cap([...hints].join("; ")) + "." });
 }
 
 function cap(s) { return s.charAt(0).toUpperCase() + s.slice(1); }
@@ -164,7 +176,7 @@ function checkGap(model, col) {
   const over = totalTicks(model) - metre(model.timeSignature).bar;
   const marks = { columns: {}, boundaries: {} };
   if (over) marks.columns[col] = `the bar is ${describeTicks(Math.abs(over))} ${over > 0 ? "too long" : "short"}`;
-  return result(marks, over ? cap(marks.columns[col]) + "." : "");
+  return result(marks, over ? cap(marks.columns[col]) + "." : "", { hint: `The bar is too ${over > 0 ? "long" : "short"}.` });
 }
 
 // A bar of silence takes a semibreve rest whatever the time signature, so
@@ -174,7 +186,8 @@ function checkWholeBarRest(model, col) {
   const marks = { columns: {}, boundaries: {} };
   if (!ev.rest) marks.columns[col] = "this bar is silent, so it takes a rest";
   else if (ev.duration !== "w" || ev.dots) marks.columns[col] = "a whole bar of silence takes a semibreve rest in any time signature";
-  return result(marks, cap(marks.columns[col] || "") + ".");
+  return result(marks, cap(marks.columns[col] || "") + ".",
+    { hint: ev.rest ? "A silent bar always takes the same rest, whatever the time signature." : "This bar is silent." });
 }
 
 // --- Beaming ---------------------------------------------------------------
@@ -243,7 +256,8 @@ function checkBeams(model) {
   const have = joinSet(model.beams);
   const marks = { columns: {}, boundaries: {} };
   const unit = m.den === 8 && (m.num === 5 || m.num === 7) ? "group" : "beat";
-  let crossing = 0, splitting = 0;
+  const missing = [];
+  let crossing = 0;
   for (let barStart = 0; barStart < (s.length ? s[s.length - 1][1] : 0); barStart += m.bar) {
     const barEvents = model.events
       .map((ev, i) => ({ ev, i, start: s[i][0], end: s[i][1] }))
@@ -259,7 +273,7 @@ function checkBeams(model) {
       if (!best.has(i)) { marks.boundaries[i] = `this beam joins notes from different ${unit}s`; crossing++; }
     });
     best.forEach((i) => {
-      if (!mine.has(i)) { marks.boundaries[i] = `these notes share a ${unit}, so beam them together`; splitting++; }
+      if (!mine.has(i)) { marks.boundaries[i] = `these notes share a ${unit}, so beam them together`; missing.push(i); }
     });
   }
   have.forEach((i) => {
@@ -269,8 +283,9 @@ function checkBeams(model) {
   });
   const parts = [];
   if (crossing) parts.push(`${crossing} beam${crossing === 1 ? " joins" : "s join"} notes that belong to different ${unit}s`);
-  if (splitting) parts.push(`${splitting} pair${splitting === 1 ? "" : "s"} of notes in the same ${unit} ${splitting === 1 ? "is" : "are"} left unbeamed`);
-  return result(marks, cap(parts.join(", and ")) + ".");
+  if (missing.length) parts.push(`${missing.length} pair${missing.length === 1 ? "" : "s"} of notes in the same ${unit} ${missing.length === 1 ? "is" : "are"} left unbeamed`);
+  const message = cap(parts.join(", and ")) + ".";
+  return result(marks, message, { hint: message, missing: { boundaries: missing } });
 }
 
 // --- Tuplets ---------------------------------------------------------------
@@ -280,9 +295,15 @@ function checkTuplets(model, target) {
   const want = new Map(target.map((t) => [key(t), t]));
   const have = new Map((model.tuplets || []).map((t) => [key(t), t]));
   const marks = { columns: {}, boundaries: {} };
+  const missing = [];
   have.forEach((t, k) => { if (!want.has(k)) marks.columns[t[0]] = "this group does not need a tuplet sign"; });
-  want.forEach((t, k) => { if (!have.has(k)) marks.columns[t[0]] = "this group needs a tuplet sign"; });
-  return result(marks, "Some notes are grouped wrongly: check which beat holds too many or too few notes.");
+  want.forEach((t, k) => {
+    if (have.has(k)) return;
+    marks.columns[t[0]] = "this group needs a tuplet sign";
+    missing.push(t[0]);
+  });
+  const message = "Some notes are grouped wrongly: check which beat holds too many or too few notes.";
+  return result(marks, message, { hint: message, missing: { columns: missing } });
 }
 
 // Dispatches a build task's `rhythm` spec ({ check, ... }) against a model.
@@ -297,7 +318,7 @@ function check(spec, model) {
 }
 
 const api = {
-  TICKS_PER_CROTCHET, VALUE_NAME, valueTicks, valueName, valueOfTicks, describeTicks, beamable, spans, metre, totalTicks,
+  TICKS_PER_CROTCHET, result, VALUE_NAME, valueTicks, valueName, valueOfTicks, describeTicks, beamable, spans, metre, totalTicks,
   expectedBarlines, checkBarlines, checkBarTotals, checkGap, checkWholeBarRest, checkBeams, checkTuplets, check, unitLayouts, joinSet,
 };
 

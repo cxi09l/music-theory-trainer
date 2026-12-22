@@ -44,8 +44,8 @@
  * octave}); `getNotes()` reads them back. `getModel()` reads the whole answer,
  * rhythm included, as a rhythm-model.js model. `setValidity` styles
  * individual notes (e.g. flag a wrong interval red, marked ✗ and labelled)
- * for a real-time feedback loop; `setMarks` marks whole events and the gaps
- * between them. `destroy()` freezes the editor once the question is answered,
+ * and `setMarks` marks whole events and the gaps between them, until the next
+ * edit. `destroy()` freezes the editor once the question is answered,
  * leaving the staff visible. `snapshot()` reads the answer as plain data and
  * the `restore` option starts an editor from it, so work can outlive a screen.
  *
@@ -536,6 +536,8 @@ function create(options) {
   }
 
   function changed() {
+    validity = null; // marks describe the answer that was checked, not this edit
+    marks = null;
     normalize();
     render();
     focusActive();

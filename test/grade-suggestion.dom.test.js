@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { describe, it, expect, beforeEach } from "vitest";
-import { bootApp, buttonByText } from "./app-harness.js";
+import { bootApp, buttonByText, finishSession } from "./app-harness.js";
 import { masterUpTo } from "./srs-fixtures.js";
 
 const { session, content } = globalThis.MTT;
@@ -20,18 +20,11 @@ function boot() {
 function playSession(inst, arg) {
   inst.router.navigate("quiz", arg);
   const tags = [];
-  for (let guard = 0; guard < 30; guard++) {
-    if (document.querySelector(".finish-card")) return tags;
+  finishSession(() => {
     if (document.querySelector(".stretch-tag")) tags.push(document.querySelector(".topic-label").textContent);
-    const choice = document.querySelector(".choice:not(:disabled)");
-    const idk = document.querySelector(".idk-btn:not(:disabled)");
-    if (choice) choice.click();
-    else if (idk) idk.click();
-    else break;
-    const next = [...document.querySelectorAll("#main .btn")].pop();
-    if (next) next.click();
-  }
+  });
   expect(document.querySelector(".finish-card")).toBeTruthy();
+  return tags;
 }
 
 let inst;

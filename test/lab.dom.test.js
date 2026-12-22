@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { describe, it, expect, beforeEach } from "vitest";
+import { answerCurrent } from "./app-harness.js";
 
 const { app, content } = globalThis.MTT;
 
@@ -125,7 +126,7 @@ describe("DOM - shared music labs", () => {
   it("links answer feedback to a lab without awarding lab mastery", () => {
     const topic = content.grades.flatMap((grade) => grade.topics).find((item) => item.id === "g3-quality");
     instance.router.navigate("quiz", { single: topic });
-    document.querySelector(".choice").click();
+    answerCurrent();
     const button = document.querySelector(".reveal .dig-deeper");
     expect(button).toBeTruthy();
     expect(button.textContent).toMatch(/Try lab: Tune by listening for beats/);

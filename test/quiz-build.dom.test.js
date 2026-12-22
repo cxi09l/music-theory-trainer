@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { describe, it, expect, beforeEach, vi } from "vitest";
+import { giveUp } from "./app-harness.js";
 
 const { app, content, rng } = globalThis.MTT;
 const M = globalThis.MTT.music;
@@ -88,6 +89,7 @@ describe("DOM - build-task quiz questions (issue #21)", () => {
   it("marks a non-matching build wrong", () => {
     const main = renderBuild(instance, Object.assign({ columns: [[note("C", 0, 4)]], target: [note("G", 0, 4)] }, base));
     checkBtn(main).click();
+    giveUp();
     const reveal = main.querySelector(".reveal");
     expect(reveal.classList.contains("bad")).toBe(true);
     expect(reveal.textContent).toMatch(/Not quite/);
@@ -113,6 +115,7 @@ describe("DOM - build-task quiz questions (issue #21)", () => {
   it("disables Check answer and puts the piano away once answered", () => {
     const main = renderBuild(instance, Object.assign({ columns: [[note("C", 0, 4)]], target: [note("G", 0, 4)] }, base));
     checkBtn(main).click();
+    giveUp();
     expect(checkBtn(main).disabled).toBe(true);
     expect(main.querySelector(".build-piano").hidden).toBe(true);
     expect(main.querySelector(".staff-editor").classList.contains("locked")).toBe(true);
@@ -198,6 +201,7 @@ describe("DOM - rhythm build tasks", () => {
     const main = renderBuild(instance, task);
     press(slotAt(main, 0), "b");
     checkBtn(main).click();
+    giveUp();
     const reveal = main.querySelector(".reveal");
     expect(reveal.classList.contains("good")).toBe(false);
     expect(reveal.textContent).toMatch(/2 bar lines are missing and 1 is in the wrong place/);
@@ -245,6 +249,7 @@ describe("DOM - pitch build tasks", () => {
     const main = renderBuild(instance, task);
     press(main.querySelector(".staff"), "#");
     checkBtn(main).click();
+    giveUp();
     const reveal = main.querySelector(".reveal");
     expect(reveal.classList.contains("good")).toBe(false);
     expect(reveal.textContent).toMatch(/D major has 2 sharps: F♯, C♯/);

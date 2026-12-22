@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- A wrong answer in practice now gets a hint and another try before the answer
+  is shown (#281). The hint is the rule behind the slip, what the picked word or
+  sign really means, or the skill's short lesson; on the staff it shows where to
+  look, without saying what belongs there. Only the first try counts, so a
+  question got right second time still comes back.
+
 - New written skills are taught before they are tested (#281). The first
   question on each skill now comes with a short lesson on just that skill: the
   rule in a sentence or two and, for most, a stave you can play. It used to

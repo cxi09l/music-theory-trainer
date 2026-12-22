@@ -134,6 +134,7 @@ index.html ── <script src="src/theme-boot.js">          theme before first p
 ├── src/ui/views/*.js                 home, learn, aural, quiz, placement, mock,
 │                                     explainer, playground, progress, reference, data
 ├── src/ui/quiz/answer-modes.js       answer-mode registry
+├── src/ui/quiz/attempts.js           hints and further tries after a wrong answer
 ├── src/ui/quiz/*.js                  answer modes, one per file: choice, build,
 │                                     sung phrase, multi-echo, pulse tap, clap;
 │                                     plus shared piano capture and mic takes

@@ -23,6 +23,19 @@ const mode = answerModes.register({
     });
     return { stop: null, choiceButtons: buttons, idkBtn };
   },
+  // Down to one choice there is nothing left to work out.
+  retry: function ({ choiceButtons }, pickedBtn) {
+    pickedBtn.disabled = true;
+    pickedBtn.classList.add("wrong");
+    return choiceButtons.filter((b) => !b.disabled).length > 1;
+  },
+  // The rule behind the slip, else what the picked choice really is, else the
+  // skill's own point.
+  hint: function ({ q, ctx, pickedBtn, point }) {
+    const picked = pickedBtn._choice;
+    return ctx.diagnose.hint(q, picked) || (q.meta.choiceNotes || {})[picked] || point
+      || `${q.audio ? "Listen again" : "Read the question again"}, then choose from the answers that are left.`;
+  },
   slowReplay: false,
   numberKeys: true,
   countsChoices: true,
