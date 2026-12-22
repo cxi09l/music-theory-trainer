@@ -32,7 +32,7 @@ test("staff notation is laid out with the music font", async ({ page }) => {
   expect(noteheads).toBe(8);
 });
 
-test("a four-ledger-line build note is inside the clickable SVG area", async ({ page }) => {
+test("a ledger-line build task accepts clicks through its upper range", async ({ page }) => {
   await open(page, "play");
   const point = await page.evaluate(async () => {
     const M = (await import("/src/music.js")).default;
@@ -50,9 +50,12 @@ test("a four-ledger-line build note is inside the clickable SVG area", async ({ 
       q = topic.questions.forObjective(id, rng.create("ledger-click-" + seed));
       if (M.diatonic(q.buildTask.target[0]) - N.topLine(q.buildTask.clef) >= 8) break;
     }
-    const target = q.buildTask.target[0];
-    const stepsAbove = M.diatonic(target) - N.topLine(q.buildTask.clef);
-    if (stepsAbove < 8) throw new Error("No four-ledger-line question found");
+    const task = q.buildTask;
+    const top = N.topLine(task.clef);
+    if (!Number.isInteger(task.clickStepsAbove)) throw new Error("Ledger task has no upper click range");
+    const target = M.fromDiatonic(top + task.clickStepsAbove);
+    if (M.spelledToMidi(target) > task.range.maxMidi) throw new Error("Upper click range exceeds the task range");
+    const stepsAbove = M.diatonic(target) - top;
 
     const editor = SE.create(q.buildTask);
     document.getElementById("main").prepend(editor.el);
@@ -76,6 +79,12 @@ test("a four-ledger-line build note is inside the clickable SVG area", async ({ 
   expect(point.targetInsideViewBox).toBe(true);
   await page.mouse.click(point.x, point.y);
   await expect(page.locator("#main .staff-editor .note-slot")).toHaveAttribute("aria-label", point.expected);
+  const position = await page.locator("#main .staff-editor .note-slot").evaluate((head) => {
+    const box = head.getBBox();
+    const top = head.ownerSVGElement.querySelector(".vf-stave path").getBBox();
+    return { headY: box.y + box.height / 2, topY: top.y + top.height / 2 };
+  });
+  expect(position.headY).toBeLessThan(position.topY);
 });
 
 test("a mock paper left part-way can be carried on where it stopped", async ({ page }) => {
