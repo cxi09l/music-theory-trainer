@@ -10,6 +10,7 @@
 import M from "../music.js";
 import O from "../core/objectives.js";
 import N from "../notation.js";
+import givesAway from "../core/gives-away.js";
 
 function Q(id, title, strand, taskKind, difficulty, generator) {
   return O.wrap(O.define(id, title, strand, taskKind, difficulty), generator);
@@ -73,6 +74,15 @@ function tagsOn(list, correct, tagged) {
   const distractors = {};
   tagged.forEach(([c, id]) => { if (c !== correct && list.includes(c) && !(c in distractors)) distractors[c] = id; });
   return distractors;
+}
+
+// Says what each wrong choice of `q` really is or would mean, as a hint for a
+// learner who picks it: noteOf(choice) gives HTML, or nothing. A note that
+// would name the answer is left out.
+function withNotes(q, noteOf) {
+  const notes = q.choices.filter((c) => c !== q.answer).map((c) => [c, noteOf(c)])
+    .filter(([c, note]) => note && !givesAway.namesAnswer(note, q, c));
+  return notes.length ? Object.assign(q, { meta: { ...q.meta, choiceNotes: Object.fromEntries(notes) } }) : q;
 }
 
 function poolPitch(pool, note) {
@@ -210,7 +220,7 @@ function melodicMinorWhy(notes, descending) {
     : `Going up, ${tonic} melodic minor has ${seventh} as its leading note, a semitone below ${tonic}, and ${sixth} before it, so there is no augmented 2nd between the two.`;
 }
 
-const api = { Q, QM, pick, pickAdded, choices, tieredChoices, taggedChoices, tagsOn, poolPitch, staffBlock,
+const api = { Q, QM, pick, pickAdded, choices, tieredChoices, taggedChoices, tagsOn, withNotes, poolPitch, staffBlock,
   kbBlock, a11y, keyName, aOrAn, andList: M.andList, clefWalk, cap, sigCount, sigOrder, noteList, stack, placeFrom,
   TREBLE_CHORD_FLOOR, resolving, diatonicShift, stepInKey, phrase, tieSpec, keyPitches, keyWalk, triadDegrees, stampGrades,
   melodicMinorWhy };

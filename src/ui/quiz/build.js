@@ -98,10 +98,12 @@ function gradeOptions(task) {
 // without gives { correct, hint }.
 function judge(task, model, notes) {
   if (task.check) return staffCheck.check(task.check, model);
-  const wrong = staffEditor.slotValidity(notes, task.target, gradeOptions(task)).filter((v) => v === "error").length;
+  const validity = staffEditor.slotValidity(notes, task.target, gradeOptions(task));
+  const wrong = notes.filter((_, i) => validity[i] === "error");
+  const wanted = (n) => task.target.find((t) => t.letter === n.letter);
   return {
     correct: staffEditor.grade(notes, task.target, gradeOptions(task)),
-    hint: wrong ? staffCheck.wrongNotes(wrong) : `There are too ${notes.length < task.target.length ? "few" : "many"} notes.`,
+    hint: wrong.length ? (task.readBack && task.readBack(notes)) || staffCheck.whyWrong(wrong.map((n) => [n, wanted(n)])) : `There are too ${notes.length < task.target.length ? "few" : "many"} notes.`,
   };
 }
 

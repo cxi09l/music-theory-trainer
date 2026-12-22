@@ -30,6 +30,7 @@
  *   meta: { objectiveId: string, taskKind: string, strand: string,
  *     difficulty: number, choiceNotes?: Object<string, string> } }} Question
  */
+import givesAway from "./gives-away.js";
 import topics from "./topics.js";
 import objectives from "./objectives.js";
 
@@ -106,7 +107,7 @@ function checkChoiceNotes(q, errors) {
     const where = `question.meta.choiceNotes["${choice}"]`;
     if (choice === q.answer || !(q.choices || []).includes(choice)) errors.push(where + " is not a wrong choice");
     if (!isNonEmptyString(note)) errors.push(where + " must be a non-empty string");
-    else if (stripHtml(note).toLowerCase().includes(stripHtml(String(q.answer)).toLowerCase())) errors.push(where + " names the answer");
+    else if (givesAway.namesAnswer(note, q, choice)) errors.push(where + " names the answer");
   });
 }
 

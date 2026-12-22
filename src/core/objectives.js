@@ -56,10 +56,10 @@ function present(question) {
   prettyFields(question);
   if (question.extract && Array.isArray(question.extract.parts)) question.extract.parts.forEach(prettyFields);
   // Both are keyed by choice, so their keys have to match the prettified ones.
-  ["distractors", "choiceNotes"].forEach((field) => {
-    const byChoice = question.meta && question.meta[field];
-    if (byChoice) question.meta[field] = Object.fromEntries(Object.entries(byChoice).map(([choice, v]) => [pretty(choice), v]));
-  });
+  const { distractors, choiceNotes } = question.meta || {};
+  const rekey = (byChoice, value) => Object.fromEntries(Object.entries(byChoice).map(([choice, v]) => [pretty(choice), value(v)]));
+  if (distractors) question.meta.distractors = rekey(distractors, (id) => id);
+  if (choiceNotes) question.meta.choiceNotes = rekey(choiceNotes, pretty);
   if (typeof question.a11yText === "string") question.a11yText = M.spokenAccidentals(question.a11yText);
   return question;
 }

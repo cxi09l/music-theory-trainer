@@ -91,19 +91,34 @@ describe("the hint", () => {
   const interval = { choices: ["a 2nd", "a 3rd", "a 4th", "a 5th"] };
   const lessons = { microLessons: { [OBJECTIVE]: { point: "Count the letters.", example: null } }, objectives: [{ id: OBJECTIVE, title: "Intervals" }] };
 
-  it("prefers the rule behind the slip", () => {
+  it("says what was picked, then the rule behind the slip", () => {
     ask(choiceQ({ choices: ["2nd", "3rd", "4th", "5th"], answer: "4th", meta: { ...meta, type: "intervalNumber", number: 4, semitones: 5, distractors: {}, choiceNotes: { "3rd": "a note" } } }), lessons);
     choice("3rd").click();
-    expect(hint().textContent).toMatch(/count both end notes/);
+    expect(hint().textContent).toMatch(/a note .*count both end notes/);
   });
 
-  it("then what the picked choice really is, then the skill's point", () => {
+  it("adds the skill's point when no slip is recognised", () => {
     ask(choiceQ({ meta: { ...meta, choiceNotes: { a: "A is the first letter." } } }), lessons);
     choice("a").click();
-    expect(hint().textContent).toMatch(/A is the first letter/);
+    expect(hint().textContent).toMatch(/A is the first letter\. Count the letters/);
     choice("c").click();
     expect(hint().textContent).toMatch(/Count the letters/);
     expect(main().querySelectorAll(".retry-hint")).toHaveLength(1);
+  });
+
+  it("leaves out a point that would name the answer", () => {
+    ask(choiceQ({ choices: ["2nd", "3rd", "4th", "5th"], answer: "4th", meta: { ...meta, choiceNotes: { "3rd": "Three letters." } } }),
+      { ...lessons, microLessons: { [OBJECTIVE]: { point: "D up to G is a 4th.", example: null } } });
+    choice("3rd").click();
+    expect(hint().textContent).toMatch(/Three letters/);
+    expect(hint().textContent).not.toMatch(/4th/);
+  });
+
+  it("is repeated beside the answer, so a later success still explains the first mistake", () => {
+    ask(choiceQ({ meta: { ...meta, choiceNotes: { a: "A is the first letter." } } }), lessons);
+    choice("a").click();
+    choice("b").click();
+    expect(reveal().textContent).toMatch(/Your first answer: A is the first letter/);
   });
 
   it("asks for another listen when there is nothing else to go on", () => {
@@ -123,7 +138,7 @@ describe("a wrong answer on the staff", () => {
   it("can be corrected in place, its marks going with the next edit", () => {
     build({ target: [note("D", 4)] });
     check();
-    expect(hint().textContent).toMatch(/1 note is not right yet/);
+    expect(hint().textContent).toMatch(/C is not the letter you need/);
     expect(main().querySelector(".note-slot.error")).toBeTruthy();
     press("ArrowUp");
     expect(main().querySelector(".note-slot.error, .validity-mark")).toBeNull();

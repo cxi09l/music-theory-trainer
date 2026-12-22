@@ -13,10 +13,45 @@ import buildTasks from "../build-tasks.js";
 import rhythmBuild from "./rhythm-build.js";
 import timeSignaturesData from "../data/time-signatures.js";
 
-const { pick, pickAdded, choices, tieredChoices, taggedChoices, tagsOn, staffBlock, a11y } = helpers;
+const { pick, pickAdded, choices, tieredChoices, taggedChoices, tagsOn, withNotes, staffBlock, a11y } = helpers;
 const { pickInScope } = buildTasks;
 const { TIMES } = timeSignaturesData;
 const SCOPE = curriculum.WRITTEN_SCOPE;
+
+// Lengths by value name, longest first.
+const LENGTH = Object.fromEntries(Object.keys(RM.VALUE_NAME).sort((a, b) => RM.valueTicks(b, 0) - RM.valueTicks(a, 0))
+  .map((duration) => [RM.VALUE_NAME[duration], RM.valueTicks(duration, 0)]));
+/** @type {[string, number][]} */
+const DOTS = [["double-dotted ", 1.75], ["dotted ", 1.5], ["", 1]];
+function lengthOf(name) {
+  const [prefix, factor] = DOTS.find(([d]) => name.startsWith(d));
+  return LENGTH[name.slice(prefix.length)] * factor;
+}
+const VALUE_NAMES = DOTS.map(([d]) => d).reverse().flatMap((d) => Object.keys(LENGTH).map((name) => d + name));
+const nameOfLength = (ticks) => VALUE_NAMES.find((name) => lengthOf(name) === ticks);
+
+const FRACTION = { 0: "", 0.25: "¼", 0.5: "½", 0.75: "¾" };
+// "3", "1½" or "½"; null for a count that is no whole number of quarters.
+function mixed(count) {
+  const part = FRACTION[count % 1];
+  return part === undefined ? null : `${Math.floor(count) || (part ? "" : 0)}${part}`;
+}
+const plural = (count, noun) => `${mixed(count)} ${noun}${count > 1 ? "s" : ""}`;
+
+// How long a value picked by name lasts, counted in `unit`s.
+function valueNote(name, unit) {
+  if (name === unit) return `A <b>${name}</b> is only one of them.`;
+  const count = lengthOf(name) / LENGTH[unit];
+  return count < 1 ? `A <b>${name}</b> is shorter than a single ${unit}.`
+    : mixed(count) && `A <b>${name}</b> lasts as long as ${plural(count, unit)}.`;
+}
+// What a picked count of `unit`s adds up to, beside the value asked about.
+function countNote(count, unit, whole) {
+  const ticks = count * LENGTH[unit];
+  const name = nameOfLength(ticks);
+  return `${count} ${unit}${count > 1 ? "s" : ""} ${count > 1 ? "last" : "lasts"} `
+    + (name ? `as long as a <b>${name}</b>.` : `${ticks > lengthOf(whole) ? "longer" : "less time"} than a ${whole}.`);
+}
 
 /** @type {[string, string, number][]} */
 const VALUE_PAIRS = [
@@ -47,31 +82,32 @@ function noteValueQuestion(rng, pairs) {
     // With one long value in the set, asking for it would always have the
     // same answer, so ask for the short one instead.
     if (set.every(([b]) => b === big)) {
-      return {
+      return withNotes({
         prompt: `Which note fits exactly <b>${n}</b> times into a <b>${N.signValues(big)}</b>?`,
         choices: choices(rng, smallSingular, names.filter((v) => v !== big)),
         answer: smallSingular,
         explanation,
         meta: { type: "noteValue", ask: "short" },
-      };
+      }, (c) => (lengthOf(c) > lengthOf(big) ? `A <b>${c}</b> is longer than a ${big}.`
+        : `<b>${plural(lengthOf(big) / lengthOf(c), c)}</b> fit into a ${big}.`));
     }
-    return {
+    return withNotes({
       prompt: `Which single note lasts as long as <b>${n} ${N.signValues(small)}</b>?`,
       choices: choices(rng, big, names.filter((v) => v !== smallSingular)),
       answer: big,
       explanation,
       meta: { type: "noteValue", ask: "long" },
-    };
+    }, (c) => valueNote(c, smallSingular));
   }
   const { choices: list, distractors } = taggedChoices(rng, String(n),
     [String(n * 2), String(n / 2)].filter((c) => COUNTS.includes(c)).map((c) => [c, "value-halving"]), COUNTS);
-  return {
+  return withNotes({
     prompt: `How many <b>${N.signValues(small)}</b> fit in a <b>${N.signValues(big)}</b>?`,
     choices: list,
     answer: String(n),
     explanation,
     meta: { type: "noteValue", ask: "count", n, big, small, distractors },
-  };
+  }, (c) => countNote(Number(c), smallSingular, big));
 }
 const TIME_CATS = ["simple duple", "simple triple", "simple quadruple", "compound duple", "compound triple", "compound quadruple"];
 function timeClassifyQuestion(rng, grade = 3) {
@@ -83,13 +119,17 @@ function timeClassifyQuestion(rng, grade = 3) {
   if (kind === "compound") tagged.push([`simple ${count}`, "compound-grouping"]);
   else if (top % 3 === 0) tagged.push([`compound ${count}`, "compound-top-number"]);
   const { choices: list, distractors } = taggedChoices(rng, t.cat, tagged, TIME_CATS);
-  return {
+  return withNotes({
     prompt: `How is the time signature <b>${t.sig}</b> described?`,
     choices: list,
     answer: t.cat,
     explanation: `<b>${t.sig}</b> is <b>${t.cat}</b>: ${t.why}.`,
     meta: { type: "metre", sig: t.sig, distractors },
-  };
+  }, (c) => {
+    const [kindOf, countOf] = c.split(" ");
+    const beats = { duple: "two", triple: "three", quadruple: "four" }[countOf];
+    return `<b>${helpers.cap(c)}</b> means ${beats} beats in a bar, each dividing into ${kindOf === "compound" ? "three" : "two"}.`;
+  });
 }
 // A dot adds half, so each plain pair holding 2 or 4 holds 3 or 6 when dotted.
 const DOTTED_PAIRS = VALUE_PAIRS.filter(([, , n]) => n <= 4).map(([b, s, n]) => [b, s, (n * 3) / 2]);
@@ -108,30 +148,28 @@ function dottedPairQuestion(rng) {
   if (!rest && rng.bool()) {
     const answer = `dotted ${base}`;
     const list = tieredChoices(rng, answer, [[base, ...DOTTED_PAIRS.map(([b]) => `dotted ${b}`)], VALUE_PAIRS.map(([b]) => b)]);
-    return {
+    return withNotes({
       prompt: `Which note lasts as long as <b>${n} ${N.signValues(small)}</b>?`,
       choices: list,
       answer,
       explanation,
       meta: { type: "dotted", ask: "name", base, plain, value: whole, distractors: tagsOn(list, answer, [[base, "dot-ignored"]]) },
-    };
+    }, (c) => valueNote(c, small.replace(/s$/, "")));
   }
   const { choices: list, distractors } = taggedChoices(rng, String(n),
     [[String(plain), "dot-ignored"], [String(plain * 2), "dot-doubles"]], ["2", "3", "4", "6", "8", "12"]);
-  return {
+  return withNotes({
     prompt: `How many <b>${N.signValues(small)}</b> fill a <b>${N.signValues(whole)}</b>?`,
     choices: list,
     answer: String(n),
     explanation,
     meta: { type: "dotted", ask: "count", plain, value: whole, distractors },
-  };
+  }, (c) => countNote(Number(c), small.replace(/s$/, ""), whole.replace(" rest", "")));
 }
-// Lengths by value name, longest first. A double dot adds half and then a
+// A double dot adds half and then a
 // quarter, so a count comes out whole only in a unit a quarter of the note or
 // shorter, and the paper goes no shorter than an eighth: every answer is 7
 // or 14 units.
-const LENGTH = Object.fromEntries(Object.keys(RM.VALUE_NAME).sort((a, b) => RM.valueTicks(b, 0) - RM.valueTicks(a, 0))
-  .map((duration) => [RM.VALUE_NAME[duration], RM.valueTicks(duration, 0)]));
 const DOUBLE_DOTTED = SCOPE[4].noteValues.filter((v) => v.startsWith("double-dotted ")).map((v) => v.split(" ")[1]);
 const DOUBLE_DOT_UNITS = DOUBLE_DOTTED.flatMap((name) => Object.keys(LENGTH)
   .filter((unit) => [4, 8].includes(LENGTH[name] / LENGTH[unit])).map((unit) => [name, unit]));
@@ -143,35 +181,43 @@ function dottedValueQuestion(rng) {
   if (rng.bool()) {
     const answer = `double-dotted ${name}`;
     const list = tieredChoices(rng, answer, [[name, `dotted ${name}`], DOUBLE_DOTTED.map((v) => `double-dotted ${v}`)]);
-    return {
+    return withNotes({
       prompt: `Which note lasts as long as <b>${dd} ${N.signValues(unit + "s")}</b>?`,
       choices: list,
       answer,
       meta: { type: "doubleDotted", ask: "name", plain: name, distractors: tagsOn(list, answer, [[name, "dot-ignored"]]) },
       explanation,
-    };
+    }, (c) => valueNote(c, unit));
   }
   const { choices: list, distractors } = taggedChoices(rng, String(dd),
     [[String(base), "dot-ignored"], [String(base + base / 2), "double-dot-one-dot"], [String(base * 2), "double-dot-halves"]], [String(dd + 1)]);
-  return {
+  return withNotes({
     prompt: `A <b>${N.signValues(`double-dotted ${name}`)}</b> lasts how many ${N.signValues(unit + "s")}?`,
     choices: list,
     answer: String(dd),
     meta: { type: "doubleDotted", plain: base, distractors },
     explanation,
-  };
+  }, (c) => countNote(Number(c), unit, `double-dotted ${name}`));
 }
 // `fills` maps each value to the note one group of it lasts, then two groups.
 const TUPLETS = {
   triplet: {
     played: 3, normal: 2,
-    a: "3 notes in the time of 2", d: ["2 notes in the time of 3", "3 notes in the time of 4", "3 notes in the time of 1"],
+    a: "3 notes in the time of 2", d: {
+      "2 notes in the time of 3": "A triplet is named for how many notes it has.",
+      "3 notes in the time of 4": "Three quavers in the time of four would fill two crotchet beats. A quaver triplet fills one.",
+      "3 notes in the time of 1": "Three quavers in the time of one would fill half a crotchet beat. A quaver triplet fills a whole one.",
+    },
     why: "it fits three equal notes into the time of two, so it appears in simple time",
     fills: { semiquaver: ["quaver", "crotchet"], quaver: ["crotchet", "minim"], crotchet: ["minim", "semibreve"], minim: ["semibreve"] },
   },
   duplet: {
     played: 2, normal: 3,
-    a: "2 notes in the time of 3", d: ["3 notes in the time of 2", "2 notes in the time of 4", "4 notes in the time of 3"],
+    a: "2 notes in the time of 3", d: {
+      "3 notes in the time of 2": "A duplet is named for how many notes it has.",
+      "2 notes in the time of 4": "Two quavers in the time of four would last longer than one dotted-crotchet beat. A quaver duplet fills exactly one.",
+      "4 notes in the time of 3": "A duplet is named for how many notes it has.",
+    },
     why: "it squeezes two equal notes into a space that normally holds three, so it appears in compound time",
     fills: { semiquaver: ["dotted quaver", "dotted crotchet"], quaver: ["dotted crotchet", "dotted minim"], crotchet: ["dotted minim"] },
   },
@@ -191,12 +237,12 @@ function tupletQuestion(rng, kind) {
   const t = TUPLETS[kind];
   const form = rng.int(0, 2);
   if (form === 0) {
-    return {
+    return withNotes({
       prompt: `What does <b>a ${kind}</b> mean?`,
-      choices: choices(rng, t.a, t.d),
+      choices: choices(rng, t.a, Object.keys(t.d)),
       answer: t.a,
       explanation: `A ${kind} means <b>${t.a}</b> - ${t.why}.`,
-    };
+    }, (c) => t.d[c]);
   }
   const v = pick(rng, Object.keys(t.fills));
   const groups = rng.int(1, t.fills[v].length);
@@ -207,21 +253,27 @@ function tupletQuestion(rng, kind) {
     const group = groups > 1 ? `Two ${kind}s of ${v}s, one after the other,` : `A ${kind} of ${t.played} ${v}s`;
     const ask = `${group} last${groups > 1 ? "" : "s"} as long as which single note?`;
     const spec = tupletSpec(v, t.played, t.normal, groups);
-    return {
+    return withNotes({
       prompt: ask + staffBlock(spec),
       a11yText: a11y(ask, spec),
       choices: choices(rng, target, SPAN_NAMES.filter((n) => n !== v)),
       answer: target,
       explanation,
-    };
+    }, (c) => valueNote(c, v));
   }
   const n = String(t.played * groups);
-  return {
+  return withNotes({
     prompt: `How many ${kind} <b>${N.signValues(v + "s")}</b> fill a <b>${N.signValues(target)}</b>?`,
     choices: choices(rng, n, ["1", "2", "3", "4", "6", "8"]),
     answer: n,
     explanation,
-  };
+  }, (c) => {
+    const picked = Number(c);
+    if (picked % t.played) return `${kind[0].toUpperCase() + kind.slice(1)}s come in whole groups, and ${c} does not make a whole number of them.`;
+    const made = picked / t.played;
+    const name = nameOfLength(made * t.normal * LENGTH[v]);
+    return `${c} of them make ${plural(made, kind)}, ${name ? `lasting as long as a <b>${name}</b>` : `which is too many for a ${target}`}.`;
+  });
 }
 // Grade 4 also drills the breve (the longest common value) by value.
 function breveValueQuestion(rng) {
@@ -241,25 +293,28 @@ function timesigChoices(rng, sig, ask, answer, pool) {
   return { choices: list, answer, meta: { type: "timesig", sig, ask, distractors } };
 }
 
+const beatsNote = (beats, bottom) => `A bar of ${beats} of these beats would be written <b>${beats}/${bottom}</b>.`;
+const unitNote = (unit) => `A <b>${unit}</b> beat is shown by a bottom number of ${LENGTH.semibreve / LENGTH[unit]}.`;
+
 function simpleTimeQuestion(rng, grade = 1) {
   const sig = pickInScope(rng, grade, "timeSignatures");
   const [top, bottom] = sig.split("/").map(Number);
   if (rng.bool()) {
-    return {
+    return withNotes({
       prompt: `How many beats are in each bar of <b>${sig}</b>?`,
       ...timesigChoices(rng, sig, "beats", String(top), ["2", "3", "4", "6"]),
       explanation: `A time signature is two numbers stacked, not a fraction. The <b>top</b> number counts the beats in a bar and the <b>bottom</b> names the beat, so <b>${sig}</b> has <b>${top}</b> beats per bar. The bar-line falls after every ${top} beats.`,
-    };
+    }, (c) => beatsNote(c, bottom));
   }
   const unit = SIMPLE_BEAT_UNIT[bottom];
   const mapStr = Object.entries(SIMPLE_BEAT_UNIT)
     .map(([b, u]) => (Number(b) === bottom ? `<b>${b} = ${u}</b>` : `${b} = ${u}`))
     .join(", ");
-  return {
+  return withNotes({
     prompt: `In <b>${sig}</b>, which note value gets one beat?`,
     ...timesigChoices(rng, sig, "unit", unit, ["crotchet", "minim", "quaver", "semibreve"]),
     explanation: `The bottom number names the beat by how many fill a semibreve: ${mapStr}. So in <b>${sig}</b> the beat is a <b>${unit}</b>. (The bottom is a power of two because every note value is reached by halving the semibreve.)`,
-  };
+  }, unitNote);
 }
 
 // Grade 1 bar completion: a notated bar with one value missing. Lengths are
@@ -334,14 +389,17 @@ function barCompletionQuestion(rng) {
   const filled = columns.slice();
   filled[filledAt] = isRest ? { rest: true, duration: gap.duration } : Object.assign(pitch(), { duration: gap.duration });
   const beats = (len) => (len === 1 ? "half a beat" : `${len / 2} beat${len === 2 ? "" : "s"}`);
-  return {
+  return withNotes({
     prompt: `Which single <b>${kind}</b> completes this bar of <b>${sig}</b>?` + staffBlock(spec),
     a11yText: a11y(`Which single ${kind} completes this bar of ${sig}?`, spec),
     choices: choices(rng, answer, pool.map(label)),
     answer,
     explanation: `<b>${sig}</b> holds ${barLen / 2} crotchet beats. The written values fill ${beats(barLen - gapLen)}, so the gap is ${beats(gapLen)}: a <b>${answer}</b>.`
       + staffBlock(Object.assign({}, spec, { notes: filled })),
-  };
+  }, (c) => {
+    const total = (barLen - gapLen + BAR_VALUES[c.replace(" rest", "")].len) / 2;
+    return `A <b>${c}</b> would make the bar add up to ${plural(total, "crotchet beat")}.`;
+  });
 }
 
 // Grade 5: irregular (asymmetric) metre. A prime top number won't split into
@@ -357,25 +415,25 @@ function irregularTimeQuestion(rng) {
   const t = pick(rng, IRREGULAR_TIMES);
   const form = rng.int(0, 2);
   if (form === 0) {
-    return {
+    return withNotes({
       prompt: `How many ${N.signValues(t.unit)} beats are in a bar of <b>${t.sig}</b>?`,
       ...timesigChoices(rng, t.sig, "beats", String(t.beats), ["4", "5", "6", "7", "8"]),
       explanation: `<b>${t.sig}</b> holds <b>${t.beats}</b> ${t.unit}s per bar. Because ${t.beats} won't divide evenly into 2s or 3s, the beats clump into unequal groups (often ${t.group}) - the source of irregular metre's off-balance drive.`,
-    };
+    }, (c) => beatsNote(c, t.sig.split("/")[1]));
   }
   if (form === 1) {
-    return {
+    return withNotes({
       prompt: `In <b>${t.sig}</b>, which note value is counted as one beat?`,
       ...timesigChoices(rng, t.sig, "unit", t.unit, ["minim", "crotchet", "quaver", "semiquaver"]),
       explanation: `In irregular time the bottom number names the note value counted, so <b>${t.sig}</b> counts in <b>${t.unit}s</b>; the top number says there are ${t.beats} of them, grouped unevenly (often ${t.group}).`,
-    };
+    }, unitNote);
   }
-  return {
+  return withNotes({
     prompt: `Which of these is an <b>irregular</b> (asymmetric) time signature?`,
     choices: choices(rng, t.sig, ["2/4", "3/4", "4/4", "6/8", "9/8", "12/8"]),
     answer: t.sig,
     explanation: `<b>${t.sig}</b> is irregular: its beats group unevenly (${t.group}). The others divide cleanly into twos (simple/compound duple), threes (triple) or fours. Holst put 'Mars' in five and Brubeck's 'Take Five' is in 5/4.`,
-  };
+  }, (c) => `The beats of <b>${c}</b> fall into equal groups: it is ${TIMES.find((x) => x.sig === c).cat} time.`);
 }
 
 // Grade 5: irregular divisions of simple time values. Note values only halve,
@@ -408,7 +466,7 @@ function irregularDivisionQuestion(rng) {
       + (asCount ? `is played in the time of how many ${value.name}s?` : "lasts as long as which single note?");
     const prompt = ask.replace(group.name, `<b>${group.name}</b>`);
     const spec = tupletSpec(value.name, group.count, 4);
-    return {
+    return withNotes({
       // A sextuplet's bracket is printed 6:4, which would answer the count.
       ...(asCount ? { prompt: N.signValues(prompt) } : { prompt: prompt + staffBlock(spec), a11yText: a11y(ask, spec) }),
       choices: asCount
@@ -416,7 +474,10 @@ function irregularDivisionQuestion(rng) {
         : choices(rng, answer, ["semiquaver", "quaver", "crotchet", "minim", "semibreve"]),
       answer,
       explanation: `A ${group.name} squeezes <b>${group.count}</b> ${value.name}s into the time of <b>4</b>, so the group lasts one <b>${value.whole}</b>. Note values only halve, giving groups of 2, 4 or 8; a group of 5 or 6 fits none of those, so it borrows the next value down and the small ${group.count} over it tells the player to fit them evenly into that space.`,
-    };
+    }, (c) => {
+        if (!asCount) return valueNote(c, value.name);
+        return Number(c) === group.count ? `${c} is how many are played, not how many they replace.` : countNote(Number(c), value.name, value.whole);
+      });
   }
   const { value, options } = pick(rng, DIVISION_BARS);
   const { bar, fillers, gap } = pick(rng, options);
@@ -434,13 +495,13 @@ function irregularDivisionQuestion(rng) {
     notes: [...tuplet, ...filler, { gap: true, duration: gapValue.duration, dots: gapValue.dots || 0 }],
   };
   const used = value.crotchets + fillers;
-  return {
+  return withNotes({
     prompt: `Which single <b>note</b> completes this bar of <b>${sig}</b>?` + staffBlock(spec),
     a11yText: a11y(`Which single note completes this bar of ${sig}?`, spec),
     choices: choices(rng, gapName, ["quaver", "crotchet", "minim", "dotted minim", "semibreve"]),
     answer: gapName,
     explanation: `The ${group.name} plays ${group.count} ${value.name}s in the time of 4, so it lasts one ${value.whole}. That uses ${beatCount(used)} of ${bar}, leaving ${beatCount(gap)}: a <b>${gapName}</b>.`,
-  };
+  }, (c) => `A <b>${c}</b> would make the bar add up to ${plural(used + lengthOf(c) / LENGTH.crotchet, "crotchet beat")}.`);
 }
 
 // --- The whole-bar rest ---------------------------------------------------
@@ -456,18 +517,19 @@ function wholeBarRestQuestion(rng) {
   const beats = RM.metre(sig).bar / RM.TICKS_PER_CROTCHET;
   const why = rhythmBuild.WHOLE_BAR_REST_WHY;
   if (rng.bool()) {
-    return {
+    return withNotes({
       prompt: `A whole bar of <b>${sig}</b> is silent. Which rest is written in it?`,
       choices: tieredChoices(rng, "a semibreve rest", [COUNTED_OUT[sig], ["a minim rest", "a crotchet rest"]]),
       answer: "a semibreve rest",
       explanation: why,
       meta: { type: "wholeBarRest", ask: "sign", sig },
-    };
+    }, (c) => (COUNTED_OUT[sig].includes(c) ? `${helpers.cap(c)} would add up to the bar, but a silent bar is not counted out in beats.`
+      : `${helpers.cap(c)} always lasts ${/minim/.test(c) ? "two crotchet beats" : "one crotchet beat"}, so it cannot fill this bar.`));
   }
   const { flat, silent, audio } = rhythmBuild.wholeBarRestMelody(rng, sig, 2);
   const spec = rhythmBuild.staffOf(sig, flat);
   const ask = `How many crotchet beats does the rest in bar ${silent + 1} of this melody in ${sig} last?`;
-  return {
+  return withNotes({
     prompt: ask.replace(sig, `<b>${sig}</b>`) + staffBlock(spec),
     a11yText: a11y(ask, spec),
     choices: choices(rng, String(beats), ["1", "2", "3", "4"].filter((c) => c !== String(beats))),
@@ -475,7 +537,8 @@ function wholeBarRestQuestion(rng) {
     explanation: `${why} So the semibreve rest here lasts the whole bar: <b>${beats}</b> crotchet beats in ${sig}.`,
     audio,
     meta: { type: "wholeBarRest", ask: "length", sig },
-  };
+  }, (c) => ({ 1: "1 beat is a crotchet rest.", 4: "4 beats is what this rest lasts in 4/4. Alone in a bar, its length depends on the time signature." }[c]
+    || `${c} beats would fill a bar of ${c}/4.`));
 }
 
 const api = { VALUE_PAIRS_DEMI, wholeBarRestQuestion, noteValueQuestion, timeClassifyQuestion, dottedPairQuestion,

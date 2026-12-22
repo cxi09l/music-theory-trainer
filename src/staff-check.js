@@ -20,7 +20,8 @@
  *                                   step a semitone, no letter name more than
  *                                   twice, and the same spelling at each end
  *
- * wrongNotes(count) words how many notes are wrong.
+ * whyWrong(pairs) says what is wrong with some of the learner's notes, given as
+ * [note, the note wanted there or null], naming only notes they wrote.
  *
  * Default export: the module's API object.
  */
@@ -44,6 +45,25 @@ function singleMark(message, hint) {
 
 function wrongNotes(count) { return `${count} note${count === 1 ? " is" : "s are"} not right yet.`; }
 
+/** @type {[(n: any, want: any) => boolean, string, string][]} */
+const SLIPS = [
+  [(n, want) => !want || n.letter !== want.letter, "is not the letter you need", "are not the letters you need"],
+  [(n, want) => n.accidental !== want.accidental, "has the right letter, so check its sharp or flat", "have the right letters, so check their sharps or flats"],
+  [() => true, "is the right note in the wrong octave", "are the right notes in the wrong octave"],
+];
+const MAX_NAMED = 3;
+
+function whyWrong(pairs) {
+  const groups = SLIPS.map(() => []);
+  pairs.forEach(([n, want]) => groups[SLIPS.findIndex(([is]) => is(n, want))].push(M.spelledName(n)));
+  return groups.map((names, i) => {
+    const each = [...new Set(names)];
+    if (!each.length) return "";
+    const who = each.length > MAX_NAMED ? `${names.length} notes` : M.andList(each.map((x) => `<b>${x}</b>`));
+    return `${who} ${SLIPS[i][each.length > 1 ? 2 : 1]}.`;
+  }).filter(Boolean).join(" ");
+}
+
 function checkNotes(model, spec) {
   const marks = marksOf();
   const notes = model.events.map((e) => e.notes[0]);
@@ -51,17 +71,18 @@ function checkNotes(model, spec) {
     const want = spec.target[i];
     if (!want || !M.sameSpelling(n, want)) marks.columns[i] = want ? `should be ${name(want)}` : "not needed";
   });
-  const message = wrongNotes(Object.keys(marks.columns).length);
-  return result(marks, message, { hint: message });
+  const wrong = Object.keys(marks.columns).map(Number);
+  return result(marks, wrongNotes(wrong.length), { hint: whyWrong(wrong.map((i) => [notes[i], spec.target[i]])) });
 }
 
 function checkChord(model, spec) {
   const want = spec.target.map(M.spelledName);
-  const have = M.byPitch(model.events[0].notes).map(M.spelledName);
+  const notes = M.byPitch(model.events[0].notes);
+  const have = notes.map(M.spelledName);
   if (have.length !== want.length || [...have].sort().join() !== [...want].sort().join()) {
-    const strays = have.filter((n) => !want.includes(n)).length;
+    const strays = notes.filter((n) => !want.includes(M.spelledName(n)));
     return singleMark(`The chord needs ${want.join(", ")}.`, have.length !== want.length ? `The chord needs ${want.length} notes.`
-      : strays ? `${strays} of the notes ${strays === 1 ? "does" : "do"} not belong to this chord.` : "One note is there twice.");
+      : strays.length ? whyWrong(strays.map((n) => [n, spec.target.find((t) => t.letter === n.letter)])) : "One note is there twice.");
   }
   if (have.join() !== want.join()) {
     return singleMark(`The notes are right, but ${want[0]} belongs at the bottom, then ${want.slice(1).join(", then ")} above it.`,
@@ -135,6 +156,6 @@ function check(spec, model) {
   return RM.check(spec, model);
 }
 
-const api = { check, wrongNotes };
+const api = { check, whyWrong };
 
 export default api;

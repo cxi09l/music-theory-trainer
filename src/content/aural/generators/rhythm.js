@@ -14,9 +14,11 @@
 import helpers from "../../helpers.js";
 import auralData from "../data.js";
 import auralHelpers from "../helpers.js";
+import listeningNotes from "../listening-notes.js";
 import stimulus from "../stimulus.js";
 
-const { Q, QM, pick } = helpers;
+const { QM, pick } = helpers;
+const { Q } = listeningNotes;
 const { auralAudio: audio, auralGen, auralChoices: choices, patternGlyphs, rhythmAccents,
   compoundRhythmAccents, buildClapMicTask } = auralHelpers;
 const { CLAP_RHYTHM_PATTERNS, CLAP_RHYTHM_PATTERNS_68, BEAT_NAMES } = auralData;

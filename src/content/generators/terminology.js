@@ -16,7 +16,7 @@ import instrumentsData from "../data/instruments.js";
 import buildTasks from "../build-tasks.js";
 
 const { pick, pickAdded, choices, tieredChoices, staffBlock, a11y, aOrAn, andList, clefWalk, cap, noteList, stepInKey, phrase,
-  tieSpec } = helpers;
+  tieSpec, withNotes } = helpers;
 const { pickScopeKey } = buildTasks;
 const { ORNAMENTS, ORNAMENT_HISTORY } = ornamentsData;
 const { TERMS, LANG_NAME } = termsData;
@@ -29,16 +29,6 @@ const ornamentIs = (o) => `${cap(aOrAn(o.name))} <b>${o.name}</b> is ${o.desc}.`
 const ornamentLooks = (o) => `The sign for ${aOrAn(o.name)} <b>${o.name}</b> is ${o.looks}.`;
 const nameOrigin = (o) => (o.ety ? `The name is ${o.ety}.` : `It is also called by its Italian name, ${o.alias}.`);
 
-// Says what each wrong choice of `q` really is, as a hint for a learner who
-// picks it: noteOf(choice) gives HTML, or nothing. Some meanings refer to other
-// terms (allegretto is "slower than allegro"), so a note that would name the
-// answer is left out.
-function withNotes(q, noteOf) {
-  const plain = (html) => N.plainText(html).toLowerCase();
-  const notes = q.choices.filter((c) => c !== q.answer).map((c) => [c, noteOf(c)])
-    .filter(([, note]) => note && !plain(note).includes(plain(q.answer)));
-  return Object.assign(q, { meta: { ...q.meta, choiceNotes: Object.fromEntries(notes) } });
-}
 const named = (list, name) => list.find((x) => x.name === name);
 
 function realise(o, main, sig) { return o.shape.map((step) => stepInKey(main, step, sig)); }

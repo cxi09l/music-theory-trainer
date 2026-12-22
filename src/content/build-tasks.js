@@ -68,7 +68,8 @@ function playModel(model) {
 // The question around a build task. Everything in `spec` but the question's
 // own fields goes to the task, and so on to the staff editor. A task with a
 // `check` spec is graded by src/staff-check.js when submitted; one without
-// is graded against `target`.
+// is graded against `target`, and its `readBack(notes)` may say what a wrong
+// answer actually is.
 function buildQ(spec) {
   const { prompt, a11yText, explanation, audio: sound, meta, ...task } = spec;
   const clef = task.clef || "treble";
@@ -220,6 +221,11 @@ function buildIntervalQ(rng, low, high, context) {
     target,
     spelling: "exact",
     ordered: true,
+    readBack: ([from, to]) => {
+      if (M.diatonic(to) < M.diatonic(from)) return `Your note is below ${M.spelledName(from)}, and it should be above.`;
+      const built = M.interval(from, to);
+      return `<b>${M.spelledName(from)}</b> up to your <b>${M.spelledName(to)}</b> is ${aOrAn(built.name)} <b>${built.name}</b>.`;
+    },
     meta: { type: "interval", number: iv.number, quality: iv.quality },
     explanation: `${cap(a)} ${iv.name} above ${M.spelledName(low)} is <b>${M.spelledName(high)}</b>${context ? `, as in ${context}` : ""}.` + staffBlock({ clef: "treble", notes: target }),
     audio: () => audio.sequence(target),

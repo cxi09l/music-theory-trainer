@@ -8,6 +8,7 @@
  *
  * Default export: the registered mode.
  */
+import givesAway from "../../core/gives-away.js";
 import answerModes from "./answer-modes.js";
 
 const { stripTags, choiceControls, missVerdict, IDK_TEXT } = answerModes;
@@ -29,11 +30,15 @@ const mode = answerModes.register({
     pickedBtn.classList.add("wrong");
     return choiceButtons.filter((b) => !b.disabled).length > 1;
   },
-  // The rule behind the slip, else what the picked choice really is, else the
-  // skill's own point.
+  // What the picked choice really is, then how to work out the right one: the
+  // rule behind the slip, else the skill's own point. Vocabulary has no method
+  // to add, so there the note stands alone.
   hint: function ({ q, ctx, pickedBtn, point }) {
     const picked = pickedBtn._choice;
-    return ctx.diagnose.hint(q, picked) || (q.meta.choiceNotes || {})[picked] || point
+    const note = (q.meta.choiceNotes || {})[picked];
+    const usePoint = point && (!note || (q.meta.strand !== "terminology" && !givesAway.namesAnswer(point, q)));
+    const method = ctx.diagnose.hint(q, picked) || (usePoint ? point : "");
+    return [note, method].filter(Boolean).join(" ")
       || `${q.audio ? "Listen again" : "Read the question again"}, then choose from the answers that are left.`;
   },
   slowReplay: false,
