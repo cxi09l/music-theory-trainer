@@ -32,59 +32,43 @@ test("staff notation is laid out with the music font", async ({ page }) => {
   expect(noteheads).toBe(8);
 });
 
-test("a ledger-line build task accepts clicks through its upper range", async ({ page }) => {
+test("a ledger-line build task takes a click four ledger lines above or below the stave", async ({ page }) => {
   await open(page, "play");
-  const point = await page.evaluate(async () => {
-    const M = (await import("/src/music.js")).default;
-    const N = (await import("/src/notation.js")).default;
-    const SE = (await import("/src/staff-editor.js")).default;
-    const content = (await import("/src/content/index.js")).default;
-    const rng = (await import("/src/core/rng.js")).default;
-    await N.load();
+  for (const side of ["above", "below"]) {
+    const point = await page.evaluate(async (side) => {
+      const M = (await import("/src/music.js")).default;
+      const N = (await import("/src/notation.js")).default;
+      const SE = (await import("/src/staff-editor.js")).default;
+      const content = (await import("/src/content/index.js")).default;
+      const rng = (await import("/src/core/rng.js")).default;
+      await N.load();
 
-    const id = "notation.ledger-lines.construct.g3";
-    const topic = content.grades.flatMap((g) => g.topics)
-      .find((t) => (t.objectives || []).some((o) => o.id === id));
-    let q;
-    for (let seed = 0; seed < 200; seed++) {
-      q = topic.questions.forObjective(id, rng.create("ledger-click-" + seed));
-      if (M.diatonic(q.buildTask.target[0]) - N.topLine(q.buildTask.clef) >= 8) break;
-    }
-    const task = q.buildTask;
-    const top = N.topLine(task.clef);
-    if (!Number.isInteger(task.clickStepsAbove)) throw new Error("Ledger task has no upper click range");
-    const target = M.fromDiatonic(top + task.clickStepsAbove);
-    if (M.spelledToMidi(target) > task.range.maxMidi) throw new Error("Upper click range exceeds the task range");
-    const stepsAbove = M.diatonic(target) - top;
+      const id = "notation.ledger-lines.construct.g3";
+      const topic = content.grades.flatMap((g) => g.topics).find((t) => (t.objectives || []).some((o) => o.id === id));
+      const fourth = (task) => {
+        const steps = M.diatonic(task.target[0]) - N.topLine(task.clef);
+        return side === "above" ? steps === 8 : steps === -16;
+      };
+      let task;
+      for (let seed = 0; !task || !fourth(task); seed++) task = topic.questions.forObjective(id, rng.create("ledger-e2e-" + seed)).buildTask;
 
-    const editor = SE.create(q.buildTask);
-    document.getElementById("main").prepend(editor.el);
-    await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+      document.querySelector("#main .staff-editor")?.remove();
+      const editor = SE.create(task);
+      document.getElementById("main").prepend(editor.el);
+      await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
 
-    const svg = editor.el.querySelector("svg");
-    const box = svg.getBoundingClientRect();
-    const viewBox = svg.getAttribute("viewBox").split(/\s+/).map(Number);
-    const lines = [...svg.querySelectorAll(".vf-stave path")].slice(0, 2)
-      .map((line) => Number(/^M[\d.-]+ ([\d.-]+)/.exec(line.getAttribute("d"))[1]));
-    const y = lines[0] - stepsAbove * (lines[1] - lines[0]) / 2;
-    const x = Number(svg.querySelector(".note-slot text").getAttribute("x"));
-    return {
-      x: box.x + x * box.width / viewBox[2],
-      y: box.y + y * box.height / viewBox[3],
-      expected: M.spelledName(target, { unicode: false }) + target.octave,
-      targetInsideViewBox: y >= 0 && y <= viewBox[3],
-    };
-  });
+      const svg = editor.el.querySelector("svg");
+      const [top, next] = [...svg.querySelectorAll(".vf-stave path")].slice(0, 2).map((p) => p.getBBox().y);
+      const target = task.target[0];
+      const y = top - (M.diatonic(target) - N.topLine(task.clef)) * (next - top) / 2;
+      const x = Number(svg.querySelector(".note-slot text").getAttribute("x"));
+      const screen = new DOMPoint(x, y).matrixTransform(svg.getScreenCTM());
+      return { x: screen.x, y: screen.y, expected: M.spelledName(target, { unicode: false }) + target.octave };
+    }, side);
 
-  expect(point.targetInsideViewBox).toBe(true);
-  await page.mouse.click(point.x, point.y);
-  await expect(page.locator("#main .staff-editor .note-slot")).toHaveAttribute("aria-label", point.expected);
-  const position = await page.locator("#main .staff-editor .note-slot").evaluate((head) => {
-    const box = head.getBBox();
-    const top = head.ownerSVGElement.querySelector(".vf-stave path").getBBox();
-    return { headY: box.y + box.height / 2, topY: top.y + top.height / 2 };
-  });
-  expect(position.headY).toBeLessThan(position.topY);
+    await page.mouse.click(point.x, point.y);
+    await expect(page.locator("#main .staff-editor .note-slot")).toHaveAttribute("aria-label", point.expected);
+  }
 });
 
 test("a mock paper left part-way can be carried on where it stopped", async ({ page }) => {

@@ -61,7 +61,7 @@
  *   barStyles?: Object<number, string>, startBar?: string, endBar?: string,
  *   signature?: StaffNote[], signatureRoom?: number,
  *   tempo?: { duration: string, bpm: number }, multiRest?: number,
- *   barNumber?: number }} StaffSpec
+ *   barNumber?: number, reach?: { minMidi: number, maxMidi: number } }} StaffSpec
  * `voices` puts two voices on one stave (first stems up). `beams` ([first,
  * last] column indices, inclusive), `tuplets` ([first, last, notesOccupied?])
  * and `barlines` (a bar line after each listed column) index the first voice.
@@ -77,7 +77,8 @@
  * a metronome mark above the stave. `barNumber` prints the number of the
  * stave's first bar above its start, for a system that continues a piece. `multiRest` fills an otherwise empty stave
  * with one rest lasting that many bars. A `timeSignature` of "C" or "C|"
- * draws the common-time or alla breve sign.
+ * draws the common-time or alla breve sign. `reach` makes room above and below
+ * the stave for every pitch in that MIDI range, so each can be clicked.
  *
  * `glyph` draws one SMuFL sign from the Bravura font that VexFlow registers,
  * so the font arrives with the first hydrate that finds a glyph. Until then
@@ -689,12 +690,13 @@ function buildStave(VF, spec) {
   const hasBelow = heads.some((h) => h.dynamic) || !!(spec.hairpins || []).length || !!(spec.pedal || []).length;
   const signAbove = hasAbove ? 2.5 : 0;
   const signBelow = hasBelow ? 3 : 0;
-  const clickAbove = Number.isInteger(spec.clickStepsAbove) && spec.clickStepsAbove > 0
-    ? spec.clickStepsAbove / 2 + 0.5 : 0;
+  // Spelled to reach the furthest letter: a flat at the top, a sharp at the bottom.
+  const reachAbove = spec.reach ? (M.diatonic(M.midiToSpelled(spec.reach.maxMidi, true)) - topLine(clef)) / 2 + 0.5 : 0;
+  const reachBelow = spec.reach ? (topLine(clef) - M.diatonic(M.midiToSpelled(spec.reach.minMidi, false))) / 2 - 3.5 : 0;
   return {
     spec, clef, sig, columns, notes, voices, extras, barNotes,
-    above: Math.max(3.5, -hi + 3.5, clickAbove) + signAbove,
-    below: Math.max(3.5, lo - 4 + 3.5) + figureRows * 1.6 + signBelow,
+    above: Math.max(3.5, -hi + 3.5, reachAbove) + signAbove,
+    below: Math.max(3.5, lo - 4 + 3.5, reachBelow) + figureRows * 1.6 + signBelow,
   };
 }
 
