@@ -78,7 +78,8 @@ function normalizeCard(card) {
   if (typeof source.earned !== "number" || source.earned < 0 || (source.earned === 0 && c.correct > 0)) {
     c.earned = c.correct || 0;
   }
-  if (typeof c.promotionCredit !== "number" || c.promotionCredit < 0) c.promotionCredit = 0;
+  // A whole credit is always spent on a promotion, so only a fraction can carry over.
+  if (c.promotionCredit < 0 || c.promotionCredit >= 1) c.promotionCredit = 0;
   return c;
 }
 
@@ -149,11 +150,11 @@ function update(card, result) {
     c.correct += 1;
     c.streak += 1;
     if (wasDue) {
-      c.promotionCredit += confidence;
       const fewChoices = typeof result.choices === "number" && result.choices <= GUESS_MAX_CHOICES;
       const looksLikeGuess = (responseMs != null && responseMs < GUESS_MS) || fewChoices;
       const unconfirmedNewCard = c.box === 0 && c.streak < CONFIRM_STREAK;
-      if (c.promotionCredit >= 1 && !(unconfirmedNewCard && looksLikeGuess)) {
+      if (!(unconfirmedNewCard && looksLikeGuess)) c.promotionCredit += confidence;
+      if (c.promotionCredit >= 1) {
         c.box = clampBox(c.box + 1);
         c.promotionCredit -= 1;
       }
