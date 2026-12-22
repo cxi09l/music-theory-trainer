@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Questions answered on a staff have a Reset button that clears your changes
+  and puts the staff back as the question set it (#285). After a dozen or
+  more changes it asks first.
+
 - Every kind of question gets a fair turn (#289). New skills are now drawn from
   each strand in turn, so signs, terms and questions on a melody no longer wait
   until everything else in the grade has been introduced. Automatic grading moves
