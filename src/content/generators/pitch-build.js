@@ -16,7 +16,8 @@ import rhythmBuild from "./rhythm-build.js";
 import notationData from "../data/notation.js";
 import notationGen from "./notation.js";
 
-const { pick, staffBlock, keyName, aOrAn, cap, stepInKey, keyPitches, keyWalk, diatonicShift } = helpers;
+const { pick, staffBlock, keyName, aOrAn, cap, stepInKey, keyPitches, keyWalk, diatonicShift,
+  melodicMinorWhy } = helpers;
 const { buildQ, pickGradeKey, pickInScope, scopeChords, rhythmAudio, EDITOR_RANGE } = buildTasks;
 const { composeBar, flatten } = rhythmBuild;
 const { ENHARM, LEDGER_NOTES, READ_RANGES } = notationData;
@@ -228,11 +229,9 @@ const STEP_WORD = { 1: "semitone", 2: "tone", 3: "tone-and-a-half" };
 const SCALE_NAME = { major: "major", harmonicMinor: "harmonic minor", melodicMinor: "melodic minor" };
 
 function scaleExplanation(type, descending, notes) {
-  const lead = type !== "melodicMinor"
-    ? `Going up, a ${SCALE_NAME[type]} scale steps ${M.SCALE_STEPS[type].map((s) => STEP_WORD[s]).join(", ")}, using every letter once.`
-    : descending
-      ? "Coming down, melodic minor drops the raised 6th and 7th it uses going up, so it is spelled like the natural minor, following the key signature."
-      : "Going up, melodic minor raises both the 6th and the 7th: the 7th to give a leading note, the 6th to avoid the augmented 2nd of harmonic minor.";
+  const lead = type === "melodicMinor"
+    ? melodicMinorWhy(notes, descending)
+    : `Going up, a ${SCALE_NAME[type]} scale steps ${M.SCALE_STEPS[type].map((s) => STEP_WORD[s]).join(", ")}, using every letter once.`;
   return `${lead} From ${M.spelledName(notes[0])} that gives <b>${notes.map(M.spelledName).join(" ")}</b>.`;
 }
 

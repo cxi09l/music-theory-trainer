@@ -195,10 +195,6 @@ These are outside the issue 75 lab scope and remain candidates for a later pass.
 - **Historical tuning range "~415 to ~444"** (A4 constant). The true spread is
   wider (~390 to >450 over history); the "~"/"anywhere from" hedge it. Could
   read "~415 (Baroque) to well above 444 in the 19th century".
-- **"Ornaments are relics of the harpsichord"** (`ornaments` note). Ornaments
-  predate and outlived the harpsichord (lute, organ, voice) and the organ
-  sustains; the decay-compensation rationale holds for plucked/struck keyboards.
-  Could broaden to "harpsichord and clavichord".
 - **Minor over-generalisations:** figured bass "the composer wrote only melody
   and bass" (true for continuo, not Baroque music generally); SATB as "Renaissance
   church choral writing" (origin correct; the teaching tradition runs through the

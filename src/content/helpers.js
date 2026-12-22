@@ -200,8 +200,19 @@ function stampGrades(items, table, keyOf) {
   items.forEach((item) => { item.lvl = gradeOf.get(keyOf(item)) ?? Infinity; });
 }
 
+// Why one octave of a melodic minor scale has the 6th and 7th it does, naming
+// them; `notes` are in the order written.
+function melodicMinorWhy(notes, descending) {
+  const tonic = M.spelledName(notes[0]);
+  const [sixth, seventh] = (descending ? [2, 1] : [5, 6]).map((i) => `<b>${M.spelledName(notes[i])}</b>`);
+  return descending
+    ? `Coming down, the line moves away from the upper ${tonic} and needs no leading note, so ${tonic} melodic minor uses ${seventh} and ${sixth}, the same notes as ${tonic} natural minor.`
+    : `Going up, ${tonic} melodic minor has ${seventh} as its leading note, a semitone below ${tonic}, and ${sixth} before it, so there is no augmented 2nd between the two.`;
+}
+
 const api = { Q, QM, pick, pickAdded, choices, tieredChoices, taggedChoices, tagsOn, poolPitch, staffBlock,
   kbBlock, a11y, keyName, aOrAn, andList: M.andList, clefWalk, cap, sigCount, sigOrder, noteList, stack, placeFrom,
-  TREBLE_CHORD_FLOOR, resolving, diatonicShift, stepInKey, phrase, tieSpec, keyPitches, keyWalk, triadDegrees, stampGrades };
+  TREBLE_CHORD_FLOOR, resolving, diatonicShift, stepInKey, phrase, tieSpec, keyPitches, keyWalk, triadDegrees, stampGrades,
+  melodicMinorWhy };
 
 export default api;
