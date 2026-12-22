@@ -1108,11 +1108,12 @@ footer.note { text-align: center; color: var(--ink-faint); font-size: .82rem; pa
 .skill-key span { display: inline-flex; align-items: center; gap: 5px; }
 .skill-key i { width: 10px; height: 10px; border-radius: 2px; }
 .skill-secure { background: var(--good); }
-.skill-learning { background: var(--accent); opacity: .4; }
-.skill-due { background: var(--accent); }
-.skill-unseen { background: var(--line-strong); }
+.skill-learning { background: var(--accent); }
+.skill-unseen { border: 1px solid var(--line-strong); }
+.skills-card details { padding-top: 12px; border-top: 1px solid var(--line); }
+.skills-card summary { cursor: pointer; font-weight: 600; }
 
-/* The last fortnight's practice days, on Home and Progress. */
+/* The last fortnight's practice days. */
 .day-grid-card p { margin: 0 0 12px; }
 .day-grid { display: grid; grid-template-columns: repeat(14, minmax(0, 28px)); gap: 5px; }
 .day { display: grid; gap: 4px; justify-items: center; color: var(--ink-soft); font-size: .7rem; }
@@ -1121,8 +1122,8 @@ footer.note { text-align: center; color: var(--ink-faint); font-size: .82rem; pa
   border: 1px solid var(--line-strong); border-radius: 4px; font-style: normal; line-height: 1;
 }
 .day.done i { border-color: var(--btn-bg); background: var(--btn-bg); color: var(--btn-fg); }
-.day.today { color: var(--ink); font-weight: 700; }
-.day.today i { box-shadow: 0 0 0 2px var(--paper), 0 0 0 3px var(--accent); }
+.day:last-child { color: var(--ink); font-weight: 700; }
+.day:last-child i { box-shadow: 0 0 0 2px var(--paper), 0 0 0 3px var(--accent); }
 
 /* Recent misses list. */
 .miss-list { display: flex; flex-direction: column; }
@@ -1676,7 +1677,7 @@ nav.tabs > button, .library-toggle {
 .curriculum-priority-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
 .curriculum-priority-grid > section { min-width: 0; background: var(--paper); border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; }
 .curriculum-priority-grid h3 { padding: 15px 17px; border-bottom: 1px solid var(--line); font-size: .88rem; }
-.curriculum-priority-list { display: grid; }
+.curriculum-priority-list { display: grid; grid-template-columns: minmax(0, 1fr); }
 .curriculum-priority-item {
   display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 12px;
   width: 100%; padding: 13px 16px; border: 0; border-bottom: 1px solid var(--line);
@@ -1702,6 +1703,7 @@ nav.tabs > button, .library-toggle {
   color: var(--ink-soft); background: var(--paper); font: 600 .74rem var(--font-body); cursor: pointer;
 }
 .curriculum-strand-button, .curriculum-strand-ring { display: inline-flex; align-items: center; gap: 6px; }
+.curriculum-strand-button { position: relative; } /* keeps its .sr-only text inside the scrolling row */
 .curriculum-strand-ring:empty { display: none; }
 .secure-ring {
   width: 14px; height: 14px; border-radius: 50%;

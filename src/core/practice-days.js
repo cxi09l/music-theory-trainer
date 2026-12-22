@@ -26,15 +26,17 @@ function normalize(days, streak, lastDay) {
 }
 
 /**
- * The fortnight ending today, oldest first.
- * @returns {Array<{ at: number, practised: boolean, today: boolean }>}
+ * Up to a fortnight ending today, oldest first. It starts no earlier than the
+ * first day on record, since whether earlier days were practised is unknown.
+ * @returns {Array<{ at: number, practised: boolean }>}
  */
 function recent(days, now) {
   const known = new Set(days);
   return Array.from({ length: WINDOW }, (_, i) => {
     const at = srs.startOfDay(now, i - WINDOW + 1);
-    return { at, practised: known.has(srs.dayKey(at)), today: i === WINDOW - 1 };
-  });
+    return { at, key: srs.dayKey(at) };
+  }).filter(({ key }) => days.some((day) => day <= key))
+    .map(({ at, key }) => ({ at, practised: known.has(key) }));
 }
 
 const api = { WINDOW, normalize, recent };

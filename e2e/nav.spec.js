@@ -1,4 +1,5 @@
 import { test, expect, open, learner } from "./fixtures.js";
+import content from "../src/content/index.js";
 
 const TABS = ["home", "learn", "aural", "exams", "progress"];
 
@@ -31,6 +32,20 @@ test.describe("a long streak", () => {
       const overflow = await page.evaluate(() => [document.querySelector("header.appbar"), document.documentElement]
         .map((el) => el.scrollWidth - el.clientWidth));
       expect(overflow, `header and page overflow at ${width}px`).toEqual([0, 0]);
+    }
+  });
+});
+
+test.describe("a learner with weak and due skills everywhere", () => {
+  const card = { box: 1, seen: 6, correct: 2, streak: 0, lapses: 4, avgMs: 1500, lastSeen: 0, dueAt: 0, evidence: 6, earned: 2 };
+  const objectives = [...content.grades, ...content.auralGrades].flatMap((g) => g.topics).flatMap((t) => t.objectives || []);
+  test.use({ savedState: learner({ srs: Object.fromEntries(objectives.map((o) => [o.id, card])), totalAnswered: 600 }) });
+
+  test("no tab scrolls sideways on a phone", async ({ page }) => {
+    await page.setViewportSize({ width: 360, height: 780 });
+    for (const tab of TABS) {
+      await open(page, tab);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth), tab).toBeLessThanOrEqual(360);
     }
   });
 });

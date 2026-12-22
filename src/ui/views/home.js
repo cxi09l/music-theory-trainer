@@ -1,9 +1,10 @@
 /* ui/views/home.js - the landing view.
  *
- * The daily-practice front door: streak + totals, recent practice days, a "focus areas" panel that
- * surfaces the learner's weakest learning objectives (local analytics), a start
- * button each for theory and aural practice, prompts for Mock papers and Aural
- * tests with their latest results, and a concise save-status line.
+ * The daily-practice front door: streak + totals, recent practice days, a
+ * "focus areas" panel that surfaces the learner's weakest learning objectives
+ * (local analytics), a start button each for theory and aural practice, prompts
+ * for Mock papers and Aural tests with their latest results, and a concise
+ * save-status line.
  *
  * Default export: the module's API object.
  */
@@ -129,7 +130,8 @@ function render(main, ctx) {
         </section>
       </div>`);
   main.appendChild(view);
-  if (showStats) view.querySelector(".stats-row").after(visuals.dayGrid(st.practiceDays, ctx.now()));
+  const days = showStats && visuals.dayGrid(st.practiceDays, ctx.now());
+  if (days) view.querySelector(".stats-row").after(days);
 
   const exams = examsView.kinds(ctx);
 
@@ -166,10 +168,8 @@ function render(main, ctx) {
 
   // Counts only skills an aural session at this grade can ask.
   function auralDueLine() {
-    const now = ctx.now();
-    const srsMap = store.srsMap();
-    const due = ctx.analytics.uniqueObjectives(ctx.session.gradeTopics(ctx.content, grade, "aural")).filter((o) =>
-      ctx.analytics.objectiveProgress(srsMap, o, o.topicId, now).due).length;
+    const skills = ctx.analytics.uniqueObjectives(ctx.session.gradeTopics(ctx.content, grade, "aural"));
+    const { due } = ctx.analytics.skillCounts(store.srsMap(), skills, ctx.now());
     return due ? `<b class="aural-due">${due} ${due === 1 ? "skill is" : "skills are"} due for review.</b>` : "";
   }
 

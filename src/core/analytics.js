@@ -92,12 +92,18 @@ function objectiveStatus(srsMap, objective, now = Date.now()) {
   return { status, label: OBJECTIVE_LABELS[status] };
 }
 
-const SKILL_STATES = { due: "due", "needs-work": "learning", "in-progress": "learning", secure: "secure", new: "unseen" };
-
-/** How many of `objectives` are in each review state; the four states add up to `total`. */
+/**
+ * How many of `objectives` are secure, still being learned or unseen, which
+ * add up to `total`. `due` counts across the first two: a skill stays secure
+ * when its next review comes round.
+ */
 function skillCounts(srsMap, objectives, now = Date.now()) {
-  const counts = { unseen: 0, learning: 0, due: 0, secure: 0, total: objectives.length };
-  objectives.forEach((objective) => { counts[SKILL_STATES[objectiveStatus(srsMap, objective, now).status]]++; });
+  const counts = { secure: 0, learning: 0, unseen: 0, due: 0, total: objectives.length };
+  objectives.forEach((objective) => {
+    const { attempted, secure, weak, due } = objectiveProgress(srsMap, objective, null, now);
+    counts[!attempted ? "unseen" : secure && !weak ? "secure" : "learning"]++;
+    if (due) counts.due++;
+  });
   return counts;
 }
 
@@ -201,24 +207,6 @@ function byGrade(srsMap, topics) {
   });
   Object.keys(out).forEach((g) => {
     out[g].accuracy = out[g].evidence ? out[g].earned / out[g].evidence : null;
-  });
-  return out;
-}
-
-// Per-grade coverage and mastery (0..1), used to estimate an overall level.
-function gradeMastery(srsMap, topics) {
-  const S = srs;
-  const map = srsMap || {};
-  const byG = {};
-  uniqueObjectives(topics).forEach((objective) => {
-    (byG[objective.grade] = byG[objective.grade] || []).push(objective);
-  });
-  const out = {};
-  Object.keys(byG).forEach((g) => {
-    const list = byG[g];
-    const attempted = list.map((objective) => objectiveCard(map, objective)).filter((card) => S.evidence(card) > 0);
-    const cards = list.map((objective) => objectiveCard(map, objective)).filter((card) => S.isConfirmed(card));
-    out[+g] = { grade: +g, mastery: mean(cards.map(cardMastery)), seen: cards.length, attempted: attempted.length, total: list.length };
   });
   return out;
 }
@@ -359,7 +347,6 @@ const api = {
   weakAreas,
   overall,
   byGrade,
-  gradeMastery,
   manifestGrades,
   estimatedLevel,
 };

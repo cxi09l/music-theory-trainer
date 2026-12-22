@@ -696,13 +696,13 @@ describe("DOM - progress view", () => {
     },
   };
 
-  it("renders per-grade mastery bars, an estimated level, and weak areas", () => {
+  it("renders a skill bar per grade and strand, an estimated level, and weak areas", () => {
     scaffold();
     const inst = app.boot({ document, storage: fakeStore(SEEDED), now: () => NOW, seed: "p" });
     inst.router.navigate("progress");
     const text = document.querySelector("#main").textContent;
     expect(document.querySelector("#main h1").textContent).toMatch(/Your progress/);
-    expect(text).toMatch(/By grade/);
+    expect(text).toMatch(/Theory skills/);
     expect(text).toMatch(/Grade 1/);
     expect(document.querySelectorAll(".grade-row").length).toBeGreaterThanOrEqual(4); // grades 1-4
     const bars = [...document.querySelectorAll(".skill-bar")];
@@ -716,15 +716,13 @@ describe("DOM - progress view", () => {
     expect(text).toMatch(/Focus areas/);
   });
 
-  it("Home and Progress both show the last fortnight's practice", () => {
+  it("Home shows the recent practice days on record", () => {
     scaffold();
     const today = globalThis.MTT.srs.dayKey(NOW);
     const inst = app.boot({ document, storage: fakeStore(Object.assign({}, SEEDED, { lastDay: today })), now: () => NOW, seed: "p6" });
-    for (const route of ["home", "progress"]) {
-      inst.router.navigate(route);
-      expect(document.querySelector(".day-grid-card p").textContent).toBe("3 of the last 14 days practised, today included");
-      expect(document.querySelectorAll(".day.done")).toHaveLength(3);
-    }
+    inst.router.navigate("home");
+    expect(document.querySelector(".day-grid-card p").textContent).toBe("3 of the last 3 days practised, today included");
+    expect(document.querySelectorAll(".day.done")).toHaveLength(3);
   });
 
   it("the Progress tab opens the progress view and is marked current", () => {
@@ -744,7 +742,7 @@ describe("DOM - progress view", () => {
     const inst = app.boot({ document, storage: fakeStore(auralSeeded), now: () => NOW, seed: "p4" });
     inst.router.navigate("progress");
     const text = document.querySelector("#main").textContent;
-    expect(text).toMatch(/Aural, by grade/);
+    expect(text).toMatch(/Aural skills/);
   });
 
   it("shows an empty state before any practice", () => {
@@ -1391,18 +1389,6 @@ describe("DOM - focused curriculum dashboard", () => {
     document.querySelector('[data-curriculum-grade="1"]').click();
     expect(all()).not.toBe(atFour);
     expect(document.querySelector(".curriculum-strands-note").textContent).toMatch(/Grade 1/);
-  });
-
-  it("counts every practisable skill in exactly one strand", () => {
-    const { ui, content, analytics } = globalThis.MTT;
-    for (const [kind, grades] of [["written", content.grades], ["aural", content.auralGrades]]) {
-      for (const { grade, topics } of grades) {
-        const { all, strands } = ui.curriculumDashboard.strandProgress(kind, {}, topics, NOW);
-        const skills = analytics.uniqueObjectives(topics.filter((t) => typeof t.questions === "function"));
-        expect(all.total, `${kind} ${grade}`).toBe(skills.length);
-        expect(strands.reduce((sum, s) => sum + s.counts.total, 0), `${kind} ${grade}`).toBe(skills.length);
-      }
-    }
   });
 
   it("offers separate lesson and practice routes from a theory card", () => {

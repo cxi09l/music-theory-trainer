@@ -22,11 +22,14 @@ describe("practice days", () => {
     expect(practiceDays.normalize([], 1e9, "2026-05-20")).toHaveLength(practiceDays.WINDOW);
   });
 
-  it("shows the fortnight ending today, oldest first", () => {
+  it("shows at most the fortnight ending today, oldest first", () => {
     const days = practiceDays.recent(["2026-05-20", "2026-05-07", "2026-05-06"], at(2026, 5, 20, 23));
-    expect(days).toHaveLength(14);
     expect(days.map((d) => d.practised)).toEqual([true, ...Array(12).fill(false), true]);
-    expect(days.filter((d) => d.today)).toEqual([days[13]]);
+  });
+
+  it("starts at the first day on record, so unknown days are never shown as missed", () => {
+    expect(practiceDays.recent(["2026-05-18"], at(2026, 5, 20)).map((d) => d.practised)).toEqual([true, false, false]);
+    expect(practiceDays.recent([], at(2026, 5, 20))).toEqual([]);
   });
 
   it("a reset clears them", () => {

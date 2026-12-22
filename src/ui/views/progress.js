@@ -2,18 +2,17 @@
  *
  * A local-only read of how the learner is doing: estimated level (with any
  * suggested change of working grade and a link to re-run placement), overall
- * accuracy, the last fortnight's practice days, skills by review state for each
- * grade and strand (written up to the current grade, aural kept apart), the
- * weakest learning objectives with one-tap practice, and a recent-misses list for
- * deliberate review, and repeated misconceptions. Derived from the SRS card
- * map via core/analytics.js and the miss and misconception logs in
+ * accuracy, the weakest learning objectives with one-tap practice, how many
+ * skills are secure in each grade and strand (theory and aural apart), repeated
+ * misconceptions, and a recent-misses list for deliberate review. Derived from
+ * the SRS card map via core/analytics.js and the miss and misconception logs in
  * core/state.js - nothing is sent anywhere.
  *
  * Default export: the module's API object.
  */
 import autoGrade from "../auto-grade.js";
 import gradeSuggestion from "../grade-suggestion.js";
-import curriculumDashboard from "../curriculum-dashboard.js";
+import strands from "../../core/strands.js";
 import visuals from "../progress-visuals.js";
 import notation from "../../notation.js";
 
@@ -58,7 +57,6 @@ function render(main, ctx) {
   }
 
   const est = A.estimatedLevel(srsMap, topics);
-  const auralGm = A.gradeMastery(srsMap, auralTopics);
   const acc = overall.accuracy == null ? "—" : pct(overall.accuracy) + "%";
 
   view.appendChild(C.el(`
@@ -69,7 +67,6 @@ function render(main, ctx) {
         <div class="stat"><div class="stat-num">${C.escapeHtml(st.totalAnswered || 0)}</div><div class="stat-lbl">answered</div></div>
       </div>`));
   view.appendChild(C.el(`<p class="muted" style="margin:-8px 0 18px">${est.detail}</p>`));
-  view.appendChild(visuals.dayGrid(st.practiceDays, now));
 
   const suggestion = !autoGrade.on(ctx) && gradeSuggestion.card(ctx, { onAccept: () => ctx.router.refresh() });
   if (suggestion) view.appendChild(suggestion);
@@ -78,57 +75,6 @@ function render(main, ctx) {
   recheck.textContent = `Working at Grade ${st.settings.grade}. ${autoStatus ? autoStatus + " " : ""}`;
   recheck.appendChild(recheckButton());
   view.appendChild(recheck);
-
-  const maxGrade = st.settings.grade || 4;
-  const upToGrade = (list) => list.filter((topic) => topic.grade >= 1 && topic.grade <= maxGrade);
-  view.appendChild(gradeCard("By grade", topics, est.grades, maxGrade,
-    (m) => `${m.secure}/${m.total} curriculum objectives demonstrated`));
-  view.appendChild(strandCard("By strand", "written", topics));
-
-  // Aural is a distinct exam component with its own pace, so its grades are
-  // not cut off at the chosen theory grade.
-  if (Object.values(auralGm).some((m) => m.attempted > 0)) {
-    view.appendChild(gradeCard("Aural, by grade", auralTopics, auralGm, 8,
-      (m) => `${m.seen}/${m.total} objectives demonstrated`));
-    view.appendChild(strandCard("Aural, by strand", "aural", auralTopics));
-  }
-
-  function barCard(title, note, rows) {
-    const card = C.el(`<div class="card"><h2 class="card-title">${title}</h2><p class="muted" style="margin-top:0">${note}</p></div>`);
-    rows.forEach(({ name, detail, counts }) => {
-      const row = C.el(`
-          <div class="grade-row">
-            <div class="grade-row-head">
-              <span class="grade-row-name">${name}</span>
-              <span class="muted grade-row-detail">${detail}</span>
-            </div>
-          </div>`);
-      row.appendChild(visuals.skillBar(`${title}, ${name}`, counts));
-      card.appendChild(row);
-    });
-    return card;
-  }
-
-  function gradeCard(title, list, grades, last, demonstrated) {
-    const rows = [];
-    for (let g = 1; g <= last; g++) {
-      const m = grades[g];
-      if (!m) continue;
-      const skills = A.uniqueObjectives(list.filter((topic) => topic.grade === g));
-      rows.push({
-        name: `Grade ${g}`,
-        detail: m.attempted > 0 ? `${demonstrated(m)} · ${pct(m.mastery)}% mastery` : "not started",
-        counts: A.skillCounts(srsMap, skills, now),
-      });
-    }
-    return barCard(title, "Every skill you can practise, by where it stands: secure, still learning, due for review, or not seen yet.", rows);
-  }
-
-  function strandCard(title, kind, list) {
-    const { strands } = curriculumDashboard.strandProgress(kind, srsMap, upToGrade(list), now);
-    return barCard(title, maxGrade > 1 ? `Skills from Grades 1 to ${maxGrade}.` : "Skills from Grade 1.",
-      strands.map(({ label, counts }) => ({ name: label, detail: `${counts.secure}/${counts.total} skills secure`, counts })));
-  }
 
   // Weakest objectives, with one-tap practice of their parent topic.
   const allTopics = ctx.topics.list(ctx.content, { quizable: true });
@@ -149,6 +95,44 @@ function render(main, ctx) {
     });
     fc.appendChild(row);
     view.appendChild(fc);
+  }
+
+  view.appendChild(skillsCard("Theory skills", strands.THEORY, "written", topics));
+  // Aural is a distinct exam component with its own pace, so its card waits
+  // for some aural practice.
+  const auralSkills = A.uniqueObjectives(auralTopics);
+  if (A.skillCounts(srsMap, auralSkills, now).unseen < auralSkills.length) {
+    view.appendChild(skillsCard("Aural skills", strands.AURAL, "aural", auralTopics));
+  }
+
+  // A bar for each grade up to the working grade and any started above it,
+  // with the same skills by strand folded beneath.
+  function skillsCard(title, strandList, curriculum, list) {
+    const working = st.settings.grade;
+    const card = C.el(`<div class="card skills-card"><h2 class="card-title">${title}</h2>
+        <p class="muted" style="margin-top:0">Secure means mostly right over at least two answers. It stays secure when a review comes round.</p>
+        <details><summary>By strand, ${working > 1 ? `Grades 1 to ${working}` : "Grade 1"}</summary></details></div>`);
+    const byStrand = card.querySelector("details");
+    for (let g = 1; g <= 8; g++) {
+      const counts = A.skillCounts(srsMap, A.uniqueObjectives(list.filter((topic) => topic.grade === g)), now);
+      if (counts.total && (g <= working || counts.unseen < counts.total)) byStrand.before(skillRow(title, `Grade ${g}`, counts));
+    }
+    strands.progress(strandList, srsMap, ctx.session.gradeTopics(ctx.content, working, curriculum), now).strands
+      .forEach(({ label, counts }) => byStrand.appendChild(skillRow(title, label, counts)));
+    return card;
+  }
+
+  function skillRow(title, name, counts) {
+    const review = counts.due ? ` · ${counts.due} to review` : "";
+    const row = C.el(`
+        <div class="grade-row">
+          <div class="grade-row-head">
+            <span class="grade-row-name">${name}</span>
+            <span class="muted grade-row-detail">${counts.secure} of ${counts.total} secure${review}</span>
+          </div>
+        </div>`);
+    row.appendChild(visuals.skillBar(`${title}, ${name}`, counts));
+    return row;
   }
 
   const patterns = ctx.diagnose.patterns(st.misconceptionLog);

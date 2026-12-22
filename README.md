@@ -124,6 +124,7 @@ index.html ── <script src="src/theme-boot.js">          theme before first p
 ├── src/core/teach.js                 grade intros: chapters, steps and progress
 ├── src/core/mock.js                  mock papers: per-grade exam blueprint, seeded papers
 ├── src/core/practice-days.js         the last fortnight of credited practice days
+├── src/core/strands.js               the strands skills are grouped by, and progress in each
 ├── src/core/state.js                 central state store (DOM-free)
 ├── src/ui/grade-intro.js             ways into a grade intro (Home, Learn, moving up)
 ├── src/ui/icons.js                   category glyphs for topic tiles
@@ -323,9 +324,8 @@ or hand-edited state is merged onto defaults so no key is ever missing.
   directly to a relevant lab or explainer.
 - **First-run onboarding** (a one-step grade picker) and a per-topic **finish-screen
   breakdown** so a session opens and closes with structure.
-- **Progress tab**: estimated level, overall accuracy, skills by review
-  state for each grade and strand, the last 14 days of practice, and tappable
-  weak-area shortcuts.
+- **Progress tab**: estimated level, overall accuracy, tappable weak-area
+  shortcuts, and how many skills are secure in each grade and strand.
 - **Reference tab**: every fact in look-up form (key signatures, clefs, intervals,
   scales & modes, chord types, cadences, figured bass, time signatures, tuplets, a
   large tempo/dynamics/articulation/expression glossary incl. French & German,
