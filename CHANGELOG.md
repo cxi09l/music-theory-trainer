@@ -6,7 +6,9 @@
   each strand in turn, so signs, terms and questions on a melody no longer wait
   until everything else in the grade has been introduced. Automatic grading moves
   you up only once every skill in your grade has come up at least once, as well as
-  on your results; until then only a few questions come from the grade above.
+  on your results; until then only a few questions come from the grade above. If
+  you pick a different grade yourself after a move, it now sticks until new
+  results call for a change.
 
 - Progress is easier to scan (#287). On the Progress tab each grade has a bar
   split into skills that are secure, still being learned and not seen yet, with

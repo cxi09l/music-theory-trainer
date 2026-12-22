@@ -116,6 +116,18 @@ describe("automatic grading", () => {
     expect(document.querySelector(".grade-change h2").textContent).toBe("Grade 3 stretch");
   });
 
+  it("keeps a grade the learner picks after a move, until fresh results call for another", () => {
+    const app = bootAuto({ grade: 3 }, { 2: ones(20), 3: ones(20) }, mastered(3));
+    app.store.chooseGrade(2);
+    playSession(app);
+    expect(app.store.settings().grade).toBe(2);
+
+    const up = bootAuto({ grade: 2 }, { 2: ones(20), 3: Array(20).fill(0) }, mastered(3));
+    up.store.chooseGrade(3);
+    playSession(up);
+    expect(up.store.settings().grade).toBe(3);
+  });
+
   it("holds a move up until every skill in the grade has come up", () => {
     const app = bootAuto({ grade: 2 }, { 2: ones(20), 3: ones(20) }, mastered(1));
     playSession(app);
