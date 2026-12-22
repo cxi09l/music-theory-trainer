@@ -62,6 +62,7 @@ function keySignatureBuildQuestion(rng, grade) {
     piano: false,
     answerText: `${M.sigCount(sig)}: ${target.map(M.spelledName).join(", ")}`,
     check: { check: "signature", target, label },
+    meta: { about: [label] },
     explanation: `${label} has <b>${M.sigCount(sig)}</b>. ${cap(sig.type)}s are always written in the same order (${order}), each on the same line or space every time, so the pattern can be read at a glance.`
       + staffBlock({ clef, keySignature: sig }),
   });
@@ -256,6 +257,7 @@ function scaleBuildQuestion(rng, grade, types) {
     check: { check: "notes", target },
     explanation: scaleExplanation(type, descending, target) + staffBlock({ clef, notes: target, accidentals: "all" }),
     audio: () => audio.sequence(target),
+    meta: { about: [`${label} scale`] },
   });
 }
 
@@ -412,6 +414,7 @@ function chromaticBuildQuestion(rng) {
     explanation: `More than one spelling is right. Each note must be a semitone from the one before, no letter name may appear more than twice, and the top and bottom notes share one spelling. One way that works:`
       + staffBlock({ clef, notes: example, accidentals: "bar" }),
     audio: () => audio.sequence(example, 0.3, 0.34),
+    meta: { about: [`chromatic scale from ${M.spelledName(tonic)}`] },
   });
 }
 

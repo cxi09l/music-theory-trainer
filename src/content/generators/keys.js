@@ -39,7 +39,7 @@ function readKeySignatureQuestion(rng, key, mode, pool) {
     choices: list,
     answer: label(key),
     explanation: why,
-    meta: { type: "keyRead", key, mode, distractors },
+    meta: { type: "keyRead", key, mode, about: [label(key)], distractors },
   }, (c) => `<b>${c}</b> has ${signs(pool.find((k) => label(k) === c), mode)}.`);
 }
 
@@ -50,7 +50,7 @@ function keysigChoices(rng, key, mode, pool) {
   const tagged = [];
   if (mode === "minor" && key in M.MAJOR_SIGNATURES) tagged.push([sigCount(M.keySignature(key, "major")), "relative-parallel"]);
   const { choices: list, distractors } = taggedChoices(rng, answer, tagged.filter(([c]) => pool.includes(c)), pool);
-  return { choices: list, answer, meta: { type: "keysig", key, mode, distractors } };
+  return { choices: list, answer, meta: { type: "keysig", key, mode, about: [keyLabel({ key, mode })], distractors } };
 }
 
 // The signatures a grade's keys use, as "how many" answers.
@@ -123,6 +123,7 @@ function relativeKeyQuestion(rng, grade) {
     prompt: `What is the <b>relative ${askMinor ? "minor" : "major"}</b> of <b>${from}</b>?`,
     choices: tieredChoices(rng, correct, [parallelSet ? [parallel] : [], others]),
     answer: correct,
+    meta: { about: [`relative of ${keyName(major)} major`] },
     explanation: `${keyName(major)} major and ${keyName(minor)} minor share a key signature, so each is the other's relative. The relative minor's tonic is the 6th degree of the major scale, a minor 3rd below its tonic. ${parallel} has the same tonic as ${from}, which makes it the <i>parallel</i> key, not the relative.` + staffBlock({ clef: "treble", keySignature: M.keySignature(major, "major") }),
   }, (c) => `<b>${c}</b> has ${signature(c)}, but ${from} has ${signature(from)}. Relative keys share one signature.`);
 }
@@ -163,6 +164,8 @@ function melodicMinorQuestion(rng) {
     answer,
     explanation: `<b>${answer}.</b> ${melodicMinorWhy(correct, !up)}` + staffBlock({ clef: "treble", notes: correct }),
     audio: () => audio.sequence(notes),
+    // With its 6th changed, an ascending scale is the harmonic form.
+    meta: { about: [`${root} melodic minor scale`], shows: [`${root} harmonic minor scale`] },
   }, verdictNote);
 }
 const MINOR_FORM_NOTES = {
@@ -188,6 +191,8 @@ function minorFormQuestion(rng) {
     answer: label,
     explanation: `This is <b>${root} ${label}</b>. ${why}`,
     audio: () => audio.sequence(notes),
+    // A melodic minor scale comes down as the natural minor.
+    meta: { about: [`${root} ${label.replace(" (ascending)", "")} scale`], shows: [`${root} melodic minor scale`] },
   }, (c) => MINOR_FORM_NOTES[c]);
 }
 
@@ -276,6 +281,7 @@ function chromaticStaffQuestion(rng) {
     answer,
     explanation: `<b>${answer}.</b> ${why} ${CHROMATIC_RULE} One correct spelling:` + staffBlock({ clef: "treble", notes: correct, accidentals: "bar" }),
     audio: () => audio.sequence(notes, 0.3, 0.34),
+    meta: { about: [`chromatic scale from ${M.spelledName(tonic)}`] },
   }, (c) => CHROMATIC_NOTES[c]);
 }
 

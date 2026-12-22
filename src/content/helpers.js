@@ -151,6 +151,9 @@ const sigCount = M.sigCount;
 // "F♯ C♯ G♯"
 function sigOrder(sig) { return sig.accidentals.map((l) => l + (sig.type === "sharp" ? "♯" : "♭")).join(" "); }
 
+// An interval's two notes as a subject for meta.about.
+const notePair = (low, high) => `${M.spelledName(low)} up to ${M.spelledName(high)}`;
+
 function noteList(notes) { return notes.map((n) => M.spelledName(n)).join("-"); }
 
 // `bass` plus a note at each [number, quality] interval above it.
@@ -259,7 +262,7 @@ function melodicMinorWhy(notes, descending) {
 }
 
 const api = { Q, QM, pick, pickAdded, choices, tieredChoices, taggedChoices, tagsOn, withNotes, staveChoices, asked, indicesWhere, nameWithSign, trueOrFalse, ORDINALS, notesAt, plain: N.plainText, poolPitch, staffBlock,
-  kbBlock, a11y, keyName, aOrAn, andList: M.andList, clefWalk, cap, sigCount, sigOrder, noteList, stack, placeFrom,
+  kbBlock, a11y, keyName, aOrAn, andList: M.andList, clefWalk, cap, sigCount, sigOrder, noteList, notePair, stack, placeFrom,
   TREBLE_CHORD_FLOOR, resolving, diatonicShift, stepInKey, phrase, tieSpec, keyPitches, keyWalk, triadDegrees, stampGrades,
   melodicMinorWhy };
 
