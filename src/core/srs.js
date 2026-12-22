@@ -199,22 +199,34 @@ function isDue(card, now) {
 }
 
 /**
+ * Where a card stands in the schedule. "missed" is a due card whose latest
+ * answer was not a full pass.
+ * @returns {"unseen"|"missed"|"due"|"later"}
+ */
+function tier(card, now) {
+  const c = normalizeCard(card);
+  if (!c.seen) return "unseen";
+  if (!isDue(c, now)) return "later";
+  return c.streak === 0 ? "missed" : "due";
+}
+
+/**
  * Urgency score: higher means "practise sooner". Tiers, in order:
- *   never-seen  >  due  >  not yet due.
+ *   never-seen  >  due (missed or not)  >  not yet due.
  * Due cards rank by  low box  >  poor accuracy  >  overdue  >  slow/hesitant.
  * Not-yet-due cards rank by how far through their interval they are (the
  * least recently practised for their box first), then poor accuracy, so the
  * spare slots they fill rotate rather than repeating the same few.
- * The due tier outweighs any boost the session builder adds (under 1e10).
  */
 function priority(card, now) {
   const c = normalizeCard(card);
-  if (!c.seen) return 1e12;
+  const at = tier(c, now);
+  if (at === "unseen") return 1e12;
   const box = clampBox(c.box);
   const acc = accuracy(c);
   const slow = c.avgMs != null ? Math.min(c.avgMs, MAX_RESPONSE_MS) / MAX_RESPONSE_MS : 0;
   const tail = (1 - acc) * 1e6 + slow * 100;
-  if (!isDue(c, now)) {
+  if (at === "later") {
     const since = c.lastSeen == null ? c.dueAt : c.lastSeen;
     const progress = c.dueAt > since ? Math.max(0, now - since) / (c.dueAt - since) : 0;
     return Math.min(1, progress) * 1e8 + tail;
@@ -238,7 +250,7 @@ function weakness(card) {
 const api = {
   MAX_BOX, BOX_INTERVAL, DAY, CONFIRMED_EVIDENCE,
   defaultCard, normalizeCard, update, intervalMs, dueFrom, dayKey, startOfDay, accuracy, evidence, isConfirmed,
-  isDue, priority, weakness, clampBox,
+  isDue, tier, priority, weakness, clampBox,
 };
 
 export default api;

@@ -32,7 +32,7 @@ const RETURNING = {
   stateVersion: 3,
   srs: {},
   labNotes: {},
-  settings: { grade: 5, gradeChosen: true, sound: false, mode: "daily", theme: "system" },
+  settings: { grade: 5, gradeChosen: true, sound: false, theme: "system" },
 };
 
 let instance;

@@ -95,18 +95,20 @@ function withStretchedAudio(factor, fn) {
 
 // --- Resume support ---------------------------------------------------
 
-// A resumable snapshot needs at least these to rebuild the session and pick
-// up where the learner left off; anything else missing/malformed just means
-// no lower-grade or single-topic context, which build()/buildSingle() handle.
+// A resumable snapshot needs these to rebuild the session and pick up where
+// the learner left off, including what it drew from: drilled units or a
+// curriculum.
 function isValidSnapshot(s) {
   return !!(s && typeof s === "object"
     && typeof s.seed === "number"
     && typeof s.idx === "number"
     && typeof s.score === "number"
-    && s.settings && typeof s.settings === "object");
+    && s.settings && typeof s.settings === "object"
+    && (Array.isArray(s.drill) || PRACTICE_LABEL[s.curriculum]));
 }
 
 const LESSON_VIEW = { written: "learn", aural: "aural" };
+const PRACTICE_LABEL = { written: "theory", aural: "aural" };
 
 // --- Main render ----------------------------------------------------------
 
@@ -116,11 +118,10 @@ function render(main, ctx, arg) {
   const resuming = isValidSnapshot(saved) && saved.corpus === ctx.excerpts.version();
 
   // `single` is what a drill session draws from: a topic, an objective unit,
-  // or an array of units; null for the scheduled mix.
+  // or an array of units; null for a scheduled session.
   let single = null;
-  const savedDrill = resuming && (saved.drill || (saved.singleId ? [{ topicId: saved.singleId }] : null));
-  if (savedDrill) {
-    single = savedDrill.map((ref) => ctx.session.unitFor(ctx.content, ref));
+  if (resuming && saved.drill) {
+    single = saved.drill.map((ref) => ctx.session.unitFor(ctx.content, ref));
     if (single.some((unit) => !unit)) {
       // Content changed since the snapshot, so it can't be honoured.
       ctx.quizResume.clear(ctx.resumeStore);
@@ -129,6 +130,12 @@ function render(main, ctx, arg) {
   } else if (!resuming && arg && arg.single) {
     single = [].concat(arg.single);
   }
+
+  // Which curriculum a scheduled session practises.
+  const curriculum = (resuming ? saved.curriculum : arg && arg.curriculum) || "written";
+  // The working grade is a theory grade, so only scheduled theory sessions
+  // stretch above it or count towards moving it.
+  const movesGrade = !single && curriculum === "written";
 
   const settings = resuming ? saved.settings : ctx.store.settings();
   const seed = resuming ? saved.seed : (ctx.seed != null ? ctx.seed : undefined);
@@ -139,11 +146,11 @@ function render(main, ctx, arg) {
   // Frozen at session start (or restored from the snapshot) so answers
   // recorded mid-session - which update the live SRS map immediately - can't
   // change topic selection if the session is rebuilt here on resume.
-  const stretch = single ? 0 : resuming ? (Number(saved.stretch) || 0) : autoGrade.stretch(ctx);
+  const stretch = !movesGrade ? 0 : resuming ? (Number(saved.stretch) || 0) : autoGrade.stretch(ctx);
   const srsSnapshot = resuming ? (saved.srsMap || {}) : JSON.parse(JSON.stringify(ctx.store.srsMap()));
   const session = single
     ? ctx.session.buildSingle(single, rng, sessionLength)
-    : ctx.session.build({ content: ctx.content, settings, srsMap: srsSnapshot, rng, now, length: sessionLength, stretch });
+    : ctx.session.build({ content: ctx.content, settings, srsMap: srsSnapshot, rng, now, length: sessionLength, stretch, curriculum });
 
   function playQuestionAudio(q, slower) {
     silence(ctx);
@@ -212,7 +219,7 @@ function render(main, ctx, arg) {
     return;
   }
 
-  const sessionLabel = single ? ctx.session.drillLabel(single) : `Grade ${settings.grade} ${settings.mode === "path" ? "learning path" : "daily mix"}`;
+  const sessionLabel = single ? ctx.session.drillLabel(single) : `Grade ${settings.grade} ${PRACTICE_LABEL[curriculum]}`;
 
   let idx = resuming ? Math.min(Math.max(0, saved.idx | 0), session.length) : 0;
   let score = resuming ? Math.max(0, saved.score | 0) : 0;
@@ -267,7 +274,8 @@ function render(main, ctx, arg) {
       corpus: ctx.excerpts.version(),
       drill: single ? single.map(ctx.session.unitRef) : null,
       missed,
-      settings: { grade: settings.grade, mode: settings.mode, sessionLength },
+      curriculum: single ? null : curriculum,
+      settings: { grade: settings.grade, sessionLength },
       srsMap: single ? null : srsSnapshot,
       stretch,
       now,
@@ -414,7 +422,7 @@ function render(main, ctx, arg) {
       if (mode.countsChoices && q.choices) answerRecord.choices = q.choices.length;
       if (typeof quality === "number") answerRecord.quality = quality;
       if (mode.unscoredConfidence != null && typeof quality !== "number") answerRecord.confidence = mode.unscoredConfidence;
-      if (!single) answerRecord.grade = topic.grade;
+      if (movesGrade) answerRecord.grade = topic.grade;
       ctx.store.recordAnswer(q.meta.objectiveId, answerRecord);
 
       // Log a miss for the Progress view's "recent misses" review list.
@@ -554,7 +562,7 @@ function render(main, ctx, arg) {
       view.appendChild(card);
     }
 
-    if (!single) {
+    if (movesGrade) {
       const gradeCard = autoGrade.on(ctx)
         ? autoGrade.afterSession(ctx, session.filter((p) => p.stretch).length)
         : gradeSuggestion.card(ctx, { respectDismissal: true });
@@ -562,7 +570,7 @@ function render(main, ctx, arg) {
     }
 
     const row = C.el(`<div style="display:flex;gap:10px;flex-wrap:wrap"></div>`);
-    row.appendChild(C.button("Practise again", () => render(main, ctx, single ? { single } : undefined)));
+    row.appendChild(C.button("Practise again", () => render(main, ctx, single ? { single } : { curriculum })));
     row.appendChild(C.button("Back home", () => ctx.router.navigate("home"), { className: "ghost" }));
     view.appendChild(row);
     main.appendChild(view);
@@ -635,6 +643,6 @@ function renderBuildTask(view, q, C, ctx, onResult) {
   return modes.byId("build").render(view, q, C, ctx, onResult);
 }
 
-const api = { render, renderBuildTask };
+const api = { render, renderBuildTask, isValidSnapshot };
 
 export default api;

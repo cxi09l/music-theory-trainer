@@ -29,7 +29,7 @@ describe("storage - legacy migration (no progress lost)", () => {
     expect(s.totalAnswered).toBe(42);
     expect(s.settings.grade).toBe(2);
     expect(s.settings.sound).toBe(false);
-    expect(s.settings.mode).toBe("daily"); // new default added
+    expect(s.settings.sessionLength).toBe(10); // default added
   });
 
   it("archives topic cards and distributes their evidence conservatively", () => {
@@ -126,9 +126,9 @@ describe("storage - backup / restore", () => {
   });
 
   it("normalize repairs out-of-range settings", () => {
-    const s = storage.normalize({ settings: { grade: 99, mode: "weird" } });
+    const s = storage.normalize({ settings: { grade: 99, mode: "path" } });
     expect(s.settings.grade).toBe(4);
-    expect(s.settings.mode).toBe("daily");
+    expect(s.settings).not.toHaveProperty("mode");
   });
 
   it("normalize keeps a clean, bounded per-grade results history", () => {

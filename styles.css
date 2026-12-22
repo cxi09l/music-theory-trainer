@@ -279,18 +279,17 @@ main { max-width: var(--maxw); margin: 0 auto; padding: clamp(18px, 3.5vw, 40px)
 .disclaimer-box p { margin: 0; font-size: .88rem; color: var(--ink); }
 .disclaimer-box b { color: var(--bad); }
 
-/* Practice-mode toggle + start card. */
+/* Start card + segmented control. */
 .start-card { display: flex; flex-direction: column; align-items: center; gap: 6px; }
-.mode-toggle, .seg {
+.seg {
   display: inline-flex; gap: 2px; background: var(--bg-2); border: 1px solid var(--line);
   border-radius: var(--radius-sm); padding: 3px; margin-bottom: 8px;
 }
-.mode-toggle button, .seg button {
+.seg button {
   border: 0; background: transparent; font: inherit; font-weight: 600; color: var(--ink-soft);
   padding: 7px 16px; border-radius: 5px; cursor: pointer; transition: background .14s, color .14s;
 }
-.mode-toggle button.on, .seg button.on { background: var(--btn-bg); color: var(--btn-fg); }
-.mode-blurb { font-size: .85rem; max-width: 480px; margin: 0 auto 10px; }
+.seg button.on { background: var(--btn-bg); color: var(--btn-fg); }
 .seg { align-self: flex-start; }
 
 /* Focus-area chips. */
@@ -1316,10 +1315,7 @@ footer.note { text-align: center; color: var(--ink-faint); font-size: .82rem; pa
   /* idk-btn: full width */
   .idk-btn { width: 100%; box-sizing: border-box; }
 
-  /* Start card: full-width primary button, stretched mode toggle */
   .start-card .btn { width: 100%; }
-  .mode-toggle { align-self: stretch; }
-  .mode-toggle button { flex: 1; text-align: center; }
 
   /* Focus-area chips: taller touch target */
   .focus-chip { padding: 10px 14px; }
@@ -1470,13 +1466,11 @@ nav.tabs > button, .library-toggle {
 .session-heading { display: flex; flex-direction: column; gap: 4px; }
 .session-heading span { color: var(--ink-soft); font-size: .8rem; font-weight: 650; }
 .session-heading strong { font-family: var(--font-display); font-size: 1.65rem; letter-spacing: -.025em; }
-.start-card .mode-toggle { align-self: stretch; margin: 2px 0 0; }
-.start-card .mode-toggle button { flex: 1; padding-inline: 8px; }
-.start-card .mode-blurb { min-height: 2.7em; margin: 0; line-height: 1.5; }
-.start-action .btn { width: 100%; min-height: 48px; }
+.start-action .btn, .practice-start .btn { width: 100%; min-height: 48px; }
+.practice-start p { margin: 7px 0 0; font-size: .85rem; line-height: 1.5; }
 .session-status { margin: -4px 0 0; color: var(--ink-faint); font-size: .75rem; text-align: center; }
 
-.home-view > .why-box, .home-view > .stats-row, .home-view > #resume-area:not(:empty), .home-view > #aural-nudge-area:not(:empty), .home-view > #focus-area:not(:empty) { margin-bottom: 24px; }
+.home-view > .why-box, .home-view > .stats-row, .home-view > #resume-area:not(:empty), .home-view > #focus-area:not(:empty) { margin-bottom: 24px; }
 .home-section { padding: 34px 0 12px; border-top: 1px solid var(--line); }
 .placement-link { display: block; margin: 0 auto; min-height: 36px; font-size: .78rem; font-weight: 500; color: var(--ink-soft); }
 .section-heading, .learn-grade-heading {
@@ -1811,7 +1805,7 @@ nav.tabs > button, .library-toggle {
 /* A fingertip needs a 44px target, so touch screens get taller controls than a
    mouse does. */
 @media (pointer: coarse) {
-  .btn, .mode-toggle button, .seg button { min-height: 44px; }
+  .btn, .seg button { min-height: 44px; }
   .settings-menu .menu-row { min-height: 48px; }
   .settings-menu .btn { padding: 8px 14px; }
   .settings-menu select { min-height: 44px; min-width: 64px; }
