@@ -86,8 +86,8 @@ function liveIntervals() {
 
 let clock;
 let inst;
-function boot(state) {
-  inst = bootApp({ seed: "mock-dom", state: state || START, now: () => clock });
+function boot(state, seed = "mock-dom") {
+  inst = bootApp({ seed, state: state || START, now: () => clock });
   return inst;
 }
 function startPaper(timing) {
@@ -318,6 +318,20 @@ describe("DOM - mock papers", () => {
     expect(rows.map((r) => r.querySelector(".breakdown-score").textContent.split("/")[1])).toEqual(["15", "15", "15", "10", "10", "5", "5"]);
     expect(review.querySelectorAll(".mock-item")).toHaveLength(items);
     expect(review.querySelectorAll(".why-line").length).toBeGreaterThan(0);
+  });
+
+  it("credits a real extract once, in the review only", () => {
+    const real = () => paper().items.find((it) => it.q.meta.excerpt);
+    for (let n = 0; n < 20; n++) {
+      boot(START, `mock-real-${n}`);
+      startPaper();
+      if (real()) break;
+      localStorage.removeItem(RESUME_KEY);
+    }
+    expect(real()).toBeTruthy();
+    expect(main().querySelector(".excerpt-credit")).toBeNull();
+    answerAll();
+    expect(main().querySelectorAll(".mock-review .excerpt-credit")).toHaveLength(1);
   });
 
   it("links every lost mark to its lesson and to practice on the objective", () => {

@@ -488,7 +488,7 @@ function render(main, ctx, arg) {
       prompt.innerHTML = q.prompt;
       box.appendChild(prompt);
     }
-    const parts = q && q.extract ? q.extract.parts : [q ? { choices: q.choices, explanation: q.explanation } : {}];
+    const parts = q && q.extract ? q.extract.parts : [q ? { choices: q.choices } : {}];
     const answers = q ? mock.answersOf(q) : stored.answers.map((a) => C.escapeHtml(stripTags(a)));
     const rightParts = mock.partsRight(stored);
     answers.forEach((answer, k) => {
@@ -504,6 +504,7 @@ function render(main, ctx, arg) {
       if (part.explanation) line.appendChild(C.el(`<div class="why-line">${part.explanation}</div>`));
       box.appendChild(line);
     });
+    if (q && q.explanation) box.appendChild(C.el(`<div class="why-line">${q.explanation}</div>`));
     if (stored.earned < stored.marks && found) box.appendChild(studyLinks(found, objective));
     return box;
   }

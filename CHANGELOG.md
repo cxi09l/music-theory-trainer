@@ -36,17 +36,17 @@
   descending is the natural minor, so remembering to drop the raised 6th
   and 7th is part of the task.
 
-- Written extract sets sometimes print real music (#204). About three in
-  ten melody sets at Grades 1-4, and some Grade 5 piano sets, show eight
+- Written extract sets often print real music (#204, #288). About half of
+  the melody sets at Grades 1-4, and of the Grade 5 piano sets, show eight
   bars of a real song or string quartet instead of a composed phrase. The
   rhythm is the composer's, written in note values the grade knows. The
   music is moved into one of the grade's keys if its own key is not one,
   and keeps the composer's tempo word, dynamics, hairpins and staccato
   wherever the grade has learnt them. Grade 5 piano sets put the melody in
-  the right hand and the bass in the left. After you answer, the
-  explanation names the composer, the work and the edition, and says what
-  was changed. The credit is never shown with the question, because a
-  work's title can give away its key.
+  the right hand and the bass in the left. The question says when the music
+  is real. Once you have answered the whole set, a credit names the composer,
+  the work and the edition, and says what was changed. It waits until then
+  because a work's title, or the key it was moved to, can give away an answer.
 
 - More real music, read more carefully (#231, #235, #266-#269). The Grade 8
   cadence test, and the practice question on naming the last three chords,
