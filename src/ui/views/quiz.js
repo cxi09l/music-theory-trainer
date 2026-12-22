@@ -380,6 +380,7 @@ function render(main, ctx, arg) {
       }
     }
 
+    let slip = null; // what the first answer got wrong: its diagnosis or note
     let missCounts = {}; // how often this miss's misconceptions have come up lately
     const reveal = attempts.start({
       q, mode, ctx, view,
@@ -432,7 +433,9 @@ function render(main, ctx, arg) {
       ctx.store.recordAnswer(q.meta.objectiveId, answerRecord);
 
       // Log a miss for the Progress view's "recent misses" review list.
-      const diag = kind === "wrong" ? safeDiagnose(q, pickedBtn ? pickedBtn._choice : null) : null;
+      const picked = kind === "wrong" && pickedBtn ? pickedBtn._choice : null;
+      const diag = safeDiagnose(q, picked);
+      slip = diag || { ids: [], html: (q.meta.choiceNotes || {})[picked] || "" };
       if (!correct) {
         const yourAnswer = mode.yourAnswer(kind, pickedBtn, scoreDetail);
         const correctAnswerText = mode.correctAnswer(q);
@@ -465,19 +468,15 @@ function render(main, ctx, arg) {
       persistProgress(idx + 1);
     }
 
-    function showAnswer(kind, pickedBtn, scoreDetail, tries, firstBtn) {
+    function showAnswer(kind, pickedBtn, scoreDetail, tries) {
       dropIntro();
       detachKeyHandler();
       if (stopMic) { try { stopMic(); } catch { /* ok */ } stopMic = null; activeStopMic = null; }
       const correct = kind === "correct";
-      const slip = firstBtn ? firstBtn._choice : null;
-      const diag = safeDiagnose(q, slip);
-      let diagHtml = diag ? diag.html : (q.meta.choiceNotes || {})[slip] || "";
+      let diagHtml = slip.html;
       if (diagHtml && tries > 1) diagHtml = `<b>Your first answer:</b> ${diagHtml}`;
-      if (diag) {
-        const repeated = diag.ids.map((id) => ctx.diagnose.repeatNote(id, missCounts[id] || 0)).filter(Boolean);
-        if (repeated.length) diagHtml += `<p class="diag-repeat">${repeated.join(" ")}</p>`;
-      }
+      const repeated = slip.ids.map((id) => ctx.diagnose.repeatNote(id, missCounts[id] || 0)).filter(Boolean);
+      if (repeated.length) diagHtml += `<p class="diag-repeat">${repeated.join(" ")}</p>`;
 
       choiceButtons.forEach((c) => {
         c.disabled = true;

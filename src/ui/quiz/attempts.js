@@ -9,9 +9,8 @@
  *        mount() returned and `point` is the skill's teaching point, if any.
  *        onFirst(kind, pickedBtn, scoreDetail, quality), optional, runs on the
  *        first answer, for a caller that records it; onHint(hintEl) after each
- *        hint is shown; onDone(kind, pickedBtn, scoreDetail, tries, firstBtn)
- *        once, when the answer should be shown, with the first wrong choice's
- *        button.
+ *        hint is shown; onDone(kind, pickedBtn, scoreDetail, tries) once, when
+ *        the answer should be shown.
  */
 
 function start({ q, mode, ctx, view, point, controls: mounted, onFirst, onHint, onDone }) {
@@ -19,7 +18,6 @@ function start({ q, mode, ctx, view, point, controls: mounted, onFirst, onHint, 
   let tries = 0;
   let done = false;
   let lastWrong = null;
-  let firstBtn = null;
   let hintEl = null;
 
   function showHint(html) {
@@ -36,7 +34,6 @@ function start({ q, mode, ctx, view, point, controls: mounted, onFirst, onHint, 
     if (!lastWrong && onFirst) onFirst(kind, pickedBtn, scoreDetail, quality);
     if (kind !== "idk") tries++;
     if (kind === "wrong") {
-      firstBtn = firstBtn || pickedBtn;
       lastWrong = { pickedBtn, scoreDetail };
       const controls = mounted();
       if (mode.retry && mode.retry(controls, pickedBtn)) {
@@ -47,8 +44,8 @@ function start({ q, mode, ctx, view, point, controls: mounted, onFirst, onHint, 
     }
     done = true;
     if (hintEl) hintEl.remove();
-    if (kind === "idk" && lastWrong) onDone("wrong", lastWrong.pickedBtn, lastWrong.scoreDetail, tries, firstBtn);
-    else onDone(kind, pickedBtn, scoreDetail, tries, firstBtn);
+    if (kind === "idk" && lastWrong) onDone("wrong", lastWrong.pickedBtn, lastWrong.scoreDetail, tries);
+    else onDone(kind, pickedBtn, scoreDetail, tries);
   };
 }
 

@@ -409,8 +409,7 @@ function modulationQuestion(rng) {
     explanation: `${home} major is I in ${home} major, but in ${p.target} the same chord functions as <b>${p.func}</b>. A pivot chord belongs to both keys, so the music can slip from one to the other without a jolt.`,
   }, (c) => {
     const [tonic, mode] = p.target.split(" ");
-    const degree = M.romanDegree(c);
-    const root = M.scale(M.spelledName(M.parseSpelled(tonic), { unicode: false }), mode === "minor" ? "naturalMinor" : "major")[degree - 1];
+    const [root] = M.triad(tonic, mode, M.romanDegree(c));
     return `<b>${c}</b> in ${p.target} is the chord built on ${M.spelledName(root)}.`;
   });
 }

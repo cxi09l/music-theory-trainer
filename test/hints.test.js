@@ -27,7 +27,7 @@ describe("what a wrong choice really is", () => {
           if (notes[c] || diagnose.hint(q, c)) explained++;
         });
       }
-      if (wrong && explained / wrong < 0.6) thin.push(`${unit.scheduledObjectiveId} ${explained}/${wrong}`);
+      if (wrong && explained / wrong < (aural.includes(unit) ? 1 : 0.6)) thin.push(`${unit.scheduledObjectiveId} ${explained}/${wrong}`);
     });
     expect(thin).toEqual([]);
   });

@@ -13,7 +13,7 @@ import buildTasks from "../build-tasks.js";
 import rhythmBuild from "./rhythm-build.js";
 import timeSignaturesData from "../data/time-signatures.js";
 
-const { pick, pickAdded, choices, tieredChoices, taggedChoices, tagsOn, withNotes, staffBlock, a11y } = helpers;
+const { pick, pickAdded, choices, tieredChoices, taggedChoices, tagsOn, withNotes, staffBlock, a11y, cap } = helpers;
 const { pickInScope } = buildTasks;
 const { TIMES } = timeSignaturesData;
 const SCOPE = curriculum.WRITTEN_SCOPE;
@@ -21,14 +21,15 @@ const SCOPE = curriculum.WRITTEN_SCOPE;
 // Lengths by value name, longest first.
 const LENGTH = Object.fromEntries(Object.keys(RM.VALUE_NAME).sort((a, b) => RM.valueTicks(b, 0) - RM.valueTicks(a, 0))
   .map((duration) => [RM.VALUE_NAME[duration], RM.valueTicks(duration, 0)]));
-/** @type {[string, number][]} */
-const DOTS = [["double-dotted ", 1.75], ["dotted ", 1.5], ["", 1]];
-function lengthOf(name) {
-  const [prefix, factor] = DOTS.find(([d]) => name.startsWith(d));
-  return LENGTH[name.slice(prefix.length)] * factor;
+const lengthOf = (() => {
+  const ticks = new Map(Object.keys(RM.VALUE_NAME)
+    .flatMap((duration) => [0, 1, 2].map((dots) => [RM.valueName({ duration, dots }), RM.valueTicks(duration, dots)])));
+  return (name) => ticks.get(name);
+})();
+function nameOfLength(ticks) {
+  const value = RM.valueOfTicks(ticks);
+  return value && RM.valueName(value);
 }
-const VALUE_NAMES = DOTS.map(([d]) => d).reverse().flatMap((d) => Object.keys(LENGTH).map((name) => d + name));
-const nameOfLength = (ticks) => VALUE_NAMES.find((name) => lengthOf(name) === ticks);
 
 const FRACTION = { 0: "", 0.25: "¼", 0.5: "½", 0.75: "¾" };
 // "3", "1½" or "½"; null for a count that is no whole number of quarters.
@@ -128,7 +129,7 @@ function timeClassifyQuestion(rng, grade = 3) {
   }, (c) => {
     const [kindOf, countOf] = c.split(" ");
     const beats = { duple: "two", triple: "three", quadruple: "four" }[countOf];
-    return `<b>${helpers.cap(c)}</b> means ${beats} beats in a bar, each dividing into ${kindOf === "compound" ? "three" : "two"}.`;
+    return `<b>${cap(c)}</b> means ${beats} beats in a bar, each dividing into ${kindOf === "compound" ? "three" : "two"}.`;
   });
 }
 // A dot adds half, so each plain pair holding 2 or 4 holds 3 or 6 when dotted.
@@ -269,7 +270,7 @@ function tupletQuestion(rng, kind) {
     explanation,
   }, (c) => {
     const picked = Number(c);
-    if (picked % t.played) return `${kind[0].toUpperCase() + kind.slice(1)}s come in whole groups, and ${c} does not make a whole number of them.`;
+    if (picked % t.played) return `${cap(kind)}s come in whole groups, and ${c} does not make a whole number of them.`;
     const made = picked / t.played;
     const name = nameOfLength(made * t.normal * LENGTH[v]);
     return `${c} of them make ${plural(made, kind)}, ${name ? `lasting as long as a <b>${name}</b>` : `which is too many for a ${target}`}.`;
@@ -398,7 +399,7 @@ function barCompletionQuestion(rng) {
       + staffBlock(Object.assign({}, spec, { notes: filled })),
   }, (c) => {
     const total = (barLen - gapLen + BAR_VALUES[c.replace(" rest", "")].len) / 2;
-    return `A <b>${c}</b> would make the bar add up to ${plural(total, "crotchet beat")}.`;
+    return `A <b>${c}</b> would make the bar add up to ${plural(total, "beat")}.`;
   });
 }
 
@@ -501,7 +502,7 @@ function irregularDivisionQuestion(rng) {
     choices: choices(rng, gapName, ["quaver", "crotchet", "minim", "dotted minim", "semibreve"]),
     answer: gapName,
     explanation: `The ${group.name} plays ${group.count} ${value.name}s in the time of 4, so it lasts one ${value.whole}. That uses ${beatCount(used)} of ${bar}, leaving ${beatCount(gap)}: a <b>${gapName}</b>.`,
-  }, (c) => `A <b>${c}</b> would make the bar add up to ${plural(used + lengthOf(c) / LENGTH.crotchet, "crotchet beat")}.`);
+  }, (c) => `A <b>${c}</b> would make the bar add up to ${plural(used + lengthOf(c) / LENGTH.crotchet, "beat")}.`);
 }
 
 // --- The whole-bar rest ---------------------------------------------------
@@ -523,8 +524,8 @@ function wholeBarRestQuestion(rng) {
       answer: "a semibreve rest",
       explanation: why,
       meta: { type: "wholeBarRest", ask: "sign", sig },
-    }, (c) => (COUNTED_OUT[sig].includes(c) ? `${helpers.cap(c)} would add up to the bar, but a silent bar is not counted out in beats.`
-      : `${helpers.cap(c)} always lasts ${/minim/.test(c) ? "two crotchet beats" : "one crotchet beat"}, so it cannot fill this bar.`));
+    }, (c) => (COUNTED_OUT[sig].includes(c) ? `${cap(c)} would add up to the bar, but a silent bar is not counted out in beats.`
+      : `${cap(c)} always lasts ${/minim/.test(c) ? "two crotchet beats" : "one crotchet beat"}, so it cannot fill this bar.`));
   }
   const { flat, silent, audio } = rhythmBuild.wholeBarRestMelody(rng, sig, 2);
   const spec = rhythmBuild.staffOf(sig, flat);

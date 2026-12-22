@@ -19,11 +19,13 @@ const SCOPE = curriculum.WRITTEN_SCOPE;
 const CLEFS = SCOPE[5].clefs;
 const G5_TRANSPOSERS = TRANSPOSERS.filter((inst) => SCOPE[5].transposingKeys.includes(inst.key));
 
-// Letter-name choices led by what the note would be in each of `otherClefs`.
+// Letter-name choices led by what the note would be in each of `otherClefs`,
+// each wrong one noted with where that letter really sits.
 function clefReadChoices(rng, clef, letter, octave, otherClefs) {
   const misread = otherClefs.map((as) => [M.letterInClef(letter, octave, clef, as), "clef-anchor"]);
   const { choices: list, distractors } = taggedChoices(rng, letter, misread, M.LETTERS);
-  return { choices: list, answer: letter, meta: { type: "clefRead", clef, letter, octave, otherClefs, distractors } };
+  return withNotes({ choices: list, answer: letter, meta: { type: "clefRead", clef, letter, octave, otherClefs, distractors } },
+    (picked) => placeNote(picked, M.spelled(letter, 0, octave), clef));
 }
 const PLACES = ["first", "second", "third", "fourth", "fifth"];
 // Where the picked letter's nearest note to the one asked about sits.
@@ -46,13 +48,13 @@ function readNotesQuestion(rng, clef) {
   const [letter, octave] = pick(rng, READ_RANGES[c]);
   const n = M.spelled(letter, 0, octave);
   const spec = { clef: c, notes: [n], accidentals: "none" };
-  return withNotes({
+  return {
     prompt: `Name this note on the <b>${c} clef</b>:` + staffBlock(spec),
     a11yText: a11y(`Name this note on the ${c} clef.`, spec),
     ...clefReadChoices(rng, c, letter, octave, [c === "treble" ? "bass" : "treble"]),
     explanation: `This note is <b>${letter}</b> (${letter}${octave}) on the ${c} clef.`,
     audio: () => audio.note(n),
-  }, (picked) => placeNote(picked, n, c));
+  };
 }
 // How a note beyond the staff is reached: which side, how many ledger lines,
 // the letter of each line counting out from the staff, and whether the note
@@ -83,13 +85,13 @@ function ledgerReadQuestion(rng, grade) {
   const [letter, octave] = pick(rng, LEDGER_NOTES[grade][c]);
   const n = M.spelled(letter, 0, octave);
   const spec = { clef: c, notes: [n], accidentals: "none" };
-  return withNotes({
+  return {
     prompt: `Name this note on the <b>${c} clef</b>:` + staffBlock(spec),
     a11yText: a11y(`Name this note on the ${c} clef.`, spec),
     ...clefReadChoices(rng, c, letter, octave, [c === "treble" ? "bass" : "treble"]),
     explanation: `This note is <b>${letter}</b> (${letter}${octave}). ${ledgerExplanation(n, c)}`,
     audio: () => audio.note(n),
-  }, (picked) => placeNote(picked, n, c));
+  };
 }
 
 // Grade 1 sharps and flats land on black keys: no E♯, B♯, C♭ or F♭.
@@ -153,13 +155,13 @@ function altoClefQuestion(rng) {
   const [letter, octave] = pick(rng, ALTO_NOTES);
   const n = M.spelled(letter, 0, octave);
   const spec = { clef: "alto", notes: [n], accidentals: "none" };
-  return withNotes({
+  return {
     prompt: `Name this note written on the <b>alto clef</b>:` + staffBlock(spec),
     a11yText: a11y("Name this note on the alto clef.", spec),
     ...clefReadChoices(rng, "alto", letter, octave, ["treble", "bass"]),
     explanation: `Middle C (C4) sits on the centre line of the alto clef, so this note is <b>${letter}</b> (${letter}${octave}).`,
     audio: () => audio.note(n),
-  }, (picked) => placeNote(picked, n, "alto"));
+  };
 }
 const ENHARM_POOL = ["A", "B", "C", "D", "E", "F", "G", "A♭", "B♭", "D♭", "E♭", "G♭", "C♯", "F♯"];
 // Choices led by the plain letter and, for a double accidental, the single one.
@@ -223,13 +225,13 @@ function fourClefQuestion(rng) {
     treble: "the second line up is G", bass: "the second line down is F",
     alto: "the middle line is middle C", tenor: "the fourth line up is middle C",
   }[clef];
-  return withNotes({
+  return {
     prompt: `Name this note on the <b>${clef} clef</b>:` + staffBlock(spec),
     a11yText: a11y(`Name this note on the ${clef} clef.`, spec),
     ...clefReadChoices(rng, clef, letter, octave, CLEFS.filter((c) => c !== clef)),
     explanation: `On the ${clef} clef, ${hint}; this note is <b>${letter}</b> (${letter}${octave}).`,
     audio: () => audio.note(n),
-  }, (picked) => placeNote(picked, n, clef));
+  };
 }
 
 // Recognise a melody rewritten in another clef at the same pitch or a whole

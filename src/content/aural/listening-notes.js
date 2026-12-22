@@ -2,21 +2,12 @@
  * would sound like, as a hint for a learner who picks it wrongly.
  *
  * Default export: the module's API object.
- *   listenFor(objectiveId, choice) -> HTML, or undefined for a choice with
- *        nothing to say
  *   Q(...) -> content/helpers.js Q, its questions carrying those notes
  */
 import M from "../../music.js";
 import helpers from "../helpers.js";
 
 const { triadDegrees, andList, withNotes } = helpers;
-
-const CADENCES = {
-  Perfect: "A perfect cadence comes to rest on the home chord, with the strongest pull into it.",
-  Plagal: "A plagal cadence comes to rest on the home chord, but gently: the first chord shares the home note, so nothing pushes up into it.",
-  Imperfect: "An imperfect cadence stops on V, away from the home chord, and sounds unfinished.",
-  Interrupted: "An interrupted cadence sets off as if for the home chord and lands somewhere else, so the last chord comes as a surprise.",
-};
 
 // Objective id without its grade -> [a pattern for the choice, its note].
 const NOTES = {
@@ -62,7 +53,12 @@ const NOTES = {
     [/^ABA /, "In ABA form the opening tune is heard once, then something new, then the opening again."],
     [/^AABA /, "In AABA form the opening tune is heard twice before anything new, then once more at the end."],
   ],
-  "aural-harmony.cadence.identify": Object.entries(CADENCES).map(([name, note]) => [new RegExp("^" + name), note]),
+  "aural-harmony.cadence.identify": [
+    [/^Perfect/, "A perfect cadence comes to rest on the home chord, with the strongest pull into it."],
+    [/^Plagal/, "A plagal cadence comes to rest on the home chord, but gently: the first chord shares the home note, so nothing pushes up into it."],
+    [/^Imperfect/, "An imperfect cadence stops on V, away from the home chord, and sounds unfinished."],
+    [/^Interrupted/, "An interrupted cadence sets off as if for the home chord and lands somewhere else, so the last chord comes as a surprise."],
+  ],
   "aural-harmony.cadence-chords": [
     [/^V \(.*- i \(/i, "V to the home chord ends at rest. Listen for whether the first chord has three different notes or an extra one."],
     [/^V7/, "V7 to the home chord ends at rest. V7 has a fourth note, which gives it an extra bite."],
@@ -104,6 +100,6 @@ function Q(id, title, strand, taskKind, difficulty, generator) {
   });
 }
 
-const api = { listenFor, Q };
+const api = { Q };
 
 export default api;

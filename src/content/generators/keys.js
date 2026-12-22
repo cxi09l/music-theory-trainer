@@ -77,7 +77,8 @@ function keySignatureQuestion(rng, grade, mode = rng.bool() ? "major" : "minor")
     ...keysigChoices(rng, key, mode, signatureCounts(grade)),
     explanation: explanation + staffBlock({ clef: "treble", keySignature: sig }),
   }, (c) => {
-    const owner = gradeKeys(grade).filter((k) => sigCount(M.keySignature(k.key, k.mode)) === c).sort((k) => (k.mode === mode ? -1 : 1))[0];
+    const owners = gradeKeys(grade).filter((k) => sigCount(M.keySignature(k.key, k.mode)) === c);
+    const owner = owners.find((k) => k.mode === mode) || owners[0];
     return `<b>${keyLabel(owner)}</b> has ${signs(owner.key, owner.mode)}.`;
   });
 }
