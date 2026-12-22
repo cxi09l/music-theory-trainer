@@ -10,6 +10,16 @@ describe("music - note <-> MIDI", () => {
     expect(M.noteToMidi("F#5")).toBe(78);
     expect(M.noteToMidi("C♯4")).toBe(61);
     expect(M.noteToMidi("C")).toBe(60); // defaults to octave 4
+    expect(M.noteToMidi("C-1")).toBe(0);
+  });
+
+  it.each(["", "#", "b", "♯", "♭", "##", "bb", "♯♯", "♭♭", "x", "𝄪", "𝄫"])(
+    "noteToMidi reads the accidental '%s' as parseSpelled does", (acc) => {
+      expect(M.noteToMidi(`G${acc}3`)).toBe(M.spelledToMidi(M.parseSpelled(`G${acc}`, 3)));
+    });
+
+  it.each(["C# b4", "C 4", "C#b4", "H4", "4", ""])("noteToMidi rejects '%s'", (name) => {
+    expect(() => M.noteToMidi(name)).toThrow("Bad note name");
   });
 
   it("frequencies: A4 = 440, octave doubles", () => {
@@ -150,6 +160,29 @@ describe("music - intervals", () => {
   it("intervalSemitones counts augmented 7ths and doubly altered intervals", () => {
     expect(M.intervalSemitones(7, "augmented")).toBe(12);
     expect(M.intervalSemitones(3, "doubly diminished")).toBe(1);
+  });
+
+  it.each([[5, "minor"], [4, "major"], [3, "perfect"], [12, "minor"], [2, "wide"], [2, null], [5, null]])(
+    "rejects an interval that does not exist: %s, %s", (number, quality) => {
+      expect(() => M.intervalSemitones(number, quality)).toThrow("No such interval");
+      expect(() => M.transpose("C", number, quality)).toThrow("No such interval");
+      expect(() => M.invertInterval(number, quality)).toThrow("No such interval");
+      expect(M.parseIntervalName(`${quality} ${M.ordinal(number)}`)).toBeNull();
+    });
+
+  it("parseIntervalName reads back every name interval() gives", () => {
+    const low = M.spelled("C", 0, 4);
+    for (let step = 0; step < 15; step++) for (let acc = -2; acc <= 2; acc++) {
+      const top = M.fromDiatonic(M.diatonic(low) + step);
+      const { name, number, quality } = M.interval(low, M.spelled(top.letter, acc, top.octave));
+      if (quality) expect(M.parseIntervalName(name), name).toEqual({ number, quality });
+    }
+    expect(M.parseIntervalName("doubly major 3rd")).toBeNull();
+  });
+
+  it.each([[1, "unison"], [2, "2nd"], [3, "3rd"], [4, "4th"], [8, "octave"], [11, "11th"], [12, "12th"], [13, "13th"],
+    [21, "21st"], [22, "22nd"], [23, "23rd"], [101, "101st"], [111, "111th"]])("ordinal(%s) is %s", (n, word) => {
+    expect(M.ordinal(n)).toBe(word);
   });
 
   it("inverting twice returns the original simple interval", () => {

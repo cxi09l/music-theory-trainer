@@ -57,13 +57,8 @@ function scaleOffsets(type) {
   return [0, ...SCALE_STEPS[type].slice(0, -1).map((s) => (total += s))];
 }
 
-// Pitch class (0-11) of a key or note name such as "Bb" or "F#".
+// Pitch class (0-11) of a key or note name such as "Bb", "F#" or "F𝄪".
 function pitchClass(name) {
-  return ((noteToMidi(name + "4") % 12) + 12) % 12;
-}
-
-// Pitch class (0-11) of a note name with any accidental, such as "F𝄪" or "B♭".
-function spelledPitchClass(name) {
   return ((spelledToMidi(parseSpelled(name)) % 12) + 12) % 12;
 }
 
@@ -84,17 +79,9 @@ function midiToName(midi, useFlats) {
 // --- Note <-> MIDI -------------------------------------------------------
 
 function noteToMidi(name) {
-  const m = /^([A-Ga-g])([#b♯♭x ]*)?(-?\d+)?$/.exec(String(name).trim());
+  const m = /^([^\s\d-]+)(-?\d+)?$/.exec(String(name).trim());
   if (!m) throw new Error("Bad note name: " + name);
-  const letter = m[1].toUpperCase();
-  let acc = 0;
-  for (const ch of m[2] || "") {
-    if (ch === "#" || ch === "♯") acc += 1;
-    else if (ch === "b" || ch === "♭") acc -= 1;
-    else if (ch === "x") acc += 2;
-  }
-  const octave = m[3] === undefined ? 4 : parseInt(m[3], 10);
-  return (octave + 1) * 12 + LETTER_SEMITONES[letter] + acc;
+  return spelledToMidi(parseSpelled(m[1], m[2] ? Number(m[2]) : undefined));
 }
 
 function midiToFreq(midi) {
@@ -268,8 +255,8 @@ function keyScale(tonic, mode, octave) {
 function ordinal(n) {
   if (n === 1) return "unison";
   if (n === 8) return "octave";
-  const SUFFIX = { 2: "nd", 3: "rd" };
-  return n + (SUFFIX[n] || "th");
+  if (n % 100 >= 11 && n % 100 <= 13) return n + "th";
+  return n + ({ 1: "st", 2: "nd", 3: "rd" }[n % 10] || "th");
 }
 
 // Spoken sound, not spelling, decides: "a unison", "an 8th", "an 11th".
@@ -354,9 +341,20 @@ function qualityName(perfectClass, offset) {
   return MULTIPLIERS[times - 1] + (wider ? "augmented" : "diminished");
 }
 
-function qualityOffset(perfectClass, quality) {
-  for (let o = -6; o <= 6; o++) if (qualityName(perfectClass, o) === quality) return o;
+// Null when the number has no such quality, as in a "minor 5th".
+function findQualityOffset(number, quality) {
+  if (!quality) return null;
+  const { perfectClass } = intervalClass(number);
+  const widest = MULTIPLIERS.length;
+  // Diminished sits one further out below a minor interval.
+  for (let o = -widest - 1; o <= widest; o++) if (qualityName(perfectClass, o) === quality) return o;
   return null;
+}
+
+function qualityOffset(number, quality) {
+  const offset = findQualityOffset(number, quality);
+  if (offset === null) throw new Error(`No such interval: ${quality} ${ordinal(number)}`);
+  return offset;
 }
 
 // `semis` may be any whole number of octaves out (callers pass it mod 12 or
@@ -369,9 +367,9 @@ function intervalQuality(number, semis) {
 }
 
 function intervalSemitones(number, quality) {
-  const { simple, perfectClass, base } = intervalClass(number);
+  const { simple, base } = intervalClass(number);
   const octaves = Math.floor((number - simple) / 7);
-  return base + (qualityOffset(perfectClass, quality) || 0) + octaves * 12;
+  return base + qualityOffset(number, quality) + octaves * 12;
 }
 
 // Invert a simple interval: the number becomes 9 - number, and quality flips
@@ -381,13 +379,9 @@ function intervalSemitones(number, quality) {
 function invertInterval(number, quality) {
   const { simple, perfectClass } = intervalClass(number);
   const invNumber = 9 - simple;
-  const offset = qualityOffset(perfectClass, quality);
-  let invQuality = quality;
-  if (offset !== null) {
-    // Major and minor sit either side of -0.5, so they mirror about it.
-    const mirrored = perfectClass ? -offset : -1 - offset;
-    invQuality = qualityName(perfectClass, mirrored);
-  }
+  const offset = qualityOffset(number, quality);
+  // Major and minor sit either side of -0.5, so they mirror about it.
+  const invQuality = qualityName(perfectClass, perfectClass ? -offset : -1 - offset);
   return { number: invNumber, quality: invQuality, name: invQuality + " " + ordinal(invNumber) };
 }
 
@@ -494,18 +488,20 @@ function parseOrdinal(s) {
 }
 
 // "minor 6th", "perfect 5th", "augmented 4th", "octave", "unison" -> { quality, number }.
+// Null for anything else.
 function parseIntervalName(s) {
-  const str = String(s).trim().toLowerCase();
+  const str = String(s).trim().toLowerCase().replace(/\s+/g, " ");
   if (str === "octave" || str === "unison") return { quality: "perfect", number: parseOrdinal(str) };
-  const m = /^(compound\s+)?(perfect|major|minor|augmented|diminished)\s+(\S+)$/.exec(str);
-  const number = m && parseOrdinal(m[3]);
-  return number ? { quality: m[2], number } : null;
+  const m = /^(?:compound )?(.+) (\S+)$/.exec(str);
+  const number = m && parseOrdinal(m[2]);
+  if (!number || findQualityOffset(number, m[1]) === null) return null;
+  return { quality: m[1], number };
 }
 
 const api = {
   LETTERS, LETTER_SEMITONES, ACCIDENTAL, DEGREE_NAMES, SCALE_STEPS,
   MAJOR_SIGNATURES, SHARP_ORDER, FLAT_ORDER, BEAT_UNIT,
-  noteToMidi, midiToFreq, noteToFreq, midiToName, midiToSpelled, pitchClass, spelledPitchClass, scaleOffsets,
+  noteToMidi, midiToFreq, noteToFreq, midiToName, midiToSpelled, pitchClass, scaleOffsets,
   spelled, spelledToMidi, spelledName, spelledNoteName, sameSpelling, spellingsOf, ACCIDENTAL_WORD, prettyAccidentals, spokenAccidentals, parseSpelled, sameSound,
   diatonic, fromDiatonic, letterInClef,
   keySignature, sigCount, keyUsesFlats, keyAccidental, relativeMajorOf, relativeMinorOf,
