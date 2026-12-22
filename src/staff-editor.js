@@ -38,8 +38,8 @@
  * A compact on-screen control row mirrors those keys for touch/pointer users,
  * and on a touch-first device the help line names those buttons instead.
  *
- * With a `keySignature`, a step lands on the key's version of the letter, as a
- * notehead written on that line or space would read.
+ * With a `keySignature`, adding or moving a note uses the key's version of
+ * the letter, as a notehead written on that line or space would read.
  * Notes are plain `music.js` spelled-note objects ({letter, accidental,
  * octave}); `getNotes()` reads them back. `getModel()` reads the whole answer,
  * rhythm included, as a rhythm-model.js model. `setValidity` styles
@@ -101,12 +101,10 @@ const MAX_SIGNS = 7;
 const SIGN_REACH = 6; // steps either side of the middle line a sign may sit
 const SHAPE_TOOLS = ["barline", "beam", "tuplet"];
 
-// A staff step lands on the adjacent line/space with the accidental the key
-// signature gives it (a natural without one); others are added separately,
-// as when writing by hand.
-function stepNote(n, dir, keySignature) {
-  const next = M.fromDiatonic(M.diatonic(n) + dir);
-  return withAccidental(next, M.keyAccidental(keySignature, next.letter));
+// Read a line or space as written under the current key signature.
+function noteAt(step, keySignature) {
+  const n = M.fromDiatonic(step);
+  return withAccidental(n, M.keyAccidental(keySignature, n.letter));
 }
 
 function withAccidental(n, acc) {
@@ -533,12 +531,12 @@ function create(options) {
     const nearest = columns[col].reduce((b, _, i) => (gap(i) < gap(b) ? i : b), 0);
     const offNote = gap(nearest) > (coarsePointer ? TOUCH_SNAP_STEPS : 0);
     if (resizable && offNote) {
-      addNote(col, M.fromDiatonic(d));
+      addNote(col, noteAt(d, keySignature));
       return;
     }
     active = { col, note: nearest };
     focusActive();
-    if (offNote) setActiveNote(stepNote(M.fromDiatonic(d), 0, keySignature));
+    if (offNote) setActiveNote(noteAt(d, keySignature));
   }
 
   function changed() {
@@ -577,7 +575,7 @@ function create(options) {
     if (!active) { moveActive(0); if (!active) return; }
     if (isSign(active)) { moveSign(dir); return; }
     let next = columns[active.col][active.note];
-    do next = stepNote(next, dir, keySignature);
+    do next = noteAt(M.diatonic(next) + dir, keySignature);
     while (occupied(active.col, M.diatonic(next), active.note));
     setActiveNote(next);
   }
@@ -867,8 +865,8 @@ function create(options) {
     const col = active ? active.col : editable.indexOf(true);
     if (col === -1 || !columns[col]) return;
     const steps = columns[col].map(M.diatonic);
-    const up = M.fromDiatonic(Math.max(...steps) + 2);
-    const down = M.fromDiatonic(Math.min(...steps) - 2);
+    const up = noteAt(Math.max(...steps) + 2, keySignature);
+    const down = noteAt(Math.min(...steps) - 2, keySignature);
     addNote(col, inRange(up, range) ? up : down);
   }
 
@@ -889,7 +887,7 @@ function create(options) {
   }
 
   function staffSpec() {
-    const spec = { clef, keySignature, accidentals: rhythmic ? "bar" : "all" };
+    const spec = { clef, keySignature, accidentals: rhythmic ? "bar" : keySignature ? "auto" : "all" };
     if (tools.has("keysig")) Object.assign(spec, { signature: signature.map(copyNote), signatureRoom: MAX_SIGNS });
     if (!rhythmic) return Object.assign(spec, { notes: columns });
     spec.notes = columns.map((col, i) => {
