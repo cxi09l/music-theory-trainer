@@ -207,19 +207,11 @@ describe("a11y - library menu focus management", () => {
 describe("a11y - home focus", () => {
   const returning = () => {
     const storage = fakeStore();
-    storage.setItem("mtt.v1", JSON.stringify({ stateVersion: 2, srs: {}, settings: { grade: 1, gradeChosen: true, mode: "daily" } }));
+    storage.setItem("mtt.v1", JSON.stringify({ stateVersion: 2, srs: {}, settings: { grade: 1, gradeChosen: true } }));
     window.location.hash = "";
     scaffold();
     return app.boot({ document, storage, now: () => 1700000000000, seed: "a11y" });
   };
-
-  it("keeps focus on the practice-mode toggle after switching mode", () => {
-    returning();
-    document.querySelector('.mode-toggle button[data-mode="path"]').click();
-    const active = document.activeElement;
-    expect(active.dataset.mode).toBe("path");
-    expect(active.getAttribute("aria-pressed")).toBe("true");
-  });
 
   it("renders Home once on boot, repainting only the save status after storage settles", async () => {
     returning();

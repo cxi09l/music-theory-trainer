@@ -67,10 +67,10 @@ function create({ doc, store, router, navButtons, getResumeStore }) {
     gradeSelect.addEventListener("change", () => {
       const newGrade = parseInt(gradeSelect.value, 10);
       // A quiz in progress (including a resumed one) has its own resume
-      // snapshot; router.refresh() would silently rebuild it for the new
-      // grade and overwrite that snapshot on the first question. Confirm
-      // first so the learner isn't surprised into losing the session.
-      if (router.getCurrent() === "quiz") {
+      // snapshot, which a session for the new grade overwrites on its first
+      // question. Confirm first so the learner isn't surprised into losing it.
+      const inQuiz = router.getCurrent() === "quiz";
+      if (inQuiz) {
         const ok = typeof confirm === "function"
           ? confirm("Changing grade now will end your current quiz session. Continue?")
           : true;
@@ -82,7 +82,8 @@ function create({ doc, store, router, navButtons, getResumeStore }) {
       }
       store.setSetting("grade", newGrade);
       store.setSetting("gradeChosen", true); // changing grade is a deliberate choice
-      router.refresh();
+      if (inQuiz) router.navigate("quiz", { curriculum: (router.getArg() || {}).curriculum });
+      else router.refresh();
     });
   }
 

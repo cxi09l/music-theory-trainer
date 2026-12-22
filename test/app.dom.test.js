@@ -51,7 +51,7 @@ function fakeStore(seedState) {
 
 // A returning learner (grade already chosen) so the normal home renders rather
 // than the first-run onboarding picker.
-const RETURNING = { stateVersion: 2, srs: {}, settings: { grade: 4, gradeChosen: true, sound: true, mode: "daily", theme: "system" } };
+const RETURNING = { stateVersion: 2, srs: {}, settings: { grade: 4, gradeChosen: true, sound: true, theme: "system" } };
 
 const NOW = 1700000000000;
 
@@ -85,14 +85,6 @@ describe("DOM - boot & navigation", () => {
     expect(document.querySelector("#main .grid button")).toBe(firstCard);
   });
 
-  it("the home screen's aural nudge links to the Aural tab", () => {
-    const due = instance.ctx.session.auralTopics(instance.ctx.content)[0].objectives[0];
-    instance.store.recordAnswer(due.id, { correct: true, now: NOW - 30 * 86400000 });
-    instance.router.navigate("home", undefined, { force: true });
-    buttonByText(/^Go to Aural$/).click();
-    expect(document.querySelector("#main h1").textContent).toBe("Aural");
-  });
-
   it("opens the current grade in the Aural curriculum", () => {
     instance.router.navigate("aural");
     expect(document.querySelector(".curriculum-results .learn-grade-heading h2").textContent)
@@ -105,7 +97,7 @@ describe("DOM - boot & navigation", () => {
     const auralSeeded = {
       stateVersion: 3,
       totalAnswered: 4,
-      settings: { grade: 4, gradeChosen: true, sound: true, mode: "daily", theme: "system" },
+      settings: { grade: 4, gradeChosen: true, sound: true, theme: "system" },
       srs: {
         // 3 correct answers from 4 attempts => 75% accuracy chip for this topic.
         "aural-rhythm.clap-metre.perform.g4": { box: 3, seen: 4, correct: 3, streak: 1, lapses: 1, avgMs: 1200, lastSeen: 0, dueAt: 0 },
@@ -404,7 +396,7 @@ describe("DOM - new topic banner (issue #49)", () => {
   it("does not show once the SRS card already has recorded attempts", () => {
     const seeded = {
       stateVersion: 2,
-      settings: { grade: 4, gradeChosen: true, sound: true, mode: "daily", theme: "system" },
+      settings: { grade: 4, gradeChosen: true, sound: true, theme: "system" },
       srs: { "g1-keys": { box: 1, seen: 3, correct: 2, streak: 1, lapses: 1, avgMs: 1000, lastSeen: 0, dueAt: 0 } },
     };
     scaffold();
@@ -687,7 +679,7 @@ describe("DOM - progress view", () => {
     stateVersion: 2,
     totalAnswered: 30,
     streak: 3,
-    settings: { grade: 4, gradeChosen: true, sound: true, mode: "daily", theme: "system" },
+    settings: { grade: 4, gradeChosen: true, sound: true, theme: "system" },
     srs: {
       "g1-notes": card(5, 8, 8),
       "g1-rhythm": card(5, 8, 8),
@@ -741,7 +733,7 @@ describe("DOM - progress view", () => {
     const migrated = {
       stateVersion: 3,
       totalAnswered: 8,
-      settings: { grade: 5, gradeChosen: true, sound: true, mode: "daily", theme: "system" },
+      settings: { grade: 5, gradeChosen: true, sound: true, theme: "system" },
       srs: {
         "harmony.cadence.identify": Object.assign(card(0, 0, 0), { evidence: 0.5, earned: 0.25 }),
       },
@@ -1294,7 +1286,7 @@ describe("DOM - focused curriculum dashboard", () => {
     const seeded = {
       stateVersion: 3,
       totalAnswered: 8,
-      settings: { grade: 4, gradeChosen: true, sound: true, mode: "daily", theme: "system" },
+      settings: { grade: 4, gradeChosen: true, sound: true, theme: "system" },
       srs: {
         "notation.note.read": { box: 3, seen: 8, correct: 6, streak: 1, lapses: 2, avgMs: 1200, lastSeen: 0, dueAt: NOW + 1000 },
       },

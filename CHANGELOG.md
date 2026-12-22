@@ -6,6 +6,18 @@
   wrong octave less often, and picks up more of a voice over background
   noise (#298).
 
+- Practice is now two buttons, theory and aural (#280). The choice between
+  "Daily mix" and "Learning path" is gone: there is one adaptive theory
+  session, which introduces new skills in syllabus order and reviews weak and
+  overdue ones. Aural has an adaptive session of its own, on Home and on the
+  Aural tab, from your first day. Listening questions no longer turn up in the
+  middle of theory, and aural answers no longer move your theory grade up or
+  down.
+
+- Missed skills come back sooner (#280). New skills always went ahead of ones
+  you had got wrong, so at the higher grades a mistake could go weeks without
+  being revisited. The two now take turns.
+
 - Lucky guesses no longer speed up later reviews (#294). When a new skill had
   to be answered correctly twice before moving up, the first answer left a
   spare credit behind, so a later half-weighted answer could move the skill

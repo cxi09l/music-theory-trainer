@@ -21,18 +21,24 @@ function render(main, ctx, arg) {
     view.appendChild(C.el(`<p class="muted">Aural exercises aren't available right now. Try reloading the page.</p>`));
     return;
   }
+  const grade = ctx.store.settings().grade;
+  const practice = C.el(`<div class="card aural-practice-entry"><h2 class="card-title">Aural practice</h2>`
+    + `<p>A session of Grade ${grade} listening, singing and clapping tasks${grade > 1 ? ", with some from the grades beneath it" : ""}. New and weaker skills come first.</p></div>`);
+  practice.appendChild(C.button("Practise aural", () => ctx.router.navigate("quiz", { curriculum: "aural" })));
+  view.appendChild(practice);
+
   const sim = C.el(`<div class="card aural-test-entry"><h2 class="card-title">Aural tests</h2>`
-    + `<p>Practice here takes one skill at a time. Aural tests, under Exams, give a grade's tests in order, with the exam's limits on hearings and attempts, and an estimated mark at the end.</p></div>`);
+    + `<p>Aural tests, under Exams, give a grade's tests in order, with the exam's limits on hearings and attempts, and an estimated mark at the end.</p></div>`);
   const saved = auralTestView.savedSitting(ctx);
   if (saved) sim.appendChild(auralTestView.resumePanel(ctx, saved, () => ctx.router.navigate("aural-test", { resume: true })));
-  sim.appendChild(C.button("Sit the aural tests", () => ctx.router.navigate("aural-test")));
+  sim.appendChild(C.button("Sit the aural tests", () => ctx.router.navigate("aural-test"), { className: "ghost" }));
   view.appendChild(sim);
 
   curriculumDashboard.render(view, {
     C,
     kind: "aural",
     grades: auralGrades,
-    currentGrade: ctx.store.settings().grade,
+    currentGrade: grade,
     srsMap: ctx.store.srsMap(),
     now: ctx.now ? ctx.now() : Date.now(),
     onLesson: function (topic) {

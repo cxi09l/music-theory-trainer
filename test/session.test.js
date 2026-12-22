@@ -15,7 +15,7 @@ describe("session - grade filtering & foundational review", () => {
 
   it("a Grade 1 session never draws on higher grades", () => {
     const s = session.build({
-      content, settings: { grade: 1, mode: "daily" }, srsMap: {}, rng: rng.create(1), now: 0,
+      content, settings: { grade: 1 }, srsMap: {}, rng: rng.create(1), now: 0,
     });
     expect(s.length).toBeGreaterThan(0);
     expect(s.every((x) => x.topic.grade === 1)).toBe(true);
@@ -34,7 +34,7 @@ describe("session - grade filtering & foundational review", () => {
 describe("session - assembly", () => {
   it("builds a full session of distinct questions", () => {
     const s = session.build({
-      content, settings: { grade: 5, mode: "daily" }, srsMap: {}, rng: rng.create("sess"), now: 0,
+      content, settings: { grade: 5 }, srsMap: {}, rng: rng.create("sess"), now: 0,
     });
     expect(s.length).toBe(session.SESSION_LEN);
     const sigs = s.map((x) => session.qSig(x.q));
@@ -43,80 +43,27 @@ describe("session - assembly", () => {
 
   it("honors a custom session length", () => {
     const s = session.build({
-      content, settings: { grade: 5, mode: "daily" }, srsMap: {}, rng: rng.create("sess-len"), now: 0, length: 20,
+      content, settings: { grade: 5 }, srsMap: {}, rng: rng.create("sess-len"), now: 0, length: 20,
     });
     expect(s.length).toBe(20);
   });
 
   it("is deterministic for a fixed seed + state + now", () => {
-    const opts = () => ({ content, settings: { grade: 4, mode: "daily" }, srsMap: {}, rng: rng.create("fixed"), now: 1000 });
+    const opts = () => ({ content, settings: { grade: 4 }, srsMap: {}, rng: rng.create("fixed"), now: 1000 });
     const a = session.build(opts()).map((x) => session.qSig(x.q));
     const b = session.build(opts()).map((x) => session.qSig(x.q));
     expect(a).toEqual(b);
   });
 
-  it("learning-path mode lifts a current-grade topic above a weaker lower-grade one", () => {
-    const now = 100 * srs.DAY;
-    const lower = { id: "lower", grade: 4 };
-    const current = { id: "current", grade: 5 };
-    const srsMap = {
-      lower: Object.assign(srs.defaultCard(), { box: 0, seen: 2, correct: 0, lastSeen: 0, dueAt: 0 }),
-      current: Object.assign(srs.defaultCard(), { box: 4, seen: 6, correct: 6, lastSeen: 0, dueAt: 0 }),
-    };
-    const ids = (mode) => session.orderPool([lower, current], srsMap, now, 5, mode).map((t) => t.id);
-    expect(ids("daily")).toEqual(["lower", "current"]);
-    expect(ids("path")).toEqual(["current", "lower"]);
-  });
-
-  it("learning-path mode leads with the current grade's topics", () => {
+  it.each(["written", "aural"])("a higher-grade %s session interleaves lower-grade diagnostic questions", (curriculum) => {
     const s = session.build({
-      content, settings: { grade: 5, mode: "path" }, srsMap: {}, rng: rng.create("path"), now: 0,
+      content, settings: { grade: 5 }, srsMap: {}, rng: rng.create("mix"), now: 0, curriculum,
     });
     expect(s[0].topic.grade).toBe(5);
-  });
-
-  it("daily and learning-path modes assemble genuinely different sessions", () => {
-    const opts = (mode) => ({
-      content, settings: { grade: 5, mode }, srsMap: {}, rng: rng.create("mode-diff"), now: 0,
-    });
-    const daily = session.build(opts("daily"));
-    const path = session.build(opts("path"));
-    const sig = (s) => s.map((x) => session.qSig(x.q));
-    expect(sig(daily)).not.toEqual(sig(path));
-    // Path leads harder with the current grade, so it carries strictly more
-    // current-grade questions than the daily mix from the same seed and state.
-    const atGrade = (s) => s.filter((x) => x.topic.grade === 5).length;
-    expect(atGrade(path)).toBeGreaterThan(atGrade(daily));
-  });
-
-  it("learning-path mode walks the current grade in curriculum order, daily by urgency", () => {
-    // Two current-grade topics seen with differing strength: daily should lead
-    // with the weaker one (SRS urgency), path should keep syllabus order.
-    const current = session.gradeTopics(content, 5).filter((t) => t.grade === 5);
-    expect(current.length).toBeGreaterThanOrEqual(2);
-    const first = current[0].id, second = current[1].id;
-    const now = 100 * srs.DAY;
-    const srsMap = {};
-    // The syllabus-later topic is the weaker/more-overdue one.
-    srsMap[first] = Object.assign(srs.defaultCard(), { seen: 6, correct: 5, box: 4, dueAt: now });
-    srsMap[second] = Object.assign(srs.defaultCard(), { seen: 6, correct: 1, box: 1, dueAt: now - 5 * srs.DAY });
-    const dailyOrder = session.orderPool(current, srsMap, now, 5, "daily").map((t) => t.id);
-    const pathOrder = session.progressionOrder(current, srsMap).map((t) => t.id);
-    expect(dailyOrder.indexOf(second)).toBeLessThan(dailyOrder.indexOf(first)); // weaker first
-    expect(pathOrder.indexOf(first)).toBeLessThan(pathOrder.indexOf(second)); // syllabus order
-  });
-
-  it("a higher-grade session interleaves lower-grade diagnostic questions", () => {
-    for (const mode of ["daily", "path"]) {
-      const s = session.build({
-        content, settings: { grade: 5, mode }, srsMap: {}, rng: rng.create("mix-" + mode), now: 0,
-      });
-      const lower = s.filter((x) => x.topic.grade < 5).length;
-      const atGrade = s.filter((x) => x.topic.grade === 5).length;
-      expect(lower).toBeGreaterThanOrEqual(2); // guaranteed diagnostic slice
-      expect(atGrade).toBeGreaterThanOrEqual(1); // still mostly grade-level
-      expect(s.length).toBe(session.SESSION_LEN);
-    }
+    const lower = s.filter((x) => x.topic.grade < 5).length;
+    expect(lower).toBeGreaterThanOrEqual(2);
+    expect(s.length - lower).toBeGreaterThan(lower);
+    expect(s.length).toBe(session.SESSION_LEN);
   });
 
   it("orders weak/overdue topics first (SRS priority)", () => {
@@ -135,7 +82,7 @@ describe("session - assembly", () => {
       for (let i = 0; i < 5; i++) c = srs.update(c, { correct: true, now: i });
       srsMap[t.id] = c;
     });
-    const ordered = session.orderPool(all, srsMap, 100 * srs.DAY, 2, "daily");
+    const ordered = session.orderPool(all, srsMap, 100 * srs.DAY);
     expect(ordered[0].id).toBe(weakId);
   });
 
@@ -151,7 +98,7 @@ describe("session - assembly", () => {
     });
     srsMap[targetId] = srs.update(srs.defaultCard(), { correct: false, now: 0 });
 
-    const ordered = session.orderPool([topic], srsMap, now, 5, "daily");
+    const ordered = session.orderPool([topic], srsMap, now);
     expect(ordered[0].scheduledObjectiveId).toBe(targetId);
     const picks = session.assemble(ordered, 1, rng.create("objective-target"));
     expect(picks[0].q.meta.objectiveId).toBe(targetId);
@@ -160,7 +107,7 @@ describe("session - assembly", () => {
 
 describe("session - stretch questions from the grade above", () => {
   const build = (stretch, grade = 3, length = 10) => session.build({
-    content, settings: { grade, mode: "daily" }, srsMap: {}, rng: rng.create("stretch"), now: 0, length, stretch,
+    content, settings: { grade }, srsMap: {}, rng: rng.create("stretch"), now: 0, length, stretch,
   });
 
   it("draws the asked-for share of the session from the next grade, and nothing above it", () => {
@@ -172,7 +119,7 @@ describe("session - stretch questions from the grade above", () => {
   });
 
   it("assembles exactly the plain session when the share is zero", () => {
-    const plain = session.build({ content, settings: { grade: 3, mode: "daily" }, srsMap: {}, rng: rng.create("stretch"), now: 0 });
+    const plain = session.build({ content, settings: { grade: 3 }, srsMap: {}, rng: rng.create("stretch"), now: 0 });
     expect(build(0).map((x) => session.qSig(x.q))).toEqual(plain.map((x) => session.qSig(x.q)));
   });
 
@@ -191,10 +138,10 @@ describe("session - stretch questions from the grade above", () => {
 describe("session - answering on the staff", () => {
   const onStaff = (pick) => !!pick.q.buildTask;
 
-  it.each([1, 2, 3, 4, 5].flatMap((grade) => ["daily", "path"].map((mode) => [grade, mode])))(
-    "a new learner's Grade %i %s session answers at least half its questions on the staff", (grade, mode) => {
+  it.each([1, 2, 3, 4, 5])(
+    "a new learner's Grade %i session answers at least half its questions on the staff", (grade) => {
       for (const seed of ["a", "b", "c"]) {
-        const s = session.build({ content, settings: { grade, mode }, srsMap: {}, rng: rng.create(seed), now: 0 });
+        const s = session.build({ content, settings: { grade }, srsMap: {}, rng: rng.create(seed), now: 0 });
         expect(s.filter(onStaff).length).toBeGreaterThanOrEqual(s.length / 2);
       }
     });
@@ -203,9 +150,9 @@ describe("session - answering on the staff", () => {
     const now = 1700000000000;
     const pool = session.gradeTopics(content, 1);
     const due = session.scheduleUnits(pool).filter((u) => !session.answersOnStaff(u)).slice(0, 2);
-    const srsMap = Object.fromEntries(due.map((u) => [u.scheduledObjectiveId, Object.assign(srs.defaultCard(), { seen: 2, dueAt: now - 864e5 })]));
+    const srsMap = Object.fromEntries(due.map((u) => [u.scheduledObjectiveId, Object.assign(srs.defaultCard(), { seen: 2, correct: 2, streak: 2, dueAt: now - 864e5 })]));
 
-    const ordered = session.orderPool(pool, srsMap, now, 1, "daily");
+    const ordered = session.orderPool(pool, srsMap, now);
     const unseen = ordered.filter((u) => !srsMap[u.scheduledObjectiveId]);
     const pairs = Math.min(unseen.filter(session.answersOnStaff).length, unseen.filter((u) => !session.answersOnStaff(u)).length);
     expect(unseen.slice(0, 2 * pairs).map(session.answersOnStaff)).toEqual(Array.from({ length: 2 * pairs }, (_, i) => i % 2 === 0));
@@ -238,79 +185,6 @@ describe("session - domain tagging", () => {
   });
 });
 
-describe("session - domain recipes", () => {
-  it("honors a recipe's per-domain quotas when every domain has topics available", () => {
-    const recipe = { Theory: 1, Aural: 1, Physics: 1, History: 1 };
-    const s = session.build({
-      content, settings: { grade: 8, mode: "daily" }, srsMap: {}, rng: rng.create("recipe"), now: 0,
-      length: 4, recipe,
-    });
-    expect(s.length).toBe(4);
-    const counts = {};
-    s.forEach((x) => { counts[x.topic.domain] = (counts[x.topic.domain] || 0) + 1; });
-    expect(counts.Theory).toBe(1);
-    expect(counts.Aural).toBe(1);
-    expect(counts.Physics).toBe(1);
-    expect(counts.History).toBe(1);
-  });
-
-  it("backfills from the whole pool when a domain's quota can't be met", () => {
-    // Grade 1 has no Physics/History-tagged topics at all (they start at G3+),
-    // so those slots must be backfilled rather than left empty.
-    const recipe = { Theory: 1, Physics: 5, History: 4 };
-    const s = session.build({
-      content, settings: { grade: 1, mode: "daily" }, srsMap: {}, rng: rng.create("thin"), now: 0,
-      length: 10, recipe,
-    });
-    expect(s.length).toBe(10);
-    expect(s.every((x) => x.topic.grade === 1)).toBe(true);
-  });
-
-  it("`recipe: true` uses DEFAULT_RECIPE", () => {
-    const s = session.build({
-      content, settings: { grade: 8, mode: "daily" }, srsMap: {}, rng: rng.create("default-recipe"), now: 0,
-      recipe: true,
-    });
-    expect(s.length).toBe(session.SESSION_LEN);
-  });
-
-  it("is deterministic for a fixed seed + state + now", () => {
-    const opts = () => ({
-      content, settings: { grade: 6, mode: "daily" }, srsMap: {}, rng: rng.create("recipe-fixed"), now: 500,
-      recipe: { Theory: 2, Aural: 2, Physics: 1, History: 1 },
-    });
-    const a = session.build(opts()).map((x) => session.qSig(x.q));
-    const b = session.build(opts()).map((x) => session.qSig(x.q));
-    expect(a).toEqual(b);
-  });
-
-  it("fills the Aural quota due-first, honouring the schedule over raw weakness", () => {
-    // Every aural topic in the eligible range is seen and not yet due except one
-    // deliberately-due topic, so due-ness (not box weakness) must pick it. The
-    // due topic is made stronger by box than a not-due decoy, so plain priority
-    // ordering (which would rank the weaker decoy first) can't produce it.
-    const now = 20 * srs.DAY;
-    const eligible = session.auralTopics(content).filter((t) => t.grade > 0 && t.grade <= 4);
-    expect(eligible.length).toBeGreaterThanOrEqual(2);
-    const srsMap = {};
-    eligible.forEach((t) => {
-      srsMap[t.id] = Object.assign(srs.defaultCard(), { seen: 5, correct: 4, box: 3, dueAt: now + 3 * srs.DAY });
-    });
-    const g4 = eligible.filter((t) => t.grade === 4);
-    expect(g4.length).toBeGreaterThanOrEqual(2);
-    const decoyNotDue = g4[0].id, dueTopic = g4[1].id;
-    srsMap[decoyNotDue] = Object.assign(srs.defaultCard(), { seen: 6, correct: 1, box: 1, dueAt: now + srs.DAY });
-    srsMap[dueTopic] = Object.assign(srs.defaultCard(), { seen: 8, correct: 7, box: 4, dueAt: now - srs.DAY });
-    const s = session.build({
-      content, settings: { grade: 4, mode: "daily" }, srsMap, rng: rng.create("aural-due"), now,
-      length: 1, recipe: { Aural: 1 },
-    });
-    expect(s.length).toBe(1);
-    expect(s[0].topic.domain).toBe("Aural");
-    expect(s[0].topic.id).toBe(dueTopic);
-  });
-});
-
 describe("session - cognitive-load balancing", () => {
   it("isHighEffort is true only at/above the threshold", () => {
     const topic = { id: "t" };
@@ -339,15 +213,13 @@ describe("session - cognitive-load balancing", () => {
   });
 
   it("build() separates two naturally-adjacent high-effort picks via load balancing", () => {
-    // With no other SRS signal, unseen objectives tie on priority and keep
-    // their declared order, so a Theory-only recipe of 4 draws the first four
-    // Grade 1 theory objectives in order. Marking the first two high-effort
-    // puts them adjacent before balancing.
-    const first = content.grades[0].topics[0].objectives.slice(0, 2).map((o) => o.id);
+    // A Grade 1 session of unseen objectives follows the pool order, so marking
+    // its first two high-effort puts them adjacent before balancing.
+    const first = session.orderPool(session.gradeTopics(content, 1), {}, 0).slice(0, 2).map(session.cardKey);
     const srsMap = { [first[0]]: { avgMs: 30000 }, [first[1]]: { avgMs: 25000 } };
     const s = session.build({
-      content, settings: { grade: 1, mode: "daily" }, srsMap, rng: rng.create("load-domain"), now: 0,
-      length: 4, recipe: { Theory: 4 },
+      content, settings: { grade: 1 }, srsMap, rng: rng.create("load-domain"), now: 0,
+      length: 4,
     });
     const ids = s.map((x) => x.topic.scheduledObjectiveId);
     expect(ids).toEqual(expect.arrayContaining(first));
@@ -387,34 +259,32 @@ describe("session - resilience to invalid generators", () => {
   });
 });
 
-describe("session - due aural folding (issue #48)", () => {
-  it("folds a spaced-repetition-due aural card into a daily session", () => {
-    const auralTopic = session.auralTopics(content).find((t) => t.grade === 1);
-    const now = 60 * 86400000; // well past any Leitner interval
-    const card = srs.update(undefined, { correct: true, now: 0 }); // seen, dueAt set before `now`
-    const srsMap = { [auralTopic.id]: card };
-    const s = session.build({
-      content, settings: { grade: 3, mode: "daily" }, srsMap, rng: rng.create("aural-due"), now,
-    });
-    expect(s.length).toBe(session.SESSION_LEN);
-    expect(s.some((x) => x.topic.id === auralTopic.id)).toBe(true);
+describe("session - theory and aural practice stay apart", () => {
+  const auralIds = new Set(session.auralTopics(content).map((t) => t.id));
+  const build = (curriculum, grade, srsMap = {}) => session.build({
+    content, settings: { grade }, srsMap, rng: rng.create("apart"), now: 60 * srs.DAY, curriculum,
   });
 
-  it("a learner with no aural history gets an unchanged theory-only session", () => {
-    const auralIds = new Set(session.auralTopics(content).map((t) => t.id));
-    const s = session.build({
-      content, settings: { grade: 3, mode: "daily" }, srsMap: {}, rng: rng.create("no-aural"), now: 0,
+  it("a theory session holds no aural question, even with aural skills overdue", () => {
+    const srsMap = {};
+    session.scheduleUnits(session.gradeTopics(content, 3, "aural")).forEach((t) => {
+      srsMap[session.cardKey(t)] = srs.update(undefined, { correct: false, now: 0 });
     });
-    expect(s.every((x) => !auralIds.has(x.topic.id))).toBe(true);
+    for (const curriculum of [undefined, "written"]) {
+      expect(build(curriculum, 3, srsMap).some((x) => auralIds.has(x.topic.id))).toBe(false);
+    }
   });
 
-  it("never-scheduled aural cards are not folded in (only strictly-due ones)", () => {
-    const auralTopic = session.auralTopics(content).find((t) => t.grade === 1);
-    const srsMap = { [auralTopic.id]: { seen: 0, box: 0, dueAt: null } };
-    const s = session.build({
-      content, settings: { grade: 3, mode: "daily" }, srsMap, rng: rng.create("unseen-aural"), now: 1000,
-    });
-    expect(s.some((x) => x.topic.id === auralTopic.id)).toBe(false);
+  it.each([1, 2, 3, 4, 5, 6, 7, 8])("a learner with no aural history gets a full Grade %i aural session", (grade) => {
+    const s = build("aural", grade);
+    expect(s).toHaveLength(session.SESSION_LEN);
+    expect(s.every((x) => auralIds.has(x.topic.id) && x.topic.grade > 0 && x.topic.grade <= grade)).toBe(true);
+    expect(s.some((x) => x.topic.grade === grade)).toBe(true);
+  });
+
+  it("asks a skill shared by two topics once while others wait", () => {
+    const ids = build("aural", 3).map((x) => x.q.meta.objectiveId);
+    expect(new Set(ids).size).toBe(ids.length);
   });
 });
 
@@ -424,7 +294,7 @@ describe("session - spaced repetition across days", () => {
 
   // Practise one session a day, answering everything correctly, and report how
   // often each objective came up and the largest box gain any card made in a day.
-  function simulate({ grade, days, length, mode }) {
+  function simulate({ grade, days, length }) {
     const srsMap = {};
     const exposures = {};
     let maxDailyGain = 0;
@@ -432,7 +302,7 @@ describe("session - spaced repetition across days", () => {
       const now = start + d * DAY;
       const boxesBefore = Object.fromEntries(Object.entries(srsMap).map(([k, c]) => [k, c.box]));
       const picks = session.build({
-        content, settings: { grade, mode: mode || "daily" }, srsMap, rng: rng.create("sim-" + d), now, length,
+        content, settings: { grade }, srsMap, rng: rng.create("sim-" + d), now, length,
       });
       picks.forEach(({ q }, i) => {
         const id = q.meta.objectiveId;
@@ -457,6 +327,27 @@ describe("session - spaced repetition across days", () => {
     expect(maxDailyGain).toBeLessThanOrEqual(1);
   });
 
+  it("brings missed skills back within days while a grade is still full of unseen ones", () => {
+    const srsMap = {};
+    const waiting = {};
+    let longest = 0, introduced = 0;
+    for (let d = 0; d < 14; d++) {
+      const now = start + d * DAY;
+      session.build({ content, settings: { grade: 8 }, srsMap, rng: rng.create("miss-" + d), now }).forEach(({ q }, i) => {
+        const id = q.meta.objectiveId;
+        if (!srsMap[id]) introduced++;
+        if (id in waiting) longest = Math.max(longest, d - waiting[id]);
+        delete waiting[id];
+        const correct = i % 4 !== 0;
+        if (!correct) waiting[id] = d;
+        srsMap[id] = srs.update(srsMap[id], { correct, responseMs: 4000, now: now + i * 60000 });
+      });
+    }
+    Object.values(waiting).forEach((d) => { longest = Math.max(longest, 13 - d); });
+    expect(longest).toBeLessThanOrEqual(3);
+    expect(introduced).toBeGreaterThan(40);
+  });
+
   it("does not ask a secure, not-yet-due objective while due ones are waiting", () => {
     const g5 = objectivesAt(5);
     const now = start + 40 * DAY;
@@ -473,7 +364,7 @@ describe("session - spaced repetition across days", () => {
     session.scheduleUnits(session.gradeTopics(content, 4)).forEach((t) => {
       srsMap[session.cardKey(t)] = srsMap[g5[1]];
     });
-    const picks = session.build({ content, settings: { grade: 5, mode: "daily" }, srsMap, rng: rng.create("due"), now });
+    const picks = session.build({ content, settings: { grade: 5 }, srsMap, rng: rng.create("due"), now });
     expect(picks.map(({ q }) => q.meta.objectiveId)).not.toContain(secure);
   });
 
@@ -488,7 +379,7 @@ describe("session - spaced repetition across days", () => {
   });
 
   it("introduces unseen lower-grade objectives nearest grade first", () => {
-    const order = session.orderPool(session.gradeTopics(content, 8).filter((t) => t.grade < 8), {}, start, 8, "daily");
+    const order = session.orderPool(session.gradeTopics(content, 8).filter((t) => t.grade < 8), {}, start);
     const grades = order.map((t) => t.grade);
     expect(grades[0]).toBe(7);
     expect(grades).toEqual(grades.slice().sort((a, b) => b - a));

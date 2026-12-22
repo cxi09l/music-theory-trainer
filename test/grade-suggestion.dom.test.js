@@ -150,6 +150,6 @@ describe("automatic grading", () => {
     const app = bootAuto({ grade: 2 }, { 2: ones(20), 3: [1, 0] }, masterUpTo(session.quizableTopics(content), 1));
     app.router.navigate("progress");
     expect(document.querySelector("#main").textContent)
-      .toMatch(/adjusts automatically.*About 40% of each session is now Grade 3 stretch questions. You've got 1 of your last 2 Grade 3 questions right/);
+      .toMatch(/adjusts automatically.*About 40% of each theory session is now Grade 3 stretch questions. You've got 1 of your last 2 Grade 3 questions right/);
   });
 });

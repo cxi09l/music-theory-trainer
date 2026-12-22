@@ -251,7 +251,9 @@ or hand-edited state is merged onto defaults so no key is ever missing.
   "wrong".
 - **Spaced repetition** tracks independent learning objectives inside each topic, so
   cadence choice can be weak while chord recognition is strong. Measured performance
-  counts more than self-report, and weak or overdue objectives resurface first.
+  counts more than self-report. Weak and overdue objectives come first in review, and a
+  missed one alternates with new material, so it comes back within days even while a
+  grade still has plenty you haven't met.
 - **Estimated level** - a constant header badge estimates the highest grade you've
   *demonstrated* (enough of the grade's curriculum objectives confirmed by repeated
   evidence, high enough mastery, all lower grades solid too), computed locally from your
@@ -261,18 +263,20 @@ or hand-edited state is merged onto defaults so no key is ever missing.
   blocks: 3 of 4"). It's an estimate, not an assessment.
 - **Lower-grade interleaving** - a higher-grade session always mixes in a diagnostic slice
   of lower-grade questions, so the app can see what you *do* know even when the
-  grade-level questions are hard. "Learning path" mode still leads with the current grade.
+  grade-level questions are hard.
 - **Writing, not just choosing** - where two objectives are equally due, a session
   alternates one you answer by writing on the staff with one you answer by choosing,
-  so a new learner's daily or path session at any of Grades 1-5 is at least half
+  so a new learner's theory session at any of Grades 1-5 is at least half
   written answers.
 - **Questions on a printed extract** for Grades 1-5 match the music-in-context
   section in size and form: five one-mark parts at Grades 1-3 and ten at Grades 4-5,
   mixing true-or-false statements, sentence completions, single choices and numbers
   to find, on a melody, a passage for a named instrument or (Grade 5) a two-stave
   piano piece.
-- **Two modes**: *Daily mix* (spaced review across the current grade and below) and a
-  *Learning path* that leads with the current grade's new material.
+- **Separate theory and aural practice**: each has its own start button and one adaptive
+  session, built from the current grade and those beneath it. Theory never contains a
+  listening question, and aural is there from the first day. Only theory results move
+  your grade automatically.
 - **Mock papers** for Grades 1-5, under the Exams tab with the Aural tests, work
   like the online exam instead. Each grade's
   paper follows the exam's blueprint: seven sections in the exam's order and with

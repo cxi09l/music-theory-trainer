@@ -1,6 +1,6 @@
 /* ui/auto-grade.js - moving the working grade automatically.
  *
- * With the autoGrade setting on (core/auto-grade.js), mixed sessions mix in
+ * With the autoGrade setting on (core/auto-grade.js), theory sessions mix in
  * questions from the grade above as the working grade goes well, and the end
  * of a session moves the grade up or down when recent answers call for it,
  * announcing the move with a way to undo it. With it off, the learner gets the
@@ -25,7 +25,7 @@ function on(ctx) {
   return ctx.store.settings().autoGrade;
 }
 
-/** Share of the next mixed session to draw from the grade above. */
+/** Share of the next theory session to draw from the grade above. */
 function stretch(ctx) {
   const s = standing(ctx);
   return s ? s.stretch : 0;
@@ -45,7 +45,7 @@ function textCard(C, className, title, body) {
 }
 
 /**
- * End of a mixed session: make the grade change recent answers call for and
+ * End of a theory session: make the grade change recent answers call for and
  * announce it, or report on the stretch questions the session held.
  * @param {number} stretchAsked how many of the session's questions were stretch ones
  * @returns {HTMLElement|null}
@@ -98,10 +98,10 @@ function afterSession(ctx, stretchAsked) {
 function status(ctx) {
   const s = standing(ctx);
   if (!s) return "";
-  const base = "Your grade adjusts automatically from your practice results.";
+  const base = "Your grade adjusts automatically from your theory practice results.";
   if (s.grade >= s.top) return base;
   if (s.stretch > 0) {
-    return `${base} About ${pct(s.stretch)} of each session is now Grade ${s.grade + 1} stretch questions. ${nextGradeLine(s)}`;
+    return `${base} About ${pct(s.stretch)} of each theory session is now Grade ${s.grade + 1} stretch questions. ${nextGradeLine(s)}`;
   }
   const here = autoGrade.recent(s.history, s.grade);
   return `${base} Grade ${s.grade + 1} questions start to appear once you're getting ${pct(autoGrade.STRETCH_FROM)}`

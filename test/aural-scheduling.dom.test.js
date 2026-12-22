@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
-import { describe, it, expect, beforeEach } from "vitest";
+import { describe, it, expect, beforeEach, vi } from "vitest";
+import { answerCurrent, buttonByText, finishSession } from "./app-harness.js";
 
 const { app, session, content } = globalThis.MTT;
 
@@ -51,7 +52,7 @@ function seededState() {
   return {
     stateVersion: 2,
     totalAnswered: 6,
-    settings: { grade: 4, gradeChosen: true, sound: true, mode: "daily", theme: "system" },
+    settings: { grade: 4, gradeChosen: true, sound: true, theme: "system" },
     srs,
   };
 }
@@ -77,7 +78,7 @@ describe("aural SRS scheduling - due dashboard signals", () => {
   });
 
   it("shows no due badge when nothing is due", () => {
-    const clean = { stateVersion: 2, srs: {}, settings: { grade: 4, gradeChosen: true, sound: true, mode: "daily", theme: "system" } };
+    const clean = { stateVersion: 2, srs: {}, settings: { grade: 4, gradeChosen: true, sound: true, theme: "system" } };
     const inst = app.boot({ document, storage: fakeStore(clean), now: () => NOW, seed: "aural-clean-dom" });
     inst.router.navigate("aural");
     expect(document.querySelectorAll("#main .curriculum-progress.status-due").length).toBe(0);
@@ -85,20 +86,81 @@ describe("aural SRS scheduling - due dashboard signals", () => {
   });
 });
 
-describe("aural SRS scheduling - home nudge", () => {
-  it("nudges when aural topics are due and links to the Aural tab", () => {
-    const inst = app.boot({ document, storage: fakeStore(seededState()), now: () => NOW, seed: "home-nudge-dom" });
-    const nudge = document.querySelector("#aural-nudge-area .aural-nudge");
-    expect(nudge).toBeTruthy();
-    expect(nudge.textContent).toMatch(/aural skill .* due for review/i);
-    nudge.querySelector("button").click();
-    expect(document.querySelector("#main h1").textContent).toMatch(/Aural/);
-    expect(inst.router.getCurrent()).toBe("aural");
+describe("aural practice - its own session", () => {
+  const start = (label) => buttonByText(new RegExp(`^${label}$`)).click();
+  const boot = (seed, state) => app.boot({ document, storage: fakeStore(state || seededState()), now: () => NOW, seed });
+  const changeGrade = (grade) => {
+    const confirm = vi.spyOn(window, "confirm").mockReturnValue(true);
+    const select = document.getElementById("grade-select");
+    select.value = String(grade);
+    select.dispatchEvent(new window.Event("change"));
+    confirm.mockRestore();
+  };
+  const saved = (inst) => inst.ctx.quizResume.load(inst.ctx.resumeStore);
+  const label = () => document.querySelector(".topic-label").textContent;
+
+  beforeEach(() => localStorage.clear());
+
+  it("Home counts due aural skills an aural session can ask", () => {
+    boot("home-due");
+    expect(document.querySelector(".aural-due").textContent).toMatch(/due for review/);
+
+    const above = seededState();
+    above.settings.grade = 3;
+    scaffold();
+    boot("home-above", above);
+    expect(document.querySelector(".aural-due")).toBeNull();
   });
 
-  it("omits the nudge when no aural topics are due", () => {
-    const clean = { stateVersion: 2, srs: {}, settings: { grade: 4, gradeChosen: true, sound: true, mode: "daily", theme: "system" } };
-    app.boot({ document, storage: fakeStore(clean), now: () => NOW, seed: "home-clean-dom" });
-    expect(document.querySelector("#aural-nudge-area .aural-nudge")).toBeNull();
+  it("starts from Home and from the Aural tab, and theory starts separately", () => {
+    const inst = boot("starts");
+    start("Practise aural");
+    expect(saved(inst).label).toBe("Grade 4 aural");
+    inst.router.navigate("aural");
+    start("Practise aural");
+    expect(saved(inst).label).toBe("Grade 4 aural");
+    inst.router.navigate("home");
+    start("Practise theory");
+    expect(saved(inst).label).toBe("Grade 4 theory");
+  });
+
+  it("resumes the same aural session after a reload", () => {
+    const inst = boot("resume-a");
+    start("Practise aural");
+    answerCurrent();
+    [...document.querySelectorAll("#main .btn")].pop().click();
+    const before = [label(), document.querySelector(".quiz-prompt").innerHTML];
+    scaffold();
+    boot("resume-b", inst.store.get());
+    start("Resume");
+    expect([label(), document.querySelector(".quiz-prompt").innerHTML]).toEqual(before);
+    expect(document.querySelector(".progress-count").textContent).toBe("2 / 10");
+  });
+
+  it("stays aural when the grade is changed part-way", () => {
+    const inst = boot("grade-change");
+    start("Practise aural");
+    changeGrade(2);
+    expect(saved(inst).label).toBe("Grade 2 aural");
+  });
+
+  it("stays aural when the grade is changed on the summary screen", () => {
+    const inst = boot("grade-change-end");
+    start("Practise aural");
+    finishSession();
+    changeGrade(2);
+    expect(saved(inst).label).toBe("Grade 2 aural");
+  });
+
+  it("leaves the theory grade's evidence alone", () => {
+    const inst = boot("evidence");
+    start("Practise aural");
+    answerCurrent();
+    expect(inst.store.get().totalAnswered).toBe(7);
+    expect(inst.store.get().gradeHistory).toEqual({});
+    inst.router.navigate("home");
+    start("Practise theory");
+    answerCurrent();
+    expect(Object.values(inst.store.get().gradeHistory).flat()).toHaveLength(1);
   });
 });

@@ -52,13 +52,13 @@ function defaultState() {
     // record), likewise kept apart from the SRS.
     auralTests: [],
     srs: {}, // objectiveId -> Card (see core/srs.js)
-    // grade -> recent mixed-practice results, oldest first (see core/auto-grade.js).
+    // grade -> recent scheduled-theory results, oldest first (see core/auto-grade.js).
     gradeHistory: {},
     legacyTopicSrs: {},
     labNotes: {},
     // gradeChosen: false marks a brand-new learner, so the home screen can show
     // a first-run grade picker instead of a cold dashboard.
-    settings: { sound: true, grade: 4, mode: "daily", reducedMotion: false, theme: "system", gradeChosen: false, sessionLength: 10, midi: false, autoGrade: true, gradeSuggestionDismissed: null },
+    settings: { sound: true, grade: 4, reducedMotion: false, theme: "system", gradeChosen: false, sessionLength: 10, midi: false, autoGrade: true, gradeSuggestionDismissed: null },
   };
 }
 
@@ -350,7 +350,7 @@ function normalizeClean(data) {
   if (!Number.isFinite(out.resetAt)) delete out.resetAt;
   out.stateVersion = CURRENT_VERSION;
   if (![1, 2, 3, 4, 5, 6, 7, 8].includes(out.settings.grade)) out.settings.grade = 4;
-  if (out.settings.mode !== "path") out.settings.mode = "daily";
+  delete out.settings.mode; // saves from versions with a practice-mode toggle carry one
   if (!["light", "dark", "system"].includes(out.settings.theme)) out.settings.theme = "system";
   if (![5, 10, 20].includes(out.settings.sessionLength)) out.settings.sessionLength = 10;
   ["sound", "reducedMotion", "midi", "autoGrade"].forEach((k) => {
