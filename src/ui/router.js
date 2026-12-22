@@ -27,6 +27,7 @@ function create(opts) {
   let ctx = null;
   let current = null;
   let currentParam = null;
+  let currentArg = null;
   let currentCleanup = null; // teardown fn a view may return (stop mic, timers)
   let lastHash = null; // the hash we last wrote, to distinguish our own changes
 
@@ -42,6 +43,7 @@ function create(opts) {
   function setContext(c) { ctx = c; }
   function getCurrent() { return current; }
   function getParam() { return currentParam; }
+  function getArg() { return currentArg; }
 
   function hashFor(name, arg) {
     const id = typeof arg === "string" ? arg : "";
@@ -69,6 +71,7 @@ function create(opts) {
     releaseMedia();
     current = name;
     currentParam = typeof arg === "string" ? arg : null;
+    currentArg = arg === undefined ? null : arg;
     navButtons.forEach((b) => {
       const on = b.dataset.tab === name || (b.dataset.routes || "").split(" ").includes(name);
       b.classList.toggle("active", on);
@@ -114,7 +117,7 @@ function create(opts) {
   }
   if (win.addEventListener) win.addEventListener("hashchange", onHashChange);
 
-  return { register, setContext, navigate, refresh, getCurrent, getParam, fromHash };
+  return { register, setContext, navigate, refresh, getCurrent, getParam, getArg, fromHash };
 }
 
 const api = { create };

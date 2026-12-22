@@ -1,16 +1,15 @@
 /* ui/views/home.js - the landing view.
  *
  * The daily-practice front door: streak + totals, a "focus areas" panel that
- * surfaces the learner's weakest learning objectives (local analytics), the practice mode
- * toggle (mixed daily review vs a learning path that leads with the current
- * grade), prompts for Mock papers and Aural tests with their latest results,
- * and a concise save-status line.
+ * surfaces the learner's weakest learning objectives (local analytics), a start
+ * button each for theory and aural practice, prompts for Mock papers and Aural
+ * tests with their latest results, and a concise save-status line.
  *
  * Default export: the module's API object.
  */
-import srs from "../../core/srs.js";
 import icons from "../icons.js";
 import dataView from "./data.js";
+import quizView from "./quiz.js";
 import examsView from "./exams.js";
 import excerpts from "../../content/aural/excerpts.js";
 
@@ -24,7 +23,6 @@ function render(main, ctx) {
   const store = ctx.store;
   const st = store.get();
   const done = store.doneToday(ctx.now());
-  const mode = st.settings.mode || "daily";
   const grade = st.settings.grade;
   const sessionLength = st.settings.sessionLength || 10;
   const sessionMinutes = Math.max(3, Math.round(sessionLength / 2));
@@ -89,6 +87,7 @@ function render(main, ctx) {
     C.focus(view.querySelector("h1"));
   }
 
+  const beneath = grade > 1 ? " and the grades beneath it" : "";
   const view = C.el(`
       <div class="view home-view">
         <section class="home-hero">
@@ -107,20 +106,17 @@ function render(main, ctx) {
               <span>Today’s practice</span>
               <strong>${sessionLength} questions · ${sessionMinutes} min</strong>
             </div>
-            <div class="mode-toggle" role="group" aria-label="Practice mode">
-              <button type="button" data-mode="daily" class="${mode === "daily" ? "on" : ""}" aria-pressed="${mode === "daily"}">Daily mix</button>
-              <button type="button" data-mode="path" class="${mode === "path" ? "on" : ""}" aria-pressed="${mode === "path"}">Learning path</button>
+            <div class="practice-start" data-practice="written">
+              <p class="muted">Written questions from Grade ${grade}${beneath}, with new and weaker skills first.</p>
             </div>
-            <p class="muted mode-blurb">${mode === "path"
-            ? "Move through Grade " + grade + " in order, with earlier weak spots folded in."
-            : "Spaced review from Grade " + grade + " and the foundations beneath it."}</p>
-            <div class="start-action"></div>
+            <div class="practice-start" data-practice="aural">
+              <p class="muted">Listening, singing and clapping from Grade ${grade}${beneath}. ${auralDueLine()}</p>
+            </div>
             <p class="session-status">${done ? "Today’s session is complete. Extra practice will not change your streak." : "Ready when you are."}</p>
             <button class="linkish placement-link" type="button">Not sure Grade ${grade} is right? Check your level</button>
           </div>
         </section>
         <div id="resume-area"></div>
-        <div id="aural-nudge-area"></div>
         <div id="focus-area"></div>
         ${warn}
         ${statsHtml}
@@ -141,20 +137,11 @@ function render(main, ctx) {
 
   const exams = examsView.kinds(ctx);
 
-  // Start button.
-  const startWrap = view.querySelector(".start-action");
-  const startBtn = C.button(done ? "Practise again" : "Start today's practice", () => ctx.router.navigate("quiz"));
-  startWrap.appendChild(startBtn);
-  view.querySelector(".placement-link").addEventListener("click", () => ctx.router.navigate("placement"));
-
-  // Mode toggle.
-  view.querySelectorAll(".mode-toggle button").forEach((b) => {
-    b.addEventListener("click", () => {
-      store.setSetting("mode", b.dataset.mode);
-      ctx.router.refresh();
-      C.focus(main.querySelector(`.mode-toggle button[data-mode="${b.dataset.mode}"]`));
-    });
+  [["written", "Practise theory", ""], ["aural", "Practise aural", "ghost"]].forEach(([curriculum, label, className]) => {
+    view.querySelector(`.practice-start[data-practice="${curriculum}"]`)
+      .prepend(C.button(label, () => ctx.router.navigate("quiz", { curriculum }), { className }));
   });
+  view.querySelector(".placement-link").addEventListener("click", () => ctx.router.navigate("placement"));
 
   // Resume banner: an interrupted quiz session's stored snapshot - a
   // refresh or back-navigation would otherwise silently discard it.
@@ -170,34 +157,21 @@ function render(main, ctx) {
     const area = view.querySelector("#resume-area");
     if (area) exams.forEach((k) => { if (k.resume) area.appendChild(k.resume()); });
     const saved = ctx.quizResume.load(ctx.resumeStore, ctx.now());
-    if (!area || !saved || typeof saved.idx !== "number" || typeof saved.total !== "number") return;
+    if (!area || !quizView.isValidSnapshot(saved) || typeof saved.total !== "number") return;
     const panel = C.resumeBox("Resume your session", `${C.escapeHtml(saved.label || "Practice")} - ${C.escapeHtml(resumePosition(saved))}.`, [
-      ["Resume", () => ctx.router.navigate("quiz", { resume: true })],
+      ["Resume", () => ctx.router.navigate("quiz", { resume: true, curriculum: saved.curriculum })],
       ["Discard", () => { ctx.quizResume.clear(ctx.resumeStore); panel.remove(); }, "ghost"],
     ]);
     area.appendChild(panel);
   }
 
-  // Aural due nudge: aural practice lives on its own tab, outside the daily
-  // session, so due aural topics can quietly pile up. Surface a count linking
-  // to the tab when any are due.
-  renderAuralNudge();
-  function renderAuralNudge() {
-    const area = view.querySelector("#aural-nudge-area");
-    if (!area) return;
+  // Counts only skills an aural session at this grade can ask.
+  function auralDueLine() {
     const now = ctx.now();
     const srsMap = store.srsMap();
-    const due = ctx.analytics.uniqueObjectives(ctx.session.auralTopics(ctx.content)).filter((objective) => {
-      const c = srsMap[objective.id];
-      return c && srs.evidence(c) > 0 && c.dueAt != null && c.dueAt <= now;
-    }).length;
-    if (!due) return;
-    const label = due === 1
-      ? "1 aural skill is due for review"
-      : `${due} aural skills are due for review`;
-    const panel = C.el(`<div class="why-box aural-nudge" role="note"><p style="margin:0 0 10px">👂 ${label}.</p></div>`);
-    panel.appendChild(C.button("Go to Aural", () => ctx.router.navigate("aural")));
-    area.appendChild(panel);
+    const due = ctx.analytics.uniqueObjectives(ctx.session.gradeTopics(ctx.content, grade, "aural")).filter((o) =>
+      ctx.analytics.objectiveProgress(srsMap, o, o.topicId, now).due).length;
+    return due ? `<b class="aural-due">${due} ${due === 1 ? "skill is" : "skills are"} due for review.</b>` : "";
   }
 
   // Focus areas (weak topics) - theory and aural topics both count, since

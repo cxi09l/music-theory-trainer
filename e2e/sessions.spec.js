@@ -4,11 +4,21 @@ const answered = async (page) => (await savedProgress(page)).totalAnswered || 0;
 
 test("a theory session runs from Home to its summary and is saved", async ({ page }) => {
   await open(page);
-  await page.getByRole("button", { name: "Start today's practice" }).click();
+  await page.getByRole("button", { name: "Practise theory" }).click();
   await expect(page.locator("#main .progress-count")).toBeVisible();
   const count = await finishSession(page);
   expect(count).toBeGreaterThan(0);
   expect(await answered(page)).toBe(count);
+});
+
+test("a scheduled aural session starts from Home for a learner with no aural history", async ({ page }) => {
+  await open(page);
+  await page.getByRole("button", { name: "Practise aural" }).click();
+  await expect(page.locator("#main .progress-count")).toBeVisible();
+  const count = await finishSession(page);
+  expect(count).toBeGreaterThan(0);
+  const skills = Object.keys((await savedProgress(page)).srs);
+  expect(skills.every((id) => id.startsWith("aural-"))).toBe(true);
 });
 
 test("an aural session runs to its summary and leaves nothing sounding", async ({ page }) => {

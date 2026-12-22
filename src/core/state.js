@@ -97,7 +97,7 @@ function create(opts) {
   /**
    * Record one answer. now defaults to the injected clock.
    * @param {string} objectiveId
-   * `grade`, given for answers in a mixed practice session, also feeds that
+   * `grade`, given for answers in a scheduled theory session, also feeds that
    * grade's recent-results window (core/auto-grade.js).
    * @param {{ correct: boolean, responseMs?: number, now?: number,
    *   quality?: number, choices?: number, confidence?: number, grade?: number }} result

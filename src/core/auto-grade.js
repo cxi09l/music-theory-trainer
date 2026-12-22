@@ -1,6 +1,6 @@
 /* core/auto-grade.js - moving the working grade with the learner's results.
  *
- * Mixed practice sessions record each answer, right or wrong, against the
+ * Scheduled theory sessions record each answer, right or wrong, against the
  * grade of its topic in a short rolling window per grade. From those windows:
  *   - stretchShare: once the working grade is going well, a growing share of
  *     each session is drawn from the grade above it;
@@ -76,7 +76,7 @@ function recent(history, grade) {
 }
 
 /**
- * Share of a mixed session (0..STRETCH_MAX) to draw from grade + 1.
+ * Share of a theory session (0..STRETCH_MAX) to draw from grade + 1.
  * @param {number} topGrade the highest grade with practice questions
  */
 function stretchShare(history, grade, topGrade) {
