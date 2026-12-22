@@ -87,6 +87,36 @@ describe("srs - guess guard on brand-new cards (issue #50)", () => {
   });
 });
 
+describe("srs - promotion credit", () => {
+  const guess = { correct: true, choices: 2 };
+
+  it("a guarded guess earns no credit towards a later promotion", () => {
+    let c = srs.update(srs.defaultCard(), { ...guess, now: 0 });
+    expect(c.promotionCredit).toBe(0);
+    c = srs.update(c, { ...guess, now: 1 });
+    expect(c.box).toBe(1);
+    expect(c.promotionCredit).toBe(0);
+    c = srs.update(c, { correct: true, confidence: 0.1, now: GAP });
+    expect(c.box).toBe(1);
+    expect(c.promotionCredit).toBeCloseTo(0.1);
+  });
+
+  it("half-confidence answers promote on every second due review", () => {
+    let c = srs.defaultCard();
+    const boxes = [];
+    for (let i = 0; i < 4; i++) {
+      c = srs.update(c, { correct: true, confidence: 0.5, now: i * GAP });
+      boxes.push(c.box);
+    }
+    expect(boxes).toEqual([0, 1, 1, 2]);
+  });
+
+  it("a stored card holding a whole spare credit does not promote early", () => {
+    const stored = { ...srs.defaultCard(), box: 1, seen: 2, correct: 2, promotionCredit: 1, dueAt: 0 };
+    expect(srs.update(stored, { correct: true, confidence: 0.1, now: GAP }).box).toBe(1);
+  });
+});
+
 describe("srs - graded quality (issue #47)", () => {
   it("a near-perfect take promotes like a clean correct", () => {
     const c = srs.update(srs.defaultCard(), { quality: 0.8, now: 0 });

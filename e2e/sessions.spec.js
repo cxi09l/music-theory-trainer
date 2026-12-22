@@ -32,6 +32,45 @@ test("staff notation is laid out with the music font", async ({ page }) => {
   expect(noteheads).toBe(8);
 });
 
+test("a ledger-line build task takes a click four ledger lines above or below the stave", async ({ page }) => {
+  await open(page, "play");
+  for (const side of ["above", "below"]) {
+    const point = await page.evaluate(async (side) => {
+      const M = (await import("/src/music.js")).default;
+      const N = (await import("/src/notation.js")).default;
+      const SE = (await import("/src/staff-editor.js")).default;
+      const content = (await import("/src/content/index.js")).default;
+      const rng = (await import("/src/core/rng.js")).default;
+      await N.load();
+
+      const id = "notation.ledger-lines.construct.g3";
+      const topic = content.grades.flatMap((g) => g.topics).find((t) => (t.objectives || []).some((o) => o.id === id));
+      const fourth = (task) => {
+        const steps = M.diatonic(task.target[0]) - N.topLine(task.clef);
+        return side === "above" ? steps === 8 : steps === -16;
+      };
+      let task;
+      for (let seed = 0; !task || !fourth(task); seed++) task = topic.questions.forObjective(id, rng.create("ledger-e2e-" + seed)).buildTask;
+
+      document.querySelector("#main .staff-editor")?.remove();
+      const editor = SE.create(task);
+      document.getElementById("main").prepend(editor.el);
+      await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+
+      const svg = editor.el.querySelector("svg");
+      const [top, next] = [...svg.querySelectorAll(".vf-stave path")].slice(0, 2).map((p) => p.getBBox().y);
+      const target = task.target[0];
+      const y = top - (M.diatonic(target) - N.topLine(task.clef)) * (next - top) / 2;
+      const x = Number(svg.querySelector(".note-slot text").getAttribute("x"));
+      const screen = new DOMPoint(x, y).matrixTransform(svg.getScreenCTM());
+      return { x: screen.x, y: screen.y, expected: M.spelledName(target, { unicode: false }) + target.octave };
+    }, side);
+
+    await page.mouse.click(point.x, point.y);
+    await expect(page.locator("#main .staff-editor .note-slot")).toHaveAttribute("aria-label", point.expected);
+  }
+});
+
 test("a mock paper left part-way can be carried on where it stopped", async ({ page }) => {
   await open(page, "mock");
   await page.getByRole("button", { name: /^Start/ }).first().click();

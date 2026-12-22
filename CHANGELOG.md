@@ -6,6 +6,11 @@
   wrong octave less often, and picks up more of a voice over background
   noise (#298).
 
+- Lucky guesses no longer speed up later reviews (#294). When a new skill had
+  to be answered correctly twice before moving up, the first answer left a
+  spare credit behind, so a later half-weighted answer could move the skill
+  up on its own.
+
 - Grade 3 asks you to write whole minor scales. The question that showed
   a natural minor scale and told you to raise its 7th is gone: it named the
   note to change and which way, so it tested nothing. In its place you write

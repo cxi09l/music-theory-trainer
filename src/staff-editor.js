@@ -927,7 +927,7 @@ function create(options) {
   function render() {
     if (!N.isReady()) return;
     wrapAt = systemColumns();
-    const parts = N.wrap(staffSpec(), wrapAt);
+    const parts = N.wrap(Object.assign(staffSpec(), range && { reach: range }), wrapAt);
     surface.innerHTML = "";
     drawn = parts.map((part) => {
       const host = document.createElement("div");

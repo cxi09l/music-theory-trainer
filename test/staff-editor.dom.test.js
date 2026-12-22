@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
+import { families } from "./choice-checks.js";
 
 const { music: M, notation: N, staffEditor: SE } = globalThis.MTT;
 
@@ -185,7 +186,7 @@ describe("staffEditor - adding and removing notes", () => {
     const vb = svg.getAttribute("viewBox").split(" ").map(Number);
     svg.getBoundingClientRect = () => ({ left: 0, top: 0, width: vb[2], height: vb[3] });
     const topY = Math.floor(Number(/^M[\d.]+ ([\d.]+)/.exec(ed.el.querySelector(".vf-stave path").getAttribute("d"))[1]));
-    return { stage: ed.el.querySelector(".staff-editor-stage"), topY };
+    return { stage: ed.el.querySelector(".staff-editor-stage"), svg, vb, topY };
   }
   const button = (label) => ed.el.querySelector(`button[aria-label="${label}"]`);
   const names = () => ed.getNotes().map((n) => M.spelledName(n, { unicode: false }) + n.octave);
@@ -282,6 +283,48 @@ describe("staffEditor - adding and removing notes", () => {
     expect(names()).toEqual(["E4"]);
     tap("mouse");
     expect(names()).toEqual(["E4", "F4"]);
+  });
+
+  it("makes room to click every pitch of its range, ledger lines above and below the stave", () => {
+    const ranges = {
+      treble: { minMidi: M.noteToMidi("A2"), maxMidi: M.noteToMidi("C7") },
+      bass: { minMidi: M.noteToMidi("C1"), maxMidi: M.noteToMidi("E5") },
+    };
+    for (const clef of ["treble", "bass"]) {
+      for (const steps of [8, 10, -16, -18]) {
+        mount({ clef, range: ranges[clef], columns: [[M.fromDiatonic(N.middleLine(clef))]], resizable: false });
+        const { stage, vb, topY } = stageAt();
+        const y = topY - steps * 5;
+        expect(y).toBeGreaterThanOrEqual(0);
+        expect(y).toBeLessThanOrEqual(vb[3]);
+        stage.dispatchEvent(new MouseEvent("click", { bubbles: true, clientX: 40, clientY: y }));
+        expect(ed.getNotes()).toEqual([M.fromDiatonic(N.topLine(clef) + steps)]);
+        const ledgers = [...stageAt().svg.querySelectorAll(".vf-stavenote path")].filter((p) => !p.closest(".vf-stem"));
+        const beyond = steps > 0 ? steps : -8 - steps;
+        expect(ledgers).toHaveLength(beyond / 2);
+      }
+    }
+  });
+
+  it("places every ledger-line construction target with one click", () => {
+    const fams = families(globalThis.MTT.content.grades).filter((f) => /^notation\.ledger-lines\.construct\./.test(f.id));
+    expect(fams).toHaveLength(2);
+    const placed = new Set();
+    for (const fam of fams) {
+      for (let seed = 0; seed < 60; seed++) {
+        const q = fam.topic.questions.forObjective(fam.id, globalThis.MTT.rng.create("ledger-click-" + seed));
+        const [target] = q.buildTask.target;
+        mount(q.buildTask);
+        const { stage, vb, topY } = stageAt();
+        const y = topY - (M.diatonic(target) - N.topLine(q.buildTask.clef)) * 5;
+        expect(y).toBeGreaterThanOrEqual(0);
+        expect(y).toBeLessThanOrEqual(vb[3]);
+        stage.dispatchEvent(new MouseEvent("click", { bubbles: true, clientX: 40, clientY: y }));
+        expect(ed.getNotes()).toEqual([target]);
+        placed.add(q.buildTask.clef + names()[0]);
+      }
+    }
+    expect(placed.size).toBe(24);
   });
 
   it("marks a wrong note with a ✗ and its label, and announces the selected note's verdict", () => {
