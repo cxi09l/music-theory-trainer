@@ -1,10 +1,10 @@
 /* audio-input.js - microphone input for aural training.
  *
- * Provides pitch detection (for sing-back tasks) using the autocorrelation
- * method (YIN-inspired) and an energy envelope (for clap-back onsets). Audio is
- * cut into evenly spaced frames by an AudioWorklet (src/audio-capture-worklet.js)
- * so a busy main thread can't drop or shift them; where the worklet can't run,
- * an AnalyserNode is polled instead.
+ * Provides pitch detection (for sing-back tasks) using the McLeod pitch method
+ * and an energy envelope (for clap-back onsets). Audio is cut into evenly
+ * spaced frames by an AudioWorklet (src/audio-capture-worklet.js) so a busy main
+ * thread can't drop or shift them; where the worklet can't run, an AnalyserNode
+ * is polled instead.
  *
  * Default export: the module's API object.
  *
@@ -15,8 +15,9 @@
  *   stop(); // stop the detector
  */
 
-// Minimum autocorrelation clarity to trust a pitch reading (0–1).
-const MIN_CLARITY = 0.85;
+// Minimum autocorrelation clarity to trust a pitch reading (0–1). A sung
+// note over background noise can read as low as this.
+const MIN_CLARITY = 0.8;
 // FFT / analysis buffer size (samples). 2048 @ 44100 Hz ≈ 46 ms per frame.
 const BUFFER_SIZE = 2048;
 // Polling interval (ms). We re-read the analyser at this rate.
@@ -60,64 +61,75 @@ function midiAndCents(hz) {
   return { midi, cents };
 }
 
-// --- Autocorrelation pitch detector (YIN-inspired) ----------------------
-// Returns detected frequency in Hz, or 0 if no clear pitch found.
+// --- Pitch detector -----------------------------------------------------
+
 function rms(buf) {
   let sum = 0;
   for (let i = 0; i < buf.length; i++) sum += buf[i] * buf[i];
   return Math.sqrt(sum / buf.length);
 }
 
-function detectPitch(buf, sampleRate) {
+// The range searched, a little wider than C2 to C6.
+const MIN_HZ = 65;
+const MAX_HZ = 1050;
+// The period is the first peak at least this fraction of the highest one.
+// Multiples of the period peak about as high as the period itself, so taking
+// the highest would read some notes an octave or more low.
+const PEAK_RATIO = 0.9;
+
+// Normalised square difference of `buf` at every lag up to `maxLag` + 1: 1
+// where the signal repeats exactly, 0 where it is unrelated to itself.
+function nsdf(buf, maxLag) {
   const n = buf.length;
+  const out = new Float32Array(maxLag + 2);
+  let energy = 0;
+  for (let i = 0; i < n; i++) energy += 2 * buf[i] * buf[i];
+  for (let lag = 0; lag < out.length; lag++) {
+    let sum = 0;
+    for (let i = 0; i < n - lag; i++) sum += buf[i] * buf[i + lag];
+    out[lag] = energy > 0 ? (2 * sum) / energy : 0;
+    energy -= buf[lag] * buf[lag] + buf[n - 1 - lag] * buf[n - 1 - lag];
+  }
+  return out;
+}
+
+// The highest local maximum in each positive stretch of `d` after the one
+// around lag 0, as lags in ascending order.
+function peakLags(d, minLag, maxLag) {
+  const peaks = [];
+  let lag = 1;
+  while (lag <= maxLag && d[lag] > 0) lag++;
+  let best = 0;
+  for (; lag <= maxLag; lag++) {
+    const isPeak = d[lag] > d[lag - 1] && d[lag] >= d[lag + 1];
+    if (d[lag] <= 0) {
+      if (best) peaks.push(best);
+      best = 0;
+    } else if (lag >= minLag && isPeak && (!best || d[lag] > d[best])) {
+      best = lag;
+    }
+  }
+  if (best) peaks.push(best);
+  return peaks;
+}
+
+// McLeod pitch method (McLeod & Wyvill, "A Smarter Way to Find Pitch", 2005).
+// Returns { hz, clarity }, with hz 0 if the frame is silent or has no peak.
+function detectPitch(buf, sampleRate) {
   if (rms(buf) < MIN_RMS) return { hz: 0, clarity: 0 };
-  // We only search lags corresponding to MIDI 36–84 (C2–C6): 65–1047 Hz.
-  const minHz = 65;
-  const maxHz = 1050;
-  const minLag = Math.floor(sampleRate / maxHz);
-  const maxLag = Math.ceil(sampleRate / minHz);
+  const minLag = Math.floor(sampleRate / MAX_HZ);
+  const maxLag = Math.ceil(sampleRate / MIN_HZ);
+  const d = nsdf(buf, maxLag);
+  const peaks = peakLags(d, minLag, maxLag);
+  if (!peaks.length) return { hz: 0, clarity: 0 };
 
-  // Compute sum-of-squared differences for each lag (SDF).
-  let bestLag = -1;
-  let bestVal = Infinity;
-
-  // Cumulative mean normalized difference (CMND).
-  const d = new Float32Array(maxLag + 1);
-  // d[0] always 0 by definition.
-  let runningSum = 0;
-  for (let tau = 1; tau <= maxLag; tau++) {
-    let sdf = 0;
-    for (let j = 0; j < n - maxLag; j++) {
-      const diff = buf[j] - buf[j + tau];
-      sdf += diff * diff;
-    }
-    runningSum += sdf;
-    d[tau] = (tau / runningSum) * sdf;
-  }
-
-  // Find first dip below threshold 0.15 in valid lag range, then follow it
-  // down to its local minimum: the first lag under the threshold sits on the
-  // dip's falling edge, a few samples short of the true period.
-  const THRESHOLD = 0.15;
-  for (let tau = minLag; tau <= maxLag; tau++) {
-    if (d[tau] < THRESHOLD) {
-      while (tau < maxLag && d[tau + 1] < d[tau]) tau++;
-      // Refine with parabolic interpolation.
-      let betterLag = tau;
-      if (tau > 0 && tau < maxLag) {
-        const s0 = d[tau - 1], s1 = d[tau], s2 = d[tau + 1];
-        const shift = (s2 - s0) / (2 * (2 * s1 - s0 - s2));
-        betterLag = tau + shift;
-      }
-      return { hz: sampleRate / betterLag, clarity: 1 - d[tau] };
-    }
-    // Track global minimum for fallback.
-    if (d[tau] < bestVal) { bestVal = d[tau]; bestLag = tau; }
-  }
-
-  // No dip below threshold: use minimum, but clarity is low.
-  if (bestLag < minLag) return { hz: 0, clarity: 0 };
-  return { hz: sampleRate / bestLag, clarity: 1 - bestVal };
+  const highest = Math.max(...peaks.map((lag) => d[lag]));
+  const lag = peaks.find((p) => d[p] >= PEAK_RATIO * highest);
+  // Refine with parabolic interpolation.
+  const before = d[lag - 1], at = d[lag], after = d[lag + 1];
+  const shift = (before - after) / (2 * (before - 2 * at + after));
+  const clarity = Math.min(1, at - ((before - after) * shift) / 4);
+  return { hz: sampleRate / (lag + shift), clarity };
 }
 
 // --- Permission + stream management -------------------------------------

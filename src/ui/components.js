@@ -8,7 +8,6 @@
  */
 import music from "../music.js";
 import notationApi from "../notation.js";
-import audioInput from "../audio-input.js";
 
 // For any value interpolated into el(): progress is restored from files and
 // synced copies, so even fields expected to be numbers are untrusted.
@@ -234,8 +233,8 @@ function pitchMeter(targetName, options) {
   const needle = /** @type {HTMLElement} */ (wrap.querySelector(".pitch-needle"));
   const reading = /** @type {HTMLElement} */ (wrap.querySelector(".pitch-reading"));
 
-  wrap.update = function ({ midi, cents, clarity }) {
-    if (midi == null || clarity < (audioInput && audioInput.MIN_CLARITY || 0.85)) {
+  wrap.update = function ({ midi, cents }) {
+    if (midi == null) {
       needle.className = "pitch-needle";
       needle.style.left = "50%";
       reading.textContent = "–";

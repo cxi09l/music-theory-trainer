@@ -59,8 +59,11 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
+      # The runner image has the libraries Chromium needs. --with-deps would add
+      # only fonts, from an Ubuntu mirror that can hang.
       - name: Install Chromium
-        run: npx playwright install --with-deps chromium
+        timeout-minutes: 5
+        run: npx playwright install --only-shell chromium
 
       - name: Run browser tests
         run: npm run test:e2e
