@@ -1,57 +1,12 @@
 /* ui/curriculum-dashboard.js - shared Learn and Aural curriculum navigator. */
 import analyticsApi from "../core/analytics.js";
+import strandsApi from "../core/strands.js";
 import components from "./components.js";
 import icons from "./icons.js";
-
-const THEORY_STRANDS = [
-  { id: "notation", label: "Notation & clefs" },
-  { id: "rhythm", label: "Rhythm & metre" },
-  { id: "keys", label: "Keys & scales" },
-  { id: "intervals", label: "Intervals" },
-  { id: "harmony", label: "Harmony & analysis" },
-  { id: "terminology", label: "Terms & instruments" },
-];
-
-const AURAL_STRANDS = [
-  { id: "pulse-rhythm", label: "Pulse & rhythm" },
-  { id: "pitch-memory", label: "Pitch & memory" },
-  { id: "sight-singing", label: "Singing from notation" },
-  { id: "harmony-tonality", label: "Harmony & tonality" },
-  { id: "musical-features", label: "Musical features" },
-];
+import visuals from "./progress-visuals.js";
 
 function shortTitle(topic) {
   return topic.title.replace(/^Aural:\s*/i, "");
-}
-
-function inferTheoryStrand(topic) {
-  const text = `${topic.id} ${topic.title}`.toLowerCase();
-  if (/rhythm|time|metre|meter|triplet|duplet|note.value/.test(text)) return "rhythm";
-  if (/key|scale|degree/.test(text)) return "keys";
-  if (/interval|tone|semitone/.test(text)) return "intervals";
-  if (/chord|triad|cadence|harmony|modulation|figured|composition|analysis/.test(text)) return "harmony";
-  if (/term|instrument|voice|ornament/.test(text)) return "terminology";
-  return "notation";
-}
-
-function theoryTopicStrands(topic) {
-  const valid = new Set(THEORY_STRANDS.map((strand) => strand.id));
-  const ids = (topic.objectives || []).map((objective) => objective.strand).filter((id) => valid.has(id));
-  return [...new Set(ids.length ? ids : [inferTheoryStrand(topic)])];
-}
-
-function auralTopicStrands(topic) {
-  const ids = new Set();
-  const objectiveStrands = (topic.objectives || []).map((objective) => objective.strand);
-  const title = topic.title.toLowerCase();
-  if (objectiveStrands.includes("aural-rhythm")) ids.add("pulse-rhythm");
-  if (/sight-sing/.test(topic.id)) ids.add("sight-singing");
-  else if (objectiveStrands.includes("aural-pitch")) ids.add("pitch-memory");
-  if (objectiveStrands.includes("aural-harmony") || /tonality/.test(title)) ids.add("harmony-tonality");
-  if (objectiveStrands.includes("aural-features") && !/^aural:\s*major or minor/i.test(topic.title)) {
-    ids.add("musical-features");
-  }
-  return [...ids];
 }
 
 function topicFormats(topic, hasLesson) {
@@ -111,8 +66,7 @@ function render(root, options) {
   const srsMap = options.srsMap || {};
   const now = options.now == null ? Date.now() : options.now;
   const kind = options.kind;
-  const strands = kind === "aural" ? AURAL_STRANDS : THEORY_STRANDS;
-  const topicStrands = kind === "aural" ? auralTopicStrands : theoryTopicStrands;
+  const strands = kind === "aural" ? strandsApi.AURAL : strandsApi.THEORY;
   const entries = [];
 
   (options.grades || []).forEach((gradeGroup) => {
@@ -121,7 +75,7 @@ function render(root, options) {
         topic,
         grade: gradeGroup.grade,
         order: entries.length,
-        strands: topicStrands(topic),
+        strands: strandsApi.ofTopic(topic),
         progress: analytics.topicProgress(srsMap, topic, now),
       });
     });
@@ -169,6 +123,7 @@ function render(root, options) {
           </div>
           <div class="grade-rail" role="group"></div>
           <div class="curriculum-strands" role="group" aria-label="Filter by strand"></div>
+          <p class="curriculum-strands-note"></p>
           <div class="curriculum-results" aria-live="polite"></div>
         </section>
 
@@ -256,7 +211,7 @@ function render(root, options) {
     button.type = "button";
     button.className = "curriculum-strand-button";
     button.dataset.strand = strand.id;
-    button.textContent = strand.label;
+    button.innerHTML = `<span>${strand.label}</span><span class="curriculum-strand-ring"></span>`;
     button.addEventListener("click", () => {
       selectedStrand = strand.id;
       renderResults(false);
@@ -305,6 +260,17 @@ function render(root, options) {
     return card;
   }
 
+  function renderStrandRings(shown) {
+    const { all, strands: rows } = strandsApi.progress(strands, srsMap, shown.map((entry) => entry.topic), now);
+    const counts = Object.fromEntries([["all", all], ...rows.map((row) => [row.id, row.counts])]);
+    strandControls.querySelectorAll(".curriculum-strand-button").forEach((button) => {
+      const own = counts[button.dataset.strand];
+      button.querySelector(".curriculum-strand-ring").innerHTML = own && own.total ? visuals.secureRing(own) : "";
+    });
+    dashboard.querySelector(".curriculum-strands-note").textContent =
+      `Numbers show how many skills are secure ${query ? "in these results" : `at ${components.gradeLabel(selectedGrade)}`}.`;
+  }
+
   function renderResults(moveFocus) {
     gradeRail.querySelectorAll(".grade-rail-button").forEach((button) => {
       const on = Number(button.dataset.curriculumGrade) === selectedGrade;
@@ -321,6 +287,7 @@ function render(root, options) {
     if (query) {
       matches = matches.filter((entry) => `${entry.topic.title} ${entry.topic.why || ""} ${entry.topic.history || ""}`.toLowerCase().includes(query));
     }
+    renderStrandRings(matches);
     if (selectedStrand !== "all") matches = matches.filter((entry) => entry.strands.includes(selectedStrand));
 
     const results = dashboard.querySelector(".curriculum-results");
@@ -350,10 +317,6 @@ function render(root, options) {
 }
 
 const api = {
-  THEORY_STRANDS,
-  AURAL_STRANDS,
-  theoryTopicStrands,
-  auralTopicStrands,
   topicFormats,
   recommendedEntry,
   render,

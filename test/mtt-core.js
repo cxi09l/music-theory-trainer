@@ -22,6 +22,7 @@ import analytics from "../src/core/analytics.js";
 import autoGrade from "../src/core/auto-grade.js";
 import storage from "../src/core/storage.js";
 import quizResume from "../src/core/quiz-resume.js";
+import practiceDays from "../src/core/practice-days.js";
 import persist from "../src/core/persist.js";
 import gist from "../src/core/gist.js";
 import labs from "../src/labs.js";
@@ -31,11 +32,12 @@ import session from "../src/core/session.js";
 import placement from "../src/core/placement.js";
 import mock from "../src/core/mock.js";
 import auralTest from "../src/core/aural-test.js";
+import strands from "../src/core/strands.js";
 import state from "../src/core/state.js";
 
 export default {
   rng, music, topics, objectives, validate, diagnose, notation, staffEditor,
   audio, audioPiano, audioInput, midiInput, rhythmGrade, singGrade, srs, curriculum,
-  analytics, autoGrade, storage, quizResume, persist, gist, labs, auralGen, content, session,
-  placement, mock, auralTest, state,
+  analytics, autoGrade, storage, practiceDays, quizResume, persist, gist, labs, auralGen, content, session,
+  placement, mock, auralTest, strands, state,
 };

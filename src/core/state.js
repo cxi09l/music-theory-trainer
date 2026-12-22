@@ -14,6 +14,7 @@
 import srs from "./srs.js";
 import storage from "./storage.js";
 import autoGrade from "./auto-grade.js";
+import practiceDays from "./practice-days.js";
 
 // Answers needed in a day before the streak is credited, whether or not a
 // session ever calls finish().
@@ -147,6 +148,7 @@ function create(opts) {
     state.bestStreak = Math.max(state.bestStreak || 0, state.streak);
     state.daysPracticed = (state.daysPracticed || 0) + 1;
     state.lastDay = today;
+    state.practiceDays = practiceDays.normalize(state.practiceDays, state.streak, today);
     persist();
     notify();
     return true;

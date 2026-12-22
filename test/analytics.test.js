@@ -208,6 +208,17 @@ describe("analytics - curriculum topic progress", () => {
     expect(progress.focus.title).toBe("First skill");
   });
 
+  it("counts a secure skill as secure when its review is due, and weak or barely started ones as learning", () => {
+    const started = Object.assign(srs.defaultCard(), { box: 3, seen: 1, correct: 1, evidence: 1, earned: 1, dueAt: 1000 });
+    const list = ["a", "b", "c", "d", "e"].map((id) => ({ id }));
+    expect(analytics.skillCounts({
+      a: masteredCard(),
+      b: Object.assign({}, shakyCard(), { dueAt: 1000 }),
+      c: started,
+      d: Object.assign({}, masteredCard(), { dueAt: 0 }),
+    }, list, 10)).toEqual({ secure: 2, learning: 2, unseen: 1, due: 1, total: 5 });
+  });
+
   it("gives one objective the status its topic would get from it alone", () => {
     const [one, two] = topic.objectives;
     const status = (card) => analytics.objectiveStatus({ "broad.one": card }, one, 10);

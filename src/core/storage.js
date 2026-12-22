@@ -21,6 +21,7 @@ import legacyTopicObjectives from "./legacy-topic-objectives.js";
 import mock from "./mock.js";
 import auralTest from "./aural-test.js";
 import autoGrade from "./auto-grade.js";
+import practiceDays from "./practice-days.js";
 
 const KEY = "mtt.v1";
 const PROBE = "mtt.probe";
@@ -40,6 +41,7 @@ function defaultState() {
     bestStreak: 0,
     daysPracticed: 0,
     lastDay: null,
+    practiceDays: [], // recent credited days, newest first (see core/practice-days.js)
     totalAnswered: 0,
     answersToday: 0,
     answersTodayDay: null,
@@ -194,7 +196,7 @@ function count(v) {
 }
 
 function dayOrNull(v) {
-  return typeof v === "string" && /^\d{4}-\d{2}-\d{2}$/.test(v) ? v : null;
+  return srs.isDayKey(v) ? v : null;
 }
 
 function str(v) {
@@ -350,6 +352,7 @@ function normalizeClean(data) {
   out.introsHidden = Array.isArray(data.introsHidden) ? [...new Set(data.introsHidden.filter((g) => gradeOrNull(g)))] : [];
   ["streak", "bestStreak", "daysPracticed", "totalAnswered", "answersToday"].forEach((k) => { out[k] = count(out[k]); });
   out.lastDay = dayOrNull(out.lastDay);
+  out.practiceDays = practiceDays.normalize(data.practiceDays, out.streak, out.lastDay);
   out.answersTodayDay = dayOrNull(out.answersTodayDay);
   out.misses = Array.isArray(data.misses) ? data.misses.map(normalizeMiss).filter(Boolean).slice(0, MISS_LOG_MAX) : [];
   out.mocks = Array.isArray(data.mocks) ? data.mocks.map(normalizeMock).filter(Boolean).slice(0, MOCK_LOG_MAX) : [];

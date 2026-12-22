@@ -1102,8 +1102,28 @@ footer.note { text-align: center; color: var(--ink-faint); font-size: .82rem; pa
 .grade-row-head { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; margin-bottom: 7px; }
 .grade-row-name { font-weight: 600; }
 .grade-row-detail { font-size: .82rem; }
-.bar { height: 8px; background: var(--bg-2); border-radius: 999px; overflow: hidden; }
-.bar-fill { height: 100%; background: var(--accent); border-radius: 999px; transition: width .4s ease; }
+.skill-bar-track { display: flex; gap: 2px; height: 10px; border-radius: 3px; overflow: hidden; }
+.skill-bar-track span { flex: 0 1 0; min-width: 4px; }
+.skill-key { display: flex; flex-wrap: wrap; gap: 3px 14px; margin-top: 6px; color: var(--ink-soft); font-size: .78rem; }
+.skill-key span { display: inline-flex; align-items: center; gap: 5px; }
+.skill-key i { width: 10px; height: 10px; border-radius: 2px; }
+.skill-secure { background: var(--good); }
+.skill-learning { background: var(--accent); }
+.skill-unseen { border: 1px solid var(--line-strong); }
+.skills-card details { padding-top: 12px; border-top: 1px solid var(--line); }
+.skills-card summary { cursor: pointer; font-weight: 600; }
+
+/* The last fortnight's practice days. */
+.day-grid-card p { margin: 0 0 12px; }
+.day-grid { display: grid; grid-template-columns: repeat(14, minmax(0, 28px)); gap: 5px; }
+.day { display: grid; gap: 4px; justify-items: center; color: var(--ink-soft); font-size: .7rem; }
+.day i {
+  display: grid; place-items: center; width: 100%; aspect-ratio: 1;
+  border: 1px solid var(--line-strong); border-radius: 4px; font-style: normal; line-height: 1;
+}
+.day.done i { border-color: var(--btn-bg); background: var(--btn-bg); color: var(--btn-fg); }
+.day:last-child { color: var(--ink); font-weight: 700; }
+.day:last-child i { box-shadow: 0 0 0 2px var(--paper), 0 0 0 3px var(--accent); }
 
 /* Recent misses list. */
 .miss-list { display: flex; flex-direction: column; }
@@ -1497,7 +1517,7 @@ nav.tabs > button, .library-toggle {
 .practice-start p { margin: 7px 0 0; font-size: .85rem; line-height: 1.5; }
 .session-status { margin: -4px 0 0; color: var(--ink-faint); font-size: .75rem; text-align: center; }
 
-.home-view > .why-box, .home-view > .stats-row, .home-view > #resume-area:not(:empty), .home-view > #focus-area:not(:empty), .home-view > #intro-area:not(:empty) { margin-bottom: 24px; }
+.home-view > .why-box, .home-view > .stats-row, .home-view > .day-grid-card, .home-view > #resume-area:not(:empty), .home-view > #focus-area:not(:empty), .home-view > #intro-area:not(:empty) { margin-bottom: 24px; }
 .home-section { padding: 34px 0 12px; border-top: 1px solid var(--line); }
 .placement-link { display: block; margin: 0 auto; min-height: 36px; font-size: .78rem; font-weight: 500; color: var(--ink-soft); }
 .section-heading, .learn-grade-heading {
@@ -1657,7 +1677,7 @@ nav.tabs > button, .library-toggle {
 .curriculum-priority-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
 .curriculum-priority-grid > section { min-width: 0; background: var(--paper); border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; }
 .curriculum-priority-grid h3 { padding: 15px 17px; border-bottom: 1px solid var(--line); font-size: .88rem; }
-.curriculum-priority-list { display: grid; }
+.curriculum-priority-list { display: grid; grid-template-columns: minmax(0, 1fr); }
 .curriculum-priority-item {
   display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 12px;
   width: 100%; padding: 13px 16px; border: 0; border-bottom: 1px solid var(--line);
@@ -1682,6 +1702,15 @@ nav.tabs > button, .library-toggle {
   padding: 7px 10px; border: 1px solid var(--line); border-radius: var(--radius-sm);
   color: var(--ink-soft); background: var(--paper); font: 600 .74rem var(--font-body); cursor: pointer;
 }
+.curriculum-strand-button, .curriculum-strand-ring { display: inline-flex; align-items: center; gap: 6px; }
+.curriculum-strand-button { position: relative; } /* keeps its .sr-only text inside the scrolling row */
+.curriculum-strand-ring:empty { display: none; }
+.secure-ring {
+  width: 14px; height: 14px; border-radius: 50%;
+  background: radial-gradient(circle, var(--paper) 40%, transparent 44%), conic-gradient(var(--good) var(--share), var(--line-strong) 0);
+}
+.secure-count { font-variant-numeric: tabular-nums; }
+.curriculum-strands-note { margin: 0 0 16px; color: var(--ink-soft); font-size: .78rem; }
 @media (hover: hover) { .curriculum-strand-button:hover { border-color: var(--line-strong); color: var(--ink); } }
 .curriculum-strand-button.on { border-color: color-mix(in srgb, var(--accent) 35%, var(--line)); color: var(--accent); background: var(--accent-soft); }
 .curriculum-results { min-height: 260px; }

@@ -103,6 +103,10 @@ function dayKey(ms) {
   return d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate());
 }
 
+function isDayKey(v) {
+  return typeof v === "string" && /^\d{4}-\d{2}-\d{2}$/.test(v);
+}
+
 // When a card answered at `now` into `box` next comes due: immediately for box
 // 0, otherwise the start of the local day `intervalMs(box)` days on.
 function dueFrom(now, box) {
@@ -249,7 +253,7 @@ function weakness(card) {
 
 const api = {
   MAX_BOX, BOX_INTERVAL, DAY, CONFIRMED_EVIDENCE,
-  defaultCard, normalizeCard, update, intervalMs, dueFrom, dayKey, startOfDay, accuracy, evidence, isConfirmed,
+  defaultCard, normalizeCard, update, intervalMs, dueFrom, dayKey, isDayKey, startOfDay, accuracy, evidence, isConfirmed,
   isDue, tier, priority, weakness, clampBox,
 };
 
