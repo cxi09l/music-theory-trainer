@@ -16,7 +16,7 @@
  */
 
 // Minimum autocorrelation clarity to trust a pitch reading (0–1). A sung
-// note over background noise often reads between 0.8 and 0.85.
+// note over background noise can read as low as this.
 const MIN_CLARITY = 0.8;
 // FFT / analysis buffer size (samples). 2048 @ 44100 Hz ≈ 46 ms per frame.
 const BUFFER_SIZE = 2048;
@@ -99,15 +99,17 @@ function peakLags(d, minLag, maxLag) {
   const peaks = [];
   let lag = 1;
   while (lag <= maxLag && d[lag] > 0) lag++;
-  while (lag <= maxLag) {
-    let best = 0;
-    for (; lag <= maxLag && d[lag] > 0; lag++) {
-      const isPeak = d[lag] > d[lag - 1] && d[lag] >= d[lag + 1];
-      if (lag >= minLag && isPeak && (!best || d[lag] > d[best])) best = lag;
+  let best = 0;
+  for (; lag <= maxLag; lag++) {
+    const isPeak = d[lag] > d[lag - 1] && d[lag] >= d[lag + 1];
+    if (d[lag] <= 0) {
+      if (best) peaks.push(best);
+      best = 0;
+    } else if (lag >= minLag && isPeak && (!best || d[lag] > d[best])) {
+      best = lag;
     }
-    if (best) peaks.push(best);
-    lag++;
   }
+  if (best) peaks.push(best);
   return peaks;
 }
 
