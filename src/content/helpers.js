@@ -40,7 +40,7 @@ function pickAdded(rng, all, added) {
 // note/pitch, so no two choices sound the same: F# is never a "wrong" choice
 // beside Gb, and C# and Db never both appear, which would mark both wrong.
 function choices(rng, correct, distractors, n = 4, { excludeEnharmonic = false } = {}) {
-  const key = excludeEnharmonic ? M.spelledPitchClass : undefined;
+  const key = excludeEnharmonic ? M.pitchClass : undefined;
   return tieredChoices(rng, correct, [distractors], { n, key });
 }
 

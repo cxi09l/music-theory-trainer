@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- The theory engine reads double sharps and flats and "doubly augmented" and
+  "doubly diminished" interval names everywhere, and reports an interval that
+  does not exist, such as a minor 5th, instead of quietly treating it as a
+  perfect one (#295).
+
 - Practice is now two buttons, theory and aural (#280). The choice between
   "Daily mix" and "Learning path" is gone: there is one adaptive theory
   session, which introduces new skills in syllabus order and reviews weak and

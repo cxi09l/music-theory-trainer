@@ -147,7 +147,7 @@ function enharmonicChoices(rng, e) {
   const tagged = [];
   if (from.accidental !== 0) tagged.push([poolPitch(ENHARM_POOL, M.spelled(from.letter, 0, 4)), "accidental-ignored"]);
   if (Math.abs(from.accidental) === 2) tagged.push([poolPitch(ENHARM_POOL, M.spelled(from.letter, from.accidental / 2, 4)), "double-accidental-single"]);
-  const { choices: list, distractors } = taggedChoices(rng, e.b, tagged.filter(([c]) => c), ENHARM_POOL, { key: M.spelledPitchClass });
+  const { choices: list, distractors } = taggedChoices(rng, e.b, tagged.filter(([c]) => c), ENHARM_POOL, { key: M.pitchClass });
   return { choices: list, answer: e.b, meta: { type: "enharmonic", from: e.a, distractors } };
 }
 
@@ -280,7 +280,7 @@ function octaveRewriteQuestion(rng) {
 function transposerChoices(rng, inst, concert, written, pool) {
   const answer = M.spelledName(written);
   const wrongWay = poolPitch(pool, M.transpose(concert, inst.number, inst.quality, -1));
-  const { choices: list, distractors } = taggedChoices(rng, answer, wrongWay ? [[wrongWay, "transposer-direction"]] : [], pool, { key: M.spelledPitchClass });
+  const { choices: list, distractors } = taggedChoices(rng, answer, wrongWay ? [[wrongWay, "transposer-direction"]] : [], pool, { key: M.pitchClass });
   return {
     choices: list, answer,
     meta: { type: "transposer", instrument: inst.name, transposingKey: inst.key, concert: M.spelledName(concert, { unicode: false }), number: inst.number, quality: inst.quality, distractors },

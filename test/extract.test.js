@@ -228,7 +228,7 @@ describe.each([1, 2, 3, 4, 5])("Grade %i extract sets", (grade) => {
 
   it("name the note it points at, with the key signature applied", () => {
     all.forEach(({ spec, parts }) => parts("name").forEach((p) => {
-      checkAgainst(p, /is (.+)\.$/, (v) => M.spelledPitchClass(v) === M.spelledPitchClass(M.spelledName(noteAt(spec, p.prompt))));
+      checkAgainst(p, /is (.+)\.$/, (v) => M.pitchClass(v) === M.pitchClass(M.spelledName(noteAt(spec, p.prompt))));
     }));
   });
 
@@ -238,7 +238,7 @@ describe.each([1, 2, 3, 4, 5])("Grade %i extract sets", (grade) => {
       const target = (end === "highest" ? Math.max : Math.min)(...notes.map(({ n }) => midi(n)));
       const at = notes.filter(({ n }) => midi(n) === target);
       if (/bar/.test(p.prompt)) checkAgainst(p, /bar (\d+)\.$/, (v) => at.some(({ bar }) => bar === Number(v)));
-      else checkAgainst(p, /is (.+)\.$/, (v) => M.spelledPitchClass(v) === M.spelledPitchClass(M.spelledName(at[0].n)));
+      else checkAgainst(p, /is (.+)\.$/, (v) => M.pitchClass(v) === M.pitchClass(M.spelledName(at[0].n)));
     })));
   });
 
@@ -286,8 +286,8 @@ describe.each([1, 2, 3, 4, 5])("Grade %i extract sets", (grade) => {
 
   it("end the first phrase in bar 4, short of the key note", () => {
     all.forEach(({ q, spec, parts }) => parts("phrase").forEach((p) => {
-      const tonic = M.spelledPitchClass(M.spelledName(M.parseSpelled(q.meta.key)));
-      const last = (b) => { const notes = sounding(spec, bars(spec)[b - 1]); return M.spelledPitchClass(M.spelledName(spec.notes[notes[notes.length - 1]])); };
+      const tonic = M.pitchClass(M.spelledName(M.parseSpelled(q.meta.key)));
+      const last = (b) => { const notes = sounding(spec, bars(spec)[b - 1]); return M.pitchClass(M.spelledName(spec.notes[notes[notes.length - 1]])); };
       expect(last(4)).not.toBe(tonic);
       expect(last(BARS)).toBe(tonic);
       checkAgainst(p, /bar (\d+)\.$/, (v) => Number(v) === 4);
