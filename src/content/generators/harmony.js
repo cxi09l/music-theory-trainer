@@ -90,8 +90,8 @@ function chordIdQuestion(rng) {
 const CADENCE_KEYS = SCOPE[5].cadenceKeys;
 const INTERRUPTED = CADENCES.find((c) => c.name === "interrupted");
 const G5_CADENCES = CADENCES.filter((c) => SCOPE[5].cadences.includes(c.name));
-const BEYOND_G5_NOTE = "An extra that goes past what Grade 5 asks for, as a look ahead.";
-const BEYOND_G5 = `<p class="beyond-note"><span class="pill outline">Beyond Grade 5</span> <span class="muted">${BEYOND_G5_NOTE}</span></p>`;
+const BEYOND_G5_EXTRA = "An extra that goes past what Grade 5 asks for, as a look ahead.";
+const BEYOND_G5_CHOICE = "The choices include the interrupted cadence, which goes past what Grade 5 asks for.";
 function cadenceQuestion(rng, c, pool) {
   const key = pick(rng, CADENCE_KEYS);
   // Imperfect cadences can end on V from I, ii, or IV; vary the starting chord.
@@ -115,14 +115,16 @@ function cadenceQuestion(rng, c, pool) {
 function g5CadenceQuestion(rng) {
   return cadenceQuestion(rng, pick(rng, G5_CADENCES), G5_CADENCES);
 }
-function beyondGrade5(q) {
-  q.prompt = BEYOND_G5 + q.prompt;
-  if (q.a11yText) q.a11yText = `Beyond Grade 5. ${BEYOND_G5_NOTE} ${q.a11yText}`;
+function beyondGrade5(q, note = BEYOND_G5_EXTRA) {
+  q.prompt = `<p class="beyond-note"><span class="pill outline">Beyond Grade 5</span> <span class="muted">${note}</span></p>` + q.prompt;
+  if (q.a11yText) q.a11yText = `Beyond Grade 5. ${note} ${q.a11yText}`;
   return q;
 }
+// The note is the same whatever the answer: showing it only on an interrupted
+// cadence would give the answer away.
 function interruptedCadenceQuestion(rng) {
   const target = rng.bool() ? INTERRUPTED : pick(rng, G5_CADENCES);
-  return beyondGrade5(cadenceQuestion(rng, target, CADENCES));
+  return beyondGrade5(cadenceQuestion(rng, target, CADENCES), BEYOND_G5_CHOICE);
 }
 
 // Choosing chords for the last two melody notes of a phrase (C, G, D, F

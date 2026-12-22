@@ -2,6 +2,18 @@
 
 ## Unreleased
 
+- Ornament explanations and the ornaments reference no longer say that
+  ornaments began as a way to prolong notes on the harpsichord, a claim no
+  source supported. They now give the same history as the Grade 4 lesson (#293).
+
+- Grade 3 melodic minor questions ask you to read the scale (#290). Instead of
+  recalling which degrees are raised, you check a written scale, going up or
+  down, and say which notes, if any, are wrong. Explanations of the three minor
+  forms name the notes in front of you.
+
+- The "Beyond Grade 5" note on cadence questions says why it is there: the
+  choices include the interrupted cadence (#296).
+
 - The theory engine reads double sharps and flats and "doubly augmented" and
   "doubly diminished" interval names everywhere, and reports an interval that
   does not exist, such as a minor 5th, instead of quietly treating it as a

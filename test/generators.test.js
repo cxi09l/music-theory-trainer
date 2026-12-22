@@ -115,19 +115,22 @@ describe("content generators - property/smoke tests", () => {
     }
   });
 
-  it("melodic minor descending is quizzed as equivalent to natural minor", () => {
+  it("a written melodic minor scale is judged by the notes drawn, in each direction", () => {
     const topic = topics.find((t) => t.id === "g3-melodic");
-    const r = rng.create("mm-desc");
-    let found = false;
-    for (let i = 0; i < 60; i++) {
+    const r = rng.create("mm-check");
+    const seen = new Set();
+    for (let i = 0; i < 300; i++) {
       const q = topic.questions.forObjective("keys.minor-scale.melodic-descending", r);
-      if (/descending/i.test(q.prompt)) {
-        found = true;
-        expect(q.answer).toMatch(/natural minor/);
-      }
-      if (/ascending/i.test(q.prompt)) expect(q.answer).toBe("6th and 7th both raised");
+      const [, root, dir] = q.prompt.match(/<b>([A-G][♯♭]?) melodic minor<\/b> scale, <b>(ascending|descending)<\/b>/);
+      const right = dir === "ascending" ? music.scale(root, "melodicMinorAsc") : music.scale(root, "naturalMinor").reverse();
+      const [{ notes }] = specsOf(q.prompt);
+      const fixes = notes.flatMap((n, j) => (music.sameSpelling(n, right[j]) ? []
+        : [`${music.spelledName(n)} should be ${right[j].accidental ? music.spelledName(right[j]) : right[j].letter + "♮"}`]));
+      expect(q.answer).toBe(fixes.length ? `No - ${fixes.join(" and ")}` : "Yes - it is written correctly");
+      expect(new Set(q.choices).size).toBe(4);
+      seen.add(`${dir} ${fixes.length}`);
     }
-    expect(found).toBe(true);
+    expect(seen.size).toBe(6);
   });
 
   it("the enharmonic quiz never offers the prompt note or a same-pitch spelling as a distractor", () => {
@@ -455,6 +458,8 @@ describe("Grade 5 written scope", () => {
     for (let i = 0; i < 100; i++) {
       const q = g5("g5-chords").questions.forObjective("harmony.cadence.interrupted", r);
       expect(q.prompt).toContain("Beyond Grade 5");
+      expect(q.prompt).toContain("The choices include the interrupted cadence");
+      expect(q.a11yText).toMatch(/^Beyond Grade 5\. The choices include the interrupted cadence/);
       expect(q.choices).toContain("interrupted");
       if (q.answer === "interrupted") interrupted++;
     }

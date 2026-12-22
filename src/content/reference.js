@@ -16,7 +16,7 @@ import chordsData from "./data/chords.js";
 const { cap, sigCount, sigOrder } = helpers;
 const { ENHARM } = notationData;
 const { TIMES } = timeSignaturesData;
-const { ORNAMENTS } = ornamentsData;
+const { ORNAMENTS, ORNAMENT_HISTORY } = ornamentsData;
 const { TERMS } = termsData;
 const { SIGNS } = signsData;
 const { TRANSPOSERS, INSTRUMENTS, VOICES } = instrumentsData;
@@ -215,7 +215,7 @@ const reference = [
   { id: "signs", group: "Tempo & expression", title: "Signs", type: "glossary",
     items: glossary(SIGNS, "name") },
   { id: "ornaments", group: "Tempo & expression", title: "Ornaments", type: "glossary",
-    note: "Ornaments are relics of the harpsichord, whose plucked strings decay at once and cannot swell. Players alternated notes rapidly to keep a long note alive and to mark important beats - decoration the performer once improvised. The piano sustains by itself, so ornaments survive today as purely expressive gestures.",
+    note: ORNAMENT_HISTORY,
     items: ORNAMENTS.map((o) => ({ term: o.name, glyph: o.name, def: o.desc + (o.ety ? ` (${o.ety})` : ` (also called ${o.alias})`) })) },
   // French & German
   { id: "french", group: "French & German", title: "French terms", type: "glossary",

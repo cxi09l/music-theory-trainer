@@ -12,7 +12,7 @@ import helpers from "../helpers.js";
 import buildTasks from "../build-tasks.js";
 
 const { pick, choices, tieredChoices, taggedChoices, staffBlock, a11y, keyName, cap, sigCount,
-  sigOrder } = helpers;
+  sigOrder, andList, melodicMinorWhy } = helpers;
 const { keyLabel, gradeKeys, pickInScope, pickGradeKey, pickGradeMinor } = buildTasks;
 const SCOPE = curriculum.WRITTEN_SCOPE;
 
@@ -119,47 +119,53 @@ function relativeKeyQuestion(rng, grade) {
 }
 
 const MINOR_FORMS = [["naturalMinor", "natural minor"], ["harmonicMinor", "harmonic minor"], ["melodicMinorAsc", "melodic (ascending) minor"]];
-const MELODIC_FORMS = {
-  natural: "Neither raised (as in natural minor)",
-  harmonic: "Only the 7th raised",
-  raised: "6th and 7th both raised",
-};
-// The raised 6th and 7th appear only going up, so both directions are asked.
+// A melodic minor scale on the staff, either correct or with its 6th, its 7th
+// or both spelt as they would be going the other way.
 function melodicMinorQuestion(rng) {
   const root = keyName(pickGradeMinor(rng, 3));
   const up = rng.bool();
-  const notes = M.scaleInDirection(root, "melodicMinor", !up);
   const dir = up ? "ascending" : "descending";
+  const correct = M.scaleInDirection(root, "melodicMinor", !up);
+  const otherWay = M.scaleInDirection(root, "melodicMinor", up).reverse();
+  const variable = up ? [5, 6] : [1, 2];
+  const faults = [[], [variable[0]], [variable[1]], variable];
+  const fault = pick(rng, faults);
+  const notes = correct.map((n, i) => (fault.includes(i) ? otherWay[i] : n));
+  const signed = (n) => (n.accidental ? M.spelledName(n) : `${n.letter}♮`);
+  // Every choice describes the notes printed: a note that is right as it
+  // stands is offered with the change that would spoil it.
+  const verdict = (places) => (places.length
+    ? `No - ${andList(places.map((i) => `${M.spelledName(notes[i])} should be ${signed((fault.includes(i) ? correct : otherWay)[i])}`))}`
+    : "Yes - it is written correctly");
+  const answer = verdict(fault);
   const spec = { clef: "treble", notes };
-  const correct = up ? MELODIC_FORMS.raised : MELODIC_FORMS.natural;
-  const explanation = up
-    ? `Ascending, melodic minor raises both the 6th and the 7th: the raised 7th gives a leading note that pulls <i>upward</i> into the tonic, and raising the 6th as well avoids the awkward augmented 2nd of harmonic minor. Coming down, both revert to <b>${root} natural minor</b>.`
-    : `Descending, melodic minor drops the raised 6th and 7th used going up - that raised leading note only serves to pull <i>upward</i> into the tonic, so it isn't needed coming down. ${root} melodic minor descending is spelled identically to <b>${root} natural minor</b>.`;
   return {
-    prompt: `<b>${root} melodic minor, ${dir}</b> - which notes does it use?` + staffBlock(spec),
-    a11yText: a11y(`${root} melodic minor ${dir} - which notes does it use?`, spec),
-    choices: choices(rng, correct, Object.values(MELODIC_FORMS)),
-    answer: correct,
-    explanation,
+    prompt: `Is this a correctly written <b>${root} melodic minor</b> scale, <b>${dir}</b>?` + staffBlock(spec),
+    a11yText: a11y(`Is this a correctly written ${root} melodic minor scale, ${dir}?`, spec),
+    choices: choices(rng, answer, faults.map(verdict)),
+    answer,
+    explanation: `<b>${answer}.</b> ${melodicMinorWhy(correct, !up)}` + staffBlock({ clef: "treble", notes: correct }),
     audio: () => audio.sequence(notes),
   };
 }
 function minorFormQuestion(rng) {
   const root = keyName(pickGradeMinor(rng, 3));
   const [type, label] = pick(rng, MINOR_FORMS);
-  const note = type === "harmonicMinor"
-    ? " The 7th is raised a semitone to create a leading note - a semitone below the tonic - so the V chord becomes major and the V→I cadence has the same strong pull as in major. The side-effect is an augmented 2nd between the 6th and raised 7th."
-    : type === "melodicMinorAsc"
-    ? " Both the 6th and 7th are raised going up: this smooths out the awkward augmented 2nd of the harmonic form while keeping the raised leading note needed for the V→I pull. Descending, that pull is irrelevant, so both revert to the key signature."
-    : " No degrees are raised - the pure key-signature minor, which matches the Aeolian mode.";
-  const spec = { clef: "treble", notes: M.scale(root, type) };
+  const notes = M.scale(root, type);
+  const [sixth, seventh] = [notes[5], notes[6]].map((n) => M.spelledName(n));
+  const why = {
+    naturalMinor: `<b>${sixth}</b> and <b>${seventh}</b> are the notes the key signature gives, and ${seventh} is a whole tone below the tonic, so there is no leading note.`,
+    harmonicMinor: `<b>${seventh}</b> is the leading note, a semitone below the tonic, and it makes chord V major. ${sixth} stays as the key signature gives it, which leaves an augmented 2nd between ${sixth} and ${seventh}.`,
+    melodicMinorAsc: `<b>${seventh}</b> is the leading note, a semitone below the tonic, and <b>${sixth}</b> before it avoids the augmented 2nd of the harmonic form. Coming down, both go back to the notes of the key signature.`,
+  }[type];
+  const spec = { clef: "treble", notes };
   return {
     prompt: `<b>${root} minor</b> - which form is this?` + staffBlock(spec),
     a11yText: a11y(`Which form of ${root} minor is this scale?`, spec),
     choices: choices(rng, label, MINOR_FORMS.map((f) => f[1])),
     answer: label,
-    explanation: `This is <b>${root} ${label}</b>.${note}`,
-    audio: () => audio.sequence(M.scale(root, type)),
+    explanation: `This is <b>${root} ${label}</b>. ${why}`,
+    audio: () => audio.sequence(notes),
   };
 }
 
