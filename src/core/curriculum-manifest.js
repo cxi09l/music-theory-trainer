@@ -1441,12 +1441,16 @@ const LISTENING = Object.freeze([
   listening("aural-features.describe-multiple.g8", "8/D"),
 ]);
 
+/** Whether a question family goes past what its grade asks for. */
+const isEnrichment = (familyId) => ENRICHMENT_FAMILIES.includes(familyId);
+
 const api = {
   TASK_FORMS,
   SPECIFICATION,
   MANIFEST,
   OPEN_ENDED_ALLOWLIST,
   ENRICHMENT_FAMILIES,
+  isEnrichment,
   WRITTEN_FACTS,
   WRITTEN_SCOPE,
   LISTENING,

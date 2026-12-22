@@ -6,7 +6,8 @@
  *     grade, plus lower grades as foundation review. A session never mixes the
  *     two curricula.
  *   - Order the candidate pool by SRS urgency (unseen, then weak / overdue), and
- *     alternate writing-on-the-staff and choice objectives where urgency ties.
+ *     where urgency ties, spread it over the strands and alternate
+ *     writing-on-the-staff and choice objectives.
  *   - Generate distinct questions (no repeat within a session).
  *   - Validate every generated question and SKIP invalid ones gracefully,
  *     logging a structured warning, so one bad generator never crashes practice.
@@ -20,6 +21,7 @@ import topicsApi from "./topics.js";
 import validate from "./validate.js";
 import srs from "./srs.js";
 import objectivesApi from "./objectives.js";
+import strands from "./strands.js";
 
 const SESSION_LEN = 10;
 
@@ -137,14 +139,33 @@ function alternate(first, second) {
   return out;
 }
 
-// Staff answers first, then alternating with choices, each kind in its own
-// order. Applied only to units of equal urgency: there the syllabus listing
-// would decide, and it puts reading drills before writing ones, so a session
-// could fill up before any writing came.
-function alternateAnswerKinds(units) {
-  const staff = [], other = [];
-  for (const unit of units) (answersOnStaff(unit) ? staff : other).push(unit);
-  return alternate(staff, other);
+function strandOf(unit) {
+  return unit.scheduledObjective && strands.ofObjective(unit.scheduledObjective);
+}
+
+/**
+ * Equally urgent units in the order to ask them: staff answers and choices
+ * alternate, staff first, and each place goes to the strand with the fewest
+ * units so far, counting any in `practised`. Listing order settles the rest.
+ * The syllabus lists reading before writing, and terms, signs and extracts
+ * last, so on its own it would hold those back until everything else was done.
+ */
+function spread(units, practised = []) {
+  const counts = new Map();
+  const countOf = (unit) => counts.get(strandOf(unit)) || 0;
+  const tally = (unit) => counts.set(strandOf(unit), countOf(unit) + 1);
+  practised.forEach(tally);
+  const left = units.slice();
+  const out = [];
+  while (left.length) {
+    const wantStaff = out.length % 2 === 0;
+    const ofKind = left.filter((unit) => answersOnStaff(unit) === wantStaff);
+    const next = (ofKind.length ? ofKind : left).reduce((best, unit) => (countOf(unit) < countOf(best) ? unit : best));
+    left.splice(left.indexOf(next), 1);
+    tally(next);
+    out.push(next);
+  }
+  return out;
 }
 
 // Consecutive items for which sameRun holds, as arrays.
@@ -167,27 +188,41 @@ function unitCard(srsMap, topic) {
   return map[cardKey(topic)] || map[topic.id];
 }
 
+// One unit per card: some objectives are shared by two topics. The higher
+// grade's unit is kept, as orderPool would rank it first.
+function uniqueUnits(units) {
+  const byKey = new Map();
+  for (const unit of units) {
+    const kept = byKey.get(cardKey(unit));
+    if (!kept || (unit.grade || 0) > (kept.grade || 0)) byKey.set(cardKey(unit), unit);
+  }
+  return [...byKey.values()];
+}
+
 // Order the candidate pool by urgency: unseen, then due, then not-yet-due
 // objectives, weakest first within each (see srs.priority). Ties, such as a
 // run of unseen objectives, go to the higher grade, nearest the one being
-// studied, and within a grade keep syllabus order. Due misses are lifted to
-// alternate with the unseen objectives: a grade can hold weeks of unseen ones,
-// and a missed skill should come back within days without halting progress.
+// studied, and within a grade are spread over the strands, those least
+// practised at that grade first. Due misses are lifted to alternate with the
+// unseen objectives: a grade can hold weeks of unseen ones, and a missed skill
+// should come back within days without halting progress.
 function orderPool(topics, srsMap, now) {
-  const map = srsMap || {};
-  const scored = scheduleUnits(topics).map((t) => ({ t, p: srs.priority(unitCard(map, t), now) }));
-  scored.sort((a, b) => b.p - a.p || (b.t.grade || 0) - (a.t.grade || 0));
-  const tied = (a, b) => a.p === b.p && (a.t.grade || 0) === (b.t.grade || 0);
-  const ranked = runs(scored, tied).flatMap((run) => alternateAnswerKinds(run.map((x) => x.t)));
+  const scored = uniqueUnits(scheduleUnits(topics)).map((t) => {
+    const card = unitCard(srsMap, t);
+    return { t, p: srs.priority(card, now), tier: srs.tier(card, now), grade: t.grade || 0 };
+  });
+  scored.sort((a, b) => b.p - a.p || b.grade - a.grade);
+  const tied = (a, b) => a.p === b.p && a.grade === b.grade;
+  const tierOf = new Map(scored.map((x) => [x.t, x.tier]));
+  const ranked = runs(scored, tied).flatMap((run) => {
+    if (run.length === 1) return [run[0].t];
+    const practised = scored.filter((x) => x.tier !== "unseen" && x.grade === run[0].grade && !tied(x, run[0]));
+    return spread(run.map((x) => x.t), practised.map((x) => x.t));
+  });
 
-  // Some objectives are shared by two topics; keep each once.
-  const keys = new Set();
   const missed = [], unseen = [], rest = [];
   for (const unit of ranked) {
-    const key = cardKey(unit);
-    if (keys.has(key)) continue;
-    keys.add(key);
-    const tier = srs.tier(unitCard(map, unit), now);
+    const tier = tierOf.get(unit);
     (tier === "missed" ? missed : tier === "unseen" ? unseen : rest).push(unit);
   }
   return alternate(missed, unseen).concat(rest);
@@ -346,7 +381,7 @@ function buildSingle(units, rng, length) {
 const api = {
   SESSION_LEN, DOMAINS, HIGH_EFFORT_MS,
   allTopics, quizableTopics, auralTopics, gradeTopics,
-  objectiveUnit, unitRef, unitFor, scheduleUnits, gradeLadder, drillLabel, cardKey, unitCard, answersOnStaff, alternateAnswerKinds,
+  objectiveUnit, unitRef, unitFor, scheduleUnits, gradeLadder, drillLabel, cardKey, unitCard, answersOnStaff, spread,
   orderPool, assemble, build,
   buildSingle, qSig, setWarn, isHighEffort, loadBalance,
 };
