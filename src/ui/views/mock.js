@@ -469,7 +469,7 @@ function render(main, ctx, arg) {
   // choices; anything else (a stored copy is untrusted) is shown as text.
   function shown(pick, choices) {
     if (pick == null) return `<span class="muted">${BLANK}</span>`;
-    return (choices || []).includes(pick) ? pick : C.escapeHtml(stripTags(pick));
+    return (choices || []).includes(pick) ? modes.choiceHtml(pick) : C.escapeHtml(stripTags(pick));
   }
 
   // `q` is the rebuilt question, or null when it does not match the record.
@@ -500,7 +500,7 @@ function render(main, ctx, arg) {
       const yours = q && q.buildTask ? C.escapeHtml(stripTags(pick == null ? BLANK : pick)) : shown(pick, part.choices);
       line.appendChild(C.el(`<div class="mock-part-answer"><span aria-hidden="true">${right ? "✓" : "✗"}</span>`
         + `<span class="sr-only">${right ? "Right." : "Wrong."}</span> Your answer: ${yours}`
-        + `${right ? "" : ` · Answer: <b>${answer}</b>`}</div>`));
+        + `${right ? "" : ` · Answer: <b>${modes.choiceHtml(answer)}</b>`}</div>`));
       if (part.explanation) line.appendChild(C.el(`<div class="why-line">${part.explanation}</div>`));
       box.appendChild(line);
     });

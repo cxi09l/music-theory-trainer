@@ -90,11 +90,11 @@ function skillsCard(ctx, t) {
 function examplesList(ctx, examples) {
   const C = ctx.C;
   const list = C.el(`<div class="lesson-examples"></div>`);
-  examples.forEach(({ caption, spec, sound }) => {
+  examples.forEach(({ caption, spec, sound, beatSec }) => {
     const figure = C.el(`<figure class="lesson-example"><figcaption>${caption}</figcaption>`
       + `<div class="staff-wrap">${notation.staffHTML(spec)}</div></figure>`);
     if (sound) {
-      const play = C.playButton("Hear it", () => { ctx.audio.cancel(); ctx.audio.events(sound); });
+      const play = C.playButton("Hear it", () => { ctx.audio.cancel(); ctx.audio.events(sound, beatSec); });
       play.setAttribute("aria-label", `Hear it: ${notation.plainText(caption)}`);
       figure.appendChild(play);
     }

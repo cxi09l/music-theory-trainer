@@ -7,6 +7,7 @@
  */
 import M from "../../music.js";
 import audio from "../../audio.js";
+import staffSound from "../../staff-sound.js";
 import curriculum from "../../core/curriculum-manifest.js";
 import helpers from "../helpers.js";
 import chordsData from "../data/chords.js";
@@ -413,7 +414,6 @@ const DECORATIONS = [
   { name: "changing note", chords: [1, 6], melody: ["2:q 3:8* 1:8", "2:h"] },
   { name: "changing note", chords: [1, 4], melody: ["7:q 8:8* 6:8", "7:h"] },
 ];
-const BEATS = { h: 2, q: 1, 8: 0.5 };
 const BASS_CHORD_FLOOR = M.spelled("F", 0, 2);
 
 function parseBar(bar, scaleNote) {
@@ -457,21 +457,13 @@ function nonChordToneQuestion(rng) {
   const roman = majorNumeral(d.chords[barOf]);
   const k = `${keyName(key)} major`;
   const pair = d.name === "changing note" ? " (with the note after it)" : "";
-  const sound = chords.map((notes, i) => ({ at: 2 * i, beats: 2, notes }));
-  let at = 0;
-  melody.forEach((n, i) => {
-    const beats = BEATS[n.duration] * (n.dots ? 1.5 : 1);
-    if (i > 0 && melody[i - 1].tieToNext) sound[sound.length - 1].beats += beats;
-    else sound.push({ at, beats, notes: [n] });
-    at += beats;
-  });
   return {
     prompt: `In <b>${k}</b>, the note marked <b>*</b> is not part of the chord beneath it. What kind of melodic decoration is it?` + staffBlock(spec),
     a11yText: a11y(`In ${k}, the note marked with an asterisk is not part of the chord beneath it. What kind of melodic decoration is it?`, spec),
     choices: choices(rng, d.name, NON_CHORD.map((x) => x.name)),
     answer: d.name,
     explanation: `The marked ${M.spelledName(marked)}${pair} sits over chord <b>${roman}</b> (${noteList(M.triad(key, "major", d.chords[barOf]))}), so it is ${aOrAn(d.name)} <b>${d.name}</b>: ${info.desc}. ${cap(info.why)}.`,
-    audio: () => audio.events(sound),
+    audio: () => audio.events(staffSound.soundOf(spec)),
   };
 }
 const NOT_SUSPENSIONS = [

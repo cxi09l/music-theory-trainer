@@ -1,9 +1,11 @@
 import { describe, it, expect } from "vitest";
 import lessonExamples from "../src/content/lesson-examples.js";
+import staffSound from "../src/staff-sound.js";
 import RM from "../src/rhythm-model.js";
 
 const { content, notation: N } = globalThis.MTT;
-const { EXAMPLES, soundOf } = lessonExamples;
+const { EXAMPLES } = lessonExamples;
+const { soundOf } = staffSound;
 
 const topics = content.grades.flatMap((g) => g.topics);
 const all = Object.entries(EXAMPLES).flatMap(([id, list]) => list.map((x, i) => [`${id} #${i + 1}`, x]));
@@ -51,6 +53,14 @@ describe("the sound of a stave", () => {
     });
     expect(events.map((e) => e.beats)).toEqual([3, expect.closeTo(1 / 3), expect.closeTo(1 / 3), expect.closeTo(1 / 3)]);
     expect(events[1].at).toBe(4);
+  });
+
+  it("rests a whole bar for a semibreve rest alone in it", () => {
+    const [before, after] = soundOf({
+      timeSignature: "3/4", barlines: [0, 1],
+      notes: [note("A", 4, { duration: "h", dots: 1 }), { rest: true, duration: "w" }, note("C", 5)],
+    });
+    expect([before.at, after.at]).toEqual([0, 6]);
   });
 
   it("starts the staves of a system together", () => {

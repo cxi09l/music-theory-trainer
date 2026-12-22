@@ -49,7 +49,6 @@ function noteValueQuestion(rng, pairs) {
     if (set.every(([b]) => b === big)) {
       return {
         prompt: `Which note fits exactly <b>${n}</b> times into a <b>${N.signValues(big)}</b>?`,
-        a11yText: `Which note fits exactly ${n} times into a ${big}?`,
         choices: choices(rng, smallSingular, names.filter((v) => v !== big)),
         answer: smallSingular,
         explanation,
@@ -58,7 +57,6 @@ function noteValueQuestion(rng, pairs) {
     }
     return {
       prompt: `Which single note lasts as long as <b>${n} ${N.signValues(small)}</b>?`,
-      a11yText: `Which single note lasts as long as ${n} ${small}?`,
       choices: choices(rng, big, names.filter((v) => v !== smallSingular)),
       answer: big,
       explanation,
@@ -69,7 +67,6 @@ function noteValueQuestion(rng, pairs) {
     [String(n * 2), String(n / 2)].filter((c) => COUNTS.includes(c)).map((c) => [c, "value-halving"]), COUNTS);
   return {
     prompt: `How many <b>${N.signValues(small)}</b> fit in a <b>${N.signValues(big)}</b>?`,
-    a11yText: `How many ${small} fit in a ${big}?`,
     choices: list,
     answer: String(n),
     explanation,
@@ -113,7 +110,6 @@ function dottedPairQuestion(rng) {
     const list = tieredChoices(rng, answer, [[base, ...DOTTED_PAIRS.map(([b]) => `dotted ${b}`)], VALUE_PAIRS.map(([b]) => b)]);
     return {
       prompt: `Which note lasts as long as <b>${n} ${N.signValues(small)}</b>?`,
-      a11yText: `Which note lasts as long as ${n} ${small}?`,
       choices: list,
       answer,
       explanation,
@@ -124,7 +120,6 @@ function dottedPairQuestion(rng) {
     [[String(plain), "dot-ignored"], [String(plain * 2), "dot-doubles"]], ["2", "3", "4", "6", "8", "12"]);
   return {
     prompt: `How many <b>${N.signValues(small)}</b> fill a <b>${N.signValues(whole)}</b>?`,
-    a11yText: `How many ${small} fill a ${whole}?`,
     choices: list,
     answer: String(n),
     explanation,
@@ -150,7 +145,6 @@ function dottedValueQuestion(rng) {
     const list = tieredChoices(rng, answer, [[name, `dotted ${name}`], DOUBLE_DOTTED.map((v) => `double-dotted ${v}`)]);
     return {
       prompt: `Which note lasts as long as <b>${dd} ${N.signValues(unit + "s")}</b>?`,
-      a11yText: `Which note lasts as long as ${dd} ${unit}s?`,
       choices: list,
       answer,
       meta: { type: "doubleDotted", ask: "name", plain: name, distractors: tagsOn(list, answer, [[name, "dot-ignored"]]) },
@@ -161,7 +155,6 @@ function dottedValueQuestion(rng) {
     [[String(base), "dot-ignored"], [String(base + base / 2), "double-dot-one-dot"], [String(base * 2), "double-dot-halves"]], [String(dd + 1)]);
   return {
     prompt: `A <b>${N.signValues(`double-dotted ${name}`)}</b> lasts how many ${N.signValues(unit + "s")}?`,
-    a11yText: `A double-dotted ${name} lasts how many ${unit}s?`,
     choices: list,
     answer: String(dd),
     meta: { type: "doubleDotted", plain: base, distractors },
@@ -225,7 +218,6 @@ function tupletQuestion(rng, kind) {
   const n = String(t.played * groups);
   return {
     prompt: `How many ${kind} <b>${N.signValues(v + "s")}</b> fill a <b>${N.signValues(target)}</b>?`,
-    a11yText: `How many ${kind} ${v}s fill a ${target}?`,
     choices: choices(rng, n, ["1", "2", "3", "4", "6", "8"]),
     answer: n,
     explanation,
@@ -367,7 +359,6 @@ function irregularTimeQuestion(rng) {
   if (form === 0) {
     return {
       prompt: `How many ${N.signValues(t.unit)} beats are in a bar of <b>${t.sig}</b>?`,
-      a11yText: `How many ${t.unit} beats are in a bar of ${t.sig}?`,
       ...timesigChoices(rng, t.sig, "beats", String(t.beats), ["4", "5", "6", "7", "8"]),
       explanation: `<b>${t.sig}</b> holds <b>${t.beats}</b> ${t.unit}s per bar. Because ${t.beats} won't divide evenly into 2s or 3s, the beats clump into unequal groups (often ${t.group}) - the source of irregular metre's off-balance drive.`,
     };
@@ -415,12 +406,11 @@ function irregularDivisionQuestion(rng) {
     const answer = asCount ? "4" : value.whole;
     const ask = `In simple time, a ${group.name} of ${value.name}s `
       + (asCount ? `is played in the time of how many ${value.name}s?` : "lasts as long as which single note?");
-    const spec = tupletSpec(value.name, group.count, 4);
     const prompt = ask.replace(group.name, `<b>${group.name}</b>`);
+    const spec = tupletSpec(value.name, group.count, 4);
     return {
       // A sextuplet's bracket is printed 6:4, which would answer the count.
-      prompt: asCount ? N.signValues(prompt) : prompt + staffBlock(spec),
-      a11yText: asCount ? ask : a11y(ask, spec),
+      ...(asCount ? { prompt: N.signValues(prompt) } : { prompt: prompt + staffBlock(spec), a11yText: a11y(ask, spec) }),
       choices: asCount
         ? choices(rng, answer, ["2", "3", "8", ...IRREGULAR_GROUPS.map((g) => String(g.count))])
         : choices(rng, answer, ["semiquaver", "quaver", "crotchet", "minim", "semibreve"]),

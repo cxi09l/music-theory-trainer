@@ -185,6 +185,11 @@ function validateTopic(t) {
       errors.push("topic." + field + " must be a non-empty string when present");
     }
   });
+  (t.examples || []).forEach((x, i) => {
+    if (!isNonEmptyString(x.caption) || !x.spec || (x.sound !== null && !(Array.isArray(x.sound) && x.sound.length))) {
+      errors.push(`topic.examples[${i}] needs a caption, a spec, and a sound or null`);
+    }
+  });
   if (t.questions !== null && typeof t.questions !== "function") {
     errors.push("topic.questions must be a function or null");
   }

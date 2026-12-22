@@ -27,6 +27,7 @@ const SHELL = [
   "src/core/diagnose.js",
   "src/notation.js",
   "src/rhythm-model.js",
+  "src/staff-sound.js",
   "src/staff-check.js",
   "src/staff-editor.js",
   "src/audio.js",

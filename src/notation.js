@@ -357,13 +357,11 @@ function glyph(name, opts) {
 
 function glyphBeside(name) { return glyph(name, { beside: true }); }
 
-const VALUE_NAMES = /\b((?:double-dotted |dotted )?(?:demisemiquaver|semiquaver|quaver|crotchet|minim|semibreve|breve)(?: rest)?)(s?)\b/g;
+const VALUE_NAMES = new RegExp(`\\b(${DOTS.map(([p]) => p).join("|")})?((?:${Object.values(DURATION_NAME).join("|")})(?: rest)?)(s?)\\b`, "g");
 
 function signValues(text) {
-  return String(text).replace(VALUE_NAMES, (_, name, plural) => {
-    const sign = GLYPHS[name.replace(/^(double-)?dotted /, "")] ? glyphBeside(name) + " " : "";
-    return sign + name + plural;
-  });
+  return String(text).replace(VALUE_NAMES, (text, prefix, base) =>
+    (GLYPHS[base] ? `${glyphBeside((prefix || "") + base)} ${text}` : text));
 }
 
 function isValueName(text) {

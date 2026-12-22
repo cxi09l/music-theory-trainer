@@ -396,7 +396,7 @@ const grades = [
         id: "g4-alto-clef", title: "The alto (C) clef", domain: "History",
         why: "The viola's range sits between the treble and bass staves, so either of those clefs would need many ledger lines. The alto clef puts middle C on the middle line, which keeps most viola notes on the staff.",
         history: "The clef sign is a stylised letter C. Medieval scribes fixed the pitch of a staff by writing a letter on one of its lines; the treble clef is a stylised G and the bass clef an F. The C clef could sit on different lines for different voices, which is why alto and tenor versions both survive.",
-        what: "<p>The alto clef is a <b>C clef</b>: its centre marks <b>middle C (C4)</b>, which sits on the <b>middle line</b>. From there, read up and down in line/space steps just like any clef.</p>",
+        what: "<p>The alto clef is a <b>C clef</b>: its centre marks <b>middle C (C4)</b>. From there, read up and down in line/space steps just like any clef.</p>",
         questions: QM([
           Q("notation.clef.alto", "Read the alto clef", "notation", "recognise", 4, altoClefQuestion),
           Q("notation.note.construct.alto", "Place notes in the alto clef", "notation", "construct", 4, (rng) => buildNoteQuestion(rng, "alto")),
@@ -431,7 +431,7 @@ const grades = [
       {
         id: "g4-triads", title: "Tonic, subdominant & dominant triads",
         why: "I, IV and V between them contain all seven notes of the scale - which is why so much music is built from just these three chords.",
-        what: "<p>A <b>triad</b> stacks two 3rds: a root, a 3rd and a 5th, all in <b>root position</b>. The three primary triads are built on the <b>tonic (I)</b>, <b>subdominant (IV)</b> and <b>dominant (V)</b>. In a minor key they come from the harmonic minor: <b>i</b> and <b>iv</b> are minor, but <b>V</b> is major because of the raised 7th (E-G♯-B in A minor). Inversions of these chords are a Grade 5 topic.</p>",
+        what: "<p>A <b>triad</b> stacks two 3rds: a root, a 3rd and a 5th, all in <b>root position</b>. The three primary triads are built on the <b>tonic (I)</b>, <b>subdominant (IV)</b> and <b>dominant (V)</b>. In a minor key they come from the harmonic minor. Inversions of these chords are a Grade 5 topic.</p>",
         questions: QM([
           Q("harmony.primary-triads.function", "Identify primary-triad functions", "harmony", "recognise", 4, triadFunctionQuestion),
           Q("harmony.primary-triads.construct", "Write primary triads", "harmony", "construct", 4, (rng) => triadBuildQuestion(rng, 4)),
@@ -596,7 +596,7 @@ const grades = [
       {
         id: "g6-chords", title: "Dominant & supertonic 7ths",
         why: "The dominant 7th holds two notes that each lie a semitone from a note of the tonic chord. In C major it is G-B-D-F: B, the leading note, rises to C, and F, the 7th, falls to E. Those two semitone steps, a tritone apart and moving inward, are why V7 resolves so firmly onto I.",
-        what: "<p><b>V7</b> adds a minor 7th above the dominant triad (e.g. G-B-D-F in C major). The tritone between the 3rd and 7th of the chord (B-F) resolves inward: B rises to C (the tonic), F falls to E (the 3rd). It has four positions - root position plus three inversions (V7, V7b, V7c, V7d). The <b>supertonic 7th (ii7)</b> commonly precedes V; at Grade 6 it appears in root position (figure 7) and first inversion (figure 6/5). In a minor key its triad is diminished, so the chord is half-diminished, <b>iiø7</b> (B-D-F-A in A minor).</p>",
+        what: "<p><b>V7</b> adds a minor 7th above the dominant triad (e.g. G-B-D-F in C major). The tritone between the 3rd and 7th of the chord (B-F) resolves inward, to the tonic and the 3rd of I. It has four positions - root position plus three inversions (V7, V7b, V7c, V7d). The <b>supertonic 7th (ii7)</b> commonly precedes V; at Grade 6 it appears in root position (figure 7) and first inversion (figure 6/5). In a minor key its triad is diminished, so the chord is half-diminished, <b>iiø7</b> (B-D-F-A in A minor).</p>",
         questions: QM([
           Q("harmony.dominant-seventh.identify", "Identify dominant seventh chords", "harmony", "recognise", 6, dominant7thNotationQuestion),
           Q("harmony.supertonic-seventh.identify", "Identify supertonic seventh chords", "harmony", "recognise", 6, supertonic7thQuestion),
@@ -644,7 +644,7 @@ const grades = [
       {
         id: "g7-secondary-sevenths", title: "Secondary 7th chords",
         why: "Add another 3rd on top of any triad in the key and you get a 7th chord. The added 7th is a dissonance that wants to fall by step, so these chords push forward to the next chord, as in ii7-V7-I. 'Half-diminished' means only the triad is diminished: the 7th above the root is minor, not diminished as in a full diminished 7th.",
-        what: "<p>The diatonic 7ths of a major key: <b>Imaj7</b> and <b>IVmaj7</b> (major 7ths); <b>ii7, iii7, vi7</b> (minor 7ths); <b>V7</b> (dominant 7th); and <b>viiø7</b> (half-diminished). All but V7 are the <b>secondary 7ths</b>. Each has four positions, figured <b>7, 6/5, 4/3, 4/2</b> like any 7th chord.</p>",
+        what: "<p>The diatonic 7ths of a major key: <b>Imaj7</b> and <b>IVmaj7</b> (major 7ths); <b>ii7, iii7, vi7</b> (minor 7ths); <b>V7</b> (dominant 7th); and <b>viiø7</b> (half-diminished). Each has four positions, figured <b>7, 6/5, 4/3, 4/2</b> like any 7th chord.</p>",
         questions: Q("harmony.secondary-sevenths", "Identify secondary seventh chords", "harmony", "calculate", 7, secondarySeventhQuestion),
       },
       {
@@ -678,7 +678,7 @@ const grades = [
         id: "g8-aug-sixth", title: "Augmented 6th chords",
         why: "All three chords surround the dominant from both sides: in C, A♭ lies a semitone above G and F♯ a semitone below it. The augmented 6th between them opens out by step to an octave on the dominant, which is why these chords lead so strongly to V.",
         history: "The names Italian, French and German are conventional labels of uncertain origin; they don't describe where the chords were used.",
-        what: "<p>All three share an <b>augmented 6th</b> above the bass. All have a major 3rd too; what else is added tells them apart. The <b>German</b> sounds like a dominant 7th.</p><p>The German 6th's perfect 5th needs careful voice-leading, to avoid parallel 5ths as it resolves.</p>",
+        what: "<p>All three have a major 3rd and an <b>augmented 6th</b> above the bass; what else is added tells them apart. The <b>German</b> sounds like a dominant 7th.</p><p>The German 6th's perfect 5th needs careful voice-leading, to avoid parallel 5ths as it resolves.</p>",
         questions: Q("harmony.augmented-sixths", "Identify augmented sixth chords", "harmony", "recognise", 8, augmentedSixthQuestion),
       },
       {

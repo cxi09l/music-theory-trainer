@@ -427,6 +427,6 @@ function instrumentQuestion(rng) {
 
 const api = { ornamentQuestion, ornamentSignQuestion, synonyms, termQuestion, signQuestion,
   instrumentQuestion, instrumentPassageQuestion, percussionPitchQuestion, termMeaningQuestion, termsUpTo, signsUpTo,
-  writtenForm, withSign, passageKindQuestion, PASSAGE_INSTRUMENTS };
+  writtenForm, realise, withSign, passageKindQuestion, PASSAGE_INSTRUMENTS };
 
 export default api;

@@ -141,7 +141,8 @@ describe("two-part sounds play as one layered sound", () => {
     try {
       for (const q of sample("g6-non-chord", 30)) {
         q.audio();
-        const [first, second, ...melody] = sound;
+        const melody = sound.slice(0, -2);
+        const [first, second] = sound.slice(-2);
         expect([first.at, second.at, first.beats, second.beats]).toEqual([0, 2, 2, 2]);
         expect(melody.reduce((t, e) => t + e.beats, 0)).toBe(4);
         melody.forEach((e, i) => { if (i > 0) expect(e.at).toBe(melody[i - 1].at + melody[i - 1].beats); });
