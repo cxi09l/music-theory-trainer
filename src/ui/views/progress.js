@@ -2,7 +2,8 @@
  *
  * A local-only read of how the learner is doing: estimated level (with any
  * suggested change of working grade and a link to re-run placement), overall
- * accuracy, per-grade mastery (a bar per grade up to the current grade), the
+ * accuracy, the last fortnight's practice days, skills by review state for each
+ * grade and strand (written up to the current grade, aural kept apart), the
  * weakest learning objectives with one-tap practice, and a recent-misses list for
  * deliberate review, and repeated misconceptions. Derived from the SRS card
  * map via core/analytics.js and the miss and misconception logs in
@@ -12,6 +13,8 @@
  */
 import autoGrade from "../auto-grade.js";
 import gradeSuggestion from "../grade-suggestion.js";
+import curriculumDashboard from "../curriculum-dashboard.js";
+import visuals from "../progress-visuals.js";
 import notation from "../../notation.js";
 
 function pct(x) { return Math.round((x || 0) * 100); }
@@ -36,6 +39,7 @@ function render(main, ctx) {
   const auralTopics = ctx.session.auralTopics(ctx.content);
   const srsMap = store.srsMap();
   const st = store.get();
+  const now = ctx.now();
 
   const view = C.el(`<div class="view"><h1 tabindex="-1">Your progress</h1></div>`);
   const recheckButton = () => C.button("Re-check my level", () => ctx.router.navigate("placement"), { className: "ghost" });
@@ -65,6 +69,7 @@ function render(main, ctx) {
         <div class="stat"><div class="stat-num">${C.escapeHtml(st.totalAnswered || 0)}</div><div class="stat-lbl">answered</div></div>
       </div>`));
   view.appendChild(C.el(`<p class="muted" style="margin:-8px 0 18px">${est.detail}</p>`));
+  view.appendChild(visuals.dayGrid(st.practiceDays, now));
 
   const suggestion = !autoGrade.on(ctx) && gradeSuggestion.card(ctx, { onAccept: () => ctx.router.refresh() });
   if (suggestion) view.appendChild(suggestion);
@@ -74,50 +79,55 @@ function render(main, ctx) {
   recheck.appendChild(recheckButton());
   view.appendChild(recheck);
 
-  // Per-grade mastery bars, up to the current grade.
   const maxGrade = st.settings.grade || 4;
-  const card = C.el(`<div class="card"><h2 class="card-title">By grade</h2></div>`);
-  for (let g = 1; g <= maxGrade; g++) {
-    const m = est.grades[g];
-    if (!m) continue;
-    const started = m.attempted > 0;
-    const mastery = started ? pct(m.mastery) : 0;
-    const detail = started ? `${m.secure}/${m.total} curriculum objectives demonstrated · ${mastery}% mastery` : "not started";
-    const row = C.el(`
-        <div class="grade-row">
-          <div class="grade-row-head">
-            <span class="grade-row-name">Grade ${g}</span>
-            <span class="muted grade-row-detail">${detail}</span>
-          </div>
-          <div class="bar" role="img" aria-label="Grade ${g} mastery ${mastery}%"><div class="bar-fill" style="width:${mastery}%"></div></div>
-        </div>`);
-    card.appendChild(row);
-  }
-  view.appendChild(card);
+  const upToGrade = (list) => list.filter((topic) => topic.grade >= 1 && topic.grade <= maxGrade);
+  view.appendChild(gradeCard("By grade", topics, est.grades, maxGrade,
+    (m) => `${m.secure}/${m.total} curriculum objectives demonstrated`));
+  view.appendChild(strandCard("By strand", "written", topics));
 
-  // Aural mastery, by grade - kept separate from the written-theory bars
-  // above since aural (listening/singing) is a distinct exam component with
-  // its own pace, not gated behind the chosen theory grade.
-  const auralSeen = Object.values(auralGm).some((m) => m.attempted > 0);
-  if (auralSeen) {
-    const auralCard = C.el(`<div class="card"><h2 class="card-title">Aural, by grade</h2></div>`);
-    for (let g = 1; g <= 8; g++) {
-      const m = auralGm[g];
-      if (!m) continue;
-      const started = m.attempted > 0;
-      const mastery = started ? pct(m.mastery) : 0;
-      const detail = started ? `${m.seen}/${m.total} objectives demonstrated · ${mastery}% mastery` : "not started";
+  // Aural is a distinct exam component with its own pace, so its grades are
+  // not cut off at the chosen theory grade.
+  if (Object.values(auralGm).some((m) => m.attempted > 0)) {
+    view.appendChild(gradeCard("Aural, by grade", auralTopics, auralGm, 8,
+      (m) => `${m.seen}/${m.total} objectives demonstrated`));
+    view.appendChild(strandCard("Aural, by strand", "aural", auralTopics));
+  }
+
+  function barCard(title, note, rows) {
+    const card = C.el(`<div class="card"><h2 class="card-title">${title}</h2><p class="muted" style="margin-top:0">${note}</p></div>`);
+    rows.forEach(({ name, detail, counts }) => {
       const row = C.el(`
           <div class="grade-row">
             <div class="grade-row-head">
-              <span class="grade-row-name">Grade ${g}</span>
+              <span class="grade-row-name">${name}</span>
               <span class="muted grade-row-detail">${detail}</span>
             </div>
-            <div class="bar" role="img" aria-label="Grade ${g} aural mastery ${mastery}%"><div class="bar-fill" style="width:${mastery}%"></div></div>
           </div>`);
-      auralCard.appendChild(row);
+      row.appendChild(visuals.skillBar(`${title}, ${name}`, counts));
+      card.appendChild(row);
+    });
+    return card;
+  }
+
+  function gradeCard(title, list, grades, last, demonstrated) {
+    const rows = [];
+    for (let g = 1; g <= last; g++) {
+      const m = grades[g];
+      if (!m) continue;
+      const skills = A.uniqueObjectives(list.filter((topic) => topic.grade === g));
+      rows.push({
+        name: `Grade ${g}`,
+        detail: m.attempted > 0 ? `${demonstrated(m)} · ${pct(m.mastery)}% mastery` : "not started",
+        counts: A.skillCounts(srsMap, skills, now),
+      });
     }
-    view.appendChild(auralCard);
+    return barCard(title, "Every skill you can practise, by where it stands: secure, still learning, due for review, or not seen yet.", rows);
+  }
+
+  function strandCard(title, kind, list) {
+    const { strands } = curriculumDashboard.strandProgress(kind, srsMap, upToGrade(list), now);
+    return barCard(title, maxGrade > 1 ? `Skills from Grades 1 to ${maxGrade}.` : "Skills from Grade 1.",
+      strands.map(({ label, counts }) => ({ name: label, detail: `${counts.secure}/${counts.total} skills secure`, counts })));
   }
 
   // Weakest objectives, with one-tap practice of their parent topic.

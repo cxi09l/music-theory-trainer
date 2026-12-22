@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- Progress is easier to scan (#287). Each grade and strand on the Progress tab
+  has a bar split into skills that are secure, still being learned, due for
+  review and not seen yet, with the numbers beneath. The strand filters on Learn
+  and Aural show how many skills are secure at the grade you are looking at, and
+  Home and Progress show which of the last 14 days you practised. The Grade 3
+  "major or minor?" listening topic now appears under Harmony & tonality.
+
 - Grade intros teach everything a grade adds, one small step at a time (#281).
   Each topic is a chapter: a short lesson on one skill with a stave to hear, a
   recap where it builds on a lower grade, then a question to try. New terms and

@@ -123,12 +123,14 @@ index.html ── <script src="src/theme-boot.js">          theme before first p
 ├── src/core/placement.js             adaptive onboarding placement diagnostic
 ├── src/core/teach.js                 grade intros: chapters, steps and progress
 ├── src/core/mock.js                  mock papers: per-grade exam blueprint, seeded papers
+├── src/core/practice-days.js         the last fortnight of credited practice days
 ├── src/core/state.js                 central state store (DOM-free)
 ├── src/ui/grade-intro.js             ways into a grade intro (Home, Learn, moving up)
 ├── src/ui/icons.js                   category glyphs for topic tiles
 ├── src/ui/components.js              reusable, accessible DOM primitives
 ├── src/ui/keyboard.js                on-screen piano keyboard
 ├── src/ui/curriculum-dashboard.js    shared Learn and Aural navigator
+├── src/ui/progress-visuals.js        skill bars, secure rings and the practice-day grid
 ├── src/ui/grade-suggestion.js        "move to Grade N?" prompt (quiz end, Progress)
 ├── src/ui/lab-visuals.js             responsive diagrams for music-lab results
 ├── src/ui/lab.js                     shared four-stage lab + optional note
@@ -232,7 +234,7 @@ migration pipeline to the current shape, so a returning learner never loses prog
 | --- | --- | --- |
 | v1 (legacy, no `stateVersion`) | `{ boxes: {id:int}, lastSeen: {id:ts}, streak, settings:{sound,grade} }` | → v2 |
 | v2 | `{ stateVersion:2, srs: {topicId: Card}, streak, bestStreak, daysPracticed, totalAnswered, settings }` | the Leitner box and `lastSeen` become an SRS `Card`; box (the real progress) and scheduling are preserved → v3 |
-| **v3 (current)** | `{ stateVersion:3, savedAt, srs: {objectiveId: Card}, legacyTopicSrs, labNotes, misses, misconceptionLog, streak, bestStreak, daysPracticed, lastDay, totalAnswered, answersToday, settings:{sound,grade,mode,reducedMotion,theme,gradeChosen,sessionLength,midi} }` | per-topic cards move to `legacyTopicSrs` and seed one card per objective (a topic with several objectives shares its evidence between them). New settings default in when state is loaded, so older v3 data needs no separate migration |
+| **v3 (current)** | `{ stateVersion:3, savedAt, srs: {objectiveId: Card}, legacyTopicSrs, labNotes, misses, misconceptionLog, streak, bestStreak, daysPracticed, lastDay, practiceDays, totalAnswered, answersToday, settings:{sound,grade,mode,reducedMotion,theme,gradeChosen,sessionLength,midi} }` | per-topic cards move to `legacyTopicSrs` and seed one card per objective (a topic with several objectives shares its evidence between them). New settings default in when state is loaded, so older v3 data needs no separate migration |
 
 Resilience: corrupt or unreadable stored data falls back to clean defaults; imported
 backups are parsed, validated (clear error messages on a bad file) and migrated; partial
@@ -321,8 +323,9 @@ or hand-edited state is merged onto defaults so no key is ever missing.
   directly to a relevant lab or explainer.
 - **First-run onboarding** (a one-step grade picker) and a per-topic **finish-screen
   breakdown** so a session opens and closes with structure.
-- **Progress tab**: estimated level, overall accuracy, per-grade mastery bars, and
-  tappable weak-area shortcuts.
+- **Progress tab**: estimated level, overall accuracy, skills by review
+  state for each grade and strand, the last 14 days of practice, and tappable
+  weak-area shortcuts.
 - **Reference tab**: every fact in look-up form (key signatures, clefs, intervals,
   scales & modes, chord types, cadences, figured bass, time signatures, tuplets, a
   large tempo/dynamics/articulation/expression glossary incl. French & German,

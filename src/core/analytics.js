@@ -92,6 +92,15 @@ function objectiveStatus(srsMap, objective, now = Date.now()) {
   return { status, label: OBJECTIVE_LABELS[status] };
 }
 
+const SKILL_STATES = { due: "due", "needs-work": "learning", "in-progress": "learning", secure: "secure", new: "unseen" };
+
+/** How many of `objectives` are in each review state; the four states add up to `total`. */
+function skillCounts(srsMap, objectives, now = Date.now()) {
+  const counts = { unseen: 0, learning: 0, due: 0, secure: 0, total: objectives.length };
+  objectives.forEach((objective) => { counts[SKILL_STATES[objectiveStatus(srsMap, objective, now).status]]++; });
+  return counts;
+}
+
 /**
  * Objective-level progress for one curriculum topic. Legacy topic-level cards
  * can make a topic due or weak, but cannot certify every objective in a broad
@@ -345,6 +354,7 @@ const api = {
   objectiveCard,
   objectiveProgress,
   objectiveStatus,
+  skillCounts,
   topicProgress,
   weakAreas,
   overall,

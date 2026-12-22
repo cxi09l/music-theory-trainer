@@ -705,8 +705,26 @@ describe("DOM - progress view", () => {
     expect(text).toMatch(/By grade/);
     expect(text).toMatch(/Grade 1/);
     expect(document.querySelectorAll(".grade-row").length).toBeGreaterThanOrEqual(4); // grades 1-4
-    expect(document.querySelector(".bar-fill")).toBeTruthy();
+    const bars = [...document.querySelectorAll(".skill-bar")];
+    expect(bars.length).toBe(document.querySelectorAll(".grade-row").length);
+    bars.forEach((bar) => {
+      const label = bar.querySelector("[role=img]").getAttribute("aria-label");
+      const key = [...bar.querySelectorAll(".skill-key > span")].map((part) => part.textContent);
+      expect(label).toContain(`skills: ${key.join(", ")}`);
+    });
+    expect(text).toMatch(/By strand/);
     expect(text).toMatch(/Focus areas/);
+  });
+
+  it("Home and Progress both show the last fortnight's practice", () => {
+    scaffold();
+    const today = globalThis.MTT.srs.dayKey(NOW);
+    const inst = app.boot({ document, storage: fakeStore(Object.assign({}, SEEDED, { lastDay: today })), now: () => NOW, seed: "p6" });
+    for (const route of ["home", "progress"]) {
+      inst.router.navigate(route);
+      expect(document.querySelector(".day-grid-card p").textContent).toBe("3 of the last 14 days practised, today included");
+      expect(document.querySelectorAll(".day.done")).toHaveLength(3);
+    }
   });
 
   it("the Progress tab opens the progress view and is marked current", () => {
@@ -1356,13 +1374,35 @@ describe("DOM - focused curriculum dashboard", () => {
 
   it("offers subject-specific strand filters and an explicit activity key", () => {
     instance.router.navigate("aural");
-    const filters = [...document.querySelectorAll(".curriculum-strand-button")].map((button) => button.textContent);
+    const filters = [...document.querySelectorAll(".curriculum-strand-button > span:first-child")].map((label) => label.textContent);
     expect(filters).toContain("Pulse & rhythm");
     expect(filters).toContain("Pitch & memory");
     expect(filters).toContain("Singing from notation");
     expect(filters).toContain("Harmony & tonality");
     expect(filters).toContain("Musical features");
     expect(document.querySelector(".curriculum-activity-key").textContent).toMatch(/Lesson.*Practice.*Lab.*Exams/s);
+  });
+
+  it("rings on the strand filters follow the grade being browsed", () => {
+    instance.router.navigate("learn");
+    const all = () => document.querySelector('[data-strand="all"] .sr-only').textContent;
+    const atFour = all();
+    expect(atFour).toMatch(/^, 0 of \d+ skills secure$/);
+    document.querySelector('[data-curriculum-grade="1"]').click();
+    expect(all()).not.toBe(atFour);
+    expect(document.querySelector(".curriculum-strands-note").textContent).toMatch(/Grade 1/);
+  });
+
+  it("counts every practisable skill in exactly one strand", () => {
+    const { ui, content, analytics } = globalThis.MTT;
+    for (const [kind, grades] of [["written", content.grades], ["aural", content.auralGrades]]) {
+      for (const { grade, topics } of grades) {
+        const { all, strands } = ui.curriculumDashboard.strandProgress(kind, {}, topics, NOW);
+        const skills = analytics.uniqueObjectives(topics.filter((t) => typeof t.questions === "function"));
+        expect(all.total, `${kind} ${grade}`).toBe(skills.length);
+        expect(strands.reduce((sum, s) => sum + s.counts.total, 0), `${kind} ${grade}`).toBe(skills.length);
+      }
+    }
   });
 
   it("offers separate lesson and practice routes from a theory card", () => {
