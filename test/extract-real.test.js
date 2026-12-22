@@ -11,14 +11,15 @@ const SETS = 150;
 const TICK = RM.TICKS_PER_CROTCHET / excerpts.TPQ;
 const byId = new Map(excerpts.matching("metre").map((ex) => [ex.id, ex]));
 
-const real = new Map();
-function realSets(grade) {
-  if (!real.has(grade)) {
+const drawn = new Map();
+function setsOf(grade) {
+  if (!drawn.has(grade)) {
     const r = rng.create(`real-extract-${grade}`);
-    real.set(grade, Array.from({ length: SETS }, () => extractGen.extractQuestion(r, grade)).filter((q) => q.meta.excerpt));
+    drawn.set(grade, Array.from({ length: SETS }, () => extractGen.extractQuestion(r, grade)));
   }
-  return real.get(grade);
+  return drawn.get(grade);
 }
+const realSets = (grade) => setsOf(grade).filter((q) => q.meta.excerpt);
 
 const head = (c) => (Array.isArray(c) ? c[0] : c);
 
@@ -54,7 +55,7 @@ describe.each([1, 2, 3, 4, 5])("Grade %i real extracts", (grade) => {
   const sets = realSets(grade);
 
   it("make up a share of the grade's sets, from more than one excerpt", () => {
-    expect(sets.length).toBeGreaterThan(SETS * 0.05);
+    expect(sets.length).toBeGreaterThan(SETS * (grade < 4 ? 0.4 : 0.1));
     expect(new Set(sets.map((q) => q.meta.excerpt)).size).toBeGreaterThan(3);
   });
 
@@ -75,15 +76,18 @@ describe.each([1, 2, 3, 4, 5])("Grade %i real extracts", (grade) => {
     });
   });
 
-  it("credit the composer, the work and the edition in every explanation, never the prompt", () => {
+  it("say the music is real, and credit it only once the set is finished", () => {
     sets.forEach((q) => {
       const ex = byId.get(q.meta.excerpt);
-      expect(q.prompt).not.toContain(ex.composer);
-      q.extract.parts.forEach((p) => {
-        expect(p.prompt).not.toContain(ex.composer);
-        expect(p.explanation).toContain(`${ex.composer} (${ex.lifespan}): ${ex.work}.`);
-        expect(p.explanation).toContain("From the <a href=");
-        if (ex.provenance.analysis) expect(p.explanation).toContain("When in Rome");
+      expect(q.prompt).toContain("real piece");
+      expect(q.a11yText).toContain("real piece");
+      expect(q.explanation).toContain(`${ex.composer} (${ex.lifespan}): ${ex.work}.`);
+      expect(q.explanation).toContain("From the <a href=");
+      if (ex.provenance.analysis) expect(q.explanation).toContain("When in Rome");
+      [q.prompt, ...q.extract.parts.flatMap((p) => [p.prompt, p.explanation])].forEach((text) => {
+        expect(text).not.toContain(ex.composer);
+        expect(text).not.toContain("excerpt-credit");
+        expect(text).not.toContain("transposed to");
       });
     });
   });
@@ -93,7 +97,27 @@ describe.each([1, 2, 3, 4, 5])("Grade %i real extracts", (grade) => {
   });
 });
 
+// The fewest excerpts each grade must be able to print, so that a change to
+// the corpus or the eligibility rules cannot quietly empty a pool.
+const FEWEST = [[1, "melody", 15], [2, "melody", 20], [3, "melody", 24], [4, "melody", 24], [5, "piano", 6]];
+
 describe("real extracts", () => {
+  it.each(FEWEST)("have a Grade %i %s pool of at least %i that print", (grade, kind, fewest) => {
+    const r = rng.create(`real-pool-${grade}`);
+    const printed = new Set(Array.from({ length: 600 }, () => realExtracts.build(r, grade, kind)).filter(Boolean).map((b) => b.excerpt.id));
+    expect(realExtracts.candidates(grade, kind).length).toBeGreaterThanOrEqual(fewest);
+    expect(printed.size).toBeGreaterThanOrEqual(fewest);
+  });
+
+  it("leave a composed set without a credit or a claim to be real", () => {
+    const composed = setsOf(3).filter((q) => !q.meta.excerpt);
+    expect(composed.length).toBeGreaterThan(0);
+    composed.forEach((q) => {
+      expect(q.explanation).toBeUndefined();
+      expect(q.prompt).not.toContain("real piece");
+    });
+  });
+
   it("print only melody and piano extracts, never a named instrument's passage", () => {
     [4, 5].forEach((grade) => realSets(grade).forEach((q) => expect(q.meta.kind).not.toBe("passage")));
   });
