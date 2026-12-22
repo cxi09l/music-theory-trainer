@@ -524,6 +524,33 @@ main { max-width: var(--maxw); margin: 0 auto; padding: clamp(18px, 3.5vw, 40px)
 
 .build-panel { margin-top: 12px; }
 .build-actions { margin-top: 8px; display: flex; gap: 10px; flex-wrap: wrap; }
+
+/* What the sticky header and the bottom tab bar cover, for anything that has
+   to stay clear of both. */
+:root { --header-h: 61px; --tabbar-h: 0px; --screen-h: 100vh; }
+@supports (height: 100svh) { :root { --screen-h: 100svh; } }
+@media (max-width: 860px) { :root { --tabbar-h: calc(57px + env(safe-area-inset-bottom, 0px)); } }
+
+/* On a phone the editor's buttons are a rail beside the staff that stays on
+   screen while a long answer scrolls. It has its own grid column, so it never
+   covers a note or the Check answer button. Past eight buttons, or the space
+   between the header and the tab bar, it takes another column: a taller rail
+   would be pushed off the top as the end of the answer comes into view. */
+@media (max-width: 600px), (max-height: 500px) {
+  .build-panel { display: grid; grid-template: repeat(4, auto) 1fr / minmax(0, 1fr) auto; }
+  .build-panel > .staff-editor { display: contents; }
+  .build-panel > *, .build-panel .staff-editor-stage { grid-column: 1; }
+  .build-panel .staff-editor-help { grid-column: 1 / -1; }
+  .build-panel .staff-editor-controls {
+    --rail-btn: 44px; --rail-gap: 6px;
+    grid-column: 2; grid-row: 2 / -1; align-self: start;
+    position: sticky; top: calc(var(--header-h) + 8px); margin: 6px -10px 0 8px;
+    display: grid; grid-auto-flow: column; gap: var(--rail-gap);
+    grid-template-rows: repeat(auto-fit, var(--rail-btn));
+    max-height: min(8 * (var(--rail-btn) + var(--rail-gap)), var(--screen-h) - var(--header-h) - var(--tabbar-h) - 16px);
+  }
+  .build-panel .staff-editor-btn { min-width: var(--rail-btn); min-height: 0; padding: 0 4px; }
+}
 .grade-suggestion > p { margin: 4px 0 14px; }
 .grade-suggestion > p:only-child { margin: 0; }
 .grade-suggestion-actions { display: flex; gap: 10px; flex-wrap: wrap; }
@@ -786,7 +813,9 @@ main { max-width: var(--maxw); margin: 0 auto; padding: clamp(18px, 3.5vw, 40px)
 
 .muted { color: var(--ink-soft); }
 .center { text-align: center; }
-footer.note { text-align: center; color: var(--ink-faint); font-size: .82rem; padding: 30px; }
+footer.note { text-align: center; color: var(--ink-faint); font-size: .82rem; padding: 30px 16px; }
+footer.note summary { cursor: pointer; }
+footer.note p { max-width: 60ch; margin: 8px auto 0; }
 
 /* --- Reduced motion ----------------------------------------------------- */
 @media (prefers-reduced-motion: reduce) {

@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- On a phone, the buttons for writing notes on a staff sit in a rail beside it
+  and stay on screen while a long answer scrolls, so you no longer scroll down
+  to them and back (#286). The disclaimer at the foot of every page is one
+  line that opens to the full notice.
+
 - Progress is easier to scan (#287). On the Progress tab each grade has a bar
   split into skills that are secure, still being learned and not seen yet, with
   how many are up for review, and the same by strand underneath. Focus areas now
