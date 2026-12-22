@@ -4,12 +4,14 @@
 
 - One slip on a mock paper costs less (#297). Choice questions on keys,
   intervals, and terms and signs are now worth one mark each instead of five,
-  and there are five times as many of them, so a result depends less on which
+  with five of them in place of each one, so a result depends less on which
   questions came up. Terms and signs asks five questions at Grades 1-3 and ten
-  at Grades 4-5, each on a different term, sign or instrument. Writing on the
-  staff and the other sections keep five-mark questions. A mock paper left
-  unfinished before this change cannot be carried on, and one already handed in
-  keeps its marks but shows only the answers in its review.
+  at Grades 4-5, avoiding the same term, sign or instrument twice. Writing on
+  the staff keeps its five marks, as do questions on rhythm, pitch and chords.
+  A paper also no longer prints a key signature, scale or interval that another
+  of its questions asks you to write. A mock paper left unfinished before this
+  change cannot be carried on, and one already handed in keeps its marks but
+  shows only the answers in its review.
 
 - Questions answered on a staff have a Reset button that clears your changes
   and puts the staff back as the question set it (#285). After a dozen or

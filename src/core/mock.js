@@ -11,14 +11,16 @@
  * has fewer objectives than places. A place is filled by one question, except
  * that a choice place in a section marked `oneMark` is filled by one-mark
  * questions, taken in turn from all the section's choice objectives, so that
- * one slip on a quick question costs one mark. Those questions are each about
- * something different (see subjectOf) for as long as the generators can
- * manage it. Music in context is a set of questions on one printed extract.
+ * one slip on a quick question costs one mark. No question prints what a
+ * staff question asks for, and none tests what another has, for as long as the
+ * generators can manage it (see ledger). Music in context is a set of
+ * questions on one printed extract.
  * Enrichment families, which a grade's level does not count, are left out.
  *
  * A topic (see TOPICS) belongs to one place on a paper: the extract's parts
  * claim theirs first, and a section draws only on objectives whose topic
- * neither the extract nor another section has. Within its own section a
+ * neither the extract nor another section has. A section left with too few
+ * topics shares the extract's (see sharedTopics). Within its own section a
  * topic may be asked more than once, never with the same question.
  *
  * Each question is worth its share of its section's real marks, and an
@@ -40,6 +42,7 @@
 import session from "./session.js";
 import manifest from "./curriculum-manifest.js";
 import rngApi from "./rng.js";
+import notation from "../notation.js";
 
 const EXTRACT = "extract";
 const TOTAL_MARKS = 75;
@@ -50,8 +53,8 @@ const MARKS_PER_PLACE = 5;
 const BANDS = Object.freeze(/** @type {[string, number][]} */ ([["Distinction", 65], ["Merit", 60], ["Pass", 50], ["Below Pass", 0]])
   .map(([name, min], i, list) => Object.freeze({ name, min, max: i ? list[i - 1][1] - 1 : TOTAL_MARKS })));
 
-const section = (id, title, marks, { oneMark = false } = {}) => Object.freeze({ id, title, marks, oneMark });
-const ONE_MARK = { oneMark: true };
+const section = (id, title, marks, oneMark = false) => Object.freeze({ id, title, marks, oneMark });
+const ONE_MARK = true;
 
 // Transcribed from the qualification specification: section titles (p. 26),
 // marks per section and result bands (p. 25), time allowed (p. 10).
@@ -152,8 +155,8 @@ const topicOf = (familyId) => topicByFamily.get(familyId) || familyId;
 const partTopic = (kind) => topicByPart.get(kind) || null;
 
 const ON_STAFF = "(written on the staff)";
-// Extract draws tried before a section takes a topic back from the extract.
-const EXTRACT_DRAWS = 16;
+// Draws from one objective in search of a question that suits the paper.
+const QUESTION_DRAWS = 12;
 
 const isExtractUnit = (unit) => unit.scheduledObjectiveId.startsWith("analysis.extract.");
 const unitTopic = (unit) => topicOf(unit.scheduledObjectiveId);
@@ -203,32 +206,14 @@ function freeUnits(units, used) {
 
 const asksOneMark = (pool, unit) => pool.oneMark && !session.answersOnStaff(unit);
 
-// The topics a section has to take back from an extract that claims `claimed`.
-// Any section needs one topic of its own. One asked wholly in one-mark
-// questions needs as many as it has places, where it has that many, so that a
-// long run of them is not all on one topic.
-function shortOf(pool, claimed) {
+// The extract's topics a section asks on as well: none if it has enough of its
+// own. One-mark questions come in long runs, so a section with them wants a
+// topic for each of its places.
+function sharedTopics(pool, claimed) {
   const topics = [...new Set(pool.units.map(unitTopic))];
-  const wanted = pool.units.every((u) => asksOneMark(pool, u)) ? pool.marks / MARKS_PER_PLACE : 1;
-  const free = topics.filter((t) => !claimed.has(t)).length;
-  return topics.filter((t) => claimed.has(t)).slice(0, Math.max(0, wanted - free));
-}
-
-// An extract that leaves every section enough to ask. Failing that, each
-// section short of topics takes some back, and the extract drops its parts on
-// them.
-function drawExtract(unit, pools, rng, seen) {
-  let pick = null;
-  for (let n = 0; n < EXTRACT_DRAWS; n++) {
-    [pick] = session.assemble([unit], 1, rng, seen);
-    if (!pick) return null;
-    const claimed = claimedBy(pick.q);
-    if (pools.every((pool) => !shortOf(pool, claimed).length)) return pick;
-  }
-  const claimed = claimedBy(pick.q);
-  const released = new Set(pools.flatMap((pool) => shortOf(pool, claimed)));
-  const parts = pick.q.extract.parts.filter((p) => !released.has(partTopic(p.kind)));
-  return Object.assign({}, pick, { q: Object.assign({}, pick.q, { extract: Object.assign({}, pick.q.extract, { parts }) }) });
+  const shareable = topics.filter((t) => claimed.has(t));
+  const wanted = pool.oneMark ? pool.marks / MARKS_PER_PLACE : 1;
+  return shareable.slice(0, Math.max(0, wanted - (topics.length - shareable.length)));
 }
 
 // A section's units in the order they take its places: one per free topic,
@@ -238,14 +223,48 @@ function rotation(units, taken) {
   return firsts.concat(units.filter((u) => !taken.has(unitTopic(u)) && !firsts.includes(u)));
 }
 
-// Draws from one objective in search of a subject its section has not asked.
-const SUBJECT_DRAWS = 12;
-
 /**
- * What a question is about: the term, sign, key or instrument its generator
- * names in meta.about, or else its wording and answer without the staff.
+ * What a question tests, as its generator names it in meta.about, or else its
+ * wording and answer.
  */
-const subjectOf = (q) => q.meta.about || `${q.prompt.split('<div class="staff-wrap">')[0]}|${q.answer}`;
+const subjectsOf = (q) => q.meta.about || [`${notation.plainText(q.prompt, true)}|${q.answer}`];
+
+// The words of a question that prints a key signature, or "". One that names a
+// key as well shows what that key's signature is.
+function signatureWords(q) {
+  if (!notation.staffSpecs(q.prompt).some((spec) => spec.keySignature)) return "";
+  const parts = q.extract ? q.extract.parts : [q];
+  return [q.prompt, ...parts.flatMap((p) => [p.prompt, p.answer])].map((x) => notation.plainText(x, true)).join(" ");
+}
+
+// Keeps a paper's questions from testing one thing twice, and from printing
+// what a staff question asks for: a candidate can move back and copy it.
+function ledger() {
+  const tested = new Set();
+  const onStaff = new Set();
+  const printed = new Set();
+  const signatures = [];
+  const givesAway = (q, about) => {
+    if (q.buildTask) return about.some((x) => printed.has(x) || signatures.some((words) => words.includes(x)));
+    const words = signatureWords(q);
+    return [...onStaff].some((x) => about.includes(x) || (q.meta.shows || []).includes(x) || words.includes(x));
+  };
+  return {
+    add(q) {
+      const about = subjectsOf(q);
+      about.forEach((x) => tested.add(x));
+      if (q.buildTask) { about.forEach((x) => onStaff.add(x)); return; }
+      about.concat(q.meta.shows || []).forEach((x) => printed.add(x));
+      signatures.push(signatureWords(q));
+    },
+    /** 0 for a question that suits the paper, 1 for a repeat, 2 for one that gives an answer away. */
+    fault(q) {
+      const about = subjectsOf(q);
+      if (givesAway(q, about)) return 2;
+      return about.some((x) => tested.has(x)) ? 1 : 0;
+    },
+  };
+}
 
 /**
  * The paper for `grade` and `seed`, or null when the grade has no blueprint
@@ -260,16 +279,12 @@ function paper(content, grade, seed) {
   if (!extractUnit) return null;
   const rng = rngApi.create(seed);
   const seen = new Set();
-  const pools = plan.sections.filter((s) => s.id !== EXTRACT).map((s) => ({
-    id: s.id,
-    marks: s.marks,
-    oneMark: s.oneMark,
-    units: rng.shuffle(units.filter((u) => !isExtractUnit(u) && u.scheduledObjective.strand === s.id)),
-  }));
-  const extract = drawExtract(extractUnit, pools, rng, seen);
+  const [extract] = session.assemble([extractUnit], 1, rng, seen);
   if (!extract) return null;
-  const taken = claimedBy(extract.q);
-  // `value` is in real marks once `paper` has scaled it to the section's.
+  const paperLedger = ledger();
+  paperLedger.add(extract.q);
+  const claimed = claimedBy(extract.q);
+  const taken = new Set(claimed);
   const item = (unit, pick, sectionId, value) => ({
     topic: pick.topic,
     q: pick.q,
@@ -279,76 +294,78 @@ function paper(content, grade, seed) {
     marks: marksOf(pick.q),
     value,
   });
-  const sections = pools.map((pool) => {
+  const sections = plan.sections.filter((s) => s.id !== EXTRACT).map((s) => {
+    const pool = { ...s, units: rng.shuffle(units.filter((u) => !isExtractUnit(u) && u.scheduledObjective.strand === s.id)) };
+    sharedTopics(pool, claimed).forEach((t) => taken.delete(t));
     const order = rotation(pool.units, taken);
     order.forEach((u) => taken.add(unitTopic(u)));
-    const quick = order.filter((u) => asksOneMark(pool, u));
-    return { pool, order, next: 0, quick, nextQuick: 0, subjects: new Set(), items: [], dry: false };
+    return { pool, order, next: 0, quick: order.filter((u) => asksOneMark(pool, u)), places: [], dry: false };
   });
-  const draw = (unit) => session.assemble([unit], 1, rng, seen)[0];
-  // A one-mark question for a section, from the next of its choice objectives
-  // that has a subject the section has not asked about. When none has, any new
-  // question does. Null once they have all run out.
-  const drawQuick = (sec) => {
-    let spare = null;
-    for (let n = 0; n < sec.quick.length; n++) {
-      const unit = sec.quick[sec.nextQuick++ % sec.quick.length];
-      for (let k = 0; k < SUBJECT_DRAWS; k++) {
-        const pick = draw(unit);
+  // A new question from the first of `from` that has one suiting the paper, or
+  // failing that the least unsuitable found. Null once they have all run out.
+  const ask = (from) => {
+    let best = null;
+    for (const unit of from) {
+      for (let n = 0; n < QUESTION_DRAWS && !(best && best.fault === 0); n++) {
+        const [pick] = session.assemble([unit], 1, rng, new Set(seen));
         if (!pick) break;
-        if (!sec.subjects.has(subjectOf(pick.q))) return { unit, pick };
-        // Not asked, so it stays available.
-        seen.delete(session.qSig(pick.q));
-        spare = spare || { unit, pick };
+        const fault = paperLedger.fault(pick.q);
+        if (!best || fault < best.fault) best = { unit, pick, fault };
       }
     }
-    if (spare) seen.add(session.qSig(spare.pick.q));
-    return spare;
-  };
-  // Up to a place's worth of one-mark questions.
-  const askQuick = (sec) => {
-    const found = [];
-    while (found.length < MARKS_PER_PLACE) {
-      const next = drawQuick(sec);
-      if (!next) break;
-      sec.subjects.add(subjectOf(next.pick.q));
-      found.push(item(next.unit, next.pick, sec.pool.id, 1));
+    if (best) {
+      seen.add(session.qSig(best.pick.q));
+      paperLedger.add(best.pick.q);
     }
-    return found;
+    return best;
   };
-  // Fills a section's next place from its rotation, or returns false once
-  // every objective in it has run out.
-  const ask = (sec) => {
+  // Takes a section's next place from its rotation, or returns false once every
+  // objective in it has run out. A place for one-mark questions is left empty.
+  const takePlace = (sec) => {
     for (let n = 0; n < sec.order.length; n++) {
       const unit = sec.order[sec.next++ % sec.order.length];
-      if (asksOneMark(sec.pool, unit)) {
-        const found = askQuick(sec);
-        if (found.length) { sec.items.push(...found); return true; }
-        continue;
-      }
-      const pick = draw(unit);
-      if (pick) { sec.items.push(item(unit, pick, sec.pool.id, MARKS_PER_PLACE)); return true; }
+      if (sec.quick.includes(unit)) { sec.places.push([]); return true; }
+      const found = ask([unit]);
+      if (found) { sec.places.push([item(unit, found.pick, sec.pool.id, MARKS_PER_PLACE)]); return true; }
     }
     sec.dry = true;
     return false;
   };
   let short = 0;
   sections.forEach((sec) => {
-    for (let k = 0; k < sec.pool.marks / MARKS_PER_PLACE; k++) if (sec.dry || !ask(sec)) short++;
+    for (let k = 0; k < sec.pool.marks / MARKS_PER_PLACE; k++) if (sec.dry || !takePlace(sec)) short++;
   });
   // A generator can run out of distinct questions, so a section may still
   // fall short of its places. Each spare place then goes to the section whose
-  // questions are worth most, keeping the paper's length.
+  // places are worth most, keeping the paper's length.
   while (short > 0) {
     const open = sections.filter((sec) => !sec.dry);
     if (!open.length) break;
-    const best = open.reduce((a, b) => (b.pool.marks / b.items.length > a.pool.marks / a.items.length ? b : a));
-    if (ask(best)) short--;
+    const best = open.reduce((a, b) => (b.pool.marks / b.places.length > a.pool.marks / a.places.length ? b : a));
+    if (takePlace(best)) short--;
   }
-  const items = sections.flatMap((sec) => sec.items).concat(item(extractUnit, extract, EXTRACT, sectionOf(plan, EXTRACT).marks));
-  const drawn = (id) => items.filter((it) => it.section === id).reduce((n, it) => n + it.value, 0);
-  const scale = new Map(plan.sections.map((s) => [s.id, s.marks / drawn(s.id)]));
-  return { grade, seed: rng.seed, items: items.map((it) => Object.assign(it, { value: it.value * scale.get(it.section) })) };
+  // Every staff question is known by now, so the one-mark questions can avoid
+  // printing the answer to any of them.
+  sections.forEach((sec) => {
+    let quick = sec.quick;
+    sec.places.filter((place) => !place.length).forEach((place) => {
+      while (place.length < MARKS_PER_PLACE) {
+        const found = ask(quick);
+        if (!found) break;
+        place.push(item(found.unit, found.pick, sec.pool.id, 1));
+        const after = quick.indexOf(found.unit) + 1;
+        quick = quick.slice(after).concat(quick.slice(0, after));
+      }
+    });
+  });
+  // A section with more or fewer places than its marks allow for shares its
+  // marks out in proportion.
+  const items = sections.flatMap(({ pool, places }) => {
+    const asked = places.flat();
+    const drawn = asked.reduce((n, it) => n + it.value, 0);
+    return asked.map((it) => Object.assign(it, { value: it.value * pool.marks / drawn }));
+  });
+  return { grade, seed: rng.seed, items: items.concat(item(extractUnit, extract, EXTRACT, sectionOf(plan, EXTRACT).marks)) };
 }
 
 /** A grade's blueprint; a grade without one is read as Grades 1-3. */
@@ -474,8 +491,8 @@ function answered(screen, responses) {
 }
 
 const api = {
-  BLUEPRINT, TOTAL_MARKS, MARKS_PER_PLACE, TOPICS, CONTEXT_PARTS, EXTRACT,
-  grades, paper, planOf, sectionTitle, answersOf, marksOf, topicOf, partTopic, subjectOf, bandOf, worth, tally, respond, respondStaff,
+  BLUEPRINT, TOTAL_MARKS, TOPICS, CONTEXT_PARTS, EXTRACT,
+  grades, paper, planOf, sectionTitle, answersOf, marksOf, topicOf, partTopic, bandOf, worth, tally, respond, respondStaff,
   partsRight, score, record, isBanded, matches, screens, answered,
 };
 
