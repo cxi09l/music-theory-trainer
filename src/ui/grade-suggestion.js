@@ -33,15 +33,13 @@ function card(ctx, opts) {
   const actions = el.querySelector(".grade-suggestion-actions");
 
   actions.appendChild(C.button(`Switch to Grade ${s.grade}`, () => {
-    store.setSetting("grade", s.grade);
-    store.setSetting("gradeChosen", true);
+    store.chooseGrade(s.grade);
     store.setSetting("gradeSuggestionDismissed", null);
     C.announce(`Grade set to ${s.grade}.`, true);
     if (o.onAccept) { o.onAccept(s); return; }
     C.clear(el);
     el.appendChild(C.el(`<p></p>`)).textContent = `Done: you're now working at Grade ${s.grade}.`;
-    const intro = s.direction === "up" && gradeIntro.button(ctx, s.grade);
-    if (intro) el.appendChild(intro);
+    if (s.direction === "up") gradeIntro.offer(ctx, el, s.grade);
   }));
   actions.appendChild(C.button(`Stay on Grade ${s.from}`, () => {
     store.setSetting("gradeSuggestionDismissed", { from: s.from, to: s.grade });

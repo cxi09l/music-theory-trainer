@@ -13,6 +13,7 @@ import staffEditor from "../../staff-editor.js";
 import placement from "../../core/placement.js";
 import quizViewApi from "./quiz.js";
 import answerModes from "../quiz/answer-modes.js";
+import question from "../quiz/question.js";
 
 const STATUS_UI = {
   secure: { text: "Secure", cls: "ok", mark: "✓" },
@@ -95,10 +96,7 @@ function render(main, ctx) {
       `<div class="topic-label">Grade ${anchor.grade} · ${anchor.unit.title}`
       + `<span class="muted placement-progress"> (question ${asked + 1}, ${toGo(remaining)})</span></div>`));
 
-    const prompt = C.el(`<div class="quiz-prompt"></div>`);
-    prompt.innerHTML = q.prompt;
-    if (q.a11yText) { prompt.setAttribute("aria-label", q.a11yText); prompt.setAttribute("role", "group"); }
-    view.appendChild(prompt);
+    view.appendChild(question.promptEl(C, q));
 
     const pick = (choice, btn) => answer(choice === q.answer ? "correct" : "wrong", btn);
     let choiceButtons = [];
@@ -201,17 +199,7 @@ function render(main, ctx) {
     const accept = C.el(`<div class="card center start-card"></div>`);
     accept.appendChild(C.button(`Start at Grade ${suggested}`, () => choose(suggested)));
     accept.appendChild(C.el(`<p class="muted" style="margin:14px 0 6px">Or choose a different grade:</p>`));
-    const picker = C.el(`<div class="grade-picker" role="group" aria-label="Choose a different grade"></div>`);
-    ctx.content.grades.forEach((g) => {
-      const b = document.createElement("button");
-      b.type = "button";
-      b.className = "grade-pick" + (g.grade === suggested ? " on" : "");
-      b.textContent = String(g.grade);
-      b.setAttribute("aria-label", "Grade " + g.grade);
-      b.addEventListener("click", () => choose(g.grade));
-      picker.appendChild(b);
-    });
-    accept.appendChild(picker);
+    accept.appendChild(C.gradePicker(ctx.content.grades, { label: "Choose a different grade", selected: suggested, onPick: choose }));
     view.appendChild(accept);
 
     main.appendChild(view);
@@ -219,9 +207,7 @@ function render(main, ctx) {
   }
 
   function choose(grade) {
-    store.setSetting("grade", grade);
-    store.setSetting("gradeChosen", true);
-    ctx.syncHeader();
+    store.chooseGrade(grade);
     ctx.router.navigate("home", undefined, { force: true });
   }
 }

@@ -212,6 +212,7 @@ function aboutTerm(rng, t, pool, roll) {
 const signIs = (s) => `The <b>${s.name}</b> sign tells the player to ${s.meaning}.`;
 const signLabel = (s) => `<b>${cap(s.name)}</b>: ${s.meaning}. ${s.note}`;
 const signsUpTo = upToGrade(SIGNS);
+const signsAt = byGrade(SIGNS, (x, lvl) => x === lvl);
 
 function slurOrTieQuestion(rng) {
   const slur = rng.bool();
@@ -451,7 +452,7 @@ function instrumentQuestion(rng) {
 }
 
 const api = { ornamentQuestion, ornamentSignQuestion, synonyms, termQuestion, signQuestion, aboutTerm, aboutSign,
-  instrumentQuestion, instrumentPassageQuestion, percussionPitchQuestion, termMeaningQuestion, termsUpTo, signsUpTo,
+  instrumentQuestion, instrumentPassageQuestion, percussionPitchQuestion, termMeaningQuestion, termsUpTo, termsAt, signsUpTo, signsAt,
   writtenForm, realise, withSign, passageKindQuestion, PASSAGE_INSTRUMENTS };
 
 export default api;

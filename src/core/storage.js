@@ -56,7 +56,7 @@ function defaultState() {
     gradeHistory: {},
     legacyTopicSrs: {},
     labNotes: {},
-    // Guided teaching (core/teach.js): step id -> when it was taken, and the
+    // Guided teaching (core/teach.js): what was taught -> when, and the
     // grades whose intro the learner has put away.
     taught: {},
     introsHidden: [],

@@ -3,22 +3,21 @@
  *
  * Default export: the module's API object.
  *   listed(grade) -> HTML naming everything new at the grade, for its lesson
- *   steps(grade, objectives) -> [{ objectiveId, title, words, check }] covering
- *        those words once each. `objectives` are the topic's; check(rng) asks
- *        about one of the group's words.
+ *   steps(grade, { terms, signs }) -> [{ objectiveId, title, words, check }]
+ *        covering those words once each, given the objective for each kind.
+ *        check(rng) asks about one of the group's words. A word's `id` holds
+ *        whatever grade or group it is in.
  */
 import N from "../notation.js";
 import rng from "../core/rng.js";
 import objectivesApi from "../core/objectives.js";
 import helpers from "./helpers.js";
 import termsData from "./data/terms.js";
-import signsData from "./data/signs.js";
 import terminology from "./generators/terminology.js";
 
 const { andList, cap, pick } = helpers;
-const { TERMS, LANG_NAME } = termsData;
-const { SIGNS } = signsData;
-const { aboutTerm, aboutSign, termsUpTo, signsUpTo } = terminology;
+const { LANG_NAME } = termsData;
+const { aboutTerm, aboutSign, termsAt, termsUpTo, signsAt, signsUpTo } = terminology;
 
 const TERM_GROUPS = { tempo: "Speed", tempochange: "Changing speed", dynamics: "Dynamics", articulation: "Touch",
   technique: "Playing directions", expression: "Character", navigation: "Finding your way", qualifier: "Small words" };
@@ -26,10 +25,8 @@ const FOREIGN = ["Fr.", "Ger."];
 const MAX_TERMS = 6;
 const MAX_SIGNS = 4;
 
-const signsAt = (grade) => SIGNS.filter((s) => s.lvl === grade);
-
 function termGroups(grade) {
-  const terms = TERMS.filter((t) => t.lvl === grade);
+  const terms = termsAt(grade);
   return Object.entries(TERM_GROUPS)
     .map(([cat, label]) => ({ label, list: terms.filter((t) => t.cat === cat && !FOREIGN.includes(t.lang)) }))
     .concat(FOREIGN.map((lang) => ({ label: LANG_NAME[lang], list: terms.filter((t) => t.lang === lang) })))
@@ -69,15 +66,14 @@ function termBatches(grade) {
 const titleOf = (labels) => andList(labels.map((label, i) => (i && !Object.values(LANG_NAME).includes(label) ? label.toLowerCase() : label)));
 
 function steps(grade, objectives) {
-  const find = (kind) => objectives.find((o) => o.id === `terminology.${kind}.g${grade}`);
   const step = (objective, title, words, ask) => ({
     objectiveId: objective.id, title, words, check: objectivesApi.wrap(objective, ask),
   });
-  const terms = termBatches(grade).map(({ labels, list }) => step(find("terms"), titleOf(labels),
-    list.map((t) => ({ name: t.term, language: LANG_NAME[t.lang], meaning: t.meaning, note: t.note, spec: null })),
+  const terms = termBatches(grade).map(({ labels, list }) => step(objectives.terms, titleOf(labels),
+    list.map((t) => ({ id: `term:${t.term}`, name: t.term, language: LANG_NAME[t.lang], meaning: t.meaning, note: t.note, spec: null })),
     (r) => aboutTerm(r, pick(r, list), termsUpTo(grade), r.next())));
-  const signs = split(signsAt(grade), MAX_SIGNS).map((list) => step(find("signs"), `Signs: ${andList(list.map((s) => s.name))}`,
-    list.map((s) => ({ name: cap(s.name), language: null, meaning: s.meaning, note: s.note, spec: s.spec(rng.create(s.id)) })),
+  const signs = split(signsAt(grade), MAX_SIGNS).map((list) => step(objectives.signs, `Signs: ${andList(list.map((s) => s.name))}`,
+    list.map((s) => ({ id: `sign:${s.id}`, name: cap(s.name), language: null, meaning: s.meaning, note: s.note, spec: s.spec(rng.create(s.id)) })),
     (r) => aboutSign(r, pick(r, list), signsUpTo(grade), r.next())));
   return terms.concat(signs);
 }

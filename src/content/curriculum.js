@@ -82,11 +82,10 @@ const { extractQuestion } = extractGenerators;
 // only repeat the previous grade's.
 function termsAndSigns(grade) {
   const terms = Q(`terminology.terms.g${grade}`, `Recognise Grade ${grade} terms`, "terminology", "recognise", grade, (rng) => termQuestion(rng, grade));
-  if (!SIGNS.some((s) => s.lvl === grade)) return terms;
-  return QM([
-    terms,
-    Q(`terminology.signs.g${grade}`, `Read Grade ${grade} signs`, "terminology", "recognise", grade, (rng) => signQuestion(rng, grade)),
-  ], (rng) => (rng.bool(0.6) ? 0 : 1));
+  const signs = SIGNS.some((s) => s.lvl === grade)
+    && Q(`terminology.signs.g${grade}`, `Read Grade ${grade} signs`, "terminology", "recognise", grade, (rng) => signQuestion(rng, grade));
+  const questions = signs ? QM([terms, signs], (rng) => (rng.bool(0.6) ? 0 : 1)) : terms;
+  return Object.assign(questions, { vocabulary: vocabulary.steps(grade, { terms: terms.objectives[0], signs: signs && signs.objectives[0] }) });
 }
 
 // How to approach a set of questions on one extract, for every grade's set.
@@ -358,7 +357,7 @@ const grades = [
       },
       {
         id: "g4-intervals", title: "Intervals by number and quality",
-        why: "An interval's <i>number</i> (count the letter names) and its <i>quality</i> (the exact semitone span) are two separate facts. That's why C-E and C-Eb are both 'thirds' yet sound different: same number, different quality.",
+        why: "An interval's <i>number</i> (count the letter names) and its <i>quality</i> (the exact semitone span) are two separate facts. That's why C-E and C-E♭ are both 'thirds' yet sound different: same number, different quality.",
         what: "<p>Count letter names inclusively for the number (C up to E = C,D,E = a 3rd). Then size it: major/minor for 2nds 3rds 6ths 7ths, perfect for unison 4th 5th octave, with augmented/diminished one semitone outside.</p><p>Measure between <i>any</i> two notes of a key, not just up from the tonic, and augmented and diminished intervals appear on their own, above all around the raised 7th of harmonic minor.</p>",
         questions: QM([
           Q("intervals.quality.construct.g4", "Construct Grade 4 intervals", "intervals", "construct", 4, buildG4IntervalQuestion),
@@ -727,7 +726,6 @@ const LAB_FOR = {
 grades.forEach((g) => g.topics.forEach((t) => {
   if (lessonExamples.EXAMPLES[t.id]) t.examples = lessonExamples.EXAMPLES[t.id];
   if (microLessons.LESSONS[t.id]) t.microLessons = microLessons.LESSONS[t.id];
-  if (t.id === `g${g.grade}-terms`) t.vocabulary = vocabulary.steps(g.grade, t.questions.objectives);
   if (EXPLAINER_FOR[t.id]) t.explainer = EXPLAINER_FOR[t.id];
   if (LAB_FOR[t.id]) {
     t.lab = LAB_FOR[t.id];

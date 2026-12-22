@@ -3,23 +3,27 @@
  * A chapter is one written topic and a step one thing to learn in it: a
  * learning objective with its short lesson, a small group of terms or signs
  * (topic.vocabulary), or the whole lesson of a topic that has no questions.
- * What the learner has been taught is kept by step id (core/state.js `taught`),
- * apart from the SRS: being shown something is not evidence of knowing it.
+ * What the learner has been taught (core/state.js `taught`) is kept by skill and
+ * by word, not by step, so regrouping words cannot mark one that was never
+ * shown. It is apart from the SRS: being shown something is not knowing it.
  *
  * Default export: the module's API object.
- *   chapter(content, topicId) -> { grade, topic, steps }, or null
+ *   chapter(content, topicId) -> { topic, steps }, or null
  *   chapters(content, grade)  -> the grade's chapters, in syllabus order
  *   progress(chapters, taught) -> { done, total, next }: `next` is the first
  *        chapter with a step left, or null
  *   nextChapter(chapters, topicId, taught) -> the next chapter with a step
  *        left, looking on from `topicId` and then from the start, or null
  *   nextStep(chapter, taught) -> index of the first step left, 0 if none is
- *   isTaught(taught, objectiveId) -> whether any step on the skill was taken
+ *   isTaught(content, topic, objectiveId, taught) -> whether every step on the
+ *        skill was taken
  *
- * A step is { id, title, lesson, words, recap, check }:
+ * A step is { objectiveId, covers, title, lesson, words, recap, check }:
+ *   covers  ids of what it teaches, as kept in `taught`
  *   lesson  { point, example }, { html } for a topic with no questions, or null
  *   words   [{ name, language, meaning, note, spec }], or null
- *   recap   { grade, title, point } of the same skill at the grade below, or null
+ *   recap   () => { grade, title, point } of the same skill at the nearest lower
+ *           grade that has it, or null
  *   check   (rng) => question on just this step, or null
  */
 import topicsApi from "./topics.js";
@@ -49,12 +53,12 @@ function objectiveSteps(content, topic, objective) {
   const groups = (topic.vocabulary || []).filter((g) => g.objectiveId === objective.id);
   if (groups.length) {
     return groups.map((g, i) => ({
-      id: `${objective.id}#${i + 1}`, title: g.title, lesson: i ? null : { point: lesson.point, example: null }, words: g.words, recap: null, check: g.check,
+      objectiveId: objective.id, covers: g.words.map((w) => w.id), title: g.title, lesson: i ? null : { point: lesson.point, example: null }, words: g.words, recap: () => null, check: g.check,
     }));
   }
   return [{
-    id: objective.id, title: objective.title, lesson, words: null,
-    recap: recapOf(content, session.objectiveUnit(topic, objective.id)),
+    objectiveId: objective.id, covers: [objective.id], title: objective.title, lesson, words: null,
+    recap: () => recapOf(content, session.objectiveUnit(topic, objective.id)),
     check: drawCheck((rng) => topic.questions.forObjective(objective.id, rng), lesson),
   }];
 }
@@ -62,8 +66,8 @@ function objectiveSteps(content, topic, objective) {
 function chapterOf(content, topic) {
   const steps = typeof topic.questions === "function"
     ? topic.objectives.flatMap((o) => objectiveSteps(content, topic, o))
-    : [{ id: topic.id, title: topic.title, lesson: { html: topic.what }, words: null, recap: null, check: null }];
-  return { grade: topic.grade, topic, steps };
+    : [{ objectiveId: null, covers: [topic.id], title: topic.title, lesson: { html: topic.what }, words: null, recap: () => null, check: null }];
+  return { topic, steps };
 }
 
 function chapter(content, topicId) {
@@ -75,7 +79,8 @@ function chapters(content, grade) {
   return topicsApi.list(content, { curriculum: "written" }).filter((t) => t.grade === grade).map((t) => chapterOf(content, t));
 }
 
-const stepsLeft = (c, taught) => c.steps.filter((s) => !taught[s.id]).length;
+const isDone = (step, taught) => step.covers.every((id) => taught[id]);
+const stepsLeft = (c, taught) => c.steps.filter((s) => !isDone(s, taught)).length;
 
 function progress(list, taught) {
   const total = list.reduce((n, c) => n + c.steps.length, 0);
@@ -89,11 +94,12 @@ function nextChapter(list, topicId, taught) {
 }
 
 function nextStep(c, taught) {
-  return Math.max(0, c.steps.findIndex((s) => !taught[s.id]));
+  return Math.max(0, c.steps.findIndex((s) => !isDone(s, taught)));
 }
 
-function isTaught(taught, objectiveId) {
-  return Object.keys(taught).some((id) => id === objectiveId || id.startsWith(objectiveId + "#"));
+function isTaught(content, topic, objectiveId, taught) {
+  const steps = chapterOf(content, topic).steps.filter((s) => s.objectiveId === objectiveId);
+  return steps.length > 0 && steps.every((s) => isDone(s, taught));
 }
 
 const api = { chapter, chapters, progress, nextChapter, nextStep, isTaught };

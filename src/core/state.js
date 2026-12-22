@@ -94,6 +94,13 @@ function create(opts) {
     notify();
   }
 
+  // The learner's own choice of working grade.
+  function chooseGrade(grade) {
+    Object.assign(state.settings, { grade, gradeChosen: true });
+    persist();
+    notify();
+  }
+
   /**
    * Record one answer. now defaults to the injected clock.
    * @param {string} objectiveId
@@ -223,8 +230,8 @@ function create(opts) {
     notify();
   }
 
-  function markTaught(stepId) {
-    state.taught = Object.assign({}, state.taught, { [stepId]: clock() });
+  function markTaught(ids) {
+    state.taught = Object.assign({}, state.taught, Object.fromEntries(ids.map((id) => [id, clock()])));
     persist();
     notify();
   }
@@ -259,7 +266,7 @@ function create(opts) {
 
   return {
     get, settings, srsMap, cardFor, subscribe,
-    setSetting, recordAnswer, recordSessionDay, doneToday, recordMiss, recordMock, recordAuralTest, saveLabNote, markTaught, hideIntro,
+    setSetting, chooseGrade, recordAnswer, recordSessionDay, doneToday, recordMiss, recordMock, recordAuralTest, saveLabNote, markTaught, hideIntro,
     applyGradeChange, undoGradeChange,
     restore, reset, hydrate, exportJSON,
     get storageOK() { return storageOK; },

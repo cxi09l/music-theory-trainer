@@ -58,27 +58,19 @@ function render(main, ctx) {
               <p class="eyebrow">Set your starting point</p>
               <h2>What grade are you working towards?</h2>
               <p class="muted">This shapes your daily session. You can change it whenever you like.</p>
-              <div class="grade-picker" role="group" aria-label="Choose your grade"></div>
+              <div id="grade-choice"></div>
               <div class="onboard-placement"><span>Not sure where to begin?</span><div id="placement-cta"></div></div>
             </div>
           </section>
         </div>`);
     main.appendChild(view);
-    const picker = view.querySelector(".grade-picker");
-    ctx.content.grades.forEach((g) => {
-      const b = document.createElement("button");
-      b.type = "button";
-      b.className = "grade-pick";
-      b.textContent = String(g.grade);
-      b.setAttribute("aria-label", "Grade " + g.grade);
-      b.addEventListener("click", () => {
-        store.setSetting("grade", g.grade);
-        store.setSetting("gradeChosen", true);
-        ctx.syncHeader();
+    view.querySelector("#grade-choice").appendChild(C.gradePicker(ctx.content.grades, {
+      label: "Choose your grade",
+      onPick: (g) => {
+        store.chooseGrade(g);
         ctx.router.navigate("home", undefined, { force: true });
-      });
-      picker.appendChild(b);
-    });
+      },
+    }));
 
     // Optional placement check: a short adaptive diagnostic that suggests a
     // starting grade. The manual picker above stays the default/override.

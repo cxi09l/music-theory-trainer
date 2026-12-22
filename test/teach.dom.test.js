@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { describe, it, expect } from "vitest";
+import teach from "../src/core/teach.js";
 import { bootApp, buttonByText, giveUp } from "./app-harness.js";
 
 const main = () => document.getElementById("main");
@@ -49,8 +50,7 @@ describe("a grade intro", () => {
   });
 
   it("offers another grade without switching to it", () => {
-    const { chapters } = { chapters: globalThis.MTT.content.grades[0].topics };
-    const taught = Object.fromEntries(chapters.flatMap((t) => (t.vocabulary ? t.vocabulary.map((g, i, all) => `${g.objectiveId}#${all.filter((x) => x.objectiveId === g.objectiveId).indexOf(g) + 1}`) : t.objectives.map((o) => o.id))).map((id) => [id, 1]));
+    const taught = Object.fromEntries(teach.chapters(globalThis.MTT.content, 1).flatMap((c) => c.steps.flatMap((s) => s.covers)).map((id) => [id, 1]));
     const inst = bootApp({ state: seenGrade({ taught }) });
     inst.router.navigate("teach", "grade-1");
     expect(title()).toBe("Grade 1: all covered");

@@ -4,8 +4,11 @@
  * Default export: the module's API object.
  *   promptEl(C, q)                  the prompt, with its text alternative
  *   playAudio(ctx, q, slower)       plays its sound, cutting off any other
- *   playback(ctx, view, q, mode)    adds its play buttons to `view` and plays it
- *        once; with sound off, offers to turn it on. Returns the buttons.
+ *   mount(ctx, view, q, { point, onFirst, onHint, onDone })
+ *        -> { mode, prompt, answer, stop }: puts the whole question in `view`,
+ *        plays it and runs its tries. The callbacks are those of attempts.js.
+ *        `answer` is what the mode's mount() returned; stop() releases the
+ *        number keys and any microphone, and has run by the time onDone does.
  *   slip(ctx, q, picked) -> { ids, html }: what a wrong choice gets wrong, from
  *        its diagnosis (with its misconception ids) or else its own note
  *   reveal({ C, q, mode, answer, kind, tries, scoreDetail, slipHtml, lateNote })
@@ -15,7 +18,16 @@
  */
 import audio from "../../audio.js";
 import audioPiano from "../../audio-piano.js";
+import attempts from "./attempts.js";
 import modes from "./answer-modes.js";
+import "./choice.js";
+import "./build.js";
+import "./mic-sequence.js";
+import "./multi-echo.js";
+import "./pulse-tap.js";
+import "./clap.js";
+import "./extract.js";
+import "./describe.js";
 import takes from "./takes.js";
 
 // --- Slower replay ---------------------------------------------------------
@@ -71,7 +83,7 @@ function withStretchedAudio(factor, fn) {
 }
 
 function safe(fn) {
-  try { fn(); } catch { /* audio failures must not break the question */ }
+  try { fn(); } catch { /* audio and microphone failures must not break the question */ }
 }
 
 function playAudio(ctx, q, slower) {
@@ -123,6 +135,26 @@ function playback(ctx, view, q, mode) {
   return buttons;
 }
 
+function mount(ctx, view, q, { point, onFirst, onHint, onDone }) {
+  const mode = modes.forQuestion(q);
+  const prompt = view.appendChild(promptEl(ctx.C, q));
+  const replays = playback(ctx, view, q, mode);
+  let detachKeys = null;
+  const stop = () => {
+    if (detachKeys) detachKeys();
+    detachKeys = null;
+    if (answer.stop) safe(answer.stop);
+  };
+  const reveal = attempts.start({
+    q, mode, ctx, view, point, onFirst, onHint,
+    controls: () => answer,
+    onDone: (...result) => { stop(); onDone(...result); },
+  });
+  const answer = mode.mount(view, q, ctx.C, ctx, reveal, (locked) => replays.forEach((b) => { b.disabled = locked; }));
+  if (mode.numberKeys) detachKeys = modes.numberKeys(answer.choiceButtons, (b) => reveal(b._choice === q.answer ? "correct" : "wrong", b));
+  return { mode, prompt, answer, stop };
+}
+
 function slip(ctx, q, picked) {
   let diag = null;
   try { diag = ctx.diagnose.diagnose(q, picked); } catch { /* feedback goes on without it */ }
@@ -148,6 +180,6 @@ function reveal({ C, q, mode, answer, kind, tries, scoreDetail, slipHtml, lateNo
   return C.el(`<div class="reveal feedback ${cls}">${verdict}${slipLine}${why}${mode.revealHtml(q)}</div>`);
 }
 
-const api = { promptEl, playAudio, playback, slip, reveal };
+const api = { promptEl, playAudio, mount, slip, reveal };
 
 export default api;

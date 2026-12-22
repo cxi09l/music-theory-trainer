@@ -80,8 +80,7 @@ function create({ doc, store, router, navButtons, getResumeStore }) {
         }
         quizResume.clear(getResumeStore());
       }
-      store.setSetting("grade", newGrade);
-      store.setSetting("gradeChosen", true); // changing grade is a deliberate choice
+      store.chooseGrade(newGrade);
       if (inQuiz) router.navigate("quiz", { curriculum: (router.getArg() || {}).curriculum });
       else router.refresh();
     });

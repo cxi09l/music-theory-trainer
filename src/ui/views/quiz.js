@@ -27,17 +27,8 @@ import autoGrade from "../auto-grade.js";
 import gradeSuggestion from "../grade-suggestion.js";
 import labApi from "../lab.js";
 import microLesson from "../micro-lesson.js";
-import attempts from "../quiz/attempts.js";
 import modes from "../quiz/answer-modes.js";
 import question from "../quiz/question.js";
-import "../quiz/choice.js";
-import "../quiz/build.js";
-import "../quiz/mic-sequence.js";
-import "../quiz/multi-echo.js";
-import "../quiz/pulse-tap.js";
-import "../quiz/clap.js";
-import "../quiz/extract.js";
-import "../quiz/describe.js";
 import explainerView from "./explainer.js";
 
 // --- Resume support ---------------------------------------------------
@@ -165,8 +156,7 @@ function render(main, ctx, arg) {
   let idx = resuming ? Math.min(Math.max(0, saved.idx | 0), session.length) : 0;
   let score = resuming ? Math.max(0, saved.score | 0) : 0;
   let questionStart = ctx.now();
-  let activeStopMic = null; // teardown for the current question's mic, if any
-  let activeKeyHandler = null; // detaches the number-key listener
+  let stopQuestion = () => {}; // lets go of the current question's keys and mic
   // True while there's a live, resumable session to protect - cleared once
   // finish() runs (it clears the resume snapshot itself), so the leaving cue
   // never fires for a completed session's summary screen.
@@ -193,10 +183,6 @@ function render(main, ctx, arg) {
     globalThis.setTimeout(function () {
       if (toast.parentNode) toast.parentNode.removeChild(toast);
     }, 4000);
-  }
-
-  function detachKeyHandler() {
-    if (activeKeyHandler) { activeKeyHandler(); activeKeyHandler = null; }
   }
 
   // Saved at the start of each question and again as soon as an answer is
@@ -233,31 +219,22 @@ function render(main, ctx, arg) {
   // document-level key listener so it can't outlive the view, and (for a
   // still-live session) reassure the learner their place was saved.
   return function teardown() {
-    if (activeStopMic) { try { activeStopMic(); } catch { /* ok */ } activeStopMic = null; }
-    detachKeyHandler();
+    stopQuestion();
     if (sessionLive) showLeavingSavedCue();
   };
 
   function nextQuestion() {
     if (idx >= session.length) return finish();
     persistProgress(idx);
-    detachKeyHandler();
     C.clear(main);
     const { topic, q, stretch: isStretch } = session[idx];
-    const mode = modes.forQuestion(q);
     let intro = null; // the lesson or note shown above a first meeting
     questionStart = ctx.now();
-    let stopMic = null; // cleanup function for mic sessions
     const dropIntro = () => { if (intro) intro.remove(); intro = null; };
 
     const view = C.el(`<div class="view"></div>`);
 
-    const dots = session.map((_, i) =>
-      `<span class="${i < idx ? "done" : i === idx ? "now" : ""}"></span>`).join("");
-    view.appendChild(C.el(
-      `<div class="progress-row" role="img" aria-label="Question ${idx + 1} of ${session.length}">`
-      + `<div class="progress-dots" aria-hidden="true">${dots}</div>`
-      + `<span class="progress-count">${idx + 1} / ${session.length}</span></div>`));
+    view.appendChild(C.progressRow("Question", idx, session.length));
     view.appendChild(C.el(`<div class="topic-label">${C.gradeLabel(topic.grade)} · ${topic.title}`
       + `${isStretch ? ` <span class="stretch-tag">stretch</span>` : ""}</div>`));
 
@@ -266,7 +243,7 @@ function render(main, ctx, arg) {
     // anything else with its topic's reason. Later meetings leave it out, so
     // recall is still tested.
     const lesson = (topic.microLessons || {})[q.meta.objectiveId];
-    if (lesson ? newSkill(q.meta.objectiveId) : topicUnseen(topic, q)) {
+    if (lesson ? newSkill(topic, q.meta.objectiveId) : topicUnseen(topic, q)) {
       intro = lesson
         ? microLesson.card(ctx, { lesson, title: objectiveTitle(topic, q), question: q, open: !!single || topic.grade >= settings.grade })
         : C.el(`<div class="why-box new-topic-banner" role="note"><p class="new-topic-why"><strong>New topic</strong>${topic.why ? " - " + topic.why : ""}</p></div>`);
@@ -279,39 +256,26 @@ function render(main, ctx, arg) {
       view.appendChild(intro);
     }
 
-    let prompt;
+    let slip = null; // what the first answer got wrong
+    let missCounts = {}; // how often this miss's misconceptions have come up lately
+    let asked;
     try {
-      prompt = question.promptEl(C, q);
+      asked = question.mount(ctx, view, q, {
+        point: lesson && lesson.point,
+        onFirst: record,
+        onHint: (hintEl) => {
+          dropIntro();
+          C.scrollToShow(hintEl, hintEl, answer.keep || prompt);
+        },
+        onDone: showAnswer,
+      });
     } catch {
-      // Bad prompt markup: skip this question rather than break the session.
+      // A question that cannot be shown is skipped rather than ending the session.
       idx++;
       return nextQuestion();
     }
-    view.appendChild(prompt);
-
-    const replayButtons = question.playback(ctx, view, q, mode);
-
-    let slip = null; // what the first answer got wrong
-    let missCounts = {}; // how often this miss's misconceptions have come up lately
-    const reveal = attempts.start({
-      q, mode, ctx, view,
-      point: lesson && lesson.point,
-      controls: () => answer,
-      onFirst: record,
-      onHint: (hintEl) => {
-        dropIntro();
-        C.scrollToShow(hintEl, hintEl, answer.keep || prompt);
-      },
-      onDone: showAnswer,
-    });
-    const answer = mode.mount(view, q, C, ctx, reveal, function (locked) {
-      replayButtons.forEach(function (b) { b.disabled = locked; });
-    });
-    if (answer.stop) {
-      stopMic = answer.stop;
-      activeStopMic = stopMic;
-    }
-    const choiceButtons = answer.choiceButtons;
+    const { mode, prompt, answer } = asked;
+    stopQuestion = asked.stop;
 
     main.appendChild(view);
 
@@ -320,13 +284,6 @@ function render(main, ctx, arg) {
     prompt.setAttribute("tabindex", "-1");
     C.focus(prompt, { preventScroll: true });
     C.scrollToTop();
-
-    // Keyboard shortcuts: 1-9 pick a choice while unanswered (only for standard
-    // choice questions). The listener lives on `document`, not the view element,
-    // because focus is rarely on the view — a listener there would never fire.
-    if (mode.numberKeys) {
-      activeKeyHandler = modes.numberKeys(choiceButtons, (btn) => reveal(btn._choice === q.answer ? "correct" : "wrong", btn));
-    }
 
     // Runs on the first answer only: getting there on a later try is still a miss.
     function record(kind, pickedBtn, scoreDetail, quality) {
@@ -379,8 +336,6 @@ function render(main, ctx, arg) {
 
     function showAnswer(kind, pickedBtn, scoreDetail, tries) {
       dropIntro();
-      detachKeyHandler();
-      if (stopMic) { try { stopMic(); } catch { /* ok */ } stopMic = null; activeStopMic = null; }
       let slipHtml = slip.html;
       const repeated = slip.ids.map((id) => ctx.diagnose.repeatNote(id, missCounts[id] || 0)).filter(Boolean);
       if (repeated.length) slipHtml += `<p class="diag-repeat">${repeated.join(" ")}</p>`;
@@ -509,8 +464,8 @@ function render(main, ctx, arg) {
   function unseen(objectiveId) {
     return srs.evidence(ctx.store.cardFor(objectiveId)) === 0;
   }
-  function newSkill(objectiveId) {
-    return unseen(objectiveId) && !teach.isTaught(ctx.store.get().taught, objectiveId);
+  function newSkill(topic, objectiveId) {
+    return unseen(objectiveId) && !teach.isTaught(ctx.content, topic, objectiveId, ctx.store.get().taught);
   }
   function topicUnseen(topic, q) {
     return (topic.objectives || []).map((o) => o.id).concat(q.meta.objectiveId).every(unseen);

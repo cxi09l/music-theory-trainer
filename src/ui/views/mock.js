@@ -23,7 +23,7 @@
  */
 import mock from "../../core/mock.js";
 import modes from "../quiz/answer-modes.js";
-import "../quiz/build.js";
+import question from "../quiz/question.js";
 
 const { stripTags } = modes;
 const BLANK = "(left blank)";
@@ -313,9 +313,8 @@ function render(main, ctx, arg) {
       view.appendChild(bar(`<b>Grade ${p.grade} mock</b> · ${label}`
         + ` · ${mock.sectionTitle(p.grade, item.section)} · ${marksText(item.value / s.parts)}`));
       view.appendChild(C.el(`<h1 class="sr-only" tabindex="-1">${label}</h1>`));
-      const prompt = C.el(`<div class="quiz-prompt" tabindex="-1"></div>`);
-      prompt.innerHTML = q.prompt;
-      if (q.a11yText) { prompt.setAttribute("aria-label", q.a11yText); prompt.setAttribute("role", "group"); }
+      const prompt = question.promptEl(C, q);
+      prompt.setAttribute("tabindex", "-1");
       view.appendChild(prompt);
 
       const box = C.el(`<div class="mock-answer"></div>`);

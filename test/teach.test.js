@@ -14,8 +14,9 @@ describe("a grade's intro", () => {
     expect(chapters.map((c) => c.topic.id)).toEqual(topics.map((t) => t.id));
 
     const steps = chapters.flatMap((c) => c.steps);
-    expect(new Set(steps.map((s) => s.id)).size).toBe(steps.length);
-    const skills = new Set(steps.map((s) => s.id.replace(/#\d+$/, "")));
+    const covered = steps.flatMap((s) => s.covers);
+    expect(new Set(covered).size).toBe(covered.length);
+    const skills = new Set(steps.map((s) => s.objectiveId || s.covers[0]));
     expect([...skills].sort()).toEqual(topics.flatMap((t) => (t.questions ? t.objectives.map((o) => o.id) : [t.id])).sort());
 
     const words = steps.flatMap((s) => (s.words || []).map((w) => w.name.toLowerCase())).sort();
@@ -27,12 +28,12 @@ describe("a grade's intro", () => {
   it.each(grades)("teaches something at every Grade %i step and asks a valid question on it", (grade) => {
     const r = rng.create("teach");
     teach.chapters(content, grade).forEach((c) => c.steps.forEach((s) => {
-      expect(s.lesson || s.words, s.id).toBeTruthy();
-      expect((s.words || []).length, s.id).toBeLessThanOrEqual(6);
+      expect(s.lesson || s.words, s.title).toBeTruthy();
+      expect((s.words || []).length, s.title).toBeLessThanOrEqual(6);
       if (!c.topic.questions) return expect(s.check).toBeNull();
       const q = s.check(r);
-      expect(validate.validateQuestion(q).errors, s.id).toEqual([]);
-      expect(q.meta.objectiveId).toBe(s.id.replace(/#\d+$/, ""));
+      expect(validate.validateQuestion(q).errors, s.title).toEqual([]);
+      expect(q.meta.objectiveId).toBe(s.objectiveId);
     }));
   });
 
@@ -48,18 +49,18 @@ describe("a grade's intro", () => {
 
   it("recaps a skill that builds on a lower grade", () => {
     const steps = teach.chapter(content, "g4-intervals").steps;
-    expect(steps[0].recap).toMatchObject({ grade: 3, title: "Construct intervals by quality" });
-    expect(teach.chapter(content, "g4-alto-clef").steps[0].recap).toBeNull();
+    expect(steps[0].recap()).toMatchObject({ grade: 3, title: "Construct intervals by quality" });
+    expect(teach.chapter(content, "g4-alto-clef").steps[0].recap()).toBeNull();
   });
 });
 
 describe("progress through an intro", () => {
   const chapters = teach.chapters(content, 4);
-  const all = (list) => Object.fromEntries(list.flatMap((c) => c.steps.map((s) => [s.id, 1])));
+  const all = (list) => Object.fromEntries(list.flatMap((c) => c.steps.flatMap((s) => s.covers.map((id) => [id, 1]))));
 
   it("goes on from the first step left", () => {
     expect(teach.progress(chapters, {})).toMatchObject({ done: 0, next: chapters[0] });
-    const taught = { ...all(chapters.slice(0, 1)), [chapters[1].steps[0].id]: 1 };
+    const taught = { ...all(chapters.slice(0, 1)), [chapters[1].steps[0].covers[0]]: 1 };
     expect(teach.progress(chapters, taught).next).toBe(chapters[1]);
     expect(teach.nextStep(chapters[1], taught)).toBe(1);
     expect(teach.progress(chapters, all(chapters)).next).toBeNull();
@@ -71,14 +72,18 @@ describe("progress through an intro", () => {
     expect(teach.nextChapter(chapters, chapters[2].topic.id, all(chapters))).toBeNull();
   });
 
-  it("knows a skill was taught by any of its steps", () => {
-    expect(teach.isTaught({ "terminology.terms.g4#2": 1 }, "terminology.terms.g4")).toBe(true);
-    expect(teach.isTaught({ "keys.signature.g1": 1 }, "keys.signature.g")).toBe(false);
+  it("counts a word list as taught once every group in it has been", () => {
+    const { topic, steps } = teach.chapter(content, "g4-terms");
+    const terms = steps.filter((s) => s.objectiveId === "terminology.terms.g4").flatMap((s) => s.covers);
+    const taught = Object.fromEntries(terms.map((id) => [id, 1]));
+    expect(teach.isTaught(content, topic, "terminology.terms.g4", taught)).toBe(true);
+    delete taught[terms[0]];
+    expect(teach.isTaught(content, topic, "terminology.terms.g4", taught)).toBe(false);
   });
 
   it("is kept through a backup and never counts as practice", () => {
     const store = state.create({ storage: memory(), now: () => 5 });
-    store.markTaught("notation.clef.alto");
+    store.markTaught(["notation.clef.alto"]);
     store.hideIntro(4);
     const saved = storage.migrate(JSON.parse(store.exportJSON()));
     expect(saved).toMatchObject({ taught: { "notation.clef.alto": 5 }, introsHidden: [4], srs: {}, totalAnswered: 0, streak: 0 });
